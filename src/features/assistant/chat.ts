@@ -1,6 +1,6 @@
 import type { Content, GenerateContentResponseUsageMetadata, Part } from "@google/genai";
 import { checkRateLimit } from "@/lib/rateLimit";
-import { AssistantError, attemptSignal, classifyGeminiError, getAssistantConfig, getGeminiClient, markModelUnavailable, shouldFallBack, usableModels } from "./gemini";
+import { AssistantError, attemptSignal, classifyGeminiError, getAssistantConfig, getGeminiClient, markModelUnavailable, shouldFallBack, thinkingConfigFor, usableModels } from "./gemini";
 import { buildSystemInstruction, INSIGHT_PROMPT, splitFollowups } from "./prompt";
 import { buildFinancialSnapshot, snapshotHash } from "./snapshot";
 import {
@@ -164,6 +164,7 @@ export async function* runChatTurn(input: {
         blocked = false;
         roundUsage = undefined;
         try {
+          const thinkingConfig = thinkingConfigFor(model);
           const stream = await ai.models.generateContentStream({
             model,
             contents: switchedModel ? neutralizeSignatures(contents) : contents,
@@ -172,6 +173,7 @@ export async function* runChatTurn(input: {
               tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
               temperature: 0.2,
               maxOutputTokens: 8192,
+              ...(thinkingConfig ? { thinkingConfig } : {}),
               abortSignal: attempt.signal,
             },
           });
@@ -284,10 +286,17 @@ export async function generateInsight(userId: string, opts: { force?: boolean } 
     const model = chain[i];
     const attempt = attemptSignal(undefined, attemptBudget(deadline, config.attemptTimeoutMs));
     try {
+      const thinkingConfig = thinkingConfigFor(model);
       const res = await getGeminiClient().models.generateContent({
         model,
         contents: [{ role: "user", parts: [{ text: INSIGHT_PROMPT }] }],
-        config: { systemInstruction: buildSystemInstruction(snapshot, []), temperature: 0.3, maxOutputTokens: 4096, abortSignal: attempt.signal },
+        config: {
+          systemInstruction: buildSystemInstruction(snapshot, []),
+          temperature: 0.2,
+          maxOutputTokens: 4096,
+          ...(thinkingConfig ? { thinkingConfig } : {}),
+          abortSignal: attempt.signal,
+        },
       });
       attempt.done();
       const text = splitFollowups(res.text ?? "").answer;

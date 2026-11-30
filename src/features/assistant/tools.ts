@@ -340,7 +340,7 @@ async function propose(args: Record<string, unknown>, ctx: ToolContext) {
   return { accepted: true, note: "Shown to the user as a suggestion with an approve button. Do not claim it has been applied." };
 }
 
-async function lookupCommodityHistory(userId: string, title: string): Promise<CommodityPriceHistory | null> {
+export async function lookupCommodityHistory(userId: string, title: string): Promise<CommodityPriceHistory | null> {
   const keyword = title.trim().slice(0, 40);
   if (keyword.length < 2) return null;
   try {
