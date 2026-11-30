@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { assistantConversations, assistantInsights, assistantMemories, assistantMessages } from "@/db/schema";
 import { decryptSensitive, encryptSensitive } from "@/lib/fieldEncryption";
+import type { PurchaseAdviceResult } from "./purchaseAdvisor";
 
 /**
  * Persistence for the assistant. Every read and write is scoped by user_id in
@@ -26,8 +27,16 @@ export type RecategorizeProposal = {
   status: "pending" | "applied" | "dismissed";
 };
 
+export type PurchaseCardMeta = {
+  id: string;
+  result: PurchaseAdviceResult;
+  actionStatus: "idle" | "budgeted" | "deferred";
+  decisionId?: string;
+};
+
 export type MessageMeta = {
   proposals?: RecategorizeProposal[];
+  purchaseCards?: PurchaseCardMeta[];
   suggestions?: string[];
   model?: string;
   usage?: { input: number; output: number };

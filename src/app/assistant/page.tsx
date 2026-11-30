@@ -108,6 +108,11 @@ function Dashboard({ s, insight }: { s: FinancialSnapshot; insight: ReactNode })
               </Link>
             )}
             <OpenLoopButton label="برنامه‌ریزی جریان نقدینگی" className="btn btn-soft ai-btn" />
+            <AskButton
+              question="می‌خواهم درباره خرید یک کالای خارج از بودجه مشورت بگیرم. ابتدا بپرس چه کالایی، با چه مبلغی و با چه فوریتی مدنظرم است."
+              label="مشاور خرید"
+              className="btn btn-soft ai-btn"
+            />
           </div>
         </div>
       </section>
@@ -277,7 +282,7 @@ function Dashboard({ s, insight }: { s: FinancialSnapshot; insight: ReactNode })
                     <div className="min-w-0 flex-1">
                       <p className="ai-finding-title truncate">{u.title}</p>
                       <p className="ai-finding-text">
-                        {u.kind === "installment" ? "قسط" : u.kind === "premium" ? "حق بیمه" : "پرداخت تکراری · برآورد"}
+                        {u.kind === "installment" ? "قسط" : u.kind === "premium" ? "حق بیمه" : u.kind === "cheque" ? "چک صادرشده" : "پرداخت تکراری · برآورد"}
                       </p>
                     </div>
                     <Amount value={u.toman} size="sm" />

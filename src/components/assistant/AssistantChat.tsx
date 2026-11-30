@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Icon from "@/components/ui/Icon";
 import Markdown from "./Markdown";
+import PurchaseAdvisorCard from "./PurchaseAdvisorCard";
 import {
   decideProposalAction,
   deleteConversationAction,
@@ -300,6 +301,10 @@ export default function AssistantChat({
   const [notice, setNotice] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [showMemory, setShowMemory] = useState(false);
+  const [showPurchaseForm, setShowPurchaseForm] = useState(false);
+  const [pTitle, setPTitle] = useState("");
+  const [pAmount, setPAmount] = useState("");
+  const [pUrgency, setPUrgency] = useState<"critical" | "high" | "medium" | "low">("medium");
   const [starterCategory, setStarterCategory] = useState<StarterCategory>("all");
   const [, startTransition] = useTransition();
   const abortRef = useRef<AbortController | null>(null);
@@ -400,7 +405,7 @@ export default function AssistantChat({
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === tempModel
-                    ? { id: ev.messageId, role: "model", content: ev.content, meta: { suggestions: ev.suggestions, proposals: ev.proposals, model: ev.model } }
+                    ? { id: ev.messageId, role: "model", content: ev.content, meta: { suggestions: ev.suggestions, proposals: ev.proposals, purchaseCards: ev.purchaseCards, model: ev.model } }
                     : m,
                 ),
               );
@@ -469,6 +474,9 @@ export default function AssistantChat({
         <button type="button" className="ai-pill is-primary" onClick={newConversation}>
           <Icon name="plus" size={14} /> گفتگوی تازه
         </button>
+        <button type="button" className="ai-pill" onClick={() => setShowPurchaseForm((v) => !v)} aria-expanded={showPurchaseForm}>
+          <Icon name="gift" size={14} /> مشاوره خرید جدید
+        </button>
         <button type="button" className="ai-pill" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}>
           <Icon name="clock" size={14} /> گفتگوهای قبلی{conversations.length ? ` (${fa(conversations.length)})` : ""}
         </button>
@@ -476,6 +484,67 @@ export default function AssistantChat({
           <Icon name="note" size={14} /> آنچه دستیار به خاطر دارد{memories.length ? ` (${fa(memories.length)})` : ""}
         </button>
       </div>
+
+      {showPurchaseForm && (
+        <div className="card ai-panel space-y-2.5" dir="rtl">
+          <p className="text-[length:var(--fs-xs)] font-bold text-[var(--text)]">بررسی سریع خرید کالای خارج از بودجه</p>
+          <p className="muted text-[length:var(--fs-xs)] leading-5">
+            نام کالا و مبلغ تقریبی را وارد کنید تا دستیار وضعیت بودجه، نقدینگی، تعهدات و بهترین منبع تأمین (از جمله فروش USDT/USDC) را تحلیل کند.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input
+              type="text"
+              value={pTitle}
+              onChange={(e) => setPTitle(e.target.value)}
+              placeholder="نام کالا (مثلاً ماشین لباسشویی)"
+              className="rounded-xl border border-[var(--border)] bg-[var(--sunken)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--action)]"
+            />
+            <input
+              type="number"
+              min={0}
+              value={pAmount}
+              onChange={(e) => setPAmount(e.target.value)}
+              placeholder="مبلغ تقریبی به تومان (اختیاری)"
+              className="rounded-xl border border-[var(--border)] bg-[var(--sunken)] px-3 py-2 text-xs text-[var(--text)] num outline-none focus:border-[var(--action)]"
+            />
+            <select
+              value={pUrgency}
+              onChange={(e) => setPUrgency(e.target.value as "critical" | "high" | "medium" | "low")}
+              className="rounded-xl border border-[var(--border)] bg-[var(--sunken)] px-3 py-2 text-xs text-[var(--text)] outline-none"
+            >
+              <option value="critical">بسیار فوری / وسیله خراب شده</option>
+              <option value="high">ضروری</option>
+              <option value="medium">متوسط (قابل زمان‌بندی)</option>
+              <option value="low">اختیاری</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={busy || !configured || !pTitle.trim()}
+              className="btn btn-primary !min-h-8 !px-3 text-[length:var(--fs-xs)]"
+              onClick={() => {
+                const cleanTitle = pTitle.trim();
+                if (!cleanTitle) return;
+                const amtNum = Number(pAmount);
+                const urgencyFa = pUrgency === "critical" ? "بسیار فوری (وسیله فعلی خراب شده)" : pUrgency === "high" ? "ضروری" : pUrgency === "low" ? "اختیاری" : "متوسط";
+                const prompt = amtNum > 0
+                  ? `می‌خواهم «${cleanTitle}» با مبلغ تقریبی ${fa(amtNum)} تومان بخرم. میزان فوریت آن ${urgencyFa} است و در بودجه ثبت نکرده‌ام. لطفاً با مشاور خرید بررسی کن آیا الان زمان مناسبی است و در صورت خرید از کدام منبع یا کیف‌پول تأمین شود؟`
+                  : `می‌خواهم «${cleanTitle}» بخرم (مبلغ دقیقش را هنوز مشخص نکرده‌ام). میزان فوریت آن ${urgencyFa} است و در بودجه ثبت نکرده‌ام. لطفاً با مشاور خرید بررسی کن و بگو چه اطلاعاتی لازم است.`;
+                setShowPurchaseForm(false);
+                setPTitle("");
+                setPAmount("");
+                send(prompt);
+              }}
+            >
+              <Icon name="sparkle" size={13} /> تحلیل با مشاور خرید
+            </button>
+            <button type="button" className="btn btn-ghost !min-h-8 !px-2 text-[length:var(--fs-xs)]" onClick={() => setShowPurchaseForm(false)}>
+              بستن
+            </button>
+          </div>
+        </div>
+      )}
 
       {showHistory && (
         <div className="card ai-panel">
@@ -671,6 +740,34 @@ export default function AssistantChat({
                     </div>
                   )}
                 </div>
+                {(m.meta.purchaseCards ?? []).length > 0 && (
+                  <div className="space-y-3">
+                    {m.meta.purchaseCards!.map((card) => (
+                      <PurchaseAdvisorCard
+                        key={card.id}
+                        messageId={m.id}
+                        card={card}
+                        budgets={s?.budgetDetails ?? []}
+                        onUpdated={(st, msg) => {
+                          if (msg) setNotice(msg);
+                          setMessages((prev) =>
+                            prev.map((msgRow) =>
+                              msgRow.id === m.id
+                                ? {
+                                    ...msgRow,
+                                    meta: {
+                                      ...msgRow.meta,
+                                      purchaseCards: msgRow.meta.purchaseCards?.map((c) => (c.id === card.id ? { ...c, actionStatus: st } : c)),
+                                    },
+                                  }
+                                : msgRow,
+                            ),
+                          );
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
                 {(m.meta.proposals ?? []).length > 0 && (
                   <div className="ai-proposals">
                     <p className="muted text-[length:var(--fs-xs)]">پیشنهاد اصلاح دسته‌بندی — تا تأیید نکنید چیزی تغییر نمی‌کند:</p>
