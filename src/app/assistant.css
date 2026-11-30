@@ -1094,3 +1094,354 @@
 .md-table th, .md-table td { padding: 0.45rem 0.6rem; text-align: start; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .md-table th { background: var(--sunken); font-weight: 600; }
 .md-table tr:last-child td { border-bottom: 0; }
+
+/* ─────────────── مشاور خرید کالای خارج از بودجه — Kashi 2.0 Tiles (Web + PWA) ─────────────── */
+
+.pa-quick {
+  position: relative;
+  overflow: hidden;
+  padding: 1.15rem 1.25rem;
+  border-radius: calc(var(--ai-r) + 4px);
+  border: 1px solid color-mix(in oklab, var(--signal-mint) 32%, var(--border));
+  background:
+    radial-gradient(85% 120% at 100% 0%, color-mix(in oklab, var(--signal-mint) 12%, transparent), transparent 60%),
+    radial-gradient(70% 100% at 0% 100%, color-mix(in oklab, var(--lc-flow-ink) 9%, transparent), transparent 60%),
+    var(--surface);
+  box-shadow: var(--card-lift);
+  display: grid;
+  gap: 0.95rem;
+}
+.pa-quick::before {
+  content: "";
+  position: absolute;
+  inset-inline: 10%;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--signal-mint), transparent);
+}
+.pa-quick-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.pa-quick-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  color: var(--ai-mint-ink);
+  border: 1px solid var(--ai-mint-border);
+}
+.pa-quick-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.12rem 0.55rem;
+  border-radius: var(--r-pill);
+  background: var(--positive-soft);
+  color: var(--positive);
+  font-size: 10px;
+  font-weight: 700;
+}
+.pa-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.pa-field-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--sunken) 70%, var(--surface));
+  transition: border-color var(--motion-micro) var(--ease), box-shadow var(--motion-micro) var(--ease);
+}
+.pa-field-tile:focus-within {
+  border-color: var(--action);
+  box-shadow: var(--ring);
+  background: var(--surface);
+}
+.pa-field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.pa-field-input {
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.pa-field-input::placeholder {
+  color: var(--text-3);
+  font-weight: 400;
+}
+.pa-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.pa-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.65rem;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  transition: all var(--motion-micro) var(--ease);
+}
+.pa-preset-chip:hover {
+  border-color: var(--ai-mint-border);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+/* 4-Tile Kashi 2.0 Urgency Selector */
+.pa-urgency-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.pa-urgency-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-height: 62px;
+  padding: 0.6rem 0.75rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: start;
+  cursor: pointer;
+  transition: all var(--motion-micro) var(--ease);
+}
+.pa-urgency-tile:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.pa-urgency-tile[data-u="critical"] { --u-ink: var(--negative); --u-soft: var(--negative-soft); }
+.pa-urgency-tile[data-u="high"] { --u-ink: var(--lc-flow-ink); --u-soft: var(--lc-flow-soft); }
+.pa-urgency-tile[data-u="medium"] { --u-ink: var(--ai-mint-ink); --u-soft: var(--accent-soft); }
+.pa-urgency-tile[data-u="low"] { --u-ink: var(--lc-vehicle-ink); --u-soft: var(--lc-vehicle-soft); }
+.pa-urgency-tile.is-selected {
+  border-color: var(--u-ink);
+  background: var(--u-soft);
+  box-shadow: 0 0 0 1px var(--u-ink);
+}
+.pa-urgency-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--u-ink);
+  flex-shrink: 0;
+}
+.pa-urgency-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+.pa-urgency-tile.is-selected .pa-urgency-title {
+  color: var(--u-ink);
+}
+.pa-urgency-sub {
+  font-size: 10px;
+  color: var(--text-3);
+  line-height: 1.45;
+}
+.pa-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ── PurchaseAdvisorCard Kashi 2.0 ── */
+.pa-card {
+  margin-top: 0.85rem;
+  border-radius: calc(var(--ai-r) + 4px);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--card-lift);
+  overflow: hidden;
+  display: grid;
+}
+.pa-card-hero {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 1.05rem 1.15rem;
+  border-bottom: 1px solid var(--border);
+  background:
+    radial-gradient(90% 130% at 100% 0%, color-mix(in oklab, var(--pa-tone, var(--action)) 14%, transparent), transparent 62%),
+    var(--surface);
+}
+.pa-card-hero::before {
+  content: "";
+  position: absolute;
+  inset-inline: 8%;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--pa-tone, var(--action)), transparent);
+}
+.pa-card[data-tone="pos"] { --pa-tone: var(--positive); --pa-tone-soft: var(--positive-soft); }
+.pa-card[data-tone="neg"] { --pa-tone: var(--negative); --pa-tone-soft: var(--negative-soft); }
+.pa-card[data-tone="warn"] { --pa-tone: var(--lc-bank-ink); --pa-tone-soft: var(--lc-bank-soft); }
+.pa-card[data-tone="info"] { --pa-tone: var(--lc-flow-ink); --pa-tone-soft: var(--lc-flow-soft); }
+
+.pa-price-tile {
+  padding: 0.55rem 0.85rem;
+  border-radius: 13px;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  text-align: left;
+  flex-shrink: 0;
+}
+.pa-body {
+  padding: 1rem 1.15rem 1.15rem;
+  display: grid;
+  gap: 0.9rem;
+}
+.pa-status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+.pa-tile {
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--sunken) 65%, var(--surface));
+  border-inline-start: 3px solid var(--tile-ink, var(--action));
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+}
+.pa-tile-bank { --tile-ink: var(--lc-bank-ink); }
+.pa-tile-flow { --tile-ink: var(--lc-flow-ink); }
+.pa-tile-cash { --tile-ink: var(--lc-cash-ink); }
+.pa-tile-stock { --tile-ink: var(--lc-stock-ink); }
+.pa-tile-pos { --tile-ink: var(--positive); }
+.pa-tile-neg { --tile-ink: var(--negative); }
+
+.pa-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.pa-kpi-tile {
+  padding: 0.7rem 0.8rem;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  display: grid;
+  gap: 0.25rem;
+}
+.pa-verdict-box {
+  padding: 0.9rem 1rem;
+  border-radius: 15px;
+  border: 1px solid color-mix(in oklab, var(--pa-tone, var(--action)) 35%, var(--border));
+  background: color-mix(in oklab, var(--pa-tone-soft, var(--accent-soft)) 65%, var(--surface));
+  display: grid;
+  gap: 0.35rem;
+}
+.pa-wallet-cards {
+  display: none;
+  gap: 0.5rem;
+}
+.pa-wallet-card {
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--lc-cash-ink);
+  background: var(--sunken);
+  display: grid;
+  gap: 0.4rem;
+}
+.pa-wallet-table {
+  display: block;
+}
+.pa-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding-top: 0.2rem;
+}
+
+@media (max-width: 639px) {
+  .pa-quick {
+    padding: 0.95rem;
+    gap: 0.8rem;
+  }
+  .pa-field-grid {
+    grid-template-columns: 1fr;
+  }
+  .pa-urgency-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pa-quick-actions .btn {
+    flex: 1 1 100%;
+    min-height: 44px !important;
+    justify-content: center;
+  }
+  .pa-card-hero {
+    padding: 0.9rem;
+  }
+  .pa-price-tile {
+    width: 100%;
+    text-align: right;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .pa-body {
+    padding: 0.85rem 0.9rem 0.95rem;
+  }
+  .pa-status-grid {
+    grid-template-columns: 1fr;
+  }
+  .pa-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pa-wallet-table {
+    display: none;
+  }
+  .pa-wallet-cards {
+    display: grid;
+  }
+  .pa-action-bar .btn {
+    flex: 1 1 calc(50% - 0.25rem);
+    min-height: 42px !important;
+    justify-content: center;
+  }
+  .pa-action-bar .btn:first-child {
+    flex-basis: 100%;
+  }
+}

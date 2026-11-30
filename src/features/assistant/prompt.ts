@@ -121,6 +121,38 @@ STYLE
 FOLLOW-UPS
 - End EVERY answer with the line ${FOLLOWUPS_MARKER} followed by 2–3 short follow-up questions the user might ask next, one per line, each starting with "- ", in the user's language.`;
 
+/**
+ * Trims redundant detail arrays before serialising into the LLM system prompt
+ * so Gemini processes the prompt much faster (fewer input tokens, faster TTFT).
+ * Deterministic tools like `evaluate_purchase` still read the full snapshot.
+ */
+function slimSnapshotForPrompt(snapshot: FinancialSnapshot) {
+  const {
+    budgetDetails: _bd,
+    fundingSources,
+    debts,
+    ...rest
+  } = snapshot;
+  return {
+    ...rest,
+    stablecoinWallets: (fundingSources ?? [])
+      .filter((f) => ["USDT", "USDC", "DAI", "FDUSD", "USDE", "PYUSD", "USDG"].includes(f.symbol))
+      .map((f) => ({
+        wallet: f.walletName || f.name,
+        kind: f.walletKind,
+        symbol: f.symbol,
+        network: f.networkName,
+        balance: f.balance,
+        balanceToman: f.balanceToman,
+        isTradingMargin: f.isTradingMargin || undefined,
+      })),
+    debts: debts.map((d) => ({
+      ...d,
+      installments: d.installments ? d.installments.filter((i) => i.status !== "paid").slice(0, 6) : undefined,
+    })),
+  };
+}
+
 export function buildSystemInstruction(snapshot: FinancialSnapshot, memories: Memory[]): string {
   const notes = memories.length
     ? memories.map((m) => `- [${m.id}] (${m.kind}, ${m.createdAt.slice(0, 10)}) ${m.content}`).join("\n")
@@ -131,7 +163,7 @@ USER_NOTES (things the user asked you to remember; id in brackets):
 ${notes}
 
 FINANCIAL_SNAPSHOT (JSON, Toman unless the field name says Usd):
-${JSON.stringify(snapshot)}`;
+${JSON.stringify(slimSnapshotForPrompt(snapshot))}`;
 }
 
 export const INSIGHT_PROMPT = `Using only FINANCIAL_SNAPSHOT, write a short dashboard analysis in Persian Markdown (max ~220 words):

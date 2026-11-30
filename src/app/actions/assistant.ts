@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import crypto from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -13,10 +14,13 @@ import { setEmploymentProfile, type EmploymentStatus } from "@/features/preferen
 import { generateInsight } from "@/features/assistant/chat";
 import { AssistantError, classifyGeminiError } from "@/features/assistant/gemini";
 import { buildFinancialSnapshot, invalidateSnapshot } from "@/features/assistant/snapshot";
-import { checkBudgetRegistration } from "@/features/assistant/purchaseAdvisor";
+import { checkBudgetRegistration, evaluatePurchase, type PurchaseUrgency } from "@/features/assistant/purchaseAdvisor";
 import {
+  appendMessage,
+  createConversation,
   deleteConversation,
   deleteMemory,
+  getConversation,
   getMessageMeta,
   listConversations,
   listMemories,
@@ -26,9 +30,10 @@ import {
   updateMemory,
   type ConversationSummary,
   type Memory,
+  type PurchaseCardMeta,
   type StoredMessage,
 } from "@/features/assistant/store";
-import { validateRecategorization } from "@/features/assistant/tools";
+import { lookupCommodityHistory, validateRecategorization } from "@/features/assistant/tools";
 
 /**
  * دستیار هوشمند — conversation management and explicit user-approved actions:
@@ -332,4 +337,115 @@ export async function updateEmploymentProfileAction(input: {
   invalidateSnapshot(user.id);
   revalidatePath("/assistant");
   return { ok: true, data: undefined, message: "وضعیت اشتغال و درآمد فعال به‌روزرسانی شد." };
+}
+
+/**
+ * Instant, 100% deterministic Quick Purchase Advisor action.
+ * Runs directly against live FinancialSnapshot + evaluatePurchase without
+ * waiting on Gemini so it answers in <1 s with zero timeout or hallucination.
+ */
+export async function quickEvaluatePurchaseAction(input: {
+  conversationId?: string | null;
+  title: string;
+  estimatedToman?: number | null;
+  urgency?: PurchaseUrgency;
+  reason?: string | null;
+}): Promise<
+  Result<{
+    conversationId: string;
+    conversationTitle: string;
+    userMessage: StoredMessage;
+    modelMessage: StoredMessage;
+  }>
+> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  const cleanTitle = String(input.title ?? "").trim().slice(0, 120);
+  if (!cleanTitle) return { ok: false, message: "لطفاً نام کالا را وارد کنید." };
+
+  const amount = input.estimatedToman != null && Number.isFinite(Number(input.estimatedToman)) && Number(input.estimatedToman) > 0
+    ? Math.round(Number(input.estimatedToman))
+    : null;
+  const urgency: PurchaseUrgency = (["critical", "high", "medium", "low"] as const).includes(input.urgency as PurchaseUrgency)
+    ? (input.urgency as PurchaseUrgency)
+    : "medium";
+
+  const urgencyFa =
+    urgency === "critical"
+      ? "بسیار فوری (وسیله فعلی خراب شده)"
+      : urgency === "high"
+        ? "ضروری"
+        : urgency === "low"
+          ? "اختیاری"
+          : "متوسط (قابل زمان‌بندی)";
+
+  const userText = amount != null
+    ? `بررسی سریع خرید «${cleanTitle}» — مبلغ تقریبی: ${amount.toLocaleString("fa-IR")} تومان · فوریت: ${urgencyFa}`
+    : `بررسی سریع خرید «${cleanTitle}» — مبلغ نامشخص · فوریت: ${urgencyFa}`;
+
+  let conversationId = input.conversationId && uuid.safeParse(input.conversationId).success ? input.conversationId : null;
+  let conversationTitle = `مشاوره خرید: ${cleanTitle}`.slice(0, 60);
+  if (conversationId) {
+    const conv = await getConversation(user.id, conversationId);
+    if (conv) conversationTitle = conv.title;
+    else conversationId = null;
+  }
+  if (!conversationId) {
+    conversationId = await createConversation(user.id, conversationTitle);
+  }
+
+  const snapshot = await buildFinancialSnapshot(user.id);
+
+  const commodityHistory = await lookupCommodityHistory(user.id, cleanTitle);
+  const result = evaluatePurchase(
+    {
+      title: cleanTitle,
+      estimatedToman: amount,
+      urgency,
+      reason: input.reason ?? null,
+      currentItemBroken: urgency === "critical",
+      commodityHistory,
+    },
+    snapshot,
+  );
+
+  const card: PurchaseCardMeta = {
+    id: crypto.randomUUID(),
+    actionStatus: "idle",
+    result,
+  };
+
+  const suggestions = amount != null
+    ? [
+        `اگر «${cleanTitle}» را با قیمت ارزان‌تر یا قسطی بخرم چه تغییری در نقدینگی‌ام ایجاد می‌شود؟`,
+        `آیا فروش USDT/USDC برای خرید «${cleanTitle}» با توجه به تعهدات ماه‌های آینده منطقی است؟`,
+      ]
+    : [
+        `قیمت «${cleanTitle}» حدود ۳۰ میلیون تومان است، دوباره بررسی کن.`,
+        `برای خرید «${cleanTitle}» چه سقف قیمتی به نقدینگی من فشار نمی‌آورد؟`,
+      ];
+
+  const userMsgId = await appendMessage(user.id, conversationId, "user", userText);
+  const modelMsgId = await appendMessage(user.id, conversationId, "model", result.summaryParagraph, {
+    purchaseCards: [card],
+    suggestions,
+    model: "مشاور خرید قطعی",
+  });
+
+  const nowIso = new Date().toISOString();
+  return {
+    ok: true,
+    data: {
+      conversationId,
+      conversationTitle,
+      userMessage: { id: userMsgId, role: "user", content: userText, meta: {}, createdAt: nowIso },
+      modelMessage: {
+        id: modelMsgId,
+        role: "model",
+        content: result.summaryParagraph,
+        meta: { purchaseCards: [card], suggestions, model: "مشاور خرید قطعی" },
+        createdAt: nowIso,
+      },
+    },
+  };
 }
