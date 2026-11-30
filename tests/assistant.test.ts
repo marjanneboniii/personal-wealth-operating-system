@@ -163,17 +163,18 @@ test("config: the key is required; the fallback chain is strongest Flash first a
   ]);
   assert.ok(!dflt.models.some((m) => m.includes("lite")), "no lite models in default financial advisor chain");
   assert.ok(!dflt.models.includes("gemini-3.7-flash"), "3.7 is routed to 3.8 by Google — useless as a fallback");
-  assert.equal(dflt.attemptTimeoutMs, 22_000);
+  assert.equal(dflt.attemptTimeoutMs, 18_000);
   assert.equal(thinkingConfigFor("gemini-3.8-flash")?.thinkingLevel, "LOW");
   assert.equal(thinkingConfigFor("gemini-3.6-flash")?.thinkingLevel, "LOW");
-  assert.equal(thinkingConfigFor("gemini-2.5-flash")?.thinkingBudget, 1024);
+  assert.equal(thinkingConfigFor("gemini-flash-latest"), undefined);
+  assert.equal(thinkingConfigFor("gemini-2.5-flash")?.thinkingBudget, 512);
   const single = getAssistantConfig({ GEMINI_API_KEY: "k", GEMINI_MODEL: "gemini-2.5-pro" } as unknown as NodeJS.ProcessEnv);
   assert.equal(single.configured, true);
   assert.deepEqual(single.models.slice(0, 2), ["gemini-2.5-pro", "gemini-3.8-flash"]);
   assert.deepEqual(getAssistantConfig({ GEMINI_MODELS: "a-1, b-2 ,bad model;" } as unknown as NodeJS.ProcessEnv).models, ["a-1", "b-2"]);
   assert.equal(getAssistantConfig({ GEMINI_MODEL: "bad model; drop" } as unknown as NodeJS.ProcessEnv).model, DEFAULT_GEMINI_MODEL);
-  assert.equal(getAssistantConfig({ GEMINI_ATTEMPT_TIMEOUT_MS: "5" } as unknown as NodeJS.ProcessEnv).attemptTimeoutMs, 22_000);
-  assert.equal(getAssistantConfig({ GEMINI_ATTEMPT_TIMEOUT_MS: "200000" } as unknown as NodeJS.ProcessEnv).attemptTimeoutMs, 22_000, "never beyond the function limit");
+  assert.equal(getAssistantConfig({ GEMINI_ATTEMPT_TIMEOUT_MS: "5" } as unknown as NodeJS.ProcessEnv).attemptTimeoutMs, 18_000);
+  assert.equal(getAssistantConfig({ GEMINI_ATTEMPT_TIMEOUT_MS: "200000" } as unknown as NodeJS.ProcessEnv).attemptTimeoutMs, 18_000, "never beyond the function limit");
 });
 
 test("the silence timer aborts a model that stops answering, and every chunk restarts it", async () => {

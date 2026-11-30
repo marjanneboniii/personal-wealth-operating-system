@@ -11,6 +11,7 @@ import {
   listConversationsAction,
   listMemoriesAction,
   loadConversationAction,
+  quickEvaluatePurchaseAction,
   renameConversationAction,
   updateMemoryAction,
 } from "@/app/actions/assistant";
@@ -486,60 +487,177 @@ export default function AssistantChat({
       </div>
 
       {showPurchaseForm && (
-        <div className="card ai-panel space-y-2.5" dir="rtl">
-          <p className="text-[length:var(--fs-xs)] font-bold text-[var(--text)]">بررسی سریع خرید کالای خارج از بودجه</p>
-          <p className="muted text-[length:var(--fs-xs)] leading-5">
-            نام کالا و مبلغ تقریبی را وارد کنید تا دستیار وضعیت بودجه، نقدینگی، تعهدات و بهترین منبع تأمین (از جمله فروش USDT/USDC) را تحلیل کند.
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input
-              type="text"
-              value={pTitle}
-              onChange={(e) => setPTitle(e.target.value)}
-              placeholder="نام کالا (مثلاً ماشین لباسشویی)"
-              className="rounded-xl border border-[var(--border)] bg-[var(--sunken)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--action)]"
-            />
-            <input
-              type="number"
-              min={0}
-              value={pAmount}
-              onChange={(e) => setPAmount(e.target.value)}
-              placeholder="مبلغ تقریبی به تومان (اختیاری)"
-              className="rounded-xl border border-[var(--border)] bg-[var(--sunken)] px-3 py-2 text-xs text-[var(--text)] num outline-none focus:border-[var(--action)]"
-            />
-            <select
-              value={pUrgency}
-              onChange={(e) => setPUrgency(e.target.value as "critical" | "high" | "medium" | "low")}
-              className="rounded-xl border border-[var(--border)] bg-[var(--sunken)] px-3 py-2 text-xs text-[var(--text)] outline-none"
-            >
-              <option value="critical">بسیار فوری / وسیله خراب شده</option>
-              <option value="high">ضروری</option>
-              <option value="medium">متوسط (قابل زمان‌بندی)</option>
-              <option value="low">اختیاری</option>
-            </select>
+        <div className="pa-quick" dir="rtl">
+          <div className="pa-quick-head">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="pa-quick-icon" aria-hidden="true">
+                <Icon name="gift" size={20} />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-[length:var(--fs-sm)] font-extrabold text-[var(--text)]">بررسی سریع خرید کالای خارج از بودجه</h3>
+                  <span className="pa-quick-badge">محاسبه آنی و قطعی</span>
+                </div>
+                <p className="muted text-[length:var(--fs-xs)] leading-5">
+                  نام کالا، مبلغ تقریبی و میزان فوریت را انتخاب کنید تا بودجه، نقدینگی، تعهدات و بهترین منبع تأمین (از جمله فروش USDT/USDC) فوری محاسبه شود.
+                </p>
+              </div>
+            </div>
+            <button type="button" className="ai-icon-btn" aria-label="بستن" onClick={() => setShowPurchaseForm(false)}>
+              <Icon name="x" size={16} />
+            </button>
           </div>
-          <div className="flex items-center gap-2">
+
+          {/* فیلدهای ورودی به شکل کاشی */}
+          <div className="pa-field-grid">
+            <div className="pa-field-tile">
+              <label className="pa-field-label" htmlFor="pa-title-input">
+                <span>نام کالا یا خرید</span>
+                <span className="text-[10px] font-medium text-[var(--text-3)]">الزامی</span>
+              </label>
+              <input
+                id="pa-title-input"
+                type="text"
+                value={pTitle}
+                onChange={(e) => setPTitle(e.target.value)}
+                placeholder="مثلاً ماشین لباسشویی، گوشی، لپ‌تاپ…"
+                className="pa-field-input"
+              />
+              <div className="pa-presets">
+                {["ماشین لباسشویی", "گوشی موبایل", "لپ‌تاپ", "تعمیر خودرو"].map((preset) => (
+                  <button key={preset} type="button" className="pa-preset-chip" onClick={() => setPTitle(preset)}>
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="pa-field-tile">
+              <label className="pa-field-label" htmlFor="pa-amount-input">
+                <span>مبلغ تقریبی (تومان)</span>
+                <span className="text-[10px] font-medium text-[var(--text-3)]">اختیاری</span>
+              </label>
+              <input
+                id="pa-amount-input"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={pAmount}
+                onChange={(e) => setPAmount(e.target.value)}
+                placeholder="مثلاً ۳۵۰۰۰۰۰۰"
+                className="pa-field-input num"
+              />
+              <div className="text-[11px] text-[var(--text-3)] num min-h-4">
+                {Number(pAmount) > 0 ? (
+                  <>
+                    معادل <b className="text-[var(--text)]">{fa(Number(pAmount))} تومان</b>
+                    {s?.usdToToman && s.usdToToman > 0 ? ` (≈ ${fa(Math.round(Number(pAmount) / s.usdToToman))} دلار)` : ""}
+                  </>
+                ) : (
+                  "اگر مبلغ را وارد نکنید، مشاور خرید بدون حدس‌زدن راهنمایی‌تان می‌کند."
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* چهار کاشی انتخاب فوریت (۲×۲ در موبایل/PWA و ۴ستونه در وب) */}
+          <div className="space-y-1.5">
+            <span className="block text-[11px] font-bold text-[var(--text-2)]">میزان فوریت و ضرورت خرید</span>
+            <div className="pa-urgency-grid" role="radiogroup" aria-label="میزان فوریت خرید">
+              {(
+                [
+                  { id: "critical", title: "بسیار فوری", sub: "وسیله فعلی خراب شده" },
+                  { id: "high", title: "ضروری", sub: "نیاز واقعی و مهم" },
+                  { id: "medium", title: "متوسط", sub: "قابل زمان‌بندی" },
+                  { id: "low", title: "اختیاری", sub: "قابل تعویق" },
+                ] as const
+              ).map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={pUrgency === u.id}
+                  data-u={u.id}
+                  className={`pa-urgency-tile ${pUrgency === u.id ? "is-selected" : ""}`}
+                  onClick={() => setPUrgency(u.id)}
+                >
+                  <span className="pa-urgency-title">
+                    <span className="pa-urgency-dot" aria-hidden="true" />
+                    {u.title}
+                  </span>
+                  <span className="pa-urgency-sub">{u.sub}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* دکمه‌های اقدام */}
+          <div className="pa-quick-actions">
             <button
               type="button"
-              disabled={busy || !configured || !pTitle.trim()}
-              className="btn btn-primary !min-h-8 !px-3 text-[length:var(--fs-xs)]"
-              onClick={() => {
+              disabled={busy || !pTitle.trim()}
+              className="btn btn-primary !min-h-10 !px-4 text-[length:var(--fs-xs)]"
+              onClick={async () => {
                 const cleanTitle = pTitle.trim();
-                if (!cleanTitle) return;
+                if (!cleanTitle || busy) return;
                 const amtNum = Number(pAmount);
-                const urgencyFa = pUrgency === "critical" ? "بسیار فوری (وسیله فعلی خراب شده)" : pUrgency === "high" ? "ضروری" : pUrgency === "low" ? "اختیاری" : "متوسط";
-                const prompt = amtNum > 0
-                  ? `می‌خواهم «${cleanTitle}» با مبلغ تقریبی ${fa(amtNum)} تومان بخرم. میزان فوریت آن ${urgencyFa} است و در بودجه ثبت نکرده‌ام. لطفاً با مشاور خرید بررسی کن آیا الان زمان مناسبی است و در صورت خرید از کدام منبع یا کیف‌پول تأمین شود؟`
-                  : `می‌خواهم «${cleanTitle}» بخرم (مبلغ دقیقش را هنوز مشخص نکرده‌ام). میزان فوریت آن ${urgencyFa} است و در بودجه ثبت نکرده‌ام. لطفاً با مشاور خرید بررسی کن و بگو چه اطلاعاتی لازم است.`;
-                setShowPurchaseForm(false);
-                setPTitle("");
-                setPAmount("");
-                send(prompt);
+                setNotice(null);
+                setBusy(true);
+                setStatus("در حال محاسبه آنی بودجه، نقدینگی و منابع تأمین…");
+                try {
+                  const res = await quickEvaluatePurchaseAction({
+                    conversationId: activeId,
+                    title: cleanTitle,
+                    estimatedToman: amtNum > 0 ? amtNum : null,
+                    urgency: pUrgency,
+                  });
+                  if (res.ok) {
+                    setActiveId(res.data.conversationId);
+                    setMessages((prev) => [
+                      ...prev,
+                      { id: res.data.userMessage.id, role: "user", content: res.data.userMessage.content, meta: {} },
+                      { id: res.data.modelMessage.id, role: "model", content: res.data.modelMessage.content, meta: res.data.modelMessage.meta },
+                    ]);
+                    setShowPurchaseForm(false);
+                    setPTitle("");
+                    setPAmount("");
+                    refreshLists();
+                  } else {
+                    setNotice(res.message);
+                  }
+                } catch {
+                  setNotice("خطا در اجرای تحلیل سریع خرید. دوباره امتحان کنید.");
+                } finally {
+                  setBusy(false);
+                  setStatus(null);
+                }
               }}
             >
-              <Icon name="sparkle" size={13} /> تحلیل با مشاور خرید
+              <Icon name="sparkle" size={14} /> تحلیل فوری با مشاور خرید
             </button>
-            <button type="button" className="btn btn-ghost !min-h-8 !px-2 text-[length:var(--fs-xs)]" onClick={() => setShowPurchaseForm(false)}>
+            {configured && (
+              <button
+                type="button"
+                disabled={busy || !pTitle.trim()}
+                className="btn btn-soft !min-h-10 !px-3.5 text-[length:var(--fs-xs)]"
+                onClick={() => {
+                  const cleanTitle = pTitle.trim();
+                  if (!cleanTitle) return;
+                  const amtNum = Number(pAmount);
+                  const urgencyFa = pUrgency === "critical" ? "بسیار فوری (وسیله فعلی خراب شده)" : pUrgency === "high" ? "ضروری" : pUrgency === "low" ? "اختیاری" : "متوسط";
+                  const prompt = amtNum > 0
+                    ? `می‌خواهم «${cleanTitle}» با مبلغ تقریبی ${fa(amtNum)} تومان بخرم. میزان فوریت آن ${urgencyFa} است و در بودجه ثبت نکرده‌ام. لطفاً با مشاور خرید بررسی کن آیا الان زمان مناسبی است و در صورت خرید از کدام منبع یا کیف‌پول تأمین شود؟`
+                    : `می‌خواهم «${cleanTitle}» بخرم (مبلغ دقیقش را هنوز مشخص نکرده‌ام). میزان فوریت آن ${urgencyFa} است و در بودجه ثبت نکرده‌ام. لطفاً با مشاور خرید بررسی کن و بگو چه اطلاعاتی لازم است.`;
+                  setShowPurchaseForm(false);
+                  setPTitle("");
+                  setPAmount("");
+                  send(prompt);
+                }}
+              >
+                پرسش تشریحی از هوش مصنوعی
+              </button>
+            )}
+            <button type="button" className="btn btn-ghost !min-h-10 !px-3 text-[length:var(--fs-xs)]" onClick={() => setShowPurchaseForm(false)}>
               بستن
             </button>
           </div>

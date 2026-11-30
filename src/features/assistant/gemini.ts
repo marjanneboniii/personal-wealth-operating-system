@@ -53,7 +53,7 @@ export function getAssistantConfig(env: NodeJS.ProcessEnv = process.env): Assist
     configured: Boolean(env.GEMINI_API_KEY?.trim()),
     model: models[0],
     models,
-    attemptTimeoutMs: Number.isFinite(timeout) && timeout >= 10_000 && timeout <= 50_000 ? timeout : 22_000,
+    attemptTimeoutMs: Number.isFinite(timeout) && timeout >= 10_000 && timeout <= 50_000 ? timeout : 18_000,
   };
 }
 
@@ -61,11 +61,13 @@ export function getAssistantConfig(env: NodeJS.ProcessEnv = process.env): Assist
  * Caps reasoning depth so full Gemini 3.x/4.x Flash models (which default to
  * MEDIUM thinking and can silently think for 25–35s on large financial
  * snapshots across tool rounds) answer quickly within Vercel's 60s limit.
+ * Moving aliases like `gemini-flash-latest` omit thinkingLevel so they never
+ * reject an unsupported enum if the alias target changes.
  */
 export function thinkingConfigFor(model: string): ThinkingConfig | undefined {
   const m = model.toLowerCase();
-  if (/^gemini-(3|4)|-latest$/.test(m)) return { thinkingLevel: ThinkingLevel.LOW };
-  if (/^gemini-2\.5/.test(m)) return { thinkingBudget: 1024 };
+  if (/^gemini-(3|4)/.test(m)) return { thinkingLevel: ThinkingLevel.LOW };
+  if (/^gemini-2\.5/.test(m)) return { thinkingBudget: 512 };
   return undefined;
 }
 
@@ -157,9 +159,9 @@ export function getGeminiClient(): GoogleGenAI {
       // A hard ceiling only; the per-model silence timer in chat.ts decides
       // when to move on to the next model.
       timeout: 58_000,
-      // One quick retry of a transient failure; anything more is the next
-      // model's job (a fallback answers sooner than a backoff).
-      retryOptions: { attempts: 2, initialDelay: 1, maxDelay: 3, httpStatusCodes: [500, 502, 503, 504] },
+      // Fail over immediately to the next model in the chain instead of
+      // burning Vercel's 60 s turn budget retrying an overloaded model.
+      retryOptions: { attempts: 1 },
     },
   });
   cached = { key, client };
