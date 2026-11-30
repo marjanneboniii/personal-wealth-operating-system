@@ -170,7 +170,7 @@ export async function* runChatTurn(input: {
             config: {
               systemInstruction,
               tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
-              temperature: 0.4,
+              temperature: 0.2,
               maxOutputTokens: 8192,
               abortSignal: attempt.signal,
             },
