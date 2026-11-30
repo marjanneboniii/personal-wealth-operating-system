@@ -1,25 +1,24 @@
 import crypto from "node:crypto";
 import { Type, type FunctionDeclaration } from "@google/genai";
-import { and, eq } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { journalEntries } from "@/db/schema";
+import { commodityItems, commodityPriceRecords, journalEntries, purchaseDecisions } from "@/db/schema";
 import { getTransactions } from "@/features/ledger/queries";
 import { getCategoryById, getFlowByCategory, listCategoryTree, type CategoryRow } from "@/features/categories/service";
 import { listInstallmentSchedule } from "@/features/planning/service";
+import { setEmploymentProfile, type EmploymentStatus } from "@/features/preferences/service";
 import { recentJalaliMonths, todayIso } from "@/lib/format";
-import { txToman, type FinancialSnapshot } from "./snapshot";
-import { addMemory, deleteMemory, type MemoryKind, type RecategorizeProposal } from "./store";
+import { evaluatePurchase, type CommodityPriceHistory, type PurchaseUrgency } from "./purchaseAdvisor";
+import { invalidateSnapshot, txToman, type FinancialSnapshot } from "./snapshot";
+import { addMemory, deleteMemory, type MemoryKind, type PurchaseCardMeta, type RecategorizeProposal } from "./store";
 
 /**
  * Tools the model may call to look deeper than the summary snapshot.
  *
  * Every executor runs with the AUTHENTICATED user's id, fixed by the server —
  * the model can never name a user, and every read goes through the same
- * tenant-scoped services the pages use. Only two tools write, and neither
- * touches money:
- *   • save_memory / delete_memory — the user's own notes to the assistant;
- *   • propose_recategorization — only RECORDS a suggestion; the category of a
- *     transaction changes when the user presses «اعمال» (see actions/assistant).
+ * tenant-scoped services the pages use. No tool ever posts to the ledger or
+ * sells assets automatically; purchase actions require explicit user approval.
  */
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -107,12 +106,51 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
     description: "Forget a remembered note that the user says is wrong or no longer true (id from the memory list). Save the corrected version with save_memory.",
     parameters: { type: Type.OBJECT, properties: { id: { type: Type.STRING } }, required: ["id"] },
   },
+  {
+    name: "evaluate_purchase",
+    description:
+      "Run the deterministic Purchase Advisor for any item or product the user is considering buying (budgeted or unbudgeted). Checks whether it is already in budgets/plans, assesses liquidity, runway, obligations, data completeness/freshness, and prioritizes real bank/USDT/USDC wallet sources with estimated fees. Renders a structured 7-section advisor card in the UI. NEVER invent estimated_toman — omit if the user did not provide a price.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING, description: "Name of the item or product in Persian (e.g. 'ماشین لباسشویی')." },
+        estimated_toman: { type: Type.NUMBER, description: "Approximate price in Toman provided by the user. Omit if unknown." },
+        urgency: { type: Type.STRING, enum: ["critical", "high", "medium", "low"], description: "Urgency level extracted from the user's message." },
+        reason: { type: Type.STRING, description: "Short reason for the purchase stated by the user." },
+        current_item_broken: { type: Type.BOOLEAN, description: "True if the user's current appliance/item is broken or unusable." },
+        repair_cost_toman: { type: Type.NUMBER, description: "Estimated repair cost in Toman if mentioned." },
+        cheaper_alternative_toman: { type: Type.NUMBER, description: "Price of a cheaper acceptable alternative in Toman if mentioned." },
+        can_defer_months: { type: Type.INTEGER, description: "Number of months the purchase could be deferred (e.g. 1-3) if mentioned." },
+        custom_usd_rate_toman: { type: Type.NUMBER, description: "User-provided USD/USDT to Toman rate if they specified one." },
+      },
+      required: ["title"],
+    },
+  },
+  {
+    name: "update_employment_status",
+    description:
+      "Save the user's verified current employment status and active monthly income in Toman (0 when unemployed) so future purchase and cash-flow analyses never rely on stale past income.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        status: { type: Type.STRING, enum: ["unemployed", "temporary_contract", "stable", "self_employed", "unknown"] },
+        active_monthly_income_toman: { type: Type.NUMBER, description: "Verified active monthly income in Toman (0 when unemployed)." },
+      },
+      required: ["status"],
+    },
+  },
+  {
+    name: "list_saved_purchases",
+    description: "List the user's saved purchase decisions (considering, deferred, budgeted) so they can revisit postponed items.",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
 ];
 
 export type ToolContext = {
   userId: string;
   snapshot: FinancialSnapshot;
   proposals: RecategorizeProposal[];
+  purchaseCards?: PurchaseCardMeta[];
   memoryChanged: boolean;
 };
 
@@ -149,6 +187,12 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
         ctx.memoryChanged = true;
         return { deleted: true };
       }
+      case "evaluate_purchase":
+        return await runEvaluatePurchase(args, ctx);
+      case "update_employment_status":
+        return await runUpdateEmployment(args, ctx);
+      case "list_saved_purchases":
+        return await runListSavedPurchases(ctx);
       default:
         return { error: `unknown tool ${name}` };
     }
@@ -263,9 +307,6 @@ export async function validateRecategorization(userId: string, entryId: string, 
   const category = await getCategoryById(categoryId, userId);
   if (!category || !category.isActive) return { ok: false, error: "category not found" };
   if (category.kind !== entry.type) return { ok: false, error: `category kind ${category.kind} does not match transaction type ${entry.type}` };
-  // A non-cash (depreciation/reserve) category posts against a different
-  // account; moving into or out of one would need new postings. Category is
-  // otherwise reporting-only metadata, which is why only cash ↔ cash moves.
   if (category.nature !== "cash") return { ok: false, error: "non-cash categories cannot be assigned here" };
   const from = entry.categoryId ? await getCategoryById(entry.categoryId, userId) : null;
   if (from && from.nature !== "cash") return { ok: false, error: "transaction is in a non-cash category" };
@@ -297,4 +338,125 @@ async function propose(args: Record<string, unknown>, ctx: ToolContext) {
   };
   ctx.proposals.push(proposal);
   return { accepted: true, note: "Shown to the user as a suggestion with an approve button. Do not claim it has been applied." };
+}
+
+async function lookupCommodityHistory(userId: string, title: string): Promise<CommodityPriceHistory | null> {
+  const keyword = title.trim().slice(0, 40);
+  if (keyword.length < 2) return null;
+  try {
+    const [item] = await db
+      .select({ id: commodityItems.id, name: commodityItems.name })
+      .from(commodityItems)
+      .where(and(ilike(commodityItems.name, `%${keyword}%`), or(eq(commodityItems.userId, userId), isNull(commodityItems.userId))))
+      .limit(1);
+    if (!item) return null;
+    const rows = await db
+      .select({ unitPrice: commodityPriceRecords.unitPrice, purchasedAt: commodityPriceRecords.purchasedAt })
+      .from(commodityPriceRecords)
+      .where(and(eq(commodityPriceRecords.commodityId, item.id), or(eq(commodityPriceRecords.userId, userId), isNull(commodityPriceRecords.userId))))
+      .orderBy(asc(commodityPriceRecords.purchasedAt))
+      .limit(30);
+    if (rows.length === 0) return null;
+    const earliest = rows[0];
+    const latest = rows[rows.length - 1];
+    const earliestPrice = Math.round(Number(earliest.unitPrice) || 0);
+    const latestPrice = Math.round(Number(latest.unitPrice) || 0);
+    let annualizedInflationPct: number | null = null;
+    if (rows.length >= 2 && earliestPrice > 0 && latestPrice > 0) {
+      const ms = new Date(latest.purchasedAt).getTime() - new Date(earliest.purchasedAt).getTime();
+      const years = ms / (365.25 * 86_400_000);
+      if (years >= 0.08) {
+        annualizedInflationPct = Math.round((Math.pow(latestPrice / earliestPrice, 1 / years) - 1) * 1000) / 10;
+      }
+    }
+    return {
+      itemName: item.name,
+      latestPriceToman: latestPrice,
+      earliestPriceToman: earliestPrice,
+      annualizedInflationPct,
+      recordCount: rows.length,
+      latestDate: new Date(latest.purchasedAt).toISOString().slice(0, 10),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function runEvaluatePurchase(args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
+  const title = String(args.title ?? "").trim().slice(0, 120);
+  if (!title) return { error: "title is required" };
+  const numOrNull = (v: unknown) => {
+    const x = Number(v);
+    return Number.isFinite(x) && x > 0 ? x : null;
+  };
+  const urgencyRaw = String(args.urgency ?? "");
+  const urgency: PurchaseUrgency | undefined = ["critical", "high", "medium", "low"].includes(urgencyRaw) ? (urgencyRaw as PurchaseUrgency) : undefined;
+  const commodityHistory = await lookupCommodityHistory(ctx.userId, title);
+  const result = evaluatePurchase(
+    {
+      title,
+      estimatedToman: numOrNull(args.estimated_toman),
+      urgency,
+      reason: typeof args.reason === "string" ? args.reason.trim().slice(0, 200) : null,
+      currentItemBroken: typeof args.current_item_broken === "boolean" ? args.current_item_broken : null,
+      repairCostToman: numOrNull(args.repair_cost_toman),
+      cheaperAlternativeToman: numOrNull(args.cheaper_alternative_toman),
+      canDeferMonths: numOrNull(args.can_defer_months),
+      customUsdRateToman: numOrNull(args.custom_usd_rate_toman),
+      commodityHistory,
+    },
+    ctx.snapshot,
+  );
+  ctx.purchaseCards ??= [];
+  if (ctx.purchaseCards.length < 3) {
+    ctx.purchaseCards.push({
+      id: crypto.randomUUID(),
+      result,
+      actionStatus: result.budgetCheck.alreadyRegistered ? "budgeted" : "idle",
+    });
+  }
+  return {
+    cardRenderedInUi: true,
+    note: "A structured 7-section Purchase Advisor card has been attached to your response. Explain the verdict and key figures clearly in Persian without repeating raw JSON or inventing numbers.",
+    result,
+  };
+}
+
+async function runUpdateEmployment(args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
+  const statusRaw = String(args.status ?? "unknown");
+  const status: EmploymentStatus = ["unemployed", "temporary_contract", "stable", "self_employed", "unknown"].includes(statusRaw)
+    ? (statusRaw as EmploymentStatus)
+    : "unknown";
+  const income = args.active_monthly_income_toman != null ? Number(args.active_monthly_income_toman) : null;
+  const profile = await setEmploymentProfile(ctx.userId, {
+    status,
+    activeMonthlyIncomeToman: income != null && Number.isFinite(income) && income >= 0 ? income : null,
+  });
+  ctx.snapshot.employment = profile;
+  invalidateSnapshot(ctx.userId);
+  return { updated: true, employment: profile };
+}
+
+async function runListSavedPurchases(ctx: ToolContext): Promise<Record<string, unknown>> {
+  const rows = await db
+    .select({
+      id: purchaseDecisions.id,
+      title: purchaseDecisions.title,
+      estimatedToman: purchaseDecisions.estimatedToman,
+      urgency: purchaseDecisions.urgency,
+      status: purchaseDecisions.status,
+      verdict: purchaseDecisions.verdict,
+      plannedDate: purchaseDecisions.plannedDate,
+    })
+    .from(purchaseDecisions)
+    .where(and(eq(purchaseDecisions.userId, ctx.userId), isNull(purchaseDecisions.deletedAt)))
+    .orderBy(desc(purchaseDecisions.createdAt))
+    .limit(30);
+  return {
+    count: rows.length,
+    purchases: rows.map((r) => ({
+      ...r,
+      estimatedToman: Math.round(Number(r.estimatedToman) || 0),
+    })),
+  };
 }

@@ -1661,6 +1661,37 @@ const ASSISTANT_STATEMENTS = [
   );`,
 ];
 
+/** مشاور خرید — see src/db/schema.ts `purchaseDecisions`; mirrors drizzle/0065. */
+const PURCHASE_ADVISOR_STATEMENTS = [
+  `ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS employment_status text;`,
+  `ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS active_monthly_income_toman numeric(38,18);`,
+  `ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS income_verified_at timestamptz;`,
+  `CREATE TABLE IF NOT EXISTS purchase_decisions (
+   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+   created_at timestamptz NOT NULL DEFAULT now(),
+   updated_at timestamptz,
+   deleted_at timestamptz,
+   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+   title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120),
+   estimated_toman numeric(38,18) NOT NULL CHECK (estimated_toman >= 0),
+   urgency text NOT NULL DEFAULT 'medium' CHECK (urgency IN ('critical','high','medium','low')),
+   category_name text,
+   reason text,
+   status text NOT NULL DEFAULT 'considering' CHECK (status IN ('considering','deferred','budgeted','purchased','dismissed')),
+   verdict text CHECK (verdict IS NULL OR verdict IN ('buy_now','buy_cheaper_or_repair','defer','do_not_buy','insufficient_data')),
+   confidence text CHECK (confidence IS NULL OR confidence IN ('high','medium','low')),
+   planned_date date,
+   recommended_source_account_id uuid REFERENCES accounts(id) ON DELETE SET NULL,
+   recommended_asset_symbol text,
+   recommended_sell_qty numeric(38,18),
+   linked_budget_id uuid REFERENCES budgets(id) ON DELETE SET NULL,
+   linked_budget_item_id uuid REFERENCES budget_items(id) ON DELETE SET NULL,
+   linked_planned_tx_id uuid REFERENCES planned_transactions(id) ON DELETE SET NULL,
+   analysis_json jsonb NOT NULL DEFAULT '{}'::jsonb
+  );`,
+  `CREATE INDEX IF NOT EXISTS purchase_decisions_user_status_idx ON purchase_decisions(user_id, status);`,
+];
+
 export async function createSchemaIfNotExists() {
   for (const stmt of [
     ...STATEMENTS,
@@ -1680,6 +1711,7 @@ export async function createSchemaIfNotExists() {
     ...TEMPLATE_STATEMENTS,
     ...VEHICLE_DUE_STATEMENTS,
     ...ASSISTANT_STATEMENTS,
+    ...PURCHASE_ADVISOR_STATEMENTS,
     // Required, not optional: these close a measured 57-index gap against the
     // migrations, and tests/schema-drift.test.ts fails if any is missing.
     ...PARITY_INDEX_STATEMENTS,
