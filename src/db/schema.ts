@@ -2116,6 +2116,12 @@ export const userPreferences = pgTable(
     occupations: text("occupations"),
     /** When the one-time guided tour was finished or skipped — per account, so a PWA does not replay it. */
     tourSeenAt: timestamp("tour_seen_at", { withTimezone: true }),
+    /** Current employment status for assistant purchase & cashflow analysis (unemployed | temporary_contract | stable | self_employed | unknown). */
+    employmentStatus: text("employment_status"),
+    /** Verified active monthly income in Toman (0 when unemployed). */
+    activeMonthlyIncomeToman: money("active_monthly_income_toman"),
+    /** When the user last confirmed their employment/income state. */
+    incomeVerifiedAt: timestamp("income_verified_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -2230,3 +2236,36 @@ export const assistantInsights = pgTable("assistant_insights", {
   contentEnc: text("content_enc").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * مشاور خرید — saved unbudgeted/deferred purchase reviews (drizzle/0065).
+ * Planning-only: never posts to the ledger. Links optionally to budgets,
+ * budget_items and planned_transactions once the user approves.
+ */
+export const purchaseDecisions = pgTable(
+  "purchase_decisions",
+  {
+    ...base,
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    estimatedToman: money("estimated_toman").notNull(),
+    urgency: text("urgency").notNull().default("medium"), // critical | high | medium | low
+    categoryName: text("category_name"),
+    reason: text("reason"),
+    status: text("status").notNull().default("considering"), // considering | deferred | budgeted | purchased | dismissed
+    verdict: text("verdict"), // buy_now | buy_cheaper_or_repair | defer | do_not_buy | insufficient_data
+    confidence: text("confidence"), // high | medium | low
+    plannedDate: date("planned_date"),
+    recommendedSourceAccountId: uuid("recommended_source_account_id").references(() => accounts.id, { onDelete: "set null" }),
+    recommendedAssetSymbol: text("recommended_asset_symbol"),
+    recommendedSellQty: money("recommended_sell_qty"),
+    linkedBudgetId: uuid("linked_budget_id").references(() => budgets.id, { onDelete: "set null" }),
+    /** Logical link to budget_items.id (no DB FK so legacy pre-0054 tests can drop budget_items). */
+    linkedBudgetItemId: uuid("linked_budget_item_id"),
+    linkedPlannedTxId: uuid("linked_planned_tx_id").references(() => plannedTransactions.id, { onDelete: "set null" }),
+    analysisJson: jsonb("analysis_json").notNull().default({}),
+  },
+  (t) => [index("purchase_decisions_user_status_idx").on(t.userId, t.status)],
+);

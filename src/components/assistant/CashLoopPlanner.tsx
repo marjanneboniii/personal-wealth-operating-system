@@ -1365,6 +1365,20 @@ ${question}`;
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
+                        onClick={() =>
+                          window.dispatchEvent(
+                            new CustomEvent("assistant:ask", {
+                              detail: `می‌خواهم «${item.title}» با مبلغ تقریبی ${num(item.estimatedToman)} تومان بخرم. لطفاً با مشاور خرید بررسی کن آیا الان زمان مناسبی است و از کدام منبع تأمین شود؟`,
+                            }),
+                          )
+                        }
+                        className="p-1.5 rounded-lg text-[var(--action)] hover:bg-[var(--accent-soft)] transition-colors"
+                        title="تحلیل با مشاور خرید"
+                      >
+                        <Icon name="sparkle" size={13} />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => startEditPurchase(item)}
                         className="p-1.5 rounded-lg text-[var(--text-3)] hover:text-[var(--text)] hover:bg-[var(--sunken)] transition-colors"
                         title="ویرایش قلم خرید"

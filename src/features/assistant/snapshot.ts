@@ -1,16 +1,22 @@
 import crypto from "node:crypto";
-import { sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { accounts, deposits, networks, purchaseDecisions, tradingAccountLinks, wallets } from "@/db/schema";
 import { D } from "@/domain/decimal";
 import { countUnreviewed, getAccountBalances, getCashflow, getSnapshotSeries, getTransactions, type TxRow } from "@/features/ledger/queries";
 import { getFlowByCategory, getMiscCategory, type CategoryFlowRow } from "@/features/categories/service";
 import { getCurrentNetWorth } from "@/features/portfolio/service";
-import { listBudgets, listDebts, listGoals, projectCashflow, upcomingInstallments } from "@/features/planning/service";
+import { listBudgets, listDebts, listEvents, listFunds, listGoals, listPlanned, projectCashflow, upcomingInstallments } from "@/features/planning/service";
+import { earmarkedToman } from "@/features/planning/planItems";
 import { isReceivable } from "@/features/planning/obligations";
 import { resolveInstallmentToman } from "@/features/planning/installmentFx";
+import { pendingChequesForForecast } from "@/features/cheques/service";
 import { listPolicies } from "@/features/insurance/service";
 import { listRecurringPayments } from "@/features/recurring/service";
 import { reconcileMismatches } from "@/features/reconcile/service";
+import { getEmploymentProfile, type EmploymentProfile } from "@/features/preferences/service";
+import { getLatestUsdIrtRateForUser, isPlaceholderRate } from "@/lib/fx";
+import { isStablecoinSymbol } from "@/lib/stablecoins";
 import { JALALI_MONTHS, recentJalaliMonths, todayIso, toJalali } from "@/lib/format";
 import {
   analyze,
@@ -41,10 +47,56 @@ import {
 
 export type MonthFlow = { label: string; start: string; incomeToman: number; expenseToman: number; netToman: number };
 
+export type FundingSourceSnapshot = {
+  accountId: string;
+  name: string;
+  walletName: string | null;
+  walletKind: string;
+  networkCode: string | null;
+  networkName: string | null;
+  symbol: string;
+  balance: number;
+  balanceToman: number;
+  spendFrom: boolean;
+  isTradingMargin: boolean;
+  restrictedToman: number;
+  lastActivity: string | null;
+};
+
+export type BudgetDetailSnapshot = {
+  id: string;
+  name: string;
+  tag: string | null;
+  periodStart: string;
+  periodEnd: string;
+  limitToman: number;
+  spentToman: number;
+  items: { id: string; title: string; tag: string; amountToman: number; spentToman: number }[];
+};
+
+export type SavedPurchaseDecisionSnapshot = {
+  id: string;
+  title: string;
+  estimatedToman: number;
+  urgency: string;
+  status: string;
+  verdict: string | null;
+  plannedDate: string | null;
+};
+
 export type FinancialSnapshot = {
   asOf: string;
   asOfJalali: string;
   usdToToman: number;
+  fx?: {
+    rate: number;
+    source: string;
+    effectiveDate: string;
+    lastUpdatedAt: string | null;
+    isPlaceholder: boolean;
+    isStale: boolean;
+  };
+  employment?: EmploymentProfile;
   netWorth: {
     totalAssetsToman: number;
     accountingLiabilitiesToman: number;
@@ -58,6 +110,7 @@ export type FinancialSnapshot = {
     stablecoinToman: number;
     exchangeTomanToman: number;
     futureObligationsToman: number;
+    earmarkedToman?: number;
     byClass: { name: string; sharePct: number; valueToman: number }[];
     history: { label: string; asOf: string; netWorthUsd: number; changeUsd: number; changePct: number | null }[];
     currentNetWorthUsd: number;
@@ -65,6 +118,7 @@ export type FinancialSnapshot = {
     unrealizedPnlToman?: number;
   };
   accounts: { name: string; kind: string; currency: string; balance: number; balanceToman: number; lastActivity: string | null }[];
+  fundingSources?: FundingSourceSnapshot[];
   topAssets: { name: string; className: string; valueToman: number; costToman: number; unrealizedPnlToman: number; priceAsOf: string | null; valuation: string }[];
   cashflow: {
     months: MonthFlow[];
@@ -75,6 +129,10 @@ export type FinancialSnapshot = {
   };
   categories: { currentMonth: { name: string; group: string; toman: number; entries: number }[]; trends: CategoryTrend[]; incomeCurrentMonth: { name: string; toman: number }[] };
   budgets: BudgetForecast[];
+  budgetDetails?: BudgetDetailSnapshot[];
+  events?: { id: string; name: string; eventDate: string; budgetToman: number; status: string }[];
+  plannedOutflows?: { id: string; title: string; plannedDate: string; amountToman: number; recurrence: string; status: string }[];
+  purchaseDecisions?: SavedPurchaseDecisionSnapshot[];
   debts: {
     title: string;
     creditor: string;
@@ -105,11 +163,12 @@ export type FinancialSnapshot = {
   obligations: {
     next30Toman: number;
     overdue: { count: number; toman: number };
-    upcoming: { date: string; title: string; toman: number; kind: "installment" | "premium" | "subscription" }[];
+    upcoming: { date: string; title: string; toman: number; kind: "installment" | "premium" | "subscription" | "cheque" }[];
     monthly: { label: string; totalToman: number; installment: number; premium: number; subscription: number }[];
   };
   projection: { month: string; inflowToman: number; outflowToman: number; netToman: number; cumulativeToman: number; deficit: boolean }[];
   goals: { name: string; targetToman: number; savedToman: number; progressPct: number; targetDate: string | null; status: string }[];
+  funds?: { name: string; kind: string; targetToman: number; savedToman: number }[];
   recurring: { label: string; monthlyToman: number; category: string | null; nextExpected: string }[];
   dataQuality: { unreviewedImports: number; reconcileMismatches: number; uncategorizedSharePct: number | null; transactionsLast30: number };
   findings: Finding[];
@@ -168,41 +227,119 @@ async function build(userId: string): Promise<FinancialSnapshot> {
 
   const safe = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
 
-  const [nw, balances, flow, catCurrent, catPrev, incomeCurrent, budgets, debts, upcoming, projection, goals, recurring, series, unreviewed, mismatches, recentTx, misc, lastActivity, policies] =
-    await Promise.all([
-      getCurrentNetWorth(userId),
-      getAccountBalances(userId),
-      getCashflow(6, userId),
-      getFlowByCategory(1, userId, "expense", { from: current.start, to: tomorrow }),
-      getFlowByCategory(3, userId, "expense", { from: prev3Start, to: current.start }),
-      getFlowByCategory(1, userId, "income", { from: current.start, to: tomorrow }),
-      listBudgets(userId),
-      listDebts(userId),
-      upcomingInstallments(180, userId),
-      projectCashflow(6, "base", userId),
-      listGoals(userId),
-      safe(listRecurringPayments(userId, today), null),
-      getSnapshotSeries(400, userId),
-      countUnreviewed(userId),
-      safe(reconcileMismatches(userId), []),
-      getTransactions({ userId, from: addDays(today, -30), type: "expense", limit: 500 }),
-      safe(getMiscCategory(), null),
-      safe(
-        db.execute(sql`
-          select p.account_id::text as "accountId", max(je.entry_date)::text as "last"
-          from postings p join journal_entries je on je.id = p.entry_id
-          where je.user_id = ${userId} and je.status = 'posted'
-          group by p.account_id`),
-        { rows: [] } as unknown as Awaited<ReturnType<typeof db.execute>>,
-      ),
-      safe(listPolicies(userId), []),
-    ]);
+  const [
+    nw,
+    balances,
+    flow,
+    catCurrent,
+    catPrev,
+    incomeCurrent,
+    budgets,
+    debts,
+    upcoming,
+    projection,
+    goals,
+    recurring,
+    series,
+    unreviewed,
+    mismatches,
+    recentTx,
+    misc,
+    lastActivity,
+    policies,
+    fxSnap,
+    employment,
+    fundsList,
+    eventsList,
+    plannedList,
+    pendingCheques,
+    earmarkedStr,
+    accountMetaRows,
+    tradingLinkRows,
+    restrictedDepositRows,
+    savedDecisions,
+  ] = await Promise.all([
+    getCurrentNetWorth(userId),
+    getAccountBalances(userId),
+    getCashflow(6, userId),
+    getFlowByCategory(1, userId, "expense", { from: current.start, to: tomorrow }),
+    getFlowByCategory(3, userId, "expense", { from: prev3Start, to: current.start }),
+    getFlowByCategory(1, userId, "income", { from: current.start, to: tomorrow }),
+    listBudgets(userId),
+    listDebts(userId),
+    upcomingInstallments(180, userId),
+    projectCashflow(6, "base", userId),
+    listGoals(userId),
+    safe(listRecurringPayments(userId, today), null),
+    getSnapshotSeries(400, userId),
+    countUnreviewed(userId),
+    safe(reconcileMismatches(userId), []),
+    getTransactions({ userId, from: addDays(today, -30), type: "expense", limit: 500 }),
+    safe(getMiscCategory(), null),
+    safe(
+      db.execute(sql`
+        select p.account_id::text as "accountId", max(je.entry_date)::text as "last"
+        from postings p join journal_entries je on je.id = p.entry_id
+        where je.user_id = ${userId} and je.status = 'posted'
+        group by p.account_id`),
+      { rows: [] } as unknown as Awaited<ReturnType<typeof db.execute>>,
+    ),
+    safe(listPolicies(userId), []),
+    safe(getLatestUsdIrtRateForUser(userId), null),
+    safe(getEmploymentProfile(userId), { status: "unknown" as const, activeMonthlyIncomeToman: null, verifiedAt: null }),
+    safe(listFunds(userId), []),
+    safe(listEvents(userId), []),
+    safe(listPlanned(userId), []),
+    safe(pendingChequesForForecast(userId), []),
+    safe(earmarkedToman(userId), "0"),
+    safe(
+      db
+        .select({
+          accountId: accounts.id,
+          spendFrom: accounts.spendFrom,
+          walletName: wallets.name,
+          walletKind: wallets.kind,
+          walletNetworkCode: networks.code,
+          walletNetworkName: networks.name,
+        })
+        .from(accounts)
+        .leftJoin(wallets, eq(wallets.id, accounts.walletId))
+        .leftJoin(networks, eq(networks.id, wallets.networkId))
+        .where(and(eq(accounts.userId, userId), isNull(accounts.deletedAt), eq(accounts.type, "asset"))),
+      [],
+    ),
+    safe(db.select({ accountId: tradingAccountLinks.accountId }).from(tradingAccountLinks).where(eq(tradingAccountLinks.userId, userId)), []),
+    safe(
+      db
+        .select({ accountId: deposits.accountId, principalToman: deposits.principalToman })
+        .from(deposits)
+        .where(and(eq(deposits.userId, userId), eq(deposits.status, "active"), eq(deposits.restrictsAccountBalance, true))),
+      [],
+    ),
+    safe(
+      db
+        .select({
+          id: purchaseDecisions.id,
+          title: purchaseDecisions.title,
+          estimatedToman: purchaseDecisions.estimatedToman,
+          urgency: purchaseDecisions.urgency,
+          status: purchaseDecisions.status,
+          verdict: purchaseDecisions.verdict,
+          plannedDate: purchaseDecisions.plannedDate,
+        })
+        .from(purchaseDecisions)
+        .where(and(eq(purchaseDecisions.userId, userId), isNull(purchaseDecisions.deletedAt)))
+        .orderBy(desc(purchaseDecisions.createdAt))
+        .limit(50),
+      [],
+    ),
+  ]);
 
   const rate = Number(nw.valuation?.currentFxRate ?? 0) || 0;
   const lastByAccount = new Map((lastActivity.rows as { accountId: string; last: string }[]).map((r) => [r.accountId, r.last]));
 
   /* ── accounts: where the money is ── */
-  const accounts = balances
+  const accountRows = balances
     .filter((b) => b.type === "asset" && b.isActive !== false && !D(b.quantity).isZero())
     .filter((b) => ["cash", "stable"].includes(b.classCode ?? "") || ["bank", "cash", "exchange", "fund"].includes(b.walletKind ?? "") || ["IRT", "IRR", "USD"].includes(b.symbol ?? ""))
     .map((b) => {
@@ -221,17 +358,68 @@ async function build(userId: string): Promise<FinancialSnapshot> {
     .sort((a, b) => b.balanceToman - a.balanceToman)
     .slice(0, 30);
 
-  const assets = (nw.valuation?.assetValuations ?? []) as Array<Record<string, any>>;
+  const metaByAccount = new Map(accountMetaRows.map((m) => [m.accountId, m]));
+  const tradingAccountSet = new Set(tradingLinkRows.map((t) => t.accountId));
+  const restrictedByAccount = new Map<string, number>();
+  for (const dep of restrictedDepositRows) {
+    restrictedByAccount.set(dep.accountId, (restrictedByAccount.get(dep.accountId) ?? 0) + n(dep.principalToman));
+  }
+
+  const fundingSources: FundingSourceSnapshot[] = balances
+    .filter((b) => b.type === "asset" && b.isActive !== false && Number(b.quantity) > 0)
+    .filter(
+      (b) =>
+        isStablecoinSymbol(b.symbol) ||
+        ["cash", "stable"].includes(b.classCode ?? "") ||
+        ["bank", "cash", "exchange", "hot", "cold", "fund"].includes(b.walletKind ?? "") ||
+        ["IRT", "IRR", "USD"].includes((b.symbol ?? "").toUpperCase()),
+    )
+    .map((b) => {
+      const sym = (b.symbol ?? "—").toUpperCase();
+      const qty = Number(b.quantity);
+      const balanceToman =
+        sym === "IRT" ? qty : sym === "IRR" ? qty / 10 : sym === "USD" || isStablecoinSymbol(sym) ? qty * rate : Number(b.baseValue) * rate;
+      const meta = metaByAccount.get(b.accountId);
+      return {
+        accountId: b.accountId,
+        name: b.name,
+        walletName: meta?.walletName ?? b.walletName ?? null,
+        walletKind: meta?.walletKind ?? b.walletKind ?? "other",
+        networkCode: meta?.walletNetworkCode ?? null,
+        networkName: meta?.walletNetworkName ?? null,
+        symbol: sym,
+        balance: Math.round(qty * 10000) / 10000,
+        balanceToman: Math.round(balanceToman),
+        spendFrom: Boolean(meta?.spendFrom),
+        isTradingMargin: tradingAccountSet.has(b.accountId),
+        restrictedToman: restrictedByAccount.get(b.accountId) ?? 0,
+        lastActivity: lastByAccount.get(b.accountId) ?? null,
+      };
+    })
+    .sort((a, b) => b.balanceToman - a.balanceToman);
+
+  const fxDate = fxSnap?.lastUpdatedAt ?? fxSnap?.effectiveDate ?? null;
+  const fxAgeDays = fxDate ? Math.floor((Date.now() - Date.parse(fxDate)) / 86_400_000) : null;
+  const fxMeta = {
+    rate: Math.round(rate),
+    source: fxSnap?.source ?? "unknown",
+    effectiveDate: fxSnap?.effectiveDate ?? today,
+    lastUpdatedAt: fxSnap?.lastUpdatedAt ?? null,
+    isPlaceholder: fxSnap ? isPlaceholderRate(fxSnap) : !(rate > 0),
+    isStale: Boolean((fxSnap && isPlaceholderRate(fxSnap)) || (fxAgeDays != null && fxAgeDays > 7)),
+  };
+
+  const assetsList = (nw.valuation?.assetValuations ?? []) as Array<Record<string, any>>;
   /* ── convertible liquidity: not in the bank, but a trade + transfer away ── */
   const stablecoinToman = Math.round(
-    assets.filter((a) => ["استیبل‌کوین", "Stablecoin"].includes(String(a.className))).reduce((sum, a) => sum + (Number(a.currentValueToman) || 0), 0),
+    assetsList.filter((a) => ["استیبل‌کوین", "Stablecoin"].includes(String(a.className))).reduce((sum, a) => sum + (Number(a.currentValueToman) || 0), 0),
   );
   const exchangeTomanToman = Math.round(
     balances
       .filter((b) => b.type === "asset" && b.isActive !== false && b.walletKind === "exchange" && (b.symbol === "IRT" || b.symbol === "IRR"))
       .reduce((sum, b) => sum + Math.max(0, b.symbol === "IRR" ? Number(b.quantity) / 10 : Number(b.quantity)), 0),
   );
-  const topAssets = [...assets]
+  const topAssets = [...assetsList]
     .filter((a) => Number(a.currentValueToman) > 0)
     .sort((a, b) => Number(b.currentValueToman) - Number(a.currentValueToman))
     .slice(0, 15)
@@ -274,10 +462,27 @@ async function build(userId: string): Promise<FinancialSnapshot> {
   const curTotal = curCats.reduce((s, c) => s + c.toman, 0);
   const miscToman = misc ? curCats.filter((c) => c.id === misc.id).reduce((s, c) => s + c.toman, 0) : 0;
 
-  /* ── budgets active today ── */
+  /* ── budgets active today + full detail for purchase dedup ── */
   const budgetForecasts = (budgets as Array<Record<string, any>>)
     .filter((b) => b.periodStart <= today && b.periodEnd >= today)
     .map((b) => forecastBudget({ name: b.name, limitToman: n(b.amountToman), spentToman: n(b.spentToman), periodStart: b.periodStart, periodEnd: b.periodEnd }, today));
+
+  const budgetDetails: BudgetDetailSnapshot[] = (budgets as Array<Record<string, any>>).map((b) => ({
+    id: String(b.id),
+    name: String(b.name),
+    tag: b.tag ? String(b.tag) : null,
+    periodStart: String(b.periodStart),
+    periodEnd: String(b.periodEnd),
+    limitToman: n(b.amountToman),
+    spentToman: n(b.spentToman),
+    items: ((b.items ?? []) as Array<Record<string, any>>).map((i) => ({
+      id: String(i.id),
+      title: String(i.title),
+      tag: String(i.tag),
+      amountToman: n(i.amountToman),
+      spentToman: n(i.spentToman),
+    })),
+  }));
 
   /* ── debts / receivables ── */
   const payables = (debts as Array<Record<string, any>>).filter((d) => !isReceivable(d.direction) && d.status !== "cancelled" && d.status !== "settled");
@@ -351,6 +556,17 @@ async function build(userId: string): Promise<FinancialSnapshot> {
   for (const s of recurring?.detected ?? []) {
     if (s.nextExpected >= today && s.nextExpected <= addDays(today, 180)) upcomingRows.push({ date: s.nextExpected, title: s.label, toman: n(s.monthlyToman), kind: "subscription" });
   }
+  for (const c of pendingCheques) {
+    if (c.direction !== "issued") continue;
+    const toman = n(c.amountToman);
+    if (c.dueDate < today) {
+      overdueCount++;
+      overdueToman += toman;
+    }
+    if (c.dueDate <= addDays(today, 180)) {
+      upcomingRows.push({ date: c.dueDate, title: "چک صادرشده", toman, kind: "cheque" });
+    }
+  }
   upcomingRows.sort((a, b) => a.date.localeCompare(b.date));
   const next30Toman = overdueToman + upcomingRows.filter((r) => r.date >= today && r.date <= horizon).reduce((s, r) => s + r.toman, 0);
 
@@ -403,6 +619,8 @@ async function build(userId: string): Promise<FinancialSnapshot> {
       return `${d} ${JALALI_MONTHS[m - 1]} ${y}`;
     })(),
     usdToToman: Math.round(rate),
+    fx: fxMeta,
+    employment,
     netWorth: {
       totalAssetsToman,
       accountingLiabilitiesToman: n(nw.totalLiabilitiesToman),
@@ -415,13 +633,15 @@ async function build(userId: string): Promise<FinancialSnapshot> {
       stablecoinToman,
       exchangeTomanToman,
       futureObligationsToman: n(nw.futureObligationsToman),
+      earmarkedToman: n(earmarkedStr),
       byClass,
       history,
       currentNetWorthUsd: Math.round(currentUsd),
       unrealizedPnlUsd: Math.round(Number(nw.valuation?.totalUnrealizedPnl ?? 0) * 100) / 100,
       unrealizedPnlToman: n(nw.valuation?.totalUnrealizedPnlToman),
     },
-    accounts,
+    accounts: accountRows,
+    fundingSources,
     topAssets,
     cashflow: {
       months: monthFlows,
@@ -436,6 +656,33 @@ async function build(userId: string): Promise<FinancialSnapshot> {
       incomeCurrentMonth: incomeCurrent.map((r) => ({ name: r.name, toman: categoryToman(r, rate) })),
     },
     budgets: budgetForecasts,
+    budgetDetails,
+    events: (eventsList as Array<Record<string, any>>).map((e) => ({
+      id: String(e.id),
+      name: String(e.name),
+      eventDate: String(e.eventDate),
+      budgetToman: n(e.budgetToman ?? e.budgetBase),
+      status: String(e.status ?? "planned"),
+    })),
+    plannedOutflows: (plannedList as Array<Record<string, any>>)
+      .filter((p) => p.direction === "outflow" && p.status === "pending")
+      .map((p) => ({
+        id: String(p.id),
+        title: String(p.title),
+        plannedDate: String(p.plannedDate),
+        amountToman: n(p.amountToman ?? p.amountBase),
+        recurrence: String(p.recurrence ?? "none"),
+        status: String(p.status ?? "pending"),
+      })),
+    purchaseDecisions: savedDecisions.map((d) => ({
+      id: d.id,
+      title: d.title,
+      estimatedToman: n(d.estimatedToman),
+      urgency: d.urgency,
+      status: d.status,
+      verdict: d.verdict,
+      plannedDate: d.plannedDate,
+    })),
     debts: debtRows,
     receivables,
     insurance: ((policies ?? []) as Array<Record<string, any>>).map((p) => ({
@@ -470,6 +717,12 @@ async function build(userId: string): Promise<FinancialSnapshot> {
       progressPct: Math.round(Number(g.progress ?? 0)),
       targetDate: g.targetDate ?? null,
       status: String(g.status ?? "active"),
+    })),
+    funds: (fundsList as Array<Record<string, any>>).map((f) => ({
+      name: String(f.name),
+      kind: String(f.kind ?? "reserve"),
+      targetToman: n(f.targetToman),
+      savedToman: n(f.savedToman),
     })),
     recurring: (recurring?.detected ?? []).slice(0, 15).map((r) => ({ label: r.label, monthlyToman: n(r.monthlyToman), category: r.category, nextExpected: r.nextExpected })),
     dataQuality: {

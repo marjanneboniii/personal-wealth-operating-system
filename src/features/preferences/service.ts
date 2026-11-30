@@ -133,3 +133,76 @@ export async function markTourSeen(userId: string): Promise<void> {
   await db.insert(userPreferences).values({ userId, tourSeenAt: new Date() }).onConflictDoNothing();
   await db.update(userPreferences).set({ tourSeenAt: new Date(), updatedAt: new Date() }).where(eq(userPreferences.userId, userId));
 }
+
+/*
+ * ──────────────────────────────────────────────────────────────────────────
+ * Employment & verified active monthly income — used by the Purchase Advisor
+ * so stale past income is never treated as active income during unemployment.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+
+export type EmploymentStatus = "unemployed" | "temporary_contract" | "stable" | "self_employed" | "unknown";
+
+export type EmploymentProfile = {
+  status: EmploymentStatus;
+  activeMonthlyIncomeToman: number | null;
+  verifiedAt: string | null;
+};
+
+const VALID_EMPLOYMENT: ReadonlySet<string> = new Set(["unemployed", "temporary_contract", "stable", "self_employed", "unknown"]);
+
+export async function getEmploymentProfile(userId: string | null | undefined): Promise<EmploymentProfile> {
+  if (!userId) return { status: "unknown", activeMonthlyIncomeToman: null, verifiedAt: null };
+  try {
+    const [row] = await db
+      .select({
+        employmentStatus: userPreferences.employmentStatus,
+        activeMonthlyIncomeToman: userPreferences.activeMonthlyIncomeToman,
+        incomeVerifiedAt: userPreferences.incomeVerifiedAt,
+      })
+      .from(userPreferences)
+      .where(eq(userPreferences.userId, userId))
+      .limit(1);
+    const status: EmploymentStatus = row?.employmentStatus && VALID_EMPLOYMENT.has(row.employmentStatus)
+      ? (row.employmentStatus as EmploymentStatus)
+      : "unknown";
+    const income = row?.activeMonthlyIncomeToman != null ? Math.round(Number(row.activeMonthlyIncomeToman)) : null;
+    const verifiedAt = row?.incomeVerifiedAt instanceof Date
+      ? row.incomeVerifiedAt.toISOString()
+      : row?.incomeVerifiedAt
+        ? String(row.incomeVerifiedAt)
+        : null;
+    return {
+      status,
+      activeMonthlyIncomeToman: Number.isFinite(income) ? income : null,
+      verifiedAt,
+    };
+  } catch {
+    return { status: "unknown", activeMonthlyIncomeToman: null, verifiedAt: null };
+  }
+}
+
+export async function setEmploymentProfile(
+  userId: string,
+  input: { status: EmploymentStatus; activeMonthlyIncomeToman?: number | null },
+): Promise<EmploymentProfile> {
+  const status: EmploymentStatus = VALID_EMPLOYMENT.has(input.status) ? input.status : "unknown";
+  const incomeNum =
+    status === "unemployed"
+      ? 0
+      : input.activeMonthlyIncomeToman != null && Number.isFinite(input.activeMonthlyIncomeToman) && input.activeMonthlyIncomeToman >= 0
+        ? Math.round(input.activeMonthlyIncomeToman)
+        : null;
+  const now = new Date();
+  await db.insert(userPreferences).values({ userId }).onConflictDoNothing();
+  await db
+    .update(userPreferences)
+    .set({
+      employmentStatus: status,
+      activeMonthlyIncomeToman: incomeNum != null ? String(incomeNum) : null,
+      incomeVerifiedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(userPreferences.userId, userId));
+  return { status, activeMonthlyIncomeToman: incomeNum, verifiedAt: now.toISOString() };
+}
