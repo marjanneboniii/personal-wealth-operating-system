@@ -1,4 +1,4 @@
-import { ApiError, GoogleGenAI } from "@google/genai";
+import { ApiError, GoogleGenAI, ThinkingLevel, type ThinkingConfig } from "@google/genai";
 
 /**
  * The ONE place the Gemini API is reached from. Server-only: the key is read
@@ -53,8 +53,20 @@ export function getAssistantConfig(env: NodeJS.ProcessEnv = process.env): Assist
     configured: Boolean(env.GEMINI_API_KEY?.trim()),
     model: models[0],
     models,
-    attemptTimeoutMs: Number.isFinite(timeout) && timeout >= 10_000 && timeout <= 50_000 ? timeout : 30_000,
+    attemptTimeoutMs: Number.isFinite(timeout) && timeout >= 10_000 && timeout <= 50_000 ? timeout : 22_000,
   };
+}
+
+/**
+ * Caps reasoning depth so full Gemini 3.x/4.x Flash models (which default to
+ * MEDIUM thinking and can silently think for 25–35s on large financial
+ * snapshots across tool rounds) answer quickly within Vercel's 60s limit.
+ */
+export function thinkingConfigFor(model: string): ThinkingConfig | undefined {
+  const m = model.toLowerCase();
+  if (/^gemini-(3|4)|-latest$/.test(m)) return { thinkingLevel: ThinkingLevel.LOW };
+  if (/^gemini-2\.5/.test(m)) return { thinkingBudget: 1024 };
+  return undefined;
 }
 
 /**
