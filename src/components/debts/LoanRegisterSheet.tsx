@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
 import { registerUserLoanAction } from "@/app/actions/loans";
 import { calculateLoanSchedule } from "@/features/loans/economics";
 import { LOAN_GUARANTEE_LABELS, type LoanProductDTO } from "@/features/loans/types";
@@ -35,6 +36,7 @@ export default function LoanRegisterSheet({
   onClose: () => void;
   onRegistered: (message: string) => void;
 }) {
+  const router = useRouter();
   const defaultPrincipal = product?.maxAmountToman ? String(Math.round(product.maxAmountToman)) : "100000000";
   const defaultRate = product?.annualInterestRatePct != null ? String(product.annualInterestRatePct) : "23";
   const defaultMonths = product?.defaultTermMonths ?? product?.maxTermMonths ?? 24;
@@ -103,6 +105,7 @@ export default function LoanRegisterSheet({
         setError(res.message);
         return;
       }
+      router.refresh();
       onRegistered(res.message);
     });
   };

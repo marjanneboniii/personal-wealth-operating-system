@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { evaluateLoanEconomics } from "@/features/loans/economics";
 import {
   LOAN_CATEGORIES,
@@ -67,7 +66,6 @@ export default function LoanCatalogHub({
   /** Sub-module 1: User's registered loans view (server-rendered, isolated from catalog) */
   children: ReactNode;
 }) {
-  const router = useRouter();
   const schemesSectionRef = useRef<HTMLElement | null>(null);
 
   const [subModule, setSubModule] = useState<SubModule>(initialSubModule);
@@ -901,7 +899,6 @@ export default function LoanCatalogHub({
             setRegisterProduct(null);
             setSubModule("my_loans");
             setToast(msg);
-            router.refresh();
           }}
         />
       )}

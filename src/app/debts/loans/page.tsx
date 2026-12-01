@@ -29,15 +29,13 @@ export const metadata = { title: "وام‌ها و تسهیلات بانکی" };
  *   2. Smart Bank Loan Catalog & Economic Comparison (public verified catalog,
  *      showing ONLY `active_verified` products by default)
  */
-export default async function LoansPage({
-  searchParams,
-}: {
+export default async function LoansPage(props: {
   searchParams?: Promise<{ tab?: string }>;
 }) {
   const user = await ensureAuth();
   const userId = (user as { id?: string } | null)?.id ?? null;
   await seedIfEmpty();
-  const params = searchParams ? await searchParams : {};
+  const params = props?.searchParams ? await props.searchParams : {};
 
   const [debts, fx, providers, products, userAccountRows] = await Promise.all([
     listDebts(userId ?? undefined),
