@@ -11,6 +11,8 @@ import {
   cancelFundingFlow,
   correctFlowStep,
   createFundingFlow,
+  ensureLiquiditySchema,
+  executeCryptoTransferStep,
   executeExpenseStep,
   executeFxStep,
   executeTransferStep,
@@ -62,6 +64,8 @@ export async function createFundingFlowAction(input: {
   exchangeTomanAccountId?: string | null;
   destBankAccountId?: string | null;
   exchangeRateToman?: string | null;
+  plannedSellQty?: string | null;
+  alreadyTransferredToExchange?: boolean;
   notes?: string | null;
 }): Promise<LiquidityActionResult> {
   try {
@@ -77,11 +81,47 @@ export async function createFundingFlowAction(input: {
         input.exchangeRateToman != null && input.exchangeRateToman !== ""
           ? cleanInt(input.exchangeRateToman)
           : null,
+      plannedSellQty:
+        input.plannedSellQty != null && input.plannedSellQty !== ""
+          ? cleanDec(input.plannedSellQty)
+          : null,
     });
     revalidateLiquidityViews();
-    return { ok: true, message: "مسیر تأمین نقدینگی ایجاد شد.", flow };
+    return {
+      ok: true,
+      message: input.alreadyTransferredToExchange
+        ? "مسیر تأمین با وضعیت «منتقل‌شده به صرافی · در انتظار فروش» ثبت شد."
+        : "مسیر تأمین نقدینگی ایجاد شد.",
+      flow,
+    };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "خطا در ایجاد مسیر تأمین نقدینگی." };
+  }
+}
+
+export async function executeCryptoTransferStepAction(input: {
+  flowId: string;
+  fromCryptoAccountId: string;
+  toCryptoAccountId: string;
+  qty: string;
+  entryDate?: string | null;
+}): Promise<LiquidityActionResult> {
+  try {
+    const userId = await requireActorId();
+    const flow = await executeCryptoTransferStep(userId, input.flowId, {
+      fromCryptoAccountId: input.fromCryptoAccountId,
+      toCryptoAccountId: input.toCryptoAccountId,
+      qty: cleanDec(input.qty),
+      entryDate: input.entryDate || todayIso(),
+    });
+    revalidateLiquidityViews();
+    return {
+      ok: true,
+      message: "انتقال استیبل‌کوین به صرافی در دفتر کل ثبت شد (در انتظار فروش).",
+      flow,
+    };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "خطا در ثبت انتقال استیبل‌کوین." };
   }
 }
 
@@ -225,6 +265,7 @@ export async function quickCreateBudgetPurchaseAction(input: {
 }): Promise<LiquidityActionResult<never>> {
   try {
     const userId = await requireActorId();
+    await ensureLiquiditySchema();
     const name = input.name.trim();
     if (!name) throw new Error("عنوان خرید یا هزینه را وارد کنید.");
     const amount = D(cleanInt(input.amountToman));

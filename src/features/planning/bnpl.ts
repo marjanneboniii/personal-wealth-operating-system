@@ -6,7 +6,7 @@
  */
 import { addJalaliMonths } from "@/features/income/recurring";
 
-export const BNPL_PROVIDERS = ["اسنپ‌پی", "دیجی‌پی", "تارا", "ازکی", "لندو"] as const;
+export const BNPL_PROVIDERS = ["اسنپ‌پی", "دیجی‌پی", "ترب‌پی", "تارا", "ازکی", "لندو"] as const;
 export const BNPL_INSTALLMENTS = 4;
 
 /** Four monthly installments, the first one Jalali month after the purchase, no interest. PURE. */

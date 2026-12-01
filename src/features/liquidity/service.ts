@@ -99,6 +99,61 @@ export type LiquidityFlowItem = {
 
 const TOMAN_SYMBOLS = new Set(["IRT", "IRR"]);
 
+let liquiditySchemaReady: Promise<void> | null = null;
+
+/**
+ * Ensures `liquidity_funding_flows` and budget priority/status columns exist
+ * even if the live DB has not run `npm run db:migrate` after pulling 0066.
+ */
+export async function ensureLiquiditySchema(): Promise<void> {
+  if (!liquiditySchemaReady) {
+    liquiditySchemaReady = (async () => {
+      await db.execute(sql.raw(`ALTER TABLE budgets ADD COLUMN IF NOT EXISTS priority text NOT NULL DEFAULT 'essential'`)).catch(() => {});
+      await db.execute(sql.raw(`ALTER TABLE budgets ADD COLUMN IF NOT EXISTS item_status text NOT NULL DEFAULT 'registered'`)).catch(() => {});
+      await db.execute(sql.raw(`ALTER TABLE budget_items ADD COLUMN IF NOT EXISTS priority text NOT NULL DEFAULT 'essential'`)).catch(() => {});
+      await db.execute(sql.raw(`ALTER TABLE budget_items ADD COLUMN IF NOT EXISTS item_status text NOT NULL DEFAULT 'registered'`)).catch(() => {});
+      await db.execute(sql.raw(`
+        CREATE TABLE IF NOT EXISTS liquidity_funding_flows (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          created_at timestamptz NOT NULL DEFAULT now(),
+          updated_at timestamptz,
+          deleted_at timestamptz,
+          user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          budget_id uuid REFERENCES budgets(id) ON DELETE SET NULL,
+          budget_item_id uuid,
+          budget_tag text,
+          title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120),
+          status text NOT NULL DEFAULT 'planned' CHECK (status IN ('planned','converted','transferred','paid','cancelled')),
+          target_toman numeric(38,18) NOT NULL CHECK (target_toman > 0),
+          bank_shortfall_toman numeric(38,18) NOT NULL DEFAULT 0 CHECK (bank_shortfall_toman >= 0),
+          source_account_id uuid REFERENCES accounts(id) ON DELETE SET NULL,
+          exchange_toman_account_id uuid REFERENCES accounts(id) ON DELETE SET NULL,
+          dest_bank_account_id uuid REFERENCES accounts(id) ON DELETE SET NULL,
+          asset_symbol text,
+          planned_sell_qty numeric(38,18),
+          actual_sell_qty numeric(38,18),
+          exchange_rate_toman numeric(38,18),
+          trade_fee_toman numeric(38,18) NOT NULL DEFAULT 0,
+          net_toman_from_fx numeric(38,18),
+          actual_transfer_toman numeric(38,18),
+          transfer_fee_toman numeric(38,18) NOT NULL DEFAULT 0,
+          actual_expense_toman numeric(38,18),
+          fx_entry_id uuid REFERENCES journal_entries(id) ON DELETE SET NULL,
+          transfer_entry_id uuid REFERENCES journal_entries(id) ON DELETE SET NULL,
+          expense_entry_id uuid REFERENCES journal_entries(id) ON DELETE SET NULL,
+          fx_entries_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+          notes text
+        )
+      `));
+      await db.execute(sql.raw(`CREATE INDEX IF NOT EXISTS liquidity_funding_flows_user_status_idx ON liquidity_funding_flows(user_id, status)`));
+    })().catch((err) => {
+      liquiditySchemaReady = null;
+      throw err;
+    });
+  }
+  return liquiditySchemaReady;
+}
+
 function isMissingSchema(e: unknown): boolean {
   const seen = new Set<unknown>();
   let cur: unknown = e;
@@ -277,6 +332,7 @@ function serializeFlow(r: typeof liquidityFundingFlows.$inferSelect): LiquidityF
 export async function listFundingFlows(userId: string | null | undefined): Promise<LiquidityFlowItem[]> {
   if (!userId) return [];
   try {
+    await ensureLiquiditySchema().catch(() => {});
     const rows = await db
       .select()
       .from(liquidityFundingFlows)
@@ -365,6 +421,8 @@ export async function createFundingFlow(
     exchangeTomanAccountId?: string | null;
     destBankAccountId?: string | null;
     exchangeRateToman?: string | null;
+    plannedSellQty?: string | null;
+    alreadyTransferredToExchange?: boolean;
     notes?: string | null;
   },
 ): Promise<LiquidityFlowItem> {
@@ -372,6 +430,8 @@ export async function createFundingFlow(
   if (!title) throw new Error("عنوان هزینه را وارد کنید.");
   const target = D(input.targetToman);
   if (!target.gt(0)) throw new Error("مبلغ هدف باید بزرگ‌تر از صفر باشد.");
+
+  await ensureLiquiditySchema();
 
   const overview = await getLiquidityOverview(userId, input.exchangeRateToman);
   const rate = D(input.exchangeRateToman && D(input.exchangeRateToman).gt(0) ? input.exchangeRateToman : overview.rateIrtPerUsd);
@@ -403,10 +463,17 @@ export async function createFundingFlow(
       await assertUserAccount(tx, userId, input.destBankAccountId, "حساب بانکی مقصد");
     }
 
+    const explicitPlannedQty =
+      input.plannedSellQty && D(input.plannedSellQty).gt(0) ? D(input.plannedSellQty).toFixed(4) : null;
     const plannedSellQty =
-      sourceSymbol && STABLECOIN_SYMBOLS.has(sourceSymbol) && rate.gt(0) && shortfall.gt(0)
+      explicitPlannedQty ??
+      (sourceSymbol && STABLECOIN_SYMBOLS.has(sourceSymbol) && rate.gt(0) && shortfall.gt(0)
         ? shortfall.div(rate).toFixed(4)
-        : null;
+        : null);
+
+    const noteText =
+      input.notes?.trim() ||
+      (input.alreadyTransferredToExchange ? "انتقال‌داده‌شده به صرافی (در انتظار فروش)" : null);
 
     const [created] = await tx
       .insert(liquidityFundingFlows)
@@ -425,7 +492,7 @@ export async function createFundingFlow(
         assetSymbol: sourceSymbol,
         plannedSellQty,
         exchangeRateToman: rate.gt(0) ? rate.toFixed(0) : null,
-        notes: input.notes?.trim() || null,
+        notes: noteText,
       })
       .returning();
 
@@ -438,6 +505,77 @@ export async function createFundingFlow(
     );
 
     return serializeFlow(created);
+  });
+}
+
+/**
+ * Optional pre-sale step: Transfer stablecoin (e.g. 200 USDT/USDC) from a
+ * wallet to an exchange account without selling yet. Uses `recordTransfer` and
+ * keeps the flow in `planned` (در انتظار فروش).
+ */
+export async function executeCryptoTransferStep(
+  userId: string,
+  flowId: string,
+  input: {
+    fromCryptoAccountId: string;
+    toCryptoAccountId: string;
+    qty: string;
+    entryDate?: string | null;
+  },
+): Promise<LiquidityFlowItem> {
+  const qty = D(input.qty);
+  if (!qty.gt(0)) throw new Error("مقدار انتقال استیبل‌کوین باید بزرگ‌تر از صفر باشد.");
+  if (input.fromCryptoAccountId === input.toCryptoAccountId) {
+    throw new Error("حساب مبدأ و مقصد انتقال نمی‌توانند یکسان باشند.");
+  }
+  const entryDate = input.entryDate?.trim() || todayIso();
+  await ensureLiquiditySchema();
+
+  return db.transaction(async (tx) => {
+    const [flow] = await tx
+      .select()
+      .from(liquidityFundingFlows)
+      .where(and(eq(liquidityFundingFlows.id, flowId), eq(liquidityFundingFlows.userId, userId), isNull(liquidityFundingFlows.deletedAt)))
+      .limit(1);
+    if (!flow) throw new Error("جریان تأمین نقدینگی پیدا نشد.");
+    if (flow.status !== "planned") {
+      throw new Error("انتقال استیبل‌کوین به صرافی فقط پیش از مرحله فروش انجام می‌شود.");
+    }
+
+    const fromAcc = await assertUserAccount(tx, userId, input.fromCryptoAccountId, "حساب استیبل‌کوین مبدأ");
+    const toAcc = await assertUserAccount(tx, userId, input.toCryptoAccountId, "حساب استیبل‌کوین مقصد در صرافی");
+    if (fromAcc.assetId !== toAcc.assetId) {
+      throw new Error("حساب مبدأ و مقصد انتقال باید یک ارز یکسان داشته باشند.");
+    }
+
+    await recordTransfer(
+      {
+        entryDate,
+        description: `انتقال ${qty.toFixed(2)} ${fromAcc.symbol} به صرافی برای بودجه «${flow.title}»`,
+        fromAccountId: fromAcc.id,
+        toAccountId: toAcc.id,
+        assetId: fromAcc.assetId,
+        quantity: qty.toString(),
+        unitPrice: "1",
+        userId,
+        preventOverdraft: true,
+      },
+      tx,
+    );
+
+    const [updated] = await tx
+      .update(liquidityFundingFlows)
+      .set({
+        sourceAccountId: toAcc.id,
+        assetSymbol: toAcc.symbol,
+        plannedSellQty: qty.toFixed(4),
+        notes: "انتقال‌داده‌شده به صرافی (در انتظار فروش)",
+        updatedAt: new Date(),
+      })
+      .where(eq(liquidityFundingFlows.id, flow.id))
+      .returning();
+
+    return serializeFlow(updated);
   });
 }
 
