@@ -649,6 +649,7 @@ const budgetSchema = z.object({
   periodStart: z.string().min(8),
   periodEnd: z.string().min(8),
   template: z.string().max(20).optional(),
+  priority: z.enum(["urgent", "essential", "optional", "forgotten"]).optional(),
   /** JSON: [{ title, amountToman }] — the lines of a tag budget. */
   items: z.string().max(20000).optional(),
 });
@@ -749,13 +750,14 @@ export async function createBudgetAction(_p: ActionResult | null, fd: FormData):
     if (user && v.accountId) await validateAccountOwnership(v.accountId, user.id);
     // A template and lines belong to a tag budget (an event or a project) only.
     const template = tag && isBudgetTemplateKey(v.template) ? v.template : null;
+    const priority = v.priority && v.priority !== "essential" ? v.priority : null;
     const items = tag ? parseBudgetItems(v.items) : [];
     await db.transaction(async (tx) => {
-      // Plain SQL naming `template` only when set, so a database before
-      // migration 0054 still takes plain budgets.
+      // Plain SQL naming `template` / `priority` only when set, so databases
+      // before migrations 0054/0066 still take plain budgets cleanly.
       const res = await tx.execute(sql`
-        insert into budgets (name, account_id, tag, amount_base, period_start, period_end, user_id${template ? sql`, template` : sql``})
-        values (${v.name}, ${v.accountId ?? null}, ${tag}, ${D(v.amountBase).toString()}, ${v.periodStart}, ${v.periodEnd}, ${user?.id ?? null}${template ? sql`, ${template}` : sql``})
+        insert into budgets (name, account_id, tag, amount_base, period_start, period_end, user_id${template ? sql`, template` : sql``}${priority ? sql`, priority` : sql``})
+        values (${v.name}, ${v.accountId ?? null}, ${tag}, ${D(v.amountBase).toString()}, ${v.periodStart}, ${v.periodEnd}, ${user?.id ?? null}${template ? sql`, ${template}` : sql``}${priority ? sql`, ${priority}` : sql``})
         returning id
       `);
       const created = res.rows[0] as { id: string };

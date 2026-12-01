@@ -24,8 +24,10 @@ import AmountInput from "@/components/ui/AmountInput";
 import DualDateInput from "@/components/ui/DualDateInput";
 import AccountPicker, { type PickerAccount } from "@/components/ui/AccountPicker";
 import SavingsAccountChooser from "./SavingsAccountChooser";
-import Icon from "@/components/ui/Icon";
+import Icon, { type IconName } from "@/components/ui/Icon";
 import { SmartAmountPreview } from "@/components/ui/SmartPreview";
+import { EXPENSE_GROUP_LOOK, FALLBACK_LOOK } from "@/components/forms/txKit";
+import { EXPENSE_CATEGORY_CATALOG } from "@/features/categories/catalog";
 import { BUDGET_TEMPLATES, budgetTemplate, type BudgetTemplateKey } from "@/features/planning/budgetTemplates";
 import { addMonthsIso, formatJalaliIso, jalaliMonthLength, jalaliToIso, toJalali } from "@/lib/format";
 import { toneVars } from "@/lib/toneColors";
@@ -229,9 +231,34 @@ function jalaliPeriod(today: string, mode: "month" | "quarter" | "year") {
 }
 
 type BudgetMode = "category" | BudgetTemplateKey;
+type BudgetPriorityOpt = "urgent" | "essential" | "optional" | "forgotten";
 type DraftItem = { key: string; title: string; amount: string };
 
 const faNum = (n: number) => n.toLocaleString("fa-IR");
+
+const CAT_FALLBACK_TONES = ["#0f8a7c", "#2d64b3", "#b87a1a", "#c94a59", "#0f889e", "#3b8f5c"];
+
+function lookForExpenseAccount(name: string): { icon: IconName; color: string } {
+  const clean = name.trim();
+  for (const group of EXPENSE_CATEGORY_CATALOG) {
+    if (clean === group.name || clean.includes(group.name) || group.name.includes(clean)) {
+      return EXPENSE_GROUP_LOOK[group.code] ?? FALLBACK_LOOK;
+    }
+    if (group.children?.some((c) => clean === c.name || clean.includes(c.name))) {
+      return EXPENSE_GROUP_LOOK[group.code] ?? FALLBACK_LOOK;
+    }
+  }
+  let hash = 0;
+  for (let i = 0; i < clean.length; i += 1) hash = (hash * 31 + clean.charCodeAt(i)) >>> 0;
+  return { icon: "budgets", color: CAT_FALLBACK_TONES[hash % CAT_FALLBACK_TONES.length]! };
+}
+
+const PRIORITY_OPTIONS: Array<{ key: BudgetPriorityOpt; label: string; icon: IconName; tone: string }> = [
+  { key: "urgent", label: "فوری", icon: "sparkle", tone: "#d04246" },
+  { key: "essential", label: "ضروری", icon: "check", tone: "#0f8a7c" },
+  { key: "optional", label: "اختیاری", icon: "budgets", tone: "#2d64b3" },
+  { key: "forgotten", label: "ازقلم‌افتاده", icon: "info", tone: "#b87a1a" },
+];
 
 export function BudgetCardForm({
   accounts,
@@ -249,6 +276,7 @@ export function BudgetCardForm({
   // (عقد، عروسی، تعویض ماشین…) — a budget on a #tag, split into lines.
   const [mode, setMode] = useState<BudgetMode>("category");
   const template = mode === "category" ? null : budgetTemplate(mode);
+  const [priority, setPriority] = useState<BudgetPriorityOpt>("essential");
   const [tag, setTag] = useState("");
   const [accountId, setAccountId] = useState("");
   const [browsing, setBrowsing] = useState(true);
@@ -263,13 +291,24 @@ export function BudgetCardForm({
   const [items, setItems] = useState<DraftItem[]>([]);
   const [newItem, setNewItem] = useState("");
 
+  // Defensive deduplication in client as well (in case another caller passes duplicates)
+  const uniqueAccounts = (() => {
+    const seen = new Set<string>();
+    return accounts.filter((a) => {
+      const k = a.name.trim();
+      if (!k || k === "هزینه‌ها" || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  })();
+
   const chooseMode = (next: BudgetMode) => {
     setMode(next);
     const t = next === "category" ? null : budgetTemplate(next);
     if (!t) {
       setPeriod("month");
       setItems([]);
-      if (!touchedName) setName(accounts.find((a) => a.id === accountId)?.name ?? "");
+      if (!touchedName) setName(uniqueAccounts.find((a) => a.id === accountId)?.name ?? "");
       return;
     }
     setTag(t.tag);
@@ -280,15 +319,14 @@ export function BudgetCardForm({
     setItems([]);
   };
 
-  const selected = accounts.find((a) => a.id === accountId) ?? null;
+  const selected = uniqueAccounts.find((a) => a.id === accountId) ?? null;
   const q = norm(query);
-  const matches = q ? accounts.filter((a) => norm(a.name).includes(q)) : accounts;
+  const matches = q ? uniqueAccounts.filter((a) => norm(a.name).includes(q)) : uniqueAccounts;
 
   const pick = (a: AccountOpt) => {
     setAccountId(a.id);
     setBrowsing(false);
     setQuery("");
-    // The category name is the budget's name until the user writes their own.
     if (!touchedName) setName(a.name);
   };
 
@@ -302,7 +340,6 @@ export function BudgetCardForm({
     setNewItem("");
   };
   const itemsTotal = items.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
-  // Until the user types a ceiling, the ceiling is the sum of the lines.
   const effectiveAmount = !touchedAmount && itemsTotal > 0 ? String(itemsTotal) : amount;
 
   const range = period === "custom" ? { start, end } : jalaliPeriod(today, period);
@@ -315,6 +352,7 @@ export function BudgetCardForm({
       <input type="hidden" name="accountId" value={template ? "" : accountId} />
       <input type="hidden" name="tag" value={template ? cleanTag : ""} />
       <input type="hidden" name="template" value={template?.key ?? ""} />
+      <input type="hidden" name="priority" value={priority} />
       <input type="hidden" name="name" value={name} />
       <input type="hidden" name="amountBase" value={effectiveAmount} />
       <input type="hidden" name="items" value={template ? JSON.stringify(items.map((i) => ({ title: i.title, amountToman: i.amount || "0" }))) : ""} />
@@ -325,7 +363,7 @@ export function BudgetCardForm({
         </>
       )}
 
-      <Card title="بودجه برای چه؟">
+      <Card title="نوع بودجه">
         <div className="bgt-tpl-grid" role="radiogroup" aria-label="نوع بودجه">
           <button
             type="button"
@@ -333,9 +371,10 @@ export function BudgetCardForm({
             aria-checked={mode === "category"}
             className="bgt-tpl"
             data-on={mode === "category" || undefined}
-            style={toneVars("#475569") as CSSProperties}
+            style={toneVars("#0f8a7c") as CSSProperties}
             onClick={() => chooseMode("category")}
           >
+            {mode === "category" && <Check />}
             <span className="bgt-tpl-icon" aria-hidden="true">
               <Icon name="budgets" size={18} />
             </span>
@@ -353,6 +392,7 @@ export function BudgetCardForm({
               style={toneVars(t.tone) as CSSProperties}
               onClick={() => chooseMode(t.key)}
             >
+              {mode === t.key && <Check />}
               <span className="bgt-tpl-icon" aria-hidden="true">
                 <Icon name={t.icon} size={18} />
               </span>
@@ -360,6 +400,29 @@ export function BudgetCardForm({
               <span className="bgt-tpl-hint">{t.hint}</span>
             </button>
           ))}
+        </div>
+      </Card>
+
+      <Card title="اولویت هزینه">
+        <div className="bgt-priority-grid" role="radiogroup" aria-label="اولویت بودجه">
+          {PRIORITY_OPTIONS.map((p) => {
+            const on = priority === p.key;
+            return (
+              <button
+                key={p.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                className="bgt-priority-tile"
+                data-on={on || undefined}
+                style={toneVars(p.tone) as CSSProperties}
+                onClick={() => setPriority(p.key)}
+              >
+                <Icon name={p.icon} size={15} />
+                <span>{p.label}</span>
+              </button>
+            );
+          })}
         </div>
       </Card>
 
@@ -453,16 +516,28 @@ export function BudgetCardForm({
             ) : undefined
           }
         >
-          {selected && !browsing ? (
-            <div className="expense-squares">
-              <button type="button" className="expense-square" data-on onClick={() => setBrowsing(true)}>
-                <Check />
-                <span className="expense-square-label">{selected.name}</span>
-              </button>
-            </div>
-          ) : (
+          {selected && !browsing ? (() => {
+            const look = lookForExpenseAccount(selected.name);
+            return (
+              <div className="bgt-cat-picker">
+                <button
+                  type="button"
+                  className="bgt-cat-pick"
+                  data-on
+                  style={toneVars(look.color) as CSSProperties}
+                  onClick={() => setBrowsing(true)}
+                >
+                  <Check />
+                  <span className="bgt-cat-pick-icon" aria-hidden="true">
+                    <Icon name={look.icon} size={17} />
+                  </span>
+                  <span className="bgt-cat-pick-name">{selected.name}</span>
+                </button>
+              </div>
+            );
+          })() : (
             <>
-              {accounts.length > 8 && (
+              {uniqueAccounts.length > 6 && (
                 <div className="expense-search">
                   <Icon name="search" size={16} />
                   <input
@@ -478,21 +553,26 @@ export function BudgetCardForm({
               {matches.length === 0 ? (
                 <p className="expense-empty">دسته‌ای پیدا نشد.</p>
               ) : (
-                <div className="expense-squares" role="radiogroup" aria-label="دسته هزینه">
+                <div className="bgt-cat-picker" role="radiogroup" aria-label="دسته هزینه">
                   {matches.map((a) => {
                     const on = a.id === accountId;
+                    const look = lookForExpenseAccount(a.name);
                     return (
                       <button
                         key={a.id}
                         type="button"
                         role="radio"
                         aria-checked={on}
-                        className="expense-square"
+                        className="bgt-cat-pick"
                         data-on={on || undefined}
+                        style={toneVars(look.color) as CSSProperties}
                         onClick={() => pick(a)}
                       >
                         {on && <Check />}
-                        <span className="expense-square-label">{a.name}</span>
+                        <span className="bgt-cat-pick-icon" aria-hidden="true">
+                          <Icon name={look.icon} size={17} />
+                        </span>
+                        <span className="bgt-cat-pick-name">{a.name}</span>
                       </button>
                     );
                   })}
