@@ -60,6 +60,8 @@ export default function LoanRegisterSheet({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
+  const productInterestType = product?.interestType ?? "fixed";
+
   const autoInstallment = useMemo(() => {
     const p = Number(principalToman);
     const r = Number(interestRatePct);
@@ -72,12 +74,12 @@ export default function LoanRegisterSheet({
         principalToman: p,
         annualRatePct: r,
         termMonths: Math.round(n),
-        interestType: product?.interestType ?? "fixed",
+        interestType: productInterestType,
       }).monthlyInstallmentToman;
     } catch {
       return 0;
     }
-  }, [principalToman, interestRatePct, installmentCount, product?.interestType]);
+  }, [principalToman, interestRatePct, installmentCount, productInterestType]);
 
   const effectiveInstallment = manualInstallment.trim() ? manualInstallment : String(autoInstallment);
 
