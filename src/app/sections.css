@@ -1408,36 +1408,159 @@
 .bgt-cat-cta:hover { background: color-mix(in srgb, var(--tone) 22%, transparent); }
 .bgt-cat-cta-primary { background: var(--tone-solid, var(--tone)); color: var(--tone-on, #fff); }
 
-/* Liquidity Funding Flow Sheet */
-.liq-sheet { display: grid; gap: 0.9rem; padding: 0.9rem 1rem 1.25rem; }
-.liq-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
-.liq-summary-tile {
-  display: grid; gap: 0.15rem; min-width: 0; padding: 0.55rem 0.65rem;
-  border-radius: var(--r-md); background: var(--sunken); border: 1px solid var(--border);
-}
-.liq-summary-tile span { font-size: var(--fs-micro); color: var(--text-3); }
-.liq-summary-tile b { font-size: var(--fs-xs); font-weight: 700; overflow-wrap: anywhere; }
-.liq-summary-tile[data-tone="warn"] b { color: var(--warning); }
-.liq-summary-tile[data-tone="pos"] b { color: var(--positive); }
+/* Liquidity Funding Flow Sheet — Kashi 2.0 Web & PWA */
+.liq-sheet { display: grid; gap: 0.95rem; padding: 0.9rem 1rem 1.35rem; }
 
+.liq-hero {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem;
+  border-radius: var(--r-lg);
+  color: #eef3f8;
+  background:
+    radial-gradient(110% 130% at 0% 0%, rgba(49, 242, 191, 0.16), transparent 55%),
+    radial-gradient(100% 120% at 100% 100%, rgba(45, 100, 179, 0.18), transparent 60%),
+    linear-gradient(135deg, #14263b, #0d1a2b);
+  box-shadow: var(--shadow-md);
+}
+.liq-hero-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.liq-hero-tile {
+  display: grid; gap: 0.2rem; min-width: 0; padding: 0.6rem 0.7rem;
+  border-radius: var(--r-md);
+  background: rgba(238, 243, 248, 0.08);
+  border: 1px solid rgba(238, 243, 248, 0.11);
+}
+.liq-hero-tile span { font-size: var(--fs-micro); color: rgba(238, 243, 248, 0.72); }
+.liq-hero-tile b { font-size: var(--fs-xs); font-weight: 800; color: #eef3f8; overflow-wrap: anywhere; }
+.liq-hero-tile[data-tone="warn"] { background: rgba(251, 191, 36, 0.15); border-color: rgba(251, 191, 36, 0.32); }
+.liq-hero-tile[data-tone="warn"] b { color: #fcd34d; }
+.liq-hero-tile[data-tone="pos"] { background: rgba(49, 242, 191, 0.14); border-color: rgba(49, 242, 191, 0.3); }
+.liq-hero-tile[data-tone="pos"] b { color: #7df5d2; }
+
+/* Non-truncating 3-Step Visual Stepper */
 .liq-stepper {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem;
   margin: 0; padding: 0; list-style: none;
 }
 .liq-step {
-  display: flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.55rem;
-  border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface);
-  font-size: var(--fs-micro); color: var(--text-3);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem;
+  padding: 0.6rem 0.4rem; text-align: center; min-width: 0;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(238, 243, 248, 0.12);
+  background: rgba(238, 243, 248, 0.05);
+  color: rgba(238, 243, 248, 0.65);
 }
-.liq-step[data-state="active"] { border-color: var(--action); background: var(--action-soft); color: var(--action); font-weight: 700; }
-.liq-step[data-state="done"] { border-color: color-mix(in srgb, var(--positive) 40%, var(--border)); background: var(--positive-soft); color: var(--positive); font-weight: 700; }
+.liq-step[data-state="active"] {
+  border-color: rgba(49, 242, 191, 0.55);
+  background: rgba(49, 242, 191, 0.14);
+  color: #eef3f8;
+}
+.liq-step[data-state="done"] {
+  border-color: rgba(49, 242, 191, 0.4);
+  background: rgba(49, 242, 191, 0.1);
+  color: #7df5d2;
+}
 .liq-step-dot {
-  display: inline-grid; place-items: center; flex: none; width: 1.4rem; height: 1.4rem;
-  border-radius: 999px; background: var(--sunken); font-size: var(--fs-micro); font-weight: 800;
+  display: inline-grid; place-items: center; flex: none; width: 1.55rem; height: 1.55rem;
+  border-radius: 999px; background: rgba(238, 243, 248, 0.14); color: #eef3f8;
+  font-size: var(--fs-micro); font-weight: 800;
 }
-.liq-step[data-state="active"] .liq-step-dot { background: var(--action); color: var(--on-ink); }
-.liq-step[data-state="done"] .liq-step-dot { background: var(--positive); color: #fff; }
-.liq-step-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.liq-step[data-state="active"] .liq-step-dot { background: #31f2bf; color: #0d1726; }
+.liq-step[data-state="done"] .liq-step-dot { background: #12a594; color: #fff; }
+.liq-step-text { display: grid; gap: 0.1rem; min-width: 0; }
+.liq-step-title { font-size: var(--fs-xs); font-weight: 700; line-height: 1.35; white-space: normal; }
+.liq-step-sub { font-size: 10.5px; opacity: 0.78; line-height: 1.3; }
+
+.liq-section { display: grid; gap: 0.45rem; }
+.liq-empty-hint { font-size: var(--fs-xs); color: var(--text-3); padding: 0.65rem; border: 1px dashed var(--border); border-radius: var(--r-md); text-align: center; }
+
+/* Interactive Kashi Account Tiles (replaces ugly native <select>) */
+.liq-acct-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+}
+@media (min-width: 560px) {
+  .liq-acct-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.liq-acct-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  min-height: 4.15rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+  touch-action: manipulation;
+  transition: border-color var(--motion-micro) var(--ease), background var(--motion-micro) var(--ease), box-shadow var(--motion-micro) var(--ease);
+}
+.liq-acct-tile:hover { border-color: var(--border-strong); background: var(--hover); }
+.liq-acct-tile[data-on] {
+  border-color: #0f8a7c;
+  background: color-mix(in srgb, #0f8a7c 10%, var(--surface));
+  box-shadow: inset 0 0 0 1px #0f8a7c;
+}
+.liq-acct-info { display: grid; gap: 0.14rem; flex: 1; min-width: 0; }
+.liq-acct-name { font-size: var(--fs-xs); font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.liq-acct-place { font-size: 11px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.liq-acct-bal { font-size: var(--fs-micro); font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
+.liq-acct-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  color: #fff;
+}
+.liq-acct-tile[data-on] .liq-acct-check { border-color: #0f8a7c; background: #0f8a7c; }
+
+/* Route & Estimate Preview Card */
+.liq-route-box {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.85rem 0.9rem;
+  border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, #0f8a7c 30%, var(--border));
+  background: color-mix(in srgb, #0f8a7c 8%, var(--surface));
+}
+.liq-route-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  color: var(--text-2);
+}
+.liq-route-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.5rem 0.2rem 0.6rem;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.liq-route-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed color-mix(in srgb, #0f8a7c 30%, var(--border));
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.liq-route-figure b { font-size: var(--fs-md); font-weight: 800; color: #0f8a7c; }
+.dark .liq-route-figure b { color: #31f2bf; }
 
 .liq-banner {
   display: flex; align-items: center; gap: 0.45rem; padding: 0.65rem 0.8rem;
@@ -1447,25 +1570,20 @@
 .liq-banner[data-tone="neg"] { background: var(--negative-soft); color: var(--negative); }
 
 .liq-card {
-  display: grid; gap: 0.8rem; padding: 0.95rem;
+  display: grid; gap: 0.85rem; padding: 1rem;
   border-radius: var(--r-lg); border: 1px solid var(--border); background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 .liq-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; }
 .liq-card-title { font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
 .liq-tag {
-  padding: 0.12rem 0.55rem; border-radius: var(--r-pill); font-size: var(--fs-micro); font-weight: 600;
+  padding: 0.14rem 0.58rem; border-radius: var(--r-pill); font-size: var(--fs-micro); font-weight: 700;
   background: var(--sunken); color: var(--text-2);
 }
 .liq-tag[data-tone="pos"] { background: var(--positive-soft); color: var(--positive); }
-.liq-hint { font-size: var(--fs-xs); color: var(--text-2); line-height: 1.7; }
+.liq-hint { font-size: var(--fs-xs); color: var(--text-2); line-height: 1.75; }
 .liq-grid-2 { display: grid; gap: 0.7rem; }
 @media (min-width: 520px) { .liq-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.liq-estimate {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
-  padding: 0.65rem 0.8rem; border-radius: var(--r-md); background: var(--action-soft);
-  font-size: var(--fs-xs); color: var(--text-2);
-}
-.liq-estimate b { font-size: var(--fs-sm); color: var(--action); }
 
 .liq-variance {
   display: grid; gap: 0.4rem; padding: 0.75rem 0.85rem; border-radius: var(--r-md);
@@ -1501,26 +1619,83 @@
 .liq-receipt dt { color: var(--text-3); }
 .liq-receipt dd { margin: 0; font-weight: 700; }
 
-/* Template picker in «بودجه جدید». */
-.bgt-tpl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+/* Template picker & Expense Category Kashi Grid in «بودجه جدید». */
+.bgt-tpl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
 @media (min-width: 560px) { .bgt-tpl-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .bgt-tpl {
-  display: grid; justify-items: start; gap: 0.2rem; padding: 0.65rem; text-align: start; min-width: 0;
-  border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface);
-  transition: border-color var(--motion-micro) var(--ease), background var(--motion-micro) var(--ease);
+  position: relative;
+  display: grid; justify-items: start; gap: 0.3rem; padding: 0.75rem; text-align: start; min-width: 0;
+  border-radius: var(--r-lg);
+  border: 1px solid color-mix(in srgb, var(--tone) 22%, var(--border));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 8%, var(--surface)), var(--surface) 70%);
+  touch-action: manipulation;
+  transition: border-color var(--motion-micro) var(--ease), background var(--motion-micro) var(--ease), box-shadow var(--motion-micro) var(--ease);
 }
+.bgt-tpl:hover { border-color: color-mix(in srgb, var(--tone) 50%, var(--border)); }
 .bgt-tpl[data-on] {
   border-color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 10%, var(--surface));
-  box-shadow: 0 0 0 1px var(--tone) inset;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 16%, var(--surface)), color-mix(in srgb, var(--tone) 5%, var(--surface)));
+  box-shadow: 0 0 0 1px var(--tone) inset, 0 6px 16px -10px var(--tone);
 }
 .bgt-tpl-icon {
-  display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0.65rem;
-  color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent);
+  display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 0.75rem;
+  color: var(--tone); background: color-mix(in srgb, var(--tone) 15%, var(--surface));
 }
 .bgt-tpl[data-on] .bgt-tpl-icon { color: var(--tone-on, #fff); background: var(--tone-solid, var(--tone)); }
-.bgt-tpl-title { font-size: var(--fs-sm); font-weight: 700; }
-.bgt-tpl-hint { font-size: var(--fs-micro); color: var(--text-2); line-height: 1.4; }
+.bgt-tpl-title { font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
+.bgt-tpl-hint { font-size: var(--fs-micro); color: var(--text-2); line-height: 1.45; }
+
+/* Expense category picker tiles — fixes cramped 6-col mid-word breaks */
+.bgt-cat-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+@media (min-width: 560px) {
+  .bgt-cat-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.bgt-cat-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 3.4rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, var(--tone) 22%, var(--border));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 7%, var(--surface)), var(--surface) 75%);
+  color: var(--text);
+  text-align: start;
+  touch-action: manipulation;
+  transition: border-color var(--motion-micro) var(--ease), background var(--motion-micro) var(--ease), box-shadow var(--motion-micro) var(--ease);
+}
+.bgt-cat-pick:hover { border-color: color-mix(in srgb, var(--tone) 50%, var(--border)); }
+.bgt-cat-pick[data-on] {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--tone);
+}
+.bgt-cat-pick-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 0.65rem;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 15%, var(--surface));
+}
+.bgt-cat-pick[data-on] .bgt-cat-pick-icon { color: var(--tone-on, #fff); background: var(--tone-solid, var(--tone)); }
+.bgt-cat-pick-name {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--text);
+  white-space: normal;
+  word-break: keep-all;
+}
+
 .bgt-callout {
   display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.7rem 0.85rem; border-radius: var(--r-md);
   font-size: var(--fs-xs); line-height: 1.7;
@@ -1550,9 +1725,11 @@
   .bgt-kpi-tile { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
   .bgt-project-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bgt-project-foot .bgt-foot-primary { grid-column: 1 / -1; }
-  .liq-summary-grid { grid-template-columns: minmax(0, 1fr); }
-  .liq-summary-tile { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
-  .liq-stepper { grid-template-columns: minmax(0, 1fr); }
+  .liq-hero-grid { grid-template-columns: minmax(0, 1fr); }
+  .liq-hero-tile { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+  .liq-stepper { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
+  .liq-step { padding: 0.5rem 0.25rem; }
+  .liq-step-sub { display: none; }
   .bgt-draft { grid-template-columns: minmax(0, 1fr) auto; }
   .bgt-draft .field { grid-column: 1 / -1; grid-row: 2; }
 }

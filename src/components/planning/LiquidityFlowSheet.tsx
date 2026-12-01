@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { AccountMark } from "@/components/ui/AccountPicker";
 import AmountInput from "@/components/ui/AmountInput";
 import Icon from "@/components/ui/Icon";
 import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
@@ -14,8 +15,13 @@ import {
   executeFxStepAction,
   executeTransferStepAction,
 } from "@/app/actions/liquidity";
-import type { LiquidityFlowItem, LiquidityOverview } from "@/features/liquidity/service";
-import { formatMoney } from "@/lib/format";
+import type {
+  LiquidityAccountSummary,
+  LiquidityFlowItem,
+  LiquidityOverview,
+} from "@/features/liquidity/service";
+import { displayAccountName } from "@/lib/assetDisplay";
+import { currencyLabel, formatMoney } from "@/lib/format";
 
 export type LiquidityFlowSeed = {
   title: string;
@@ -34,15 +40,116 @@ type Props = {
   seed?: LiquidityFlowSeed | null;
 };
 
+const STABLE_FA_LABELS: Record<string, string> = {
+  USDT: "تتر",
+  USDC: "یو اس دی سی",
+  DAI: "دای",
+  USDG: "یو اس دی جی",
+  USDE: "یو اس دی ای",
+  USDS: "یو اس دی اس",
+  FDUSD: "اف‌دی‌یواس‌دی",
+  BUSD: "بی‌یواس‌دی",
+  TUSD: "ترو یواس‌دی",
+  PYUSD: "پی‌پال دلار",
+  USD: "دلار",
+  IRT: "تومان",
+  IRR: "تومان",
+};
+
+function faAssetUnit(symbol: string | null | undefined): string {
+  if (!symbol) return "تتر";
+  const code = symbol.trim().toUpperCase();
+  return STABLE_FA_LABELS[code] ?? currencyLabel(code);
+}
+
 const toman = (v: string | number) => formatMoney(String(Math.round(Number(v) || 0)), "IRT");
 const numFa = (v: number, maxFrac = 2) =>
   v.toLocaleString("fa-IR", { maximumFractionDigits: maxFrac });
+const formatAssetAmount = (qty: number, symbol: string | null | undefined) =>
+  `\u2067\u2066${numFa(qty, 2)}\u2069\u00A0${faAssetUnit(symbol)}\u2069`;
+
+function toPickerAccount(a: LiquidityAccountSummary, tone: "crypto" | "exchange" | "bank") {
+  return {
+    id: a.id,
+    name: displayAccountName(a.name),
+    symbol: a.symbol,
+    decimals: a.decimals ?? (tone === "crypto" ? 6 : 0),
+    logoUrl: a.logoUrl ?? null,
+    coingeckoId: a.coingeckoId ?? null,
+    walletName: a.walletName ?? a.bankName ?? null,
+    walletKind: a.walletKind ?? (tone === "bank" ? "bank" : tone === "exchange" ? "exchange" : "hot"),
+  };
+}
+
+function accountPlaceLabel(a: LiquidityAccountSummary, tone: "crypto" | "exchange" | "bank"): string {
+  const place = a.walletName || a.bankName;
+  if (tone === "crypto") {
+    const unit = faAssetUnit(a.symbol);
+    return place ? `${unit} · ${place}` : unit;
+  }
+  if (tone === "exchange") {
+    return place ? `تومان · ${place}` : "تومان صرافی";
+  }
+  return place ? `حساب بانکی · ${place}` : "حساب بانکی";
+}
 
 const STEP_LABELS = [
-  { key: "fx", num: "۱", title: "فروش استیبل‌کوین" },
-  { key: "transfer", num: "۲", title: "انتقال به بانک" },
-  { key: "expense", num: "۳", title: "پرداخت هزینه" },
+  { key: "fx", num: "۱", title: "فروش استیبل‌کوین", sub: "تبدیل به تومان" },
+  { key: "transfer", num: "۲", title: "انتقال به بانک", sub: "برداشت از صرافی" },
+  { key: "expense", num: "۳", title: "پرداخت هزینه", sub: "ثبت در بودجه" },
 ] as const;
+
+function AccountTiles({
+  accounts,
+  selectedId,
+  onSelect,
+  tone,
+  emptyText,
+}: {
+  accounts: LiquidityAccountSummary[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+  tone: "crypto" | "exchange" | "bank";
+  emptyText: string;
+}) {
+  if (accounts.length === 0) {
+    return <p className="liq-empty-hint">{emptyText}</p>;
+  }
+  return (
+    <div className="liq-acct-grid" role="radiogroup">
+      {accounts.map((a) => {
+        const on = a.id === selectedId;
+        const isStable = tone === "crypto";
+        return (
+          <button
+            key={a.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            className="liq-acct-tile"
+            data-on={on || undefined}
+            data-kind={tone}
+            onClick={() => onSelect(a.id)}
+          >
+            <AccountMark account={toPickerAccount(a, tone)} size={38} />
+            <span className="liq-acct-info">
+              <b className="liq-acct-name">{displayAccountName(a.name)}</b>
+              <span className="liq-acct-place">{accountPlaceLabel(a, tone)}</span>
+              <span className="liq-acct-bal num" dir="rtl">
+                {isStable
+                  ? `${formatAssetAmount(Number(a.quantity), a.symbol)} ≈ ${toman(a.valueToman)}`
+                  : toman(a.valueToman)}
+              </span>
+            </span>
+            <span className="liq-acct-check" aria-hidden="true">
+              {on && <Icon name="check" size={12} strokeWidth={3} />}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function LiquidityFlowSheet({
   open,
@@ -116,7 +223,7 @@ export default function LiquidityFlowSheet({
   if (!open) return null;
 
   const currentStepIdx = !flow
-    ? -1
+    ? 0
     : flow.status === "planned"
       ? 0
       : flow.status === "converted"
@@ -141,6 +248,10 @@ export default function LiquidityFlowSheet({
   const expenseExceedsBank = expenseNum > 0 && selectedPayBank && expenseNum > selectedPayBankBal;
 
   const selectedSourceStable = liquidity.stablecoinAccounts.find((a) => a.id === sourceAccountId);
+  const selectedExchangeAcc =
+    liquidity.exchangeTomanAccounts.find((a) => a.id === exchangeTomanAccountId) ??
+    liquidity.bankAccounts.find((a) => a.id === exchangeTomanAccountId);
+  const selectedDestBank = liquidity.bankAccounts.find((a) => a.id === destBankAccountId);
 
   const handleCreateFlow = () => {
     setFeedback(null);
@@ -263,45 +374,53 @@ export default function LiquidityFlowSheet({
   const title = flow?.title || seed?.title || "تأمین نقدینگی بودجه";
 
   return (
-    <Sheet open={open} onClose={onClose} title={`تأمین نقدینگی — ${title}`}>
+    <Sheet open={open} onClose={onClose} title={`تأمین نقدینگی — ${title}`} wide>
       <div className="liq-sheet">
-        {/* Summary strip */}
-        <div className="liq-summary-grid">
-          <div className="liq-summary-tile">
-            <span>مبلغ هدف بودجه</span>
-            <b className="num" dir="rtl">{toman(targetNum)}</b>
+        {/* Kashi 2.0 Dark Summary Panel */}
+        <section className="liq-hero">
+          <div className="liq-hero-grid">
+            <div className="liq-hero-tile">
+              <span>مبلغ هدف بودجه</span>
+              <b className="num" dir="rtl">{toman(targetNum)}</b>
+            </div>
+            <div className="liq-hero-tile">
+              <span>موجودی نقد بانکی</span>
+              <b className="num" dir="rtl">{toman(bankTotal)}</b>
+            </div>
+            <div className="liq-hero-tile" data-tone={flowShortfallNum > 0 ? "warn" : "pos"}>
+              <span>{flowShortfallNum > 0 ? "مبلغ نیازمند تأمین" : "پوشش بانکی"}</span>
+              <b className="num" dir="rtl">
+                {flowShortfallNum > 0 ? toman(flowShortfallNum) : "کافی است"}
+              </b>
+            </div>
           </div>
-          <div className="liq-summary-tile">
-            <span>موجودی نقد بانکی</span>
-            <b className="num" dir="rtl">{toman(bankTotal)}</b>
-          </div>
-          <div className="liq-summary-tile" data-tone={flowShortfallNum > 0 ? "warn" : "pos"}>
-            <span>{flowShortfallNum > 0 ? "مبلغ نیازمند تأمین" : "پوشش بانکی"}</span>
-            <b className="num" dir="rtl">
-              {flowShortfallNum > 0 ? toman(flowShortfallNum) : "کافی است"}
-            </b>
-          </div>
-        </div>
 
-        {/* 3-Step Indicator */}
-        <ol className="liq-stepper" aria-label="مراحل چرخه تأمین نقدینگی">
-          {STEP_LABELS.map((s, idx) => {
-            const done = currentStepIdx > idx || flow?.status === "paid";
-            const active = currentStepIdx === idx && flow?.status !== "paid" && flow?.status !== "cancelled";
-            return (
-              <li
-                key={s.key}
-                className="liq-step"
-                data-state={done ? "done" : active ? "active" : "idle"}
-              >
-                <span className="liq-step-dot">
-                  {done ? <Icon name="check" size={13} strokeWidth={2.6} /> : s.num}
-                </span>
-                <span className="liq-step-title">{s.title}</span>
-              </li>
-            );
-          })}
-        </ol>
+          {/* Non-truncating 3-Step Visual Stepper */}
+          <ol className="liq-stepper" aria-label="مراحل چرخه تأمین نقدینگی">
+            {STEP_LABELS.map((s, idx) => {
+              const done = flow ? currentStepIdx > idx || flow.status === "paid" : false;
+              const active =
+                flow
+                  ? currentStepIdx === idx && flow.status !== "paid" && flow.status !== "cancelled"
+                  : idx === 0;
+              return (
+                <li
+                  key={s.key}
+                  className="liq-step"
+                  data-state={done ? "done" : active ? "active" : "idle"}
+                >
+                  <span className="liq-step-dot">
+                    {done ? <Icon name="check" size={13} strokeWidth={2.8} /> : s.num}
+                  </span>
+                  <span className="liq-step-text">
+                    <b className="liq-step-title">{s.title}</b>
+                    <small className="liq-step-sub">{s.sub}</small>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
 
         {feedback && (
           <div className="liq-banner" data-tone={feedback.ok ? "pos" : "neg"}>
@@ -310,10 +429,13 @@ export default function LiquidityFlowSheet({
           </div>
         )}
 
-        {/* STEP 0: Plan & Account Selection */}
+        {/* STEP 0: Plan & Account Selection with Kashi Account Tiles */}
         {!flow && (
           <div className="liq-card">
-            <h4 className="liq-card-title">تنظیم مسیر تأمین وجه</h4>
+            <div className="liq-card-head">
+              <h4 className="liq-card-title">تنظیم مسیر تأمین وجه</h4>
+              <span className="liq-tag">تأیید مرحله‌به‌مرحله</span>
+            </div>
             <p className="liq-hint">
               هیچ معامله یا برداشتی خودکار انجام نمی‌شود؛ هر مرحله را پس از انجام واقعی در صرافی یا بانک با مبلغ دقیق خودتان تأیید می‌کنید.
             </p>
@@ -329,89 +451,100 @@ export default function LiquidityFlowSheet({
               />
             </label>
 
-            <label className="block">
-              <span className="label">حساب مبدأ (استیبل‌کوین یا تومان صرافی)</span>
-              <select
-                className="field"
-                value={sourceAccountId}
-                onChange={(e) => setSourceAccountId(e.target.value)}
-              >
-                <option value="">انتخاب حساب مبدأ…</option>
-                {liquidity.stablecoinAccounts.length > 0 && (
-                  <optgroup label="استیبل‌کوین‌ها (فروش به تومان)">
-                    {liquidity.stablecoinAccounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name} ({numFa(Number(a.quantity), 2)} {a.symbol} ≈ {toman(a.valueToman)})
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {liquidity.exchangeTomanAccounts.length > 0 && (
-                  <optgroup label="موجودی تومانی صرافی (فقط برداشت به بانک)">
-                    {liquidity.exchangeTomanAccounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name} ({toman(a.valueToman)})
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {liquidity.bankAccounts.length > 0 && (
-                  <optgroup label="حساب بانکی (پرداخت مستقیم)">
-                    {liquidity.bankAccounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name} ({toman(a.valueToman)})
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-            </label>
+            <div className="liq-section">
+              <span className="label">۱. حساب مبدأ (استیبل‌کوین یا تومان صرافی)</span>
+              {liquidity.stablecoinAccounts.length > 0 && (
+                <AccountTiles
+                  accounts={liquidity.stablecoinAccounts}
+                  selectedId={sourceAccountId}
+                  onSelect={setSourceAccountId}
+                  tone="crypto"
+                  emptyText=""
+                />
+              )}
+              {liquidity.exchangeTomanAccounts.length > 0 && (
+                <AccountTiles
+                  accounts={liquidity.exchangeTomanAccounts}
+                  selectedId={sourceAccountId}
+                  onSelect={setSourceAccountId}
+                  tone="exchange"
+                  emptyText=""
+                />
+              )}
+              {liquidity.stablecoinAccounts.length === 0 && liquidity.exchangeTomanAccounts.length === 0 && (
+                <AccountTiles
+                  accounts={liquidity.bankAccounts}
+                  selectedId={sourceAccountId}
+                  onSelect={setSourceAccountId}
+                  tone="bank"
+                  emptyText="هیچ حساب استیبل‌کوین یا بانکی ثبت نشده است."
+                />
+              )}
+            </div>
 
             {selectedSourceStable && (
-              <label className="block">
-                <span className="label">حساب تومان صرافی (مقصد فروش {selectedSourceStable.symbol})</span>
-                <select
-                  className="field"
-                  value={exchangeTomanAccountId}
-                  onChange={(e) => setExchangeTomanAccountId(e.target.value)}
-                >
-                  <option value="">انتخاب حساب تومان صرافی…</option>
-                  {liquidity.exchangeTomanAccounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} ({toman(a.valueToman)})
-                    </option>
-                  ))}
-                  {liquidity.bankAccounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} (بانکی — {toman(a.valueToman)})
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="liq-section">
+                <span className="label">۲. حساب تومان صرافی (مقصد فروش {faAssetUnit(selectedSourceStable.symbol)})</span>
+                <AccountTiles
+                  accounts={
+                    liquidity.exchangeTomanAccounts.length > 0
+                      ? liquidity.exchangeTomanAccounts
+                      : liquidity.bankAccounts
+                  }
+                  selectedId={exchangeTomanAccountId}
+                  onSelect={setExchangeTomanAccountId}
+                  tone={liquidity.exchangeTomanAccounts.length > 0 ? "exchange" : "bank"}
+                  emptyText="حساب تومان صرافی یافت نشد."
+                />
+              </div>
             )}
 
-            <label className="block">
-              <span className="label">حساب بانکی مقصد (برای پرداخت هزینه)</span>
-              <select
-                className="field"
-                value={destBankAccountId}
-                onChange={(e) => setDestBankAccountId(e.target.value)}
-              >
-                <option value="">انتخاب حساب بانکی…</option>
-                {liquidity.bankAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({toman(a.valueToman)})
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="liq-section">
+              <span className="label">
+                {selectedSourceStable ? "۳. حساب بانکی مقصد (برای پرداخت هزینه)" : "۲. حساب بانکی مقصد"}
+              </span>
+              <AccountTiles
+                accounts={liquidity.bankAccounts}
+                selectedId={destBankAccountId}
+                onSelect={setDestBankAccountId}
+                tone="bank"
+                emptyText="حساب بانکی یافت نشد."
+              />
+            </div>
 
+            {/* Visual Route + Estimate Card */}
             {selectedSourceStable && Number(fxRate) > 0 && Number(planShortfall) > 0 && (
-              <div className="liq-estimate">
-                <span>برآورد فروش با نرخ {toman(fxRate)}:</span>
-                <b className="num">
-                  {numFa(Number(planShortfall) / Number(fxRate), 2)} {selectedSourceStable.symbol}
-                </b>
+              <div className="liq-route-box">
+                <div className="liq-route-chain">
+                  <span className="liq-route-node">
+                    <AccountMark account={toPickerAccount(selectedSourceStable, "crypto")} size={20} />
+                    <span>{displayAccountName(selectedSourceStable.name)}</span>
+                  </span>
+                  <span aria-hidden="true">←</span>
+                  <span className="liq-route-node">
+                    {selectedExchangeAcc && (
+                      <AccountMark
+                        account={toPickerAccount(
+                          selectedExchangeAcc,
+                          liquidity.exchangeTomanAccounts.length > 0 ? "exchange" : "bank",
+                        )}
+                        size={20}
+                      />
+                    )}
+                    <span>{selectedExchangeAcc ? displayAccountName(selectedExchangeAcc.name) : "تومان صرافی"}</span>
+                  </span>
+                  <span aria-hidden="true">←</span>
+                  <span className="liq-route-node">
+                    {selectedDestBank && <AccountMark account={toPickerAccount(selectedDestBank, "bank")} size={20} />}
+                    <span>{selectedDestBank ? displayAccountName(selectedDestBank.name) : "حساب بانکی"}</span>
+                  </span>
+                </div>
+                <div className="liq-route-figure">
+                  <span>برآورد فروش با نرخ {toman(fxRate)}</span>
+                  <b className="num" dir="rtl">
+                    {formatAssetAmount(Number(planShortfall) / Number(fxRate), selectedSourceStable.symbol)}
+                  </b>
+                </div>
               </div>
             )}
 
@@ -441,7 +574,7 @@ export default function LiquidityFlowSheet({
 
             <div className="liq-grid-2">
               <label className="block">
-                <span className="label">مقدار واقعی فروش ({flow.assetSymbol || "USDT"})</span>
+                <span className="label">مقدار واقعی فروش ({faAssetUnit(flow.assetSymbol)})</span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -532,7 +665,7 @@ export default function LiquidityFlowSheet({
               <div className="liq-done-box">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    فروش ثبت‌شده: <b className="num">{numFa(Number(flow.actualSellQty || 0), 2)} {flow.assetSymbol}</b> ← <b className="num">{toman(flow.netTomanFromFx)}</b>
+                    فروش ثبت‌شده: <b className="num" dir="rtl">{formatAssetAmount(Number(flow.actualSellQty || 0), flow.assetSymbol)}</b> ← <b className="num" dir="rtl">{toman(flow.netTomanFromFx)}</b>
                   </span>
                   <div className="flex gap-2">
                     <button
@@ -593,21 +726,16 @@ export default function LiquidityFlowSheet({
               </div>
             </div>
 
-            <label className="block">
+            <div className="liq-section">
               <span className="label">حساب بانکی مقصد</span>
-              <select
-                className="field"
-                value={destBankAccountId}
-                onChange={(e) => setDestBankAccountId(e.target.value)}
-              >
-                <option value="">انتخاب حساب بانکی…</option>
-                {liquidity.bankAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({toman(a.valueToman)})
-                  </option>
-                ))}
-              </select>
-            </label>
+              <AccountTiles
+                accounts={liquidity.bankAccounts}
+                selectedId={destBankAccountId}
+                onSelect={setDestBankAccountId}
+                tone="bank"
+                emptyText="حساب بانکی یافت نشد."
+              />
+            </div>
 
             <button
               type="button"
@@ -657,37 +785,32 @@ export default function LiquidityFlowSheet({
               />
             </label>
 
+            <div className="liq-section">
+              <span className="label">حساب بانکی پرداخت</span>
+              <AccountTiles
+                accounts={liquidity.bankAccounts}
+                selectedId={payAccountId}
+                onSelect={setPayAccountId}
+                tone="bank"
+                emptyText="حساب بانکی یافت نشد."
+              />
+            </div>
+
             <div className="liq-grid-2">
               <label className="block">
-                <span className="label">حساب بانکی پرداخت</span>
-                <select
+                <span className="label">شرح هزینه</span>
+                <input
                   className="field"
-                  value={payAccountId}
-                  onChange={(e) => setPayAccountId(e.target.value)}
-                >
-                  <option value="">انتخاب حساب بانکی…</option>
-                  {liquidity.bankAccounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} ({toman(a.valueToman)})
-                    </option>
-                  ))}
-                </select>
+                  value={expenseNote}
+                  onChange={(e) => setExpenseNote(e.target.value)}
+                  placeholder="مثلاً خرید جاروبرقی"
+                />
               </label>
               <div className="block">
                 <span className="label">تاریخ پرداخت</span>
                 <JalaliDatePicker value={expenseDate} onChange={setExpenseDate} />
               </div>
             </div>
-
-            <label className="block">
-              <span className="label">شرح هزینه</span>
-              <input
-                className="field"
-                value={expenseNote}
-                onChange={(e) => setExpenseNote(e.target.value)}
-                placeholder="مثلاً خرید جاروبرقی"
-              />
-            </label>
 
             {/* Underspend / Overspend Live Feedback */}
             {expenseNum > 0 && expenseDiffVsTarget < -1000 && (
@@ -757,8 +880,8 @@ export default function LiquidityFlowSheet({
               {flow.actualSellQty && (
                 <div>
                   <dt>فروش استیبل‌کوین</dt>
-                  <dd className="num">
-                    {numFa(Number(flow.actualSellQty), 2)} {flow.assetSymbol} ({toman(flow.netTomanFromFx || 0)})
+                  <dd className="num" dir="rtl">
+                    {formatAssetAmount(Number(flow.actualSellQty), flow.assetSymbol)} ({toman(flow.netTomanFromFx || 0)})
                   </dd>
                 </div>
               )}

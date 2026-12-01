@@ -32,8 +32,12 @@ export type LiquidityAccountSummary = {
   name: string;
   walletName: string | null;
   walletKind: string | null;
+  bankName?: string | null;
   symbol: string;
   assetId: string;
+  logoUrl?: string | null;
+  coingeckoId?: string | null;
+  decimals?: number;
   quantity: string;
   valueToman: string;
 };
@@ -144,10 +148,14 @@ export async function getLiquidityOverview(
       .select({
         id: accounts.id,
         name: accounts.name,
+        bankName: accounts.bankName,
         assetId: accounts.assetId,
         walletName: wallets.name,
         walletKind: wallets.kind,
         symbol: assets.symbol,
+        logoUrl: assets.logoUrl,
+        coingeckoId: assets.coingeckoId,
+        decimals: assets.decimals,
       })
       .from(accounts)
       .innerJoin(assets, eq(assets.id, accounts.assetId))
@@ -177,8 +185,12 @@ export async function getLiquidityOverview(
         name: r.name,
         walletName: r.walletName ?? null,
         walletKind: r.walletKind ?? null,
+        bankName: r.bankName ?? null,
         symbol,
         assetId: r.assetId,
+        logoUrl: r.logoUrl ?? null,
+        coingeckoId: r.coingeckoId ?? null,
+        decimals: r.decimals ?? 0,
         quantity: qty.toString(),
         valueToman: (valueToman.gt(0) ? valueToman : Decimal.zero()).toFixed(0),
       };
@@ -194,8 +206,12 @@ export async function getLiquidityOverview(
         name: r.name,
         walletName: r.walletName ?? null,
         walletKind: r.walletKind ?? null,
+        bankName: r.bankName ?? null,
         symbol,
         assetId: r.assetId,
+        logoUrl: r.logoUrl ?? null,
+        coingeckoId: r.coingeckoId ?? null,
+        decimals: r.decimals ?? 6,
         quantity: qty.toString(),
         valueToman: valueToman.toFixed(0),
       });
