@@ -5235,3 +5235,560 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
     font-size: 0.64rem;
   }
 }
+
+/* ============================================================================
+   Debt & Receivable Registration Form (ثبت بدهی یا طلب — Kashi 2.0 Tiles)
+   Desktop Web & Mobile PWA, Dark & Light Parity, Zero Purple
+   ============================================================================ */
+
+.df-form {
+  display: grid;
+  gap: 1rem;
+  padding-bottom: calc(0.75rem + var(--safe-bottom, 0px));
+}
+
+.df-stack {
+  display: grid;
+  gap: 0.95rem;
+}
+
+/* Dynamic Live Hero */
+.df-hero {
+  border-radius: 1.15rem;
+  padding: 1rem 1.1rem;
+  color: #ffffff;
+  background:
+    radial-gradient(circle at 10% 18%, rgba(255, 255, 255, 0.16), transparent 46%),
+    linear-gradient(135deg, var(--df-accent-a, #9a3412) 0%, var(--df-accent-b, #431407) 100%);
+  box-shadow: 0 12px 26px -18px rgba(15, 23, 42, 0.55);
+  transition: background 0.2s ease;
+}
+
+.df-hero[data-dir="receivable"] {
+  background:
+    radial-gradient(circle at 10% 18%, rgba(52, 211, 153, 0.2), transparent 46%),
+    linear-gradient(135deg, var(--df-accent-a, #0f766e) 0%, var(--df-accent-b, #064e3b) 100%);
+}
+
+.df-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.df-hero-logo-plate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border-radius: 0.7rem;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+}
+
+.df-hero-icon-plate {
+  width: 40px;
+  height: 40px;
+  border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.df-hero-eyebrow {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.df-hero-title {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: #ffffff;
+  margin-top: 0.1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.df-hero-party {
+  display: block;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.df-hero-amount-col {
+  display: grid;
+  justify-items: end;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.df-hero-amount {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.df-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+/* Form Section Cards */
+.df-section {
+  border-radius: 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 1rem;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.df-section-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.df-step-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--action) 14%, var(--surface));
+  color: var(--action);
+  flex-shrink: 0;
+}
+
+.df-section-title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.df-hint-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--positive) 14%, var(--surface));
+  color: var(--positive);
+}
+
+/* Direction Tiles */
+.df-dir-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+@media (max-width: 520px) {
+  .df-dir-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.df-dir-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 68px;
+  padding: 0.8rem 0.9rem;
+  border-radius: 1rem;
+  background: var(--sunken);
+  border: 1.5px solid var(--border);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.df-dir-tile:hover {
+  transform: translateY(-1px);
+}
+
+.df-dir-tile[data-tone="payable"][data-on] {
+  border-color: #d97706;
+  background: color-mix(in srgb, #d97706 10%, var(--surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, #d97706 20%, transparent);
+}
+
+.df-dir-tile[data-tone="receivable"][data-on] {
+  border-color: #0f8a7c;
+  background: color-mix(in srgb, #0f8a7c 10%, var(--surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, #0f8a7c 20%, transparent);
+}
+
+.df-dir-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+
+.df-dir-tile[data-tone="payable"][data-on] .df-dir-icon {
+  background: #d97706;
+  border-color: #d97706;
+  color: #ffffff;
+}
+
+.df-dir-tile[data-tone="receivable"][data-on] .df-dir-icon {
+  background: #0f8a7c;
+  border-color: #0f8a7c;
+  color: #ffffff;
+}
+
+.df-dir-label {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.df-dir-meta {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-3);
+  margin-top: 0.12rem;
+}
+
+.df-tile-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--action);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+/* BNPL Colorful Brand Tiles */
+.df-bnpl-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+@media (max-width: 440px) {
+  .df-bnpl-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.df-bnpl-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 56px;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.9rem;
+  background: var(--sunken);
+  border: 1.5px solid var(--border);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+}
+
+.df-bnpl-tile:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--brand-tone, var(--action)) 50%, var(--border));
+}
+
+.df-bnpl-tile[data-on] {
+  border-color: var(--brand-tone, var(--action));
+  background: color-mix(in srgb, var(--brand-tone, var(--action)) 10%, var(--surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-tone, var(--action)) 18%, transparent);
+}
+
+.df-bnpl-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.df-bnpl-name {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.df-bnpl-hint {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--text-3);
+}
+
+/* Schedule Mode & Interval Colorful Tiles */
+.df-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+@media (max-width: 460px) {
+  .df-mode-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.df-mode-tile {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.25rem;
+  min-height: 78px;
+  padding: 0.7rem 0.6rem;
+  border-radius: 0.95rem;
+  background: var(--sunken);
+  border: 1.5px solid var(--border);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+}
+
+.df-mode-tile[data-on] {
+  border-color: var(--tile-tone, var(--action));
+  background: color-mix(in srgb, var(--tile-tone, var(--action)) 10%, var(--surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tile-tone, var(--action)) 18%, transparent);
+}
+
+.df-mode-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 0.65rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+
+.df-mode-tile[data-on] .df-mode-icon {
+  background: var(--tile-tone, var(--action));
+  border-color: var(--tile-tone, var(--action));
+  color: #ffffff;
+}
+
+.df-mode-label {
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.df-mode-meta {
+  font-size: 0.68rem;
+  color: var(--text-3);
+}
+
+.df-interval-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.df-interval-tile {
+  min-height: 44px;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.8rem;
+  border: 1.5px solid var(--border);
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.df-interval-tile[data-on] {
+  background: var(--action);
+  border-color: var(--action);
+  color: #ffffff;
+}
+
+.df-custom-dates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.df-custom-date-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.df-inst-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--action) 14%, var(--surface));
+  color: var(--action);
+  flex-shrink: 0;
+}
+
+.df-add-date-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 0.85rem;
+  border: 1.5px dashed var(--border);
+  background: var(--sunken);
+  color: var(--action);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.df-inst-amount-box {
+  border-radius: 0.9rem;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  padding: 0.8rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.df-schedule-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--border);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.df-footer-cta {
+  display: grid;
+  gap: 0.45rem;
+}
+
+/* Preview Card */
+.df-preview {
+  overflow: hidden;
+  border-radius: 1.15rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.df-preview-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  background: linear-gradient(135deg, #9a3412 0%, #431407 100%);
+  color: #ffffff;
+}
+
+.df-preview[data-dir="receivable"] .df-preview-banner {
+  background: linear-gradient(135deg, #0f766e 0%, #064e3b 100%);
+}
+
+.df-preview-body {
+  padding: 1rem;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.df-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.df-preview-tile {
+  border-radius: 0.8rem;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  padding: 0.6rem 0.75rem;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.df-preview-tile span {
+  font-size: 0.68rem;
+  color: var(--text-3);
+}
+
+.df-preview-tile b {
+  font-size: var(--fs-xs);
+  color: var(--text);
+}
+
+.df-preview-schedule {
+  border-radius: 0.9rem;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  padding: 0.8rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.df-preview-inst-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+@media (max-width: 520px) {
+  .df-preview-inst-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.df-preview-inst-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 0.65rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
