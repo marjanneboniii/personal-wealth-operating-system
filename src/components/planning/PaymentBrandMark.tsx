@@ -73,6 +73,7 @@ export function BnplLogo({ name, size = 28 }: { name?: string | null; size?: num
         className="pf-brand-badge"
         style={{ width: size, height: size, ["--brand-tone" as string]: brand.tone }}
       >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={brand.logoSrc}
           alt={brand.name}

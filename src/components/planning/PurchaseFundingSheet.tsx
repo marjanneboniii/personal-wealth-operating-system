@@ -18,7 +18,7 @@ import {
   type PurchaseFundingLegInput,
   type SayadChequeDraft,
   type SayadChequeStage,
-} from "@/features/budgets/purchaseCaseService";
+} from "@/features/budgets/purchaseCaseTypes";
 import type {
   LiquidityAccountSummary,
   LiquidityFlowItem,

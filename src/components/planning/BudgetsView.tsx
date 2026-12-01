@@ -45,7 +45,7 @@ import {
   type FundingStatus,
   type PurchaseCaseView,
   type PurchaseStatus,
-} from "@/features/budgets/purchaseCaseService";
+} from "@/features/budgets/purchaseCaseTypes";
 import type {
   BudgetItemStatus,
   BudgetPriority,
