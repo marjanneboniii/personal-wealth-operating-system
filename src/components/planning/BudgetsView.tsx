@@ -1,16 +1,16 @@
 "use client";
 
 /**
- * بودجه‌ها — the board. Two kinds of budget, drawn differently:
+ * بودجه‌ها — Kashi 2.0 Web & PWA redesign + Integrated Liquidity Funding Flow.
  *
- *   رویدادها و پروژه‌ها   a tag budget (عقد، عروسی، تعویض ماشین…) as a coloured
- *                         card: ring, countdown and its lines (ریز اقلام)
- *   بودجه‌های ماهانه      a ceiling on one expense category, as a compact row
- *
- * PRESENTATION ONLY — every figure comes from `listBudgets`; the writes go
- * through the budget actions.
+ * Key upgrades:
+ *  - Dedicated KPI tiles below the ring so 8-10 digit Toman figures never collide/overflow.
+ *  - Priority tags (فوری، ضروری، اختیاری، ازقلم‌افتاده) & lifecycle statuses (ثبت‌شده، در انتظار تأمین وجه، تأمین‌شده، پرداخت‌شده، لغوشده).
+ *  - Quick registration sheet for urgent, unplanned, or forgotten purchases.
+ *  - Live Bank Toman & convertible stablecoin reserves in the hero + per-budget shortfall detection.
+ *  - 1-click guided Liquidity Funding Flow (Cash Loop) sheet.
  */
-import { useState, useTransition, type CSSProperties } from "react";
+import { useMemo, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -20,13 +20,25 @@ import {
   updateBudgetItemAction,
   type ActionResult,
 } from "@/app/actions";
+import {
+  quickCreateBudgetPurchaseAction,
+  updateBudgetMetaAction,
+} from "@/app/actions/liquidity";
 import AmountInput from "@/components/ui/AmountInput";
-import Icon from "@/components/ui/Icon";
+import Icon, { type IconName } from "@/components/ui/Icon";
+import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import Sheet from "@/components/ui/Sheet";
+import LiquidityFlowSheet, { type LiquidityFlowSeed } from "@/components/planning/LiquidityFlowSheet";
 import { EXPENSE_GROUP_LOOK, FALLBACK_LOOK } from "@/components/forms/txKit";
 import { EXPENSE_CATEGORY_CATALOG } from "@/features/categories/catalog";
 import { budgetTemplate } from "@/features/planning/budgetTemplates";
 import type { listBudgets } from "@/features/planning/service";
+import type {
+  BudgetItemStatus,
+  BudgetPriority,
+  LiquidityFlowItem,
+  LiquidityOverview,
+} from "@/features/liquidity/service";
 import { faCount, formatJalaliIso, formatMoney } from "@/lib/format";
 import { toneVars } from "@/lib/toneColors";
 
@@ -35,10 +47,38 @@ type Line = Budget["items"][number];
 
 const DAY = 86_400_000;
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
-const toman = (v: string | number) => formatMoney(String(v), "IRT");
+const toman = (v: string | number) => formatMoney(String(Math.round(Number(v) || 0)), "IRT");
 const pct = (n: number) => `${Math.round(n).toLocaleString("fa-IR")}٪`;
 
-const ROTATING_TONES = ["#3e63dd", "#12a594", "#f76b15", "#e93d82", "#00a2c7", "#8e4ec6", "#3e9b4f"];
+// Kashi 2.0 semantic palette — zero purple
+const ROTATING_TONES = ["#0f8a7c", "#2d64b3", "#b87a1a", "#c94a59", "#0f889e", "#3b8f5c"];
+
+const PRIORITY_META: Record<
+  BudgetPriority,
+  { label: string; tone: "neg" | "teal" | "muted" | "warn"; icon: IconName }
+> = {
+  urgent: { label: "فوری", tone: "neg", icon: "sparkle" },
+  essential: { label: "ضروری", tone: "teal", icon: "check" },
+  optional: { label: "اختیاری", tone: "muted", icon: "budgets" },
+  forgotten: { label: "ازقلم‌افتاده", tone: "warn", icon: "info" },
+};
+
+const STATUS_META: Record<
+  BudgetItemStatus,
+  { label: string; tone: "muted" | "warn" | "info" | "pos" | "neg" }
+> = {
+  registered: { label: "ثبت‌شده", tone: "muted" },
+  awaiting_funding: { label: "در انتظار تأمین وجه", tone: "warn" },
+  funded: { label: "تأمین‌شده", tone: "info" },
+  paid: { label: "پرداخت‌شده", tone: "pos" },
+  cancelled: { label: "لغوشده", tone: "neg" },
+};
+
+const FLOW_STEP_BADGE: Record<string, string> = {
+  planned: "مرحله ۱ از ۳ — فروش استیبل‌کوین",
+  converted: "مرحله ۲ از ۳ — انتقال به بانک",
+  transferred: "مرحله ۳ از ۳ — پرداخت هزینه",
+};
 
 function categoryLookForBudget(name: string) {
   const clean = name.trim();
@@ -61,8 +101,19 @@ function statusOf(usage: number, over: boolean) {
   return { color: "var(--positive)", label: "در چارچوب", tone: "pos" as const };
 }
 
-/** A progress ring; the figure sits in the middle. */
-function Ring({ value, color, size = 76, stroke = 8, children }: { value: number; color: string; size?: number; stroke?: number; children?: React.ReactNode }) {
+function Ring({
+  value,
+  color,
+  size = 68,
+  stroke = 7,
+  children,
+}: {
+  value: number;
+  color: string;
+  size?: number;
+  stroke?: number;
+  children?: React.ReactNode;
+}) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(100, value));
@@ -94,7 +145,248 @@ function Countdown({ start, end, today }: { start: string; end: string; today: s
   return <span className="bgt-pill">{left === 0 ? "امروز" : `${faCount(left)} روز مانده`}</span>;
 }
 
-/* ───────────── line editor (add / edit / delete) ───────────── */
+/* ───────────── Quick Urgent / Unplanned / Forgotten Purchase Sheet ───────────── */
+
+function QuickPurchaseSheet({
+  open,
+  onClose,
+  today,
+  liquidity,
+  onStartFlow,
+}: {
+  open: boolean;
+  onClose: () => void;
+  today: string;
+  liquidity: LiquidityOverview;
+  onStartFlow: (seed: LiquidityFlowSeed) => void;
+}) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState("");
+  const [priority, setPriority] = useState<BudgetPriority>("urgent");
+  const [periodStart, setPeriodStart] = useState(today);
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+
+  if (!open) return null;
+
+  const amountNum = Number(amount) || 0;
+  const bankTotal = Number(liquidity.totalBankToman || 0);
+  const shortfall = Math.max(0, amountNum - bankTotal);
+
+  const submit = (launchFunding: boolean) => {
+    setErr(null);
+    start(async () => {
+      const res = await quickCreateBudgetPurchaseAction({
+        name,
+        amountToman: amount,
+        priority,
+        itemStatus: launchFunding && shortfall > 0 ? "awaiting_funding" : "registered",
+        periodStart,
+      });
+      if (!res.ok) {
+        setErr(res.message);
+        return;
+      }
+      router.refresh();
+      onClose();
+      if (launchFunding && res.budgetId) {
+        onStartFlow({
+          title: name.trim(),
+          targetToman: amount,
+          budgetId: res.budgetId,
+        });
+      }
+    });
+  };
+
+  return (
+    <Sheet open={open} onClose={onClose} title="ثبت سریع خرید فوری یا ازقلم‌افتاده">
+      <div className="space-y-4 p-4">
+        <p className="muted text-[length:var(--fs-xs)] leading-6">
+          خریدهای پیش‌بینی‌نشده، فوری یا مواردی که قبلاً فراموش کرده‌اید را در چند ثانیه وارد بودجه کنید و در صورت کسری بانکی، مسیر تأمین وجه را شروع کنید.
+        </p>
+
+        <div className="bgt-priority-grid" role="radiogroup" aria-label="نوع و اولویت هزینه">
+          {(["urgent", "essential", "optional", "forgotten"] as BudgetPriority[]).map((p) => {
+            const m = PRIORITY_META[p];
+            return (
+              <button
+                key={p}
+                type="button"
+                className="bgt-priority-tile"
+                data-on={priority === p || undefined}
+                data-tone={m.tone}
+                onClick={() => setPriority(p)}
+              >
+                <Icon name={m.icon} size={15} />
+                <span>{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <label className="block">
+          <span className="label">عنوان خرید یا هزینه</span>
+          <input
+            className="field"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={80}
+            placeholder="مثلاً تعمیر ماشین، خرید لباسشویی، هدیه تولد"
+          />
+        </label>
+
+        <div className="liq-grid-2">
+          <label className="block">
+            <span className="label">مبلغ برآوردی (تومان)</span>
+            <AmountInput
+              value={amount}
+              onValueChange={setAmount}
+              className="field num"
+              unit="toman"
+              aria-label="مبلغ برآوردی"
+            />
+          </label>
+          <div className="block">
+            <span className="label">تاریخ شروع</span>
+            <JalaliDatePicker value={periodStart} onChange={setPeriodStart} />
+          </div>
+        </div>
+
+        {amountNum > 0 && (
+          <div className="liq-variance" data-tone={shortfall > 0 ? "warn" : "pos"}>
+            <div className="liq-variance-row">
+              <span>{shortfall > 0 ? "کسری نسبت به نقدینگی بانکی:" : "وضعیت پوشش بانکی:"}</span>
+              <b className="num" dir="rtl">
+                {shortfall > 0 ? toman(shortfall) : "از موجودی بانکی قابل پرداخت است"}
+              </b>
+            </div>
+            {shortfall > 0 && Number(liquidity.totalStablecoinToman) > 0 && (
+              <p className="liq-variance-note">
+                موجودی استیبل‌کوین قابل تبدیل شما: {toman(liquidity.totalStablecoinToman)} — می‌توانید بلافاصله مسیر تأمین وجه را باز کنید.
+              </p>
+            )}
+          </div>
+        )}
+
+        {err && <p className="neg text-[length:var(--fs-xs)]">{err}</p>}
+
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
+            className="btn btn-soft flex-1"
+            disabled={pending || !name.trim() || amountNum <= 0}
+            onClick={() => submit(false)}
+          >
+            {pending ? "در حال ثبت…" : "ثبت در بودجه"}
+          </button>
+          {shortfall > 0 && (
+            <button
+              type="button"
+              className="btn btn-primary flex-1"
+              disabled={pending || !name.trim() || amountNum <= 0}
+              onClick={() => submit(true)}
+            >
+              ثبت و شروع تأمین وجه
+            </button>
+          )}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ───────────── Budget Priority & Status Editor Sheet ───────────── */
+
+function MetaSheet({ budget, onClose }: { budget: Budget | null; onClose: () => void }) {
+  const router = useRouter();
+  const [priority, setPriority] = useState<BudgetPriority>(
+    ((budget?.priority as BudgetPriority) || "essential"),
+  );
+  const [itemStatus, setItemStatus] = useState<BudgetItemStatus>(
+    ((budget?.itemStatus as BudgetItemStatus) || "registered"),
+  );
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+
+  if (!budget) return null;
+
+  const save = () => {
+    setErr(null);
+    start(async () => {
+      const res = await updateBudgetMetaAction({
+        budgetId: budget.id,
+        priority,
+        itemStatus,
+      });
+      if (!res.ok) {
+        setErr(res.message);
+        return;
+      }
+      router.refresh();
+      onClose();
+    });
+  };
+
+  return (
+    <Sheet open onClose={onClose} title={`اولویت و وضعیت — ${budget.name}`}>
+      <div className="space-y-4 p-4">
+        <div className="space-y-2">
+          <span className="label">اولویت هزینه</span>
+          <div className="bgt-priority-grid">
+            {(["urgent", "essential", "optional", "forgotten"] as BudgetPriority[]).map((p) => {
+              const m = PRIORITY_META[p];
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  className="bgt-priority-tile"
+                  data-on={priority === p || undefined}
+                  data-tone={m.tone}
+                  onClick={() => setPriority(p)}
+                >
+                  <Icon name={m.icon} size={15} />
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <span className="label">وضعیت چرخه پرداخت</span>
+          <div className="flex flex-wrap gap-2">
+            {(["registered", "awaiting_funding", "funded", "paid", "cancelled"] as BudgetItemStatus[]).map(
+              (st) => {
+                const m = STATUS_META[st];
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    className="bgt-chip"
+                    data-on={itemStatus === st || undefined}
+                    onClick={() => setItemStatus(st)}
+                  >
+                    {m.label}
+                  </button>
+                );
+              },
+            )}
+          </div>
+        </div>
+
+        {err && <p className="neg text-[length:var(--fs-xs)]">{err}</p>}
+
+        <button type="button" className="btn btn-primary w-full" disabled={pending} onClick={save}>
+          {pending ? "در حال ذخیره…" : "ذخیره تغییرات"}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+/* ───────────── Line editor & Delete sheet ───────────── */
 
 type Editing = { budget: Budget; line: Line | null } | null;
 
@@ -201,14 +493,8 @@ function DeleteSheet({ budget, onClose }: { budget: Budget | null; onClose: () =
   );
 }
 
-/* ───────────── cards ───────────── */
+/* ───────────── Cards (Zero Number Overlap) ───────────── */
 
-/**
- * «ثبت هزینه» for a budget or one of its lines: tag and title filled in, and
- * the amount still left under the ceiling as a starting point. The user types
- * what was actually paid when it differs (a car change planned at 300M that
- * cost 400M); the card then shows the gap.
- */
 const expenseHref = (tag: string, title: string, capToman: string, spentToman: string) => {
   const left = Number(capToman) - Number(spentToman);
   const params: Record<string, string> = { type: "expense", tags: tag, title };
@@ -216,23 +502,74 @@ const expenseHref = (tag: string, title: string, capToman: string, spentToman: s
   return `/new?${new URLSearchParams(params).toString()}`;
 };
 
-function ProjectCard({ b, today, onEdit, onDelete }: { b: Budget; today: string; onEdit: (e: Editing) => void; onDelete: (b: Budget) => void }) {
+function ProjectCard({
+  b,
+  today,
+  bankTotal,
+  activeFlow,
+  onEdit,
+  onMeta,
+  onDelete,
+  onFund,
+  onResumeFlow,
+}: {
+  b: Budget;
+  today: string;
+  bankTotal: number;
+  activeFlow?: LiquidityFlowItem;
+  onEdit: (e: Editing) => void;
+  onMeta: (b: Budget) => void;
+  onDelete: (b: Budget) => void;
+  onFund: (seed: LiquidityFlowSeed) => void;
+  onResumeFlow: (flow: LiquidityFlowItem) => void;
+}) {
   const t = budgetTemplate(b.template) ?? budgetTemplate("custom")!;
   const status = statusOf(b.usage, b.over);
   const planned = b.items.reduce((s, i) => s + Number(i.amountToman), 0);
   const unplanned = Number(b.amountToman) - planned;
   const left = Number(b.remainingToman);
+  const neededForRemaining = Math.max(0, left);
+  const bankShortfall = Math.max(0, neededForRemaining - bankTotal);
+
+  const pKey: BudgetPriority =
+    b.priority && b.priority in PRIORITY_META ? (b.priority as BudgetPriority) : "essential";
+  const sKey: BudgetItemStatus =
+    b.itemStatus && b.itemStatus in STATUS_META ? (b.itemStatus as BudgetItemStatus) : "registered";
+  const pMeta = PRIORITY_META[pKey];
+  const sMeta = STATUS_META[sKey];
 
   return (
-    <article className="bgt-project" style={toneVars(t.tone) as CSSProperties}>
+    <article className="bgt-project" style={toneVars(t.tone) as CSSProperties} data-cancelled={sKey === "cancelled" || undefined}>
       <header className="bgt-project-head">
         <span className="bgt-project-icon" aria-hidden="true">
           <Icon name={t.icon} size={20} />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="bgt-project-name">{b.name}</h3>
+          <div className="bgt-title-line">
+            <h3 className="bgt-project-name">{b.name}</h3>
+            <button
+              type="button"
+              className="bgt-priority-pill"
+              data-tone={pMeta.tone}
+              onClick={() => onMeta(b)}
+              title="تغییر اولویت یا وضعیت"
+            >
+              {pMeta.label}
+            </button>
+          </div>
           <div className="bgt-project-meta">
-            <Link href={`/transactions?${new URLSearchParams({ tag: b.tag!, range: "all" }).toString()}`} className="bgt-tag">
+            <button
+              type="button"
+              className="bgt-status-pill"
+              data-tone={sMeta.tone}
+              onClick={() => onMeta(b)}
+            >
+              {sMeta.label}
+            </button>
+            <Link
+              href={`/transactions?${new URLSearchParams({ tag: b.tag!, range: "all" }).toString()}`}
+              className="bgt-tag"
+            >
               #{b.tag}
             </Link>
             <Countdown start={b.periodStart} end={b.periodEnd} today={today} />
@@ -243,34 +580,74 @@ function ProjectCard({ b, today, onEdit, onDelete }: { b: Budget; today: string;
         </button>
       </header>
 
-      <div className="bgt-project-body">
-        <Ring value={b.usage} color={status.color === "var(--positive)" ? t.tone : status.color}>
-          <b className="num">{pct(b.usage)}</b>
-          <small>مصرف</small>
+      {/* Progress overview + dedicated non-overlapping KPI tiles */}
+      <div className="bgt-progress-strip">
+        <Ring value={b.usage} color={status.color === "var(--positive)" ? t.tone : status.color} size={64} stroke={6}>
+          <b className="num bgt-ring-small">{pct(b.usage)}</b>
         </Ring>
-        <dl className="bgt-figures">
-          <div>
-            <dt>خرج شده</dt>
-            <dd className="num" dir="rtl">{toman(b.spentToman)}</dd>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="bgt-progress-caption">{status.label}</span>
+            {activeFlow ? (
+              <button
+                type="button"
+                className="bgt-shortfall-pill"
+                data-tone="info"
+                onClick={() => onResumeFlow(activeFlow)}
+              >
+                {FLOW_STEP_BADGE[activeFlow.status] || "مسیر تأمین فعال"}
+              </button>
+            ) : bankShortfall > 0 && sKey !== "paid" && sKey !== "cancelled" ? (
+              <button
+                type="button"
+                className="bgt-shortfall-pill"
+                data-tone="warn"
+                onClick={() =>
+                  onFund({
+                    title: b.name,
+                    targetToman: String(neededForRemaining),
+                    budgetId: b.id,
+                    budgetTag: b.tag,
+                  })
+                }
+              >
+                کسری بانکی: <span className="num">{toman(bankShortfall)}</span>
+              </button>
+            ) : null}
           </div>
-          <div>
-            <dt>سقف</dt>
-            <dd className="num" dir="rtl">{toman(b.amountToman)}</dd>
-          </div>
-          <div>
-            <dt>{left < 0 ? "بیش از سقف" : "مانده"}</dt>
-            <dd className="num" dir="rtl" style={{ color: left < 0 ? "var(--negative)" : "var(--positive)" }}>
-              {toman(Math.abs(left))}
-            </dd>
-          </div>
-        </dl>
+          <span className="bgt-bar" aria-hidden="true">
+            <i
+              style={{
+                width: `${Math.min(100, Math.max(0, b.usage))}%`,
+                background: status.tone === "pos" ? t.tone : status.color,
+              }}
+            />
+          </span>
+        </div>
       </div>
+
+      {/* Dedicated 3-tile KPI grid — full card width, zero number collision */}
+      <dl className="bgt-kpi-grid">
+        <div className="bgt-kpi-tile">
+          <dt>خرج شده</dt>
+          <dd className="num" dir="rtl">{toman(b.spentToman)}</dd>
+        </div>
+        <div className="bgt-kpi-tile">
+          <dt>سقف بودجه</dt>
+          <dd className="num" dir="rtl">{toman(b.amountToman)}</dd>
+        </div>
+        <div className="bgt-kpi-tile" data-tone={left < 0 ? "neg" : "pos"}>
+          <dt>{left < 0 ? "بیش از سقف" : "مانده"}</dt>
+          <dd className="num" dir="rtl">{toman(Math.abs(left))}</dd>
+        </div>
+      </dl>
 
       {b.items.length > 0 && (
         <ul className="bgt-lines">
           {b.items.map((i) => {
             const s = statusOf(i.usage, i.over);
             const capped = i.amountToman !== "0";
+            const lineLeft = Math.max(0, Number(i.amountToman) - Number(i.spentToman));
             return (
               <li key={i.id} className="bgt-line">
                 <button type="button" className="bgt-line-main" onClick={() => onEdit({ budget: b, line: i })} aria-label={`ویرایش ${i.title}`}>
@@ -290,6 +667,25 @@ function ProjectCard({ b, today, onEdit, onDelete }: { b: Budget; today: string;
                     <i style={{ width: `${capped ? Math.min(100, i.usage) : Number(i.spentToman) > 0 ? 100 : 0}%`, background: capped && s.tone !== "pos" ? s.color : "var(--tone)" }} />
                   </span>
                 </button>
+                {lineLeft > 0 && (
+                  <button
+                    type="button"
+                    className="bgt-line-fund"
+                    aria-label={`تأمین وجه برای ${i.title}`}
+                    title="تأمین وجه برای این قلم"
+                    onClick={() =>
+                      onFund({
+                        title: `${b.name} — ${i.title}`,
+                        targetToman: String(lineLeft),
+                        budgetId: b.id,
+                        budgetItemId: i.id,
+                        budgetTag: i.tag,
+                      })
+                    }
+                  >
+                    <Icon name="wallet" size={14} />
+                  </button>
+                )}
                 <Link href={expenseHref(i.tag, i.title, i.amountToman, i.spentToman)} className="bgt-line-add" aria-label={`ثبت هزینه برای ${i.title}`}>
                   <Icon name="plus" size={14} strokeWidth={2.4} />
                 </Link>
@@ -305,9 +701,26 @@ function ProjectCard({ b, today, onEdit, onDelete }: { b: Budget; today: string;
       )}
 
       <footer className="bgt-project-foot">
+        <button
+          type="button"
+          className="bgt-foot-btn"
+          onClick={() =>
+            activeFlow
+              ? onResumeFlow(activeFlow)
+              : onFund({
+                  title: b.name,
+                  targetToman: String(neededForRemaining > 0 ? neededForRemaining : Number(b.amountToman)),
+                  budgetId: b.id,
+                  budgetTag: b.tag,
+                })
+          }
+        >
+          <Icon name="wallet" size={14} />
+          {activeFlow ? "ادامه تأمین وجه" : "تأمین وجه"}
+        </button>
         <button type="button" className="bgt-foot-btn" onClick={() => onEdit({ budget: b, line: null })}>
           <Icon name="plus" size={14} strokeWidth={2.2} />
-          {b.items.length ? "قلم تازه" : "افزودن ریز اقلام"}
+          {b.items.length ? "قلم تازه" : "ریز اقلام"}
         </button>
         <Link href={expenseHref(b.tag!, b.name, b.amountToman, b.spentToman)} className="bgt-foot-btn bgt-foot-primary">
           <Icon name="receipt" size={14} />
@@ -318,11 +731,29 @@ function ProjectCard({ b, today, onEdit, onDelete }: { b: Budget; today: string;
   );
 }
 
-function CategoryRow({ b, onDelete }: { b: Budget; onDelete: (b: Budget) => void }) {
+function CategoryRow({
+  b,
+  bankTotal,
+  onMeta,
+  onDelete,
+  onFund,
+}: {
+  b: Budget;
+  bankTotal: number;
+  onMeta: (b: Budget) => void;
+  onDelete: (b: Budget) => void;
+  onFund: (seed: LiquidityFlowSeed) => void;
+}) {
   const look = categoryLookForBudget(b.name);
   const status = statusOf(b.usage, b.over);
   const left = Number(b.remainingToman);
   const ringColor = status.tone === "pos" ? look.color : status.color;
+  const needed = Math.max(0, left);
+  const shortfall = Math.max(0, needed - bankTotal);
+
+  const pKey: BudgetPriority =
+    b.priority && b.priority in PRIORITY_META ? (b.priority as BudgetPriority) : "essential";
+  const pMeta = PRIORITY_META[pKey];
 
   return (
     <li className="bgt-cat-card" style={toneVars(look.color) as CSSProperties}>
@@ -333,6 +764,14 @@ function CategoryRow({ b, onDelete }: { b: Budget; onDelete: (b: Budget) => void
         <div className="min-w-0 flex-1">
           <div className="bgt-cat-title-row">
             <h3 className="bgt-cat-name">{b.name}</h3>
+            <button
+              type="button"
+              className="bgt-priority-pill"
+              data-tone={pMeta.tone}
+              onClick={() => onMeta(b)}
+            >
+              {pMeta.label}
+            </button>
             <span className={`badge ${status.tone === "neg" ? "badge-neg" : status.tone === "warn" ? "badge-warn" : "badge-pos"}`}>
               {status.label}
             </span>
@@ -346,34 +785,58 @@ function CategoryRow({ b, onDelete }: { b: Budget; onDelete: (b: Budget) => void
         </button>
       </header>
 
-      <div className="bgt-cat-body">
-        <Ring value={b.usage} color={ringColor} size={58} stroke={6}>
+      <div className="bgt-progress-strip">
+        <Ring value={b.usage} color={ringColor} size={54} stroke={6}>
           <b className="num bgt-ring-small">{pct(b.usage)}</b>
         </Ring>
-        <dl className="bgt-cat-figures">
-          <div>
-            <dt>خرج شده</dt>
-            <dd className="num" dir="rtl">{toman(b.spentToman)}</dd>
-          </div>
-          <div>
-            <dt>سقف</dt>
-            <dd className="num" dir="rtl">{toman(b.amountToman)}</dd>
-          </div>
-          <div>
-            <dt>{left < 0 ? "بیش از سقف" : "مانده"}</dt>
-            <dd className="num" dir="rtl" style={{ color: left < 0 ? "var(--negative)" : "var(--positive)" }}>
-              {toman(Math.abs(left))}
-            </dd>
-          </div>
-        </dl>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          {shortfall > 0 && (
+            <button
+              type="button"
+              className="bgt-shortfall-pill"
+              data-tone="warn"
+              onClick={() => onFund({ title: b.name, targetToman: String(needed), budgetId: b.id })}
+            >
+              کسری بانکی: <span className="num">{toman(shortfall)}</span>
+            </button>
+          )}
+          <span className="bgt-bar" aria-hidden="true">
+            <i style={{ width: `${Math.min(100, Math.max(0, b.usage))}%`, background: ringColor }} />
+          </span>
+        </div>
       </div>
 
-      <span className="bgt-bar" aria-hidden="true">
-        <i style={{ width: `${Math.min(100, Math.max(0, b.usage))}%`, background: ringColor }} />
-      </span>
+      <dl className="bgt-kpi-grid">
+        <div className="bgt-kpi-tile">
+          <dt>خرج شده</dt>
+          <dd className="num" dir="rtl">{toman(b.spentToman)}</dd>
+        </div>
+        <div className="bgt-kpi-tile">
+          <dt>سقف</dt>
+          <dd className="num" dir="rtl">{toman(b.amountToman)}</dd>
+        </div>
+        <div className="bgt-kpi-tile" data-tone={left < 0 ? "neg" : "pos"}>
+          <dt>{left < 0 ? "بیش از سقف" : "مانده"}</dt>
+          <dd className="num" dir="rtl">{toman(Math.abs(left))}</dd>
+        </div>
+      </dl>
 
       <footer className="bgt-cat-actions">
-        <Link href="/new?type=expense" className="bgt-cat-cta">
+        <button
+          type="button"
+          className="bgt-cat-cta"
+          onClick={() =>
+            onFund({
+              title: b.name,
+              targetToman: String(needed > 0 ? needed : Number(b.amountToman)),
+              budgetId: b.id,
+            })
+          }
+        >
+          <Icon name="wallet" size={13} />
+          تأمین وجه
+        </button>
+        <Link href="/new?type=expense" className="bgt-cat-cta bgt-cat-cta-primary">
           <Icon name="plus" size={13} strokeWidth={2.4} />
           ثبت هزینه
         </Link>
@@ -382,49 +845,243 @@ function CategoryRow({ b, onDelete }: { b: Budget; onDelete: (b: Budget) => void
   );
 }
 
-/* ───────────── board ───────────── */
+/* ───────────── Main Board ───────────── */
 
-export default function BudgetsView({ budgets, today }: { budgets: Budget[]; today: string }) {
+const EMPTY_LIQUIDITY: LiquidityOverview = {
+  rateIrtPerUsd: "0",
+  bankAccounts: [],
+  exchangeTomanAccounts: [],
+  stablecoinAccounts: [],
+  totalBankToman: "0",
+  totalExchangeToman: "0",
+  totalStablecoinToman: "0",
+};
+
+export default function BudgetsView({
+  budgets,
+  today,
+  liquidity = EMPTY_LIQUIDITY,
+  flows = [],
+}: {
+  budgets: Budget[];
+  today: string;
+  liquidity?: LiquidityOverview;
+  flows?: LiquidityFlowItem[];
+}) {
   const [editing, setEditing] = useState<Editing>(null);
+  const [metaEditing, setMetaEditing] = useState<Budget | null>(null);
   const [deleting, setDeleting] = useState<Budget | null>(null);
-  const projects = budgets.filter((b) => b.tag);
-  const categories = budgets.filter((b) => !b.tag);
+  const [quickOpen, setQuickOpen] = useState(false);
+
+  const [flowSheet, setFlowSheet] = useState<{
+    flow?: LiquidityFlowItem | null;
+    seed?: LiquidityFlowSeed | null;
+  } | null>(null);
+
+  const [priorityFilter, setPriorityFilter] = useState<"all" | BudgetPriority>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | BudgetItemStatus>("all");
+
+  const bankTotal = Number(liquidity.totalBankToman || 0);
+  const stableTotal = Number(liquidity.totalStablecoinToman || 0);
+
+  const activeFlows = useMemo(
+    () => flows.filter((f) => f.status === "planned" || f.status === "converted" || f.status === "transferred"),
+    [flows],
+  );
+  const activeFlowByBudget = useMemo(() => {
+    const m = new Map<string, LiquidityFlowItem>();
+    for (const f of activeFlows) {
+      if (f.budgetId && !m.has(f.budgetId)) m.set(f.budgetId, f);
+    }
+    return m;
+  }, [activeFlows]);
+
+  const filteredBudgets = useMemo(
+    () =>
+      budgets.filter((b) => {
+        if (priorityFilter !== "all" && (b.priority || "essential") !== priorityFilter) return false;
+        if (statusFilter !== "all" && (b.itemStatus || "registered") !== statusFilter) return false;
+        return true;
+      }),
+    [budgets, priorityFilter, statusFilter],
+  );
+
+  const projects = filteredBudgets.filter((b) => b.tag);
+  const categories = filteredBudgets.filter((b) => !b.tag);
 
   const limit = budgets.reduce((s, b) => s + Number(b.amountToman), 0);
   const spent = budgets.reduce((s, b) => s + Number(b.spentToman), 0);
   const remaining = limit - spent;
   const usage = limit > 0 ? (spent / limit) * 100 : 0;
   const overCount = budgets.filter((b) => b.over).length;
-  const status = statusOf(usage, spent > limit);
 
   return (
-    <>
+    <div className="space-y-5">
+      {/* Kashi 2.0 Hero with Live Liquidity Tiles */}
       <section className="bgt-hero">
-        <Ring value={usage} color="var(--bgt-hero-accent)" size={96} stroke={10}>
-          <b className="num">{pct(usage)}</b>
-          <small>مصرف کل</small>
-        </Ring>
-        <div className="min-w-0 flex-1 space-y-2">
-          <div>
-            <p className="bgt-hero-label">خرج شده از مجموع سقف‌ها</p>
+        <div className="bgt-hero-top">
+          <Ring value={usage} color="var(--bgt-hero-accent)" size={86} stroke={9}>
+            <b className="num">{pct(usage)}</b>
+            <small>مصرف کل</small>
+          </Ring>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <p className="bgt-hero-label">خرج شده از مجموع سقف‌های بودجه</p>
             <p className="num bgt-hero-figure" dir="rtl">
               {toman(spent)} <span>از {toman(limit)}</span>
             </p>
+            <div className="flex flex-wrap gap-1.5">
+              <span className="bgt-hero-chip">{faCount(budgets.length)} بودجه فعال</span>
+              {overCount > 0 && (
+                <span className="bgt-hero-chip" data-tone="neg">
+                  {faCount(overCount)} خارج از سقف
+                </span>
+              )}
+              {activeFlows.length > 0 && (
+                <span className="bgt-hero-chip" data-tone="warn">
+                  {faCount(activeFlows.length)} تأمین وجه در جریان
+                </span>
+              )}
+            </div>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            <span className="bgt-hero-chip">{faCount(budgets.length)} بودجه فعال</span>
-            {projects.length > 0 && <span className="bgt-hero-chip">{faCount(projects.length)} رویداد و پروژه</span>}
-            {categories.length > 0 && <span className="bgt-hero-chip">{faCount(categories.length)} بودجه ماهانه</span>}
-            <span className="bgt-hero-chip" data-tone={remaining < 0 ? "neg" : "pos"}>
-              {remaining < 0 ? `${toman(-remaining)} کسری سقف` : `${toman(remaining)} مانده کل`}
-            </span>
-            <span className="bgt-hero-chip" data-tone={overCount ? "neg" : status.tone}>
-              {overCount ? `${faCount(overCount)} خارج از سقف` : "همه در چارچوب"}
-            </span>
-          </div>
+          <button
+            type="button"
+            className="bgt-hero-cta"
+            onClick={() => setQuickOpen(true)}
+          >
+            <Icon name="plus" size={16} strokeWidth={2.4} />
+            خرید فوری / ازقلم‌افتاده
+          </button>
         </div>
+
+        <dl className="bgt-hero-kpis">
+          <div className="bgt-hero-kpi">
+            <dt>موجودی نقد بانکی</dt>
+            <dd className="num" dir="rtl">{toman(bankTotal)}</dd>
+          </div>
+          <div className="bgt-hero-kpi">
+            <dt>استیبل‌کوین قابل تبدیل</dt>
+            <dd className="num" dir="rtl">{toman(stableTotal)}</dd>
+          </div>
+          <div className="bgt-hero-kpi" data-tone={remaining < 0 ? "neg" : "pos"}>
+            <dt>{remaining < 0 ? "کسری سقف کل" : "مانده کل سقف‌ها"}</dt>
+            <dd className="num" dir="rtl">{toman(Math.abs(remaining))}</dd>
+          </div>
+        </dl>
       </section>
 
+      {/* Active Liquidity Funding Flows Strip */}
+      {activeFlows.length > 0 && (
+        <section className="space-y-2.5">
+          <h2 className="bgt-section-title">
+            <Icon name="wallet" size={15} />
+            جریان‌های تأمین نقدینگی در حال انجام
+          </h2>
+          <div className="bgt-flow-grid">
+            {activeFlows.map((f) => (
+              <div key={f.id} className="bgt-flow-card">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <b className="bgt-flow-title">{f.title}</b>
+                    <span className="bgt-status-pill" data-tone="warn">
+                      {FLOW_STEP_BADGE[f.status] || f.status}
+                    </span>
+                  </div>
+                  <p className="bgt-flow-sub num" dir="rtl">
+                    هدف: {toman(f.targetToman)}
+                    {Number(f.bankShortfallToman) > 0 && ` · نیاز تأمین: ${toman(f.bankShortfallToman)}`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setFlowSheet({ flow: f })}
+                >
+                  ادامه مراحل
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Priority & Lifecycle Status Filter Strip */}
+      {budgets.length > 0 && (
+        <div className="bgt-filters-wrap">
+          <div className="bgt-filter-strip" role="group" aria-label="فیلتر بر اساس اولویت">
+            <button
+              type="button"
+              className="bgt-filter-pill"
+              data-on={priorityFilter === "all" || undefined}
+              onClick={() => setPriorityFilter("all")}
+            >
+              همه اولویت‌ها
+            </button>
+            {(["urgent", "essential", "optional", "forgotten"] as BudgetPriority[]).map((p) => (
+              <button
+                key={p}
+                type="button"
+                className="bgt-filter-pill"
+                data-on={priorityFilter === p || undefined}
+                onClick={() => setPriorityFilter(p)}
+              >
+                {PRIORITY_META[p].label}
+              </button>
+            ))}
+          </div>
+
+          <div className="bgt-filter-strip" role="group" aria-label="فیلتر بر اساس وضعیت">
+            <button
+              type="button"
+              className="bgt-filter-pill"
+              data-on={statusFilter === "all" || undefined}
+              onClick={() => setStatusFilter("all")}
+            >
+              همه وضعیت‌ها
+            </button>
+            {(["registered", "awaiting_funding", "funded", "paid", "cancelled"] as BudgetItemStatus[]).map((st) => (
+              <button
+                key={st}
+                type="button"
+                className="bgt-filter-pill"
+                data-on={statusFilter === st || undefined}
+                onClick={() => setStatusFilter(st)}
+              >
+                {STATUS_META[st].label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Empty states */}
+      {budgets.length === 0 ? (
+        <div className="card p-6 text-center space-y-3">
+          <p className="font-bold text-[length:var(--fs-md)]">هنوز بودجه‌ای تعریف نشده است</p>
+          <p className="muted text-[length:var(--fs-xs)] leading-6">
+            برای شروع می‌توانید از دکمه «بودجه جدید» در بالای صفحه استفاده کنید یا همین حالا یک خرید فوری/ازقلم‌افتاده ثبت کنید.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={() => setQuickOpen(true)}>
+            <Icon name="plus" size={15} />
+            ثبت سریع خرید فوری یا ازقلم‌افتاده
+          </button>
+        </div>
+      ) : filteredBudgets.length === 0 ? (
+        <div className="card p-6 text-center space-y-2">
+          <p className="font-semibold text-[length:var(--fs-sm)]">بودجه‌ای با این فیلتر پیدا نشد</p>
+          <button
+            type="button"
+            className="btn btn-soft"
+            onClick={() => {
+              setPriorityFilter("all");
+              setStatusFilter("all");
+            }}
+          >
+            نمایش همه بودجه‌ها
+          </button>
+        </div>
+      ) : null}
+
+      {/* Projects / Events Grid */}
       {projects.length > 0 && (
         <section className="space-y-3">
           <h2 className="bgt-section-title">
@@ -433,12 +1090,24 @@ export default function BudgetsView({ budgets, today }: { budgets: Budget[]; tod
           </h2>
           <div className="bgt-project-grid">
             {projects.map((b) => (
-              <ProjectCard key={b.id} b={b} today={today} onEdit={setEditing} onDelete={setDeleting} />
+              <ProjectCard
+                key={b.id}
+                b={b}
+                today={today}
+                bankTotal={bankTotal}
+                activeFlow={activeFlowByBudget.get(b.id)}
+                onEdit={setEditing}
+                onMeta={setMetaEditing}
+                onDelete={setDeleting}
+                onFund={(seed) => setFlowSheet({ seed })}
+                onResumeFlow={(flow) => setFlowSheet({ flow })}
+              />
             ))}
           </div>
         </section>
       )}
 
+      {/* Monthly Category Budgets */}
       {categories.length > 0 && (
         <section className="space-y-3">
           <h2 className="bgt-section-title">
@@ -447,14 +1116,41 @@ export default function BudgetsView({ budgets, today }: { budgets: Budget[]; tod
           </h2>
           <ul className="bgt-cat-grid">
             {categories.map((b) => (
-              <CategoryRow key={b.id} b={b} onDelete={setDeleting} />
+              <CategoryRow
+                key={b.id}
+                b={b}
+                bankTotal={bankTotal}
+                onMeta={setMetaEditing}
+                onDelete={setDeleting}
+                onFund={(seed) => setFlowSheet({ seed })}
+              />
             ))}
           </ul>
         </section>
       )}
 
+      {/* Sheets */}
+      <QuickPurchaseSheet
+        open={quickOpen}
+        onClose={() => setQuickOpen(false)}
+        today={today}
+        liquidity={liquidity}
+        onStartFlow={(seed) => setFlowSheet({ seed })}
+      />
+      {metaEditing && <MetaSheet key={metaEditing.id} budget={metaEditing} onClose={() => setMetaEditing(null)} />}
       {editing && <LineSheet key={`${editing.budget.id}-${editing.line?.id ?? "new"}`} editing={editing} onClose={() => setEditing(null)} />}
       {deleting && <DeleteSheet budget={deleting} onClose={() => setDeleting(null)} />}
-    </>
+      {flowSheet && (
+        <LiquidityFlowSheet
+          key={flowSheet.flow?.id || flowSheet.seed?.budgetId || flowSheet.seed?.title || "new-flow"}
+          open
+          onClose={() => setFlowSheet(null)}
+          today={today}
+          liquidity={liquidity}
+          initialFlow={flowSheet.flow}
+          seed={flowSheet.seed}
+        />
+      )}
+    </div>
   );
 }

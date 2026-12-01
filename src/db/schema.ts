@@ -615,6 +615,10 @@ export const budgets = pgTable(
     template: text("template"),
     /** The event this budget tracks: the forecast counts the event's amount minus what this budget has spent. */
     eventId: uuid("event_id").references(() => events.id, { onDelete: "set null" }),
+    /** urgent | essential | optional | forgotten */
+    priority: text("priority").notNull().default("essential"),
+    /** registered | awaiting_funding | funded | paid | cancelled */
+    itemStatus: text("item_status").notNull().default("registered"),
   },
   (t) => [index("budgets_user_idx").on(t.userId)],
 );
@@ -639,6 +643,10 @@ export const budgetItems = pgTable(
     amountToman: money("amount_toman").notNull(),
     tag: text("tag").notNull(),
     sort: integer("sort").notNull().default(0),
+    /** urgent | essential | optional | forgotten */
+    priority: text("priority").notNull().default("essential"),
+    /** registered | awaiting_funding | funded | paid | cancelled */
+    itemStatus: text("item_status").notNull().default("registered"),
   },
   (t) => [index("budget_items_budget_idx").on(t.budgetId, t.sort)],
 );
@@ -2268,4 +2276,47 @@ export const purchaseDecisions = pgTable(
     analysisJson: jsonb("analysis_json").notNull().default({}),
   },
   (t) => [index("purchase_decisions_user_status_idx").on(t.userId, t.status)],
+);
+
+/**
+ * چرخه تأمین نقدینگی بودجه (Cash Loop — drizzle/0066).
+ * Tracks the multi-step guided funding of a budget expense (stablecoin sale ->
+ * exchange-to-bank transfer -> final budget expense). All accounting truth lives
+ * in journal_entries via recordFx / recordTransfer / recordExpense.
+ */
+export const liquidityFundingFlows = pgTable(
+  "liquidity_funding_flows",
+  {
+    ...base,
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    budgetId: uuid("budget_id").references(() => budgets.id, { onDelete: "set null" }),
+    /** Logical link to budget_items.id (no DB FK so legacy pre-0054 tests can drop budget_items). */
+    budgetItemId: uuid("budget_item_id"),
+    budgetTag: text("budget_tag"),
+    title: text("title").notNull(),
+    /** planned | converted | transferred | paid | cancelled */
+    status: text("status").notNull().default("planned"),
+    targetToman: money("target_toman").notNull(),
+    bankShortfallToman: money("bank_shortfall_toman").notNull().default("0"),
+    sourceAccountId: uuid("source_account_id").references(() => accounts.id, { onDelete: "set null" }),
+    exchangeTomanAccountId: uuid("exchange_toman_account_id").references(() => accounts.id, { onDelete: "set null" }),
+    destBankAccountId: uuid("dest_bank_account_id").references(() => accounts.id, { onDelete: "set null" }),
+    assetSymbol: text("asset_symbol"),
+    plannedSellQty: money("planned_sell_qty"),
+    actualSellQty: money("actual_sell_qty"),
+    exchangeRateToman: money("exchange_rate_toman"),
+    tradeFeeToman: money("trade_fee_toman").notNull().default("0"),
+    netTomanFromFx: money("net_toman_from_fx"),
+    actualTransferToman: money("actual_transfer_toman"),
+    transferFeeToman: money("transfer_fee_toman").notNull().default("0"),
+    actualExpenseToman: money("actual_expense_toman"),
+    fxEntryId: uuid("fx_entry_id").references(() => journalEntries.id, { onDelete: "set null" }),
+    transferEntryId: uuid("transfer_entry_id").references(() => journalEntries.id, { onDelete: "set null" }),
+    expenseEntryId: uuid("expense_entry_id").references(() => journalEntries.id, { onDelete: "set null" }),
+    fxEntriesJson: jsonb("fx_entries_json").notNull().default([]),
+    notes: text("notes"),
+  },
+  (t) => [index("liquidity_funding_flows_user_status_idx").on(t.userId, t.status)],
 );

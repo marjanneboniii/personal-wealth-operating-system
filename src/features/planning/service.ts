@@ -188,8 +188,9 @@ export async function listBudgets(userId?: string) {
   const fx = await getLatestUsdIrtRateForUser(u ?? null);
   const rate = D(fx.rate).gt(0) ? D(fx.rate) : D("0");
   // Before migration 0054 there is no `template` column and no `budget_items`
-  // table: the page still shows every budget, just without templates or lines.
-  const selectBudgets = (withTemplate: boolean) =>
+  // table; before migration 0066 there are no `priority`/`item_status` columns.
+  // Degrade gracefully across both so legacy databases keep showing every budget.
+  const selectBudgets = (withTemplate: boolean, withMeta: boolean) =>
     db
       .select({
         id: budgets.id,
@@ -202,19 +203,28 @@ export async function listBudgets(userId?: string) {
         accountCode: accounts.code,
         tag: budgets.tag,
         template: withTemplate ? budgets.template : sql<string | null>`null`,
+        priority: withMeta ? budgets.priority : sql<string>`'essential'`,
+        itemStatus: withMeta ? budgets.itemStatus : sql<string>`'registered'`,
       })
       .from(budgets)
       .leftJoin(accounts, eq(accounts.id, budgets.accountId))
       .where(and(sql`${budgets.deletedAt} is null`, u ? eq(budgets.userId, u) : sql`1=1`))
       .orderBy(asc(budgets.periodStart));
   let lineSchema = true;
+  let metaSchema = true;
   let rows: Awaited<ReturnType<typeof selectBudgets>>;
   try {
-    rows = await selectBudgets(true);
+    rows = await selectBudgets(true, true);
   } catch (e) {
     if (!isMissingSchema(e)) throw e;
-    lineSchema = false;
-    rows = await selectBudgets(false);
+    metaSchema = false;
+    try {
+      rows = await selectBudgets(true, false);
+    } catch (e2) {
+      if (!isMissingSchema(e2)) throw e2;
+      lineSchema = false;
+      rows = await selectBudgets(false, false);
+    }
   }
 
   // Spend must respect each budget's own period — derive per budget without N+1 query loop.
@@ -275,14 +285,51 @@ export async function listBudgets(userId?: string) {
   // A tag budget's LINES (ریز اقلام) carry tags of their own: an expense tagged
   // with a line counts toward that line and, once, toward its budget.
   const tagBudgetIds = rows.filter((b) => b.tag).map((b) => b.id);
-  const itemRows = lineSchema && tagBudgetIds.length
-    ? await db
-        .select()
-        .from(budgetItems)
-        .where(sql`${budgetItems.budgetId} in (${sql.join(tagBudgetIds.map((id) => sql`${id}`), sql`, `)})`)
-        .orderBy(asc(budgetItems.sort), asc(budgetItems.createdAt))
-    : [];
-  const itemsByBudget = new Map<string, { id: string; title: string; tag: string; amountToman: string; spentToman: string; usage: number; over: boolean }[]>();
+  const selectItems = (withMeta: boolean) =>
+    db
+      .select({
+        id: budgetItems.id,
+        budgetId: budgetItems.budgetId,
+        title: budgetItems.title,
+        amountToman: budgetItems.amountToman,
+        tag: budgetItems.tag,
+        sort: budgetItems.sort,
+        priority: withMeta ? budgetItems.priority : sql<string>`'essential'`,
+        itemStatus: withMeta ? budgetItems.itemStatus : sql<string>`'registered'`,
+      })
+      .from(budgetItems)
+      .where(sql`${budgetItems.budgetId} in (${sql.join(tagBudgetIds.map((id) => sql`${id}`), sql`, `)})`)
+      .orderBy(asc(budgetItems.sort), asc(budgetItems.createdAt));
+
+  let itemRows: Awaited<ReturnType<typeof selectItems>> = [];
+  if (lineSchema && tagBudgetIds.length) {
+    try {
+      itemRows = await selectItems(metaSchema);
+    } catch (e) {
+      if (!isMissingSchema(e)) throw e;
+      try {
+        itemRows = await selectItems(false);
+      } catch (e2) {
+        if (!isMissingSchema(e2)) throw e2;
+        itemRows = [];
+      }
+    }
+  }
+
+  const itemsByBudget = new Map<
+    string,
+    {
+      id: string;
+      title: string;
+      tag: string;
+      amountToman: string;
+      spentToman: string;
+      usage: number;
+      over: boolean;
+      priority: string;
+      itemStatus: string;
+    }[]
+  >();
   for (const b of rows) {
     if (!b.tag) continue;
     const lines = itemRows.filter((i) => i.budgetId === b.id);
@@ -322,6 +369,8 @@ export async function listBudgets(userId?: string) {
           spentToman: spent.toFixed(0),
           usage: cap.isZero() ? 0 : Math.max(0, spent.div(cap).mul(100).toNumber()),
           over: !cap.isZero() && spent.gt(cap),
+          priority: i.priority || "essential",
+          itemStatus: i.itemStatus || "registered",
         };
       }),
     );
@@ -338,6 +387,8 @@ export async function listBudgets(userId?: string) {
     const remainingUsd = rate.gt(0) ? remainingToman.div(rate).toString() : "0";
     result.push({
       ...b,
+      priority: b.priority || "essential",
+      itemStatus: b.itemStatus || "registered",
       amountToman: limitToman.toFixed(0),
       spentToman: spentToman.toFixed(0),
       remainingToman: remainingToman.toFixed(0),
