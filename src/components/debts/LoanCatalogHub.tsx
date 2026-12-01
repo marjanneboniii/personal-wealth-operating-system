@@ -241,7 +241,7 @@ export default function LoanCatalogHub({
               مدیریت بدهی‌های واقعی و مقایسه علمی وام‌های فعال بانکی
             </h2>
             <p className="loan-hero-sub">
-              فقط طرح‌های «فعال و تأییدشده» نمایش داده می‌شوند؛ نرخ تمام‌شده واقعی (با کارمزد و خواب سپرده)، سپرده و ضمانت هر طرح قبل از تصمیم‌گیری محاسبه می‌شود.
+              فقط طرح‌های «فعال و تأییدشده» نمایش داده می‌شوند؛ نرخ تمام‌شده واقعی (با کارمزد و خواب سپرده)، سپرده و ضمانت هر طرح پیش از تصمیم‌گیری محاسبه می‌شود.
             </p>
           </div>
           <button
@@ -254,18 +254,19 @@ export default function LoanCatalogHub({
           </button>
         </div>
 
-        <div className="loan-hero-chips">
-          <span className="loan-hero-chip num">
-            <Icon name="debts" size={13} />
-            {faCount(myLoansCount)} وام ثبت‌شده من
-          </span>
-          <span className="loan-hero-chip num" data-tone="mint">
-            <Icon name="trend-up" size={13} />
-            {faCount(products.length)} طرح فعال در {faCount(activeBanksCount)} ارائه‌دهنده
-          </span>
-          <span className="loan-hero-chip">
-            آخرین بررسی: {getDualDate(today).jalali}
-          </span>
+        <div className="loan-hero-kpis">
+          <div className="loan-hero-kpi" data-tone="teal">
+            <span className="loan-hero-kpi-label">وام‌های ثبت‌شده من</span>
+            <strong className="loan-hero-kpi-val num">{faCount(myLoansCount)} وام</strong>
+          </div>
+          <div className="loan-hero-kpi" data-tone="mint">
+            <span className="loan-hero-kpi-label">طرح‌های فعال بانکی</span>
+            <strong className="loan-hero-kpi-val num">{faCount(products.length)} طرح در {faCount(activeBanksCount)} بانک</strong>
+          </div>
+          <div className="loan-hero-kpi" data-tone="sky">
+            <span className="loan-hero-kpi-label">آخرین بررسی کاتالوگ</span>
+            <strong className="loan-hero-kpi-val num">{getDualDate(today).jalali}</strong>
+          </div>
         </div>
       </section>
 
@@ -318,7 +319,7 @@ export default function LoanCatalogHub({
           SUB-MODULE 1: User's Registered Loans & Debts Management
          ════════════════════════════════════════════════════════════════ */}
       {subModule === "my_loans" ? (
-        <div className="space-y-4">
+        <div className="loan-panel-stack">
           {children}
           <div className="loan-spotlight" style={brandStyle("#0f766e")}>
             <div className="min-w-0 flex-1">
@@ -330,7 +331,7 @@ export default function LoanCatalogHub({
             <button
               type="button"
               onClick={() => setSubModule("explorer")}
-              className="btn btn-primary text-[length:var(--fs-xs)]"
+              className="btn btn-primary text-[length:var(--fs-xs)] shrink-0"
             >
               مشاهده بانک‌ها و مقایسه
             </button>
@@ -340,7 +341,7 @@ export default function LoanCatalogHub({
         /* ════════════════════════════════════════════════════════════════
            SUB-MODULE 2: Smart Bank Loan Catalog & Economic Comparison
            ════════════════════════════════════════════════════════════════ */
-        <div className="space-y-5">
+        <div className="loan-panel-stack">
           {/* Sub-navigation: Browse vs Compare */}
           <div className="loan-subbar">
             <div className="loan-subbar-pills">
@@ -378,23 +379,23 @@ export default function LoanCatalogHub({
           ) : (
             <>
               {/* ── Section A: Colorful Graphical Bank & Provider Tiles ── */}
-              <section className="space-y-4" aria-label="انتخاب بانک یا ارائه‌دهنده">
+              <section className="loan-section" aria-label="انتخاب بانک یا ارائه‌دهنده">
                 <div className="loan-bank-head">
-                  <div>
+                  <div className="min-w-0">
                     <h2 className="text-[length:var(--fs-md)] font-extrabold">انتخاب بانک یا ارائه‌دهنده</h2>
                     <p className="muted mt-0.5 text-[length:var(--fs-xs)]">
                       روی کاشی هر بانک یا سرویس اعتباری بزنید تا طرح‌های فعال همان مجموعه نمایش داده شوند.
                     </p>
                   </div>
                   <div className="loan-bank-controls">
-                    <div className="loan-search-box">
+                    <div className="loan-search-box loan-bank-search">
                       <Icon name="search" size={15} />
                       <input
                         type="search"
                         value={bankSearch}
                         onChange={(e) => setBankSearch(e.target.value)}
                         placeholder="جست‌وجوی بانک..."
-                        className="field !w-44 sm:!w-52"
+                        className="field"
                       />
                     </div>
                     <label className="loan-toggle-chip">
@@ -557,7 +558,7 @@ export default function LoanCatalogHub({
               </section>
 
               {/* ── Section C: Selected Bank Spotlight + Active Verified Loan Cards ── */}
-              <section ref={schemesSectionRef} className="space-y-3" aria-label="طرح‌های فعال">
+              <section ref={schemesSectionRef} className="loan-section" aria-label="طرح‌های فعال">
                 {selectedProvider ? (
                   <div className="loan-spotlight" style={brandStyle(selectedProvider.brandColor)}>
                     <div className="flex items-center gap-3 min-w-0">

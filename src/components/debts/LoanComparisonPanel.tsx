@@ -72,7 +72,7 @@ export default function LoanComparisonPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="loan-panel-stack">
       {/* ── Controls: target amount + opportunity cost rate ── */}
       <div className="card p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -227,11 +227,11 @@ export default function LoanComparisonPanel({
       </div>
 
       {/* ── Side-by-side Full Comparison Table (Sticky First Column for PWA) ── */}
-      <div className="space-y-1.5">
+      <div className="min-w-0 max-w-full space-y-1.5">
         <p className="muted text-[length:var(--fs-xs)] sm:hidden">
           برای مشاهده همه ستون‌ها، جدول را به صورت افقی بکشید.
         </p>
-        <div className="card overflow-x-auto !p-0">
+        <div className="card max-w-full min-w-0 overflow-x-auto !p-0">
           <table className="table table-sticky loan-cmp-table min-w-[660px] text-right">
             <thead>
               <tr>
