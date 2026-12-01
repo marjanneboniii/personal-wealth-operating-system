@@ -1,4 +1,4 @@
-import { asc, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { ensureAuth } from "@/lib/authGuard";
 import { db } from "@/db";
 import { accounts } from "@/db/schema";
@@ -26,17 +26,36 @@ export default async function BudgetsPage() {
   await seedIfEmpty();
 
   const fx = await getLatestUsdIrtRate();
-  const [budgets, expenseAccounts, tagCounts, liquidity, flows] = await Promise.all([
+  const [budgets, rawExpenseAccounts, tagCounts, liquidity, flows] = await Promise.all([
     listBudgets(userId),
     db
-      .select({ id: accounts.id, code: accounts.code, name: accounts.name })
+      .select({ id: accounts.id, code: accounts.code, name: accounts.name, userId: accounts.userId })
       .from(accounts)
-      .where(sql`${accounts.type} = 'expense' and ${accounts.deletedAt} is null`)
+      .where(
+        and(
+          eq(accounts.type, "expense"),
+          isNull(accounts.deletedAt),
+          sql`${accounts.code} <> '5000'`,
+          userId ? or(eq(accounts.userId, userId), isNull(accounts.userId)) : isNull(accounts.userId),
+        ),
+      )
       .orderBy(asc(accounts.code)),
     listTags(userId).catch(() => []),
     getLiquidityOverview(userId, fx.rate),
     listFundingFlows(userId),
   ]);
+
+  // Deduplicate by account name (preferring the user's own account over shared global rows)
+  const dedupedMap = new Map<string, { id: string; code: string; name: string; owned: boolean }>();
+  for (const a of rawExpenseAccounts) {
+    const key = a.name.trim();
+    const owned = !!userId && a.userId === userId;
+    const prev = dedupedMap.get(key);
+    if (!prev || (owned && !prev.owned)) {
+      dedupedMap.set(key, { id: a.id, code: a.code, name: a.name, owned });
+    }
+  }
+  const expenseAccounts = Array.from(dedupedMap.values()).map(({ id, code, name }) => ({ id, code, name }));
   const tags = tagCounts.map((t) => t.tag);
 
   const addButton = (
