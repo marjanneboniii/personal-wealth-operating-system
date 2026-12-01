@@ -78,6 +78,16 @@ test("foreign exchange: USDT or USDC held there; no Toman", () => {
   assert.equal(venueTradeError("sell", { symbol: "USDC", place: BINANCE }, at("USDT", BINANCE), BINANCE), null);
 });
 
+test("Robinhood Chain L2 venues (آرکوس، لایتر رابین‌هود): USDG only — no USDT or USDC", () => {
+  const ARCUS = { walletName: "آرکوس", walletKind: "exchange" };
+  const LIGHTER_RH = { walletName: "لایتر رابین‌هود", walletKind: "exchange" };
+  for (const venue of [ARCUS, LIGHTER_RH]) {
+    assert.equal(venueTradeError("buy", ETH, at("USDG", venue), venue), null);
+    assert.ok(venueTradeError("buy", ETH, at("USDT", venue), venue));
+    assert.ok(venueTradeError("buy", ETH, at("USDC", venue), venue));
+  }
+});
+
 test("self-custody wallet: coin-for-stablecoin swaps on its own networks only", () => {
   assert.equal(venueTradeError("buy", ETH, at("USDE", RABBY), RABBY), null);
   assert.equal(venueTradeError("buy", ETH, at("USDT", METAMASK), METAMASK), null);

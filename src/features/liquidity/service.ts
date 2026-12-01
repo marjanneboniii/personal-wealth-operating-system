@@ -255,6 +255,7 @@ export async function getLiquidityOverview(
         bankAccounts.push(item);
       }
     } else if (STABLECOIN_SYMBOLS.has(symbol)) {
+      if (!(r.walletName ?? "").trim()) continue;
       const valueToman = usdRate.gt(0) && qty.gt(0) ? qty.mul(usdRate) : Decimal.zero();
       stablecoinAccounts.push({
         id: r.id,

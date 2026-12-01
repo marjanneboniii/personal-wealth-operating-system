@@ -19,6 +19,7 @@ import {
   type SayadChequeDraft,
   type SayadChequeStage,
 } from "@/features/budgets/purchaseCaseTypes";
+import { getBankTheme } from "@/features/branding/bankThemes";
 import type {
   LiquidityAccountSummary,
   LiquidityFlowItem,
@@ -258,13 +259,22 @@ export default function PurchaseFundingSheet({
     const safeCount = Math.max(1, Math.min(24, count));
     const per = Math.floor(totalChequeAmount / safeCount);
     const rem = totalChequeAmount - per * safeCount;
-    const rows: SayadChequeDraft[] = Array.from({ length: safeCount }, (_, idx) => ({
-      dueDate: idx === 0 ? firstDue : addJalaliMonths(firstDue, idx),
-      amountToman: String(per + (idx < rem ? 1 : 0)),
-      sayadId: "",
-      serial: "",
-    }));
-    updateLeg(uid, { installmentCount: String(safeCount), cheques: rows });
+    setLegs((prev) =>
+      prev.map((l) => {
+        if (l.uid !== uid) return l;
+        const rows: SayadChequeDraft[] = Array.from({ length: safeCount }, (_, idx) => {
+          const existing = l.cheques[idx];
+          return {
+            dueDate: idx === 0 ? firstDue : addJalaliMonths(firstDue, idx),
+            amountToman: String(Math.max(0, per + (idx < rem ? 1 : 0))),
+            sayadId: existing?.sayadId ?? "",
+            serial: existing?.serial ?? "",
+            sayadStage: existing?.sayadStage ?? "awaiting_sayad_registration",
+          };
+        });
+        return { ...l, installmentCount: String(safeCount), cheques: rows };
+      }),
+    );
   };
 
   const handleSubmit = () => {
@@ -882,20 +892,47 @@ export default function PurchaseFundingSheet({
                       </div>
                     </div>
 
-                    {/* Individual Sayad Cheque Rows with Issuing Bank Logo */}
-                    <div className="grid gap-2">
-                      <span className="label">جزئیات چک‌های صیادی (هم‌زمان در «دفتر چک» و «بدهی‌ها» ثبت می‌شود)</span>
+                    {/* Live Down-Payment vs. Cheques Visual Split */}
+                    {legAmt > 0 && (
+                      <div className="chq-split-summary">
+                        <div className="flex items-center justify-between gap-2 text-[length:var(--fs-xs)]">
+                          <span>پیش‌پرداخت نقدی: <b className="num" dir="rtl">{toman(legDown)}</b></span>
+                          <span>مجموع {leg.cheques.length} چک صیادی: <b className="num" dir="rtl">{toman(financed)}</b></span>
+                        </div>
+                        <div className="chq-split-bar">
+                          <span className="chq-split-cash" style={{ width: `${Math.min(100, Math.round((legDown / legAmt) * 100))}%` }} />
+                          <span className="chq-split-cheque" style={{ width: `${Math.max(0, 100 - Math.min(100, Math.round((legDown / legAmt) * 100)))}%` }} />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Individual Sayad Cheque Cards with Issuing Bank Logo */}
+                    <div className="grid gap-3">
+                      <span className="label">جزئیات چک‌های صیادی (هر چک به‌صورت تعهد مستقل در «دفتر چک»، «اقساط» و «تعهدات آینده» ثبت می‌شود)</span>
                       {leg.cheques.map((ch, cIdx) => {
                         const selectedBank = liquidity.bankAccounts.find((a) => a.id === leg.accountId);
                         const bankLabel = selectedBank?.bankName || selectedBank?.walletName || selectedBank?.name || "بانک";
+                        const bankTheme = getBankTheme(bankLabel);
                         return (
-                        <div key={cIdx} className="pf-cheque-row">
-                          <div className="pf-cheque-head">
+                        <div
+                          key={cIdx}
+                          className="chq-draft-card"
+                          style={{
+                            ["--bank-primary" as string]: bankTheme.primary,
+                            ["--bank-deep" as string]: bankTheme.deep,
+                          }}
+                        >
+                          <div className="chq-draft-banner">
                             <span className="flex items-center gap-2 min-w-0">
-                              <BankLogo name={bankLabel} size={24} />
-                              <b className="truncate">چک {cIdx + 1} · {bankLabel}</b>
+                              <span className="chq-draft-badge num">{cIdx + 1}</span>
+                              {bankTheme.logoPath && (
+                                <span className="chq-logo-plate">
+                                  <BankLogo name={bankLabel} size={24} />
+                                </span>
+                              )}
+                              <b className="truncate text-white">چک {cIdx + 1} · {bankLabel}</b>
                             </span>
-                            <span className="num text-[length:var(--fs-xs)] shrink-0" dir="rtl">
+                            <span className="num font-extrabold text-[length:var(--fs-sm)] text-white shrink-0" dir="rtl">
                               {toman(ch.amountToman || 0)}
                             </span>
                           </div>

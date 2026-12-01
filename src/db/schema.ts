@@ -743,6 +743,10 @@ export const debts = pgTable(
     scheduleKind: text("schedule_kind"),
     /** Cadence in MONTHS for a `recurring` schedule (1, 2, 3, 4, 5, 6 …). */
     scheduleIntervalMonths: integer("schedule_interval_months"),
+    /** Optional link to the public bank loan catalog product (drizzle/0068). */
+    loanProductId: uuid("loan_product_id"),
+    providerCode: text("provider_code"),
+    loanMetadataJson: jsonb("loan_metadata_json"),
   },
   (t) => [index("debts_user_idx").on(t.userId), index("debts_user_direction_idx").on(t.userId, t.direction)],
 );
@@ -858,10 +862,20 @@ export const cheques = pgTable(
     replacedByChequeId: uuid("replaced_by_cheque_id").references((): AnyPgColumn => cheques.id, { onDelete: "set null" }),
     /** Append-only audit log of stage/due-date/replacement changes. */
     historyJson: jsonb("history_json").notNull().default([]),
+    /** Funding preparation stage for issued cheques (drizzle/0069): unplanned | planned | sold | transferred | funded */
+    fundingStatus: text("funding_status").notNull().default("unplanned"),
+    /** Structured USDT/USDC funding plan metadata (planned qty, rate, source account, dest bank). */
+    fundingPlanJson: jsonb("funding_plan_json"),
+    /** Linked posted stablecoin sale journal entry (asset sale via /new). */
+    saleEntryId: uuid("sale_entry_id").references(() => journalEntries.id, { onDelete: "set null" }),
+    /** Linked posted bank transfer journal entry (exchange/account -> cheque bank via /new). */
+    transferEntryId: uuid("transfer_entry_id").references(() => journalEntries.id, { onDelete: "set null" }),
   },
   (t) => [
     index("cheques_user_due_idx").on(t.userId, t.status, t.dueDate),
     uniqueIndex("cheques_user_sayad_uq").on(t.userId, t.sayadId).where(sql`sayad_id IS NOT NULL`),
+    index("cheques_sale_entry_idx").on(t.saleEntryId).where(sql`sale_entry_id IS NOT NULL`),
+    index("cheques_transfer_entry_idx").on(t.transferEntryId).where(sql`transfer_entry_id IS NOT NULL`),
   ],
 );
 
@@ -2399,4 +2413,102 @@ export const budgetFundingSources = pgTable(
     index("budget_funding_sources_case_idx").on(t.caseId),
     index("budget_funding_sources_user_idx").on(t.userId),
   ],
+);
+
+/* ------------------------------------------------------------------ */
+/* Smart Bank Loan Catalog (drizzle/0068) — Public reference tables   */
+/* Strictly separated from tenant-owned `debts` (zero user PII).      */
+/* ------------------------------------------------------------------ */
+
+export const loanProviders = pgTable(
+  "loan_providers",
+  {
+    ...base,
+    code: text("code").notNull().unique(),
+    nameFa: text("name_fa").notNull(),
+    shortNameFa: text("short_name_fa").notNull(),
+    providerType: text("provider_type").notNull(),
+    logoPath: text("logo_path").notNull(),
+    brandColor: text("brand_color").notNull(),
+    accentBg: text("accent_bg").notNull(),
+    officialWebsite: text("official_website"),
+    isActive: boolean("is_active").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [index("loan_providers_type_active_idx").on(t.providerType, t.isActive, t.sortOrder)],
+);
+
+export const loanProducts = pgTable(
+  "loan_products",
+  {
+    ...base,
+    code: text("code").notNull().unique(),
+    providerId: uuid("provider_id")
+      .notNull()
+      .references(() => loanProviders.id, { onDelete: "cascade" }),
+    nameFa: text("name_fa").notNull(),
+    shortDescription: text("short_description").notNull(),
+    categoriesJson: jsonb("categories_json").notNull().default([]),
+    status: text("status").notNull().default("pending_verification"),
+    isTemporaryOrLimited: boolean("is_temporary_or_limited").notNull().default(false),
+    capacityNote: text("capacity_note"),
+    offeredFrom: date("offered_from"),
+    expiresAt: date("expires_at"),
+    lastVerifiedAt: date("last_verified_at"),
+    officialSourceUrl: text("official_source_url"),
+    sourceNote: text("source_note"),
+    minAmountToman: money("min_amount_toman"),
+    maxAmountToman: money("max_amount_toman"),
+    annualInterestRatePct: numeric("annual_interest_rate_pct", { precision: 8, scale: 4 }),
+    interestType: text("interest_type").notNull().default("unknown"),
+    minTermMonths: integer("min_term_months"),
+    maxTermMonths: integer("max_term_months"),
+    defaultTermMonths: integer("default_term_months"),
+    sampleAmountToman: money("sample_amount_toman"),
+    sampleInstallmentToman: money("sample_installment_toman"),
+    sampleTotalInterestToman: money("sample_total_interest_toman"),
+    sampleTotalRepaymentToman: money("sample_total_repayment_toman"),
+    upfrontFeeToman: money("upfront_fee_toman"),
+    upfrontFeePct: numeric("upfront_fee_pct", { precision: 8, scale: 4 }),
+    mandatoryInsuranceToman: money("mandatory_insurance_toman"),
+    otherMandatoryCostsToman: money("other_mandatory_costs_toman"),
+    otherCostsNote: text("other_costs_note"),
+    earlySettlementAllowed: boolean("early_settlement_allowed"),
+    latePenaltyPct: numeric("late_penalty_pct", { precision: 8, scale: 4 }),
+    guaranteeTypesJson: jsonb("guarantee_types_json").notNull().default([]),
+    guarantorCount: integer("guarantor_count"),
+    requiresCreditCheck: boolean("requires_credit_check"),
+    requiresCheque: boolean("requires_cheque"),
+    requiresPropertyDeed: boolean("requires_property_deed"),
+    requiresDeposit: boolean("requires_deposit"),
+    requiresDepositBlock: boolean("requires_deposit_block"),
+    requiredDepositPct: numeric("required_deposit_pct", { precision: 8, scale: 4 }),
+    minDepositToman: money("min_deposit_toman"),
+    depositSleepMonths: integer("deposit_sleep_months"),
+    depositBlockMonths: integer("deposit_block_months"),
+    depositInterestRatePct: numeric("deposit_interest_rate_pct", { precision: 8, scale: 4 }),
+    employmentConditions: text("employment_conditions"),
+    customerConditions: text("customer_conditions"),
+    restrictions: text("restrictions"),
+  },
+  (t) => [
+    index("loan_products_provider_status_idx").on(t.providerId, t.status),
+    index("loan_products_status_idx").on(t.status),
+  ],
+);
+
+export const loanProductRevisions = pgTable(
+  "loan_product_revisions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => loanProducts.id, { onDelete: "cascade" }),
+    changeSummary: text("change_summary").notNull(),
+    previousSnapshotJson: jsonb("previous_snapshot_json").notNull().default({}),
+    newSnapshotJson: jsonb("new_snapshot_json").notNull().default({}),
+    verifiedSourceUrl: text("verified_source_url"),
+  },
+  (t) => [index("loan_product_revisions_product_idx").on(t.productId, t.createdAt)],
 );

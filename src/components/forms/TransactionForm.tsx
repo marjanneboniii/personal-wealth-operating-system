@@ -62,6 +62,7 @@ import {
   type PriceUnit,
 } from "@/features/trade/rules";
 import { sameWallet, transferDestinationError, venueTradeError } from "@/features/trade/venues";
+import { isBareUnhostedStablecoin, isBareUsdg } from "@/lib/stablecoins";
 import { networksForHolding } from "@/features/trade/networks";
 import { jalaliDayOf } from "@/features/income/recurring";
 
@@ -315,7 +316,12 @@ export default function TransactionForm({
   const isTrade = type === "buy" || type === "sell";
 
   /* ── Option lists ─────────────────────────────────────────────────── */
-  const assetAccounts = accountOptions.filter((a) => a.type === "asset");
+  const assetAccounts = accountOptions.filter(
+    (a) =>
+      a.type === "asset" &&
+      !isBareUsdg(a) &&
+      !(isBareUnhostedStablecoin(a) && (!balances[a.id] || D(balances[a.id]).isZero())),
+  );
   // Daily money — bank, cash box, stablecoin wallets (audit F-11).
   const moneyOptions = assetAccounts.filter((a) => isLiquidAccount(a));
   // A debt is paid from a Toman bank account — never a cash box, fund or Tether.

@@ -34,9 +34,11 @@ import {
 export type VenueType = "bank" | "cash" | "domestic_exchange" | "foreign_exchange" | "evm_wallet" | "multichain_wallet" | "unknown";
 
 const DOMESTIC_EXCHANGES = new Set(IRANIAN_EXCHANGE_NAMES);
+/** Perp DEXes on Robinhood Chain L2 — USDG-only (no USDT/USDC support on L2). */
+const ROBINHOOD_L2_EXCHANGES = new Set(["آرکوس", "لایتر رابین‌هود"]);
 const FOREIGN_EXCHANGES = new Set([
   "بایننس", "او‌کی‌ایکس", "بای‌بیت", "کوکوین", "بیت‌گت", "ال‌بانک", "بیت‌یونیکس", "کوین‌بیس",
-  // Perp DEXes: foreign, no Toman, margin in USDC.
+  // Perp DEXes: foreign, no Toman.
   "هایپرلیکوئید", "لایتر", "لایتر رابین‌هود", "اوندو پرپس", "آرکوس",
   "تی‌ایکس‌فلو", "هیباچی", "واریشنال", "انتروپی",
 ]);
@@ -98,9 +100,12 @@ export function isExchangeOnlyAsset(asset: { classCode?: string | null; kind?: s
 }
 
 /** Stablecoins a place quotes non-stable assets in. `null` = any stablecoin. */
-function quoteStablecoinsOf(venue: VenueType): ReadonlySet<string> | null {
+function quoteStablecoinsOf(venue: VenueType, walletName?: string | null): ReadonlySet<string> | null {
   if (venue === "domestic_exchange") return new Set(["USDT"]);
-  if (venue === "foreign_exchange") return new Set(["USDT", "USDC"]);
+  if (venue === "foreign_exchange") {
+    if (ROBINHOOD_L2_EXCHANGES.has(canonicalWalletName(walletName))) return new Set(["USDG"]);
+    return new Set(["USDT", "USDC"]);
+  }
   return null;
 }
 
@@ -160,14 +165,16 @@ export function venueTradeError(
     if (!placeSupportsAsset(settle, assetSymbol, asset.networks)) return "این کیف پول از شبکهٔ این رمزارز پشتیبانی نمی‌کند.";
     return null;
   }
-  const quotes = quoteStablecoinsOf(where);
+  const quotes = quoteStablecoinsOf(where, settle.walletName);
   if (quotes) {
     // Stable ⇄ stable at an exchange is a conversion into the quote coin (USDC → USDT); other pairs need a quote coin.
     if (assetIsStable) return quotes.has(symbol) || quotes.has(assetSymbol) ? null : "این تبدیل در این صرافی انجام نمی‌شود.";
     if (!quotes.has(symbol)) {
-      return where === "domestic_exchange"
-        ? "در صرافی داخلی فقط با تومان یا تتر معامله می‌شود."
-        : "در صرافی خارجی فقط با تتر یا یو اس دی سی معامله می‌شود.";
+      if (where === "domestic_exchange") return "در صرافی داخلی فقط با تومان یا تتر معامله می‌شود.";
+      if (ROBINHOOD_L2_EXCHANGES.has(canonicalWalletName(settle.walletName))) {
+        return "در این صرافی روی شبکه رابین‌هود فقط با یو اس دی جی معامله می‌شود.";
+      }
+      return "در صرافی خارجی فقط با تتر یا یو اس دی سی معامله می‌شود.";
     }
   }
   return null;

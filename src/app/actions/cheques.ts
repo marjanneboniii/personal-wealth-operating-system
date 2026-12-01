@@ -4,11 +4,21 @@ import { getSetupReadyUser } from "@/lib/authGuard";
 import { revalidatePath } from "next/cache";
 import { normalizeNumericInput } from "@/lib/numericInput";
 import type { ActionResult } from "@/app/actions";
-import { createCheque, deleteCheque, setChequeStatus, type ChequeStatus } from "@/features/cheques/service";
+import {
+  createCheque,
+  deleteCheque,
+  linkChequeFundingEntry,
+  saveChequeFundingPlan,
+  setChequeStatus,
+  type ChequeFundingAsset,
+  type ChequeFundingStatus,
+  type ChequeStatus,
+} from "@/features/cheques/service";
 
 /**
- * دفتر چک — registering and re-stating cheques. None of these write the
- * ledger: a cheque posts only when cleared through the transaction form.
+ * دفتر چک — registering, planning stablecoin funding, linking real sale/transfer
+ * entries, and re-stating cheques. None of these write the ledger: a cheque posts
+ * only when cleared through the transaction form.
  */
 
 async function signedIn() {
@@ -20,7 +30,18 @@ async function signedIn() {
 }
 
 function refresh() {
-  for (const p of ["/debts/cheques", "/planning", "/notifications", "/goals", "/debts/obligations", "/"]) revalidatePath(p);
+  for (const p of [
+    "/debts/cheques",
+    "/debts/installments",
+    "/debts/obligations",
+    "/debts",
+    "/planning",
+    "/notifications",
+    "/goals",
+    "/",
+  ]) {
+    revalidatePath(p);
+  }
 }
 
 const s = (fd: FormData, k: string) => {
@@ -51,6 +72,70 @@ export async function createChequeAction(_prev: ActionResult | null, fd: FormDat
     return { ok: true, message: direction === "issued" ? "چک صادره ثبت شد." : "چک دریافتی ثبت شد." };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "خطا در ثبت چک" };
+  }
+}
+
+export async function saveChequeFundingPlanAction(input: {
+  chequeId: string;
+  assetSymbol: ChequeFundingAsset;
+  sourceAccountId?: string | null;
+  sourceAccountName?: string | null;
+  sourceVenueName?: string | null;
+  exchangeTomanAccountId?: string | null;
+  exchangeTomanAccountName?: string | null;
+  destBankAccountId?: string | null;
+  targetToman: string;
+  rateIrtPerUsd: string;
+  plannedSellQty?: string | null;
+  fundingStatus?: ChequeFundingStatus | null;
+  note?: string | null;
+}): Promise<ActionResult> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: "برای ثبت برنامه تأمین وجه وارد شوید." };
+  try {
+    await saveChequeFundingPlan(user.id, input.chequeId, {
+      assetSymbol: input.assetSymbol,
+      sourceAccountId: input.sourceAccountId || null,
+      sourceAccountName: input.sourceAccountName || null,
+      sourceVenueName: input.sourceVenueName || null,
+      exchangeTomanAccountId: input.exchangeTomanAccountId || null,
+      exchangeTomanAccountName: input.exchangeTomanAccountName || null,
+      destBankAccountId: input.destBankAccountId || null,
+      targetToman: normalizeNumericInput(input.targetToman, { decimal: false }) || "0",
+      rateIrtPerUsd: normalizeNumericInput(input.rateIrtPerUsd, { decimal: false }) || "0",
+      plannedSellQty: input.plannedSellQty
+        ? normalizeNumericInput(input.plannedSellQty, { decimal: true })
+        : null,
+      fundingStatus: input.fundingStatus ?? null,
+      note: input.note || null,
+    });
+    refresh();
+    return { ok: true, message: "برنامه تأمین وجه چک ذخیره شد." };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "خطا در ذخیره برنامه تأمین وجه" };
+  }
+}
+
+export async function linkChequeFundingEntryAction(input: {
+  chequeId: string;
+  kind: "sale" | "transfer";
+  entryId: string | null;
+}): Promise<ActionResult> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: "برای اتصال تراکنش وارد شوید." };
+  try {
+    await linkChequeFundingEntry(user.id, input.chequeId, input.kind, input.entryId);
+    refresh();
+    return {
+      ok: true,
+      message: input.entryId
+        ? input.kind === "sale"
+          ? "سند فروش استیبل‌کوین به چک متصل شد."
+          : "سند انتقال به بانک به چک متصل شد."
+        : "اتصال سند برداشته شد.",
+    };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "خطا در اتصال سند" };
   }
 }
 

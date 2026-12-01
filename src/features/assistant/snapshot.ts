@@ -339,8 +339,11 @@ async function build(userId: string): Promise<FinancialSnapshot> {
   const lastByAccount = new Map((lastActivity.rows as { accountId: string; last: string }[]).map((r) => [r.accountId, r.last]));
 
   /* ── accounts: where the money is ── */
+  const isBareUsdgRow = (b: { symbol?: string | null; walletName?: string | null }) =>
+    (b.symbol ?? "").trim().toUpperCase() === "USDG" && !(b.walletName ?? "").trim();
+
   const accountRows = balances
-    .filter((b) => b.type === "asset" && b.isActive !== false && !D(b.quantity).isZero())
+    .filter((b) => b.type === "asset" && b.isActive !== false && !D(b.quantity).isZero() && !isBareUsdgRow(b))
     .filter((b) => ["cash", "stable"].includes(b.classCode ?? "") || ["bank", "cash", "exchange", "fund"].includes(b.walletKind ?? "") || ["IRT", "IRR", "USD"].includes(b.symbol ?? ""))
     .map((b) => {
       const qty = Number(b.quantity);
@@ -366,7 +369,7 @@ async function build(userId: string): Promise<FinancialSnapshot> {
   }
 
   const fundingSources: FundingSourceSnapshot[] = balances
-    .filter((b) => b.type === "asset" && b.isActive !== false && Number(b.quantity) > 0)
+    .filter((b) => b.type === "asset" && b.isActive !== false && Number(b.quantity) > 0 && !isBareUsdgRow(b))
     .filter(
       (b) =>
         isStablecoinSymbol(b.symbol) ||

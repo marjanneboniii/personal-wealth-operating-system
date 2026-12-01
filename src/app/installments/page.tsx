@@ -37,6 +37,8 @@ import { listUnsettledInstallmentPayments } from "@/features/planning/repairPaym
 import { getAccountBalances } from "@/features/ledger/queries";
 import { isTomanBankAccount } from "@/features/accounts/classification";
 import type { InstallmentFxView } from "@/features/planning/installmentFx";
+import { CHEQUE_FUNDING_STATUS_LABEL, listCheques, type ChequeRow } from "@/features/cheques/service";
+import { BankLogo, getBankLogo } from "@/components/ui/IranLogo";
 
 export const dynamic = "force-dynamic";
 
@@ -104,7 +106,7 @@ export default async function InstallmentsPage() {
   // own TOMAN BANK accounts — no cash box, fund, Tether or FX account, and
   // never a guess. The user picks one in the sheet, so the
   // balance that actually moved in real life is the one that moves here.
-  const [accountRows, balanceRows, unsettled] = await Promise.all([
+  const [accountRows, balanceRows, unsettled, chequeRows] = await Promise.all([
     db
       .select({
         id: accounts.id,
@@ -132,10 +134,15 @@ export default async function InstallmentsPage() {
     getAccountBalances(authUser?.id).catch(() => []),
     // Paid installments whose money never left a Toman bank (see repairPayments).
     authUser ? listUnsettledInstallmentPayments(authUser.id).catch(() => []) : Promise.resolve([]),
+    authUser ? listCheques(authUser.id).catch(() => [] as ChequeRow[]) : Promise.resolve([] as ChequeRow[]),
   ]);
   const payAccounts = accountRows.filter((a) => isTomanBankAccount(a));
   const payBalances = Object.fromEntries(balanceRows.map((b) => [b.accountId, b.quantity]));
   const unsettledById = new Map(unsettled.map((u) => [u.installmentId, u]));
+  const chequeByInstallmentId = new Map<string, ChequeRow>();
+  for (const ch of chequeRows) {
+    if (ch.installmentId) chequeByInstallmentId.set(ch.installmentId, ch);
+  }
 
   const today = todayIso();
   const pending = rows.filter((r) => !r.fx.isPaid);
@@ -250,7 +257,14 @@ export default async function InstallmentsPage() {
     // pending one shows the countdown. The countdown phrase is an RTL isolate.
     const paidAt = r.fx.isPaid ? r.fx.paidAt : null;
     const paidOnTime = paidAt != null && paidAt === r.dueDate;
-    const formHref = `/new?type=debt_repayment&installmentId=${r.id}&entryDate=${today}&title=${encodeURIComponent(`قسط ${r.seq} — ${r.title}`)}`;
+    const linkedCheque = chequeByInstallmentId.get(r.id) ?? null;
+    const chequeBankLabel = linkedCheque
+      ? linkedCheque.accountBankName || linkedCheque.accountWalletName || linkedCheque.bankName || linkedCheque.accountName || ""
+      : "";
+    const hasChequeBankLogo = Boolean(chequeBankLabel && getBankLogo(chequeBankLabel));
+    const formHref = linkedCheque
+      ? `/new?type=debt_repayment&installmentId=${r.id}&chequeId=${linkedCheque.id}&entryDate=${today}&title=${encodeURIComponent(`پاس شدن چک — ${r.title}`)}`
+      : `/new?type=debt_repayment&installmentId=${r.id}&entryDate=${today}&title=${encodeURIComponent(`قسط ${r.seq} — ${r.title}`)}`;
 
     return (
       <li key={r.id} className="inst-item" data-tone={tone}>
@@ -267,8 +281,14 @@ export default async function InstallmentsPage() {
               <DateTile iso={r.dueDate} size="sm" className="inst-tile" />
             )}
             <span className="inst-main">
-              <span className="inst-title" title={r.title}>
-                {r.title}
+              <span className="inst-title flex items-center gap-1.5 flex-wrap" title={r.title}>
+                {hasChequeBankLogo && <BankLogo name={chequeBankLabel} size={17} />}
+                <span>{r.title}</span>
+                {linkedCheque && (
+                  <span className="chq-funding-badge" data-status={linkedCheque.fundingStatus}>
+                    چک صیادی · {CHEQUE_FUNDING_STATUS_LABEL[linkedCheque.fundingStatus]}
+                  </span>
+                )}
               </span>
               <span className="inst-meta">
                 {r.fx.isPaid ? (

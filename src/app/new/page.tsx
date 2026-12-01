@@ -33,7 +33,7 @@ const VALID: TxType[] = ["expense", "income", "transfer", "buy", "sell", "debt_r
 export default async function NewTransactionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; debtId?: string; installmentId?: string; irtAmount?: string; title?: string; entryDate?: string; planId?: string; chequeId?: string; accountId?: string; repeat?: string; template?: string; tags?: string }>;
+  searchParams: Promise<{ type?: string; debtId?: string; installmentId?: string; irtAmount?: string; title?: string; entryDate?: string; planId?: string; chequeId?: string; accountId?: string; toAccountId?: string; repeat?: string; template?: string; tags?: string }>;
 }) {
   const user = await ensureAuth();
   const userId = (user as { id?: string } | null)?.id ?? null;
@@ -131,7 +131,9 @@ export default async function NewTransactionPage({
     <div className="mx-auto max-w-2xl">
       <PageHeader title="ثبت تراکنش" />
       <TransactionForm
-        accounts={rows.map((r) => ({ ...r, decimals: r.decimals ?? 2 }))}
+        accounts={rows
+          .filter((r) => !(r.type === "asset" && (r.symbol ?? "").trim().toUpperCase() === "USDG" && !(r.walletName ?? "").trim()))
+          .map((r) => ({ ...r, decimals: r.decimals ?? 2 }))}
         balances={Object.fromEntries(balances.map((b) => [b.accountId, b.quantity]))}
         assetNetworks={assetNetworks}
         incomeCategories={incomeTree.map((p) => ({
@@ -204,8 +206,13 @@ export default async function NewTransactionPage({
                 parentId: premiumParent?.id ?? null,
                 toAccountId: premiumPlan.savingsAccountId,
               }
-            : params.tags && !source
-              ? { categoryId: null, parentId: null, toAccountId: null, tags: params.tags.slice(0, 200) }
+            : (params.tags || isId(params.toAccountId)) && !source
+              ? {
+                  categoryId: null,
+                  parentId: null,
+                  toAccountId: isId(params.toAccountId) ? params.toAccountId! : null,
+                  tags: params.tags ? params.tags.slice(0, 200) : undefined,
+                }
               : source
               ? {
                   categoryId: sourceParent ? source.categoryId : null,
