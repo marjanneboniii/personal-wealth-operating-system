@@ -241,7 +241,7 @@ export default function LoanCatalogHub({
               مدیریت بدهی‌های واقعی و مقایسه علمی وام‌های فعال بانکی
             </h2>
             <p className="loan-hero-sub">
-              فقط طرح‌های «فعال و تأییدشده» نمایش داده می‌شوند؛ هزینه مؤثر واقعی (EAC)، سپرده و ضمانت هر طرح قبل از تصمیم‌گیری محاسبه می‌شود.
+              فقط طرح‌های «فعال و تأییدشده» نمایش داده می‌شوند؛ نرخ تمام‌شده واقعی (با کارمزد و خواب سپرده)، سپرده و ضمانت هر طرح قبل از تصمیم‌گیری محاسبه می‌شود.
             </p>
           </div>
           <button
@@ -324,7 +324,7 @@ export default function LoanCatalogHub({
             <div className="min-w-0 flex-1">
               <p className="text-[length:var(--fs-sm)] font-bold">قصد دریافت وام جدید دارید؟</p>
               <p className="muted mt-0.5 text-[length:var(--fs-xs)] leading-relaxed">
-                کاشی بانک‌ها و ارائه‌دهندگان را ببینید، هزینه واقعی (EAC) و ضمانت طرح‌های فعال را کنار هم مقایسه کنید و مستقیم در بدهی‌های خود ثبت کنید.
+                کاشی بانک‌ها و ارائه‌دهندگان را ببینید، نرخ تمام‌شده واقعی و ضمانت طرح‌های فعال را کنار هم مقایسه کنید و مستقیم در بدهی‌های خود ثبت کنید.
               </p>
             </div>
             <button
@@ -692,7 +692,7 @@ export default function LoanCatalogHub({
                               </span>
                               {econ.effectiveAnnualCostPct != null && (
                                 <span className="loan-info-pill num" data-tone="eac">
-                                  هزینه واقعی (EAC): {fmtPct(econ.effectiveAnnualCostPct)}
+                                  نرخ تمام‌شده واقعی: {fmtPct(econ.effectiveAnnualCostPct)}
                                 </span>
                               )}
                             </div>
@@ -830,7 +830,7 @@ export default function LoanCatalogHub({
                   <b className="num">{fmtPct(detailProduct.annualInterestRatePct)} ({LOAN_INTEREST_TYPE_LABELS[detailProduct.interestType]})</b>
                 </div>
                 <div>
-                  <span className="muted">نرخ هزینه مؤثر واقعی (EAC): </span>
+                  <span className="muted">نرخ تمام‌شده واقعی سالانه (با کارمزد و خواب سپرده): </span>
                   <b className="num">
                     {detailEconomics.effectiveAnnualCostPct != null
                       ? `${fmtPct(detailEconomics.effectiveAnnualCostPct)}${detailEconomics.eacStatus === "partial_estimate" ? " (برآورد ناقص)" : ""}`
@@ -892,6 +892,7 @@ export default function LoanCatalogHub({
       {registerProduct !== null && (
         <LoanRegisterSheet
           product={registerProduct === "manual" ? null : registerProduct}
+          products={products}
           bankAccounts={bankAccounts}
           today={today}
           onClose={() => setRegisterProduct(null)}
