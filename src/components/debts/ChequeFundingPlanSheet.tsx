@@ -16,7 +16,7 @@ import type {
   ChequeFundingAsset,
   ChequeRow,
   FundingCandidateEntry,
-} from "@/features/cheques/service";
+} from "@/features/cheques/types";
 import { getBankTheme, getVerifiedExchangeLogo } from "@/features/branding/bankThemes";
 import type { LiquidityOverview } from "@/features/liquidity/service";
 import { displayAccountName } from "@/lib/assetDisplay";

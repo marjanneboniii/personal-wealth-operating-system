@@ -16,7 +16,7 @@ import {
   CHEQUE_STATUS_LABEL,
   type ChequeRow,
   type FundingCandidateEntry,
-} from "@/features/cheques/service";
+} from "@/features/cheques/types";
 import { SAYAD_STAGE_LABELS, type SayadChequeStage } from "@/features/budgets/purchaseCaseTypes";
 import { getBankTheme, getVerifiedExchangeLogo } from "@/features/branding/bankThemes";
 import type { LiquidityOverview } from "@/features/liquidity/service";
