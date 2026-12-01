@@ -1732,6 +1732,59 @@ const LIQUIDITY_FLOW_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS liquidity_funding_flows_user_status_idx ON liquidity_funding_flows(user_id, status);`,
 ];
 
+/** پرونده خرید یکپارچه، تفکیک منبع تأمین از ابزار پرداخت و چرخه کامل چک صیادی — mirrors drizzle/0067. */
+const PURCHASE_CASE_STATEMENTS = [
+  `ALTER TABLE cheques ADD COLUMN IF NOT EXISTS issue_date date;`,
+  `ALTER TABLE cheques ADD COLUMN IF NOT EXISTS sayad_stage text NOT NULL DEFAULT 'registered_local';`,
+  `ALTER TABLE cheques ADD COLUMN IF NOT EXISTS replaced_by_cheque_id uuid REFERENCES cheques(id) ON DELETE SET NULL;`,
+  `ALTER TABLE cheques ADD COLUMN IF NOT EXISTS history_json jsonb NOT NULL DEFAULT '[]'::jsonb;`,
+  `CREATE TABLE IF NOT EXISTS budget_purchase_cases (
+   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+   created_at timestamptz NOT NULL DEFAULT now(),
+   updated_at timestamptz,
+   deleted_at timestamptz,
+   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+   budget_id uuid REFERENCES budgets(id) ON DELETE SET NULL,
+   budget_item_id uuid,
+   budget_tag text,
+   title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120),
+   merchant_name text,
+   estimated_toman numeric(38,18) NOT NULL CHECK (estimated_toman > 0),
+   actual_purchase_toman numeric(38,18),
+   purchase_date date,
+   budget_plan_status text NOT NULL DEFAULT 'planned' CHECK (budget_plan_status IN ('planned','in_progress','completed','cancelled')),
+   funding_status text NOT NULL DEFAULT 'unspecified' CHECK (funding_status IN ('unspecified','awaiting_funding','partially_funded','fully_funded')),
+   purchase_status text NOT NULL DEFAULT 'not_purchased' CHECK (purchase_status IN ('not_purchased','purchased','partially_paid','fully_paid','active_debt','returned')),
+   notes text,
+   snapshot_json jsonb NOT NULL DEFAULT '{}'::jsonb
+  );`,
+  `CREATE INDEX IF NOT EXISTS budget_purchase_cases_user_budget_idx ON budget_purchase_cases(user_id, budget_id);`,
+  `CREATE TABLE IF NOT EXISTS budget_funding_sources (
+   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+   created_at timestamptz NOT NULL DEFAULT now(),
+   updated_at timestamptz,
+   deleted_at timestamptz,
+   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+   case_id uuid NOT NULL REFERENCES budget_purchase_cases(id) ON DELETE CASCADE,
+   source_type text NOT NULL CHECK (source_type IN ('bank_cash','cash','existing_loan','new_loan','asset_sale','gold_asset_sale','bnpl_installment','wallet_credit','sayad_cheque','manual_other')),
+   payment_method text NOT NULL DEFAULT 'bank_card_transfer' CHECK (payment_method IN ('bank_card_transfer','cash','sayad_cheque','bnpl_snapppay','bnpl_digipay','bnpl_torobpay','bnpl_other','store_installment','wallet_credit','hybrid')),
+   label text NOT NULL,
+   provider_name text,
+   amount_toman numeric(38,18) NOT NULL CHECK (amount_toman > 0),
+   cash_paid_toman numeric(38,18) NOT NULL DEFAULT 0 CHECK (cash_paid_toman >= 0),
+   fee_or_interest_toman numeric(38,18) NOT NULL DEFAULT 0 CHECK (fee_or_interest_toman >= 0),
+   status text NOT NULL DEFAULT 'planned' CHECK (status IN ('planned','requested','disbursed','applied','active_debt','settled','reversed','cancelled')),
+   account_id uuid REFERENCES accounts(id) ON DELETE SET NULL,
+   entry_id uuid REFERENCES journal_entries(id) ON DELETE SET NULL,
+   disbursement_entry_id uuid REFERENCES journal_entries(id) ON DELETE SET NULL,
+   debt_id uuid REFERENCES debts(id) ON DELETE SET NULL,
+   liquidity_flow_id uuid REFERENCES liquidity_funding_flows(id) ON DELETE SET NULL,
+   snapshot_json jsonb NOT NULL DEFAULT '{}'::jsonb
+  );`,
+  `CREATE INDEX IF NOT EXISTS budget_funding_sources_case_idx ON budget_funding_sources(case_id);`,
+  `CREATE INDEX IF NOT EXISTS budget_funding_sources_user_idx ON budget_funding_sources(user_id);`,
+];
+
 export async function createSchemaIfNotExists() {
   for (const stmt of [
     ...STATEMENTS,
@@ -1753,6 +1806,7 @@ export async function createSchemaIfNotExists() {
     ...ASSISTANT_STATEMENTS,
     ...PURCHASE_ADVISOR_STATEMENTS,
     ...LIQUIDITY_FLOW_STATEMENTS,
+    ...PURCHASE_CASE_STATEMENTS,
     // Required, not optional: these close a measured 57-index gap against the
     // migrations, and tests/schema-drift.test.ts fails if any is missing.
     ...PARITY_INDEX_STATEMENTS,

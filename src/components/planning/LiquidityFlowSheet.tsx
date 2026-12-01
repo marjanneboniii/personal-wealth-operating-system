@@ -11,6 +11,7 @@ import {
   cancelFundingFlowAction,
   correctFlowStepAction,
   createFundingFlowAction,
+  executeCryptoTransferStepAction,
   executeExpenseStepAction,
   executeFxStepAction,
   executeTransferStepAction,
@@ -136,9 +137,14 @@ function AccountTiles({
               <b className="liq-acct-name">{displayAccountName(a.name)}</b>
               <span className="liq-acct-place">{accountPlaceLabel(a, tone)}</span>
               <span className="liq-acct-bal num" dir="rtl">
-                {isStable
-                  ? `${formatAssetAmount(Number(a.quantity), a.symbol)} ≈ ${toman(a.valueToman)}`
-                  : toman(a.valueToman)}
+                {isStable ? (
+                  <>
+                    <span>{formatAssetAmount(Number(a.quantity), a.symbol)}</span>
+                    <span className="liq-acct-toman">≈ {toman(a.valueToman)}</span>
+                  </>
+                ) : (
+                  toman(a.valueToman)
+                )}
               </span>
             </span>
             <span className="liq-acct-check" aria-hidden="true">
@@ -185,6 +191,8 @@ export default function LiquidityFlowSheet({
   const [destBankAccountId, setDestBankAccountId] = useState(
     flow?.destBankAccountId ?? defaultBank,
   );
+  const [alreadyTransferred, setAlreadyTransferred] = useState(false);
+  const [transferredQty, setTransferredQty] = useState("");
 
   // Step 1 (FX) state
   const [fxRate, setFxRate] = useState(
@@ -201,6 +209,11 @@ export default function LiquidityFlowSheet({
   const [tradeFee, setTradeFee] = useState("0");
   const [fxDate, setFxDate] = useState(today);
   const [showSupplementaryFx, setShowSupplementaryFx] = useState(false);
+  const [showCryptoTransfer, setShowCryptoTransfer] = useState(false);
+  const [fromCryptoId, setFromCryptoId] = useState(flow?.sourceAccountId ?? defaultStable);
+  const [toCryptoId, setToCryptoId] = useState("");
+  const [cryptoTransferQty, setCryptoTransferQty] = useState(initialPlannedQty);
+  const [cryptoTransferDate, setCryptoTransferDate] = useState(today);
 
   // Step 2 (Transfer) state
   const [transferAmount, setTransferAmount] = useState(
@@ -267,14 +280,41 @@ export default function LiquidityFlowSheet({
         exchangeTomanAccountId: exchangeTomanAccountId || null,
         destBankAccountId: destBankAccountId || null,
         exchangeRateToman: fxRate || null,
+        alreadyTransferredToExchange: alreadyTransferred,
+        plannedSellQty: alreadyTransferred && transferredQty ? transferredQty : null,
       });
       setFeedback({ ok: res.ok, text: res.message });
       if (res.ok && res.flow) {
         setFlow(res.flow);
-        if (res.flow.plannedSellQty) setSellQty(res.flow.plannedSellQty);
+        if (res.flow.plannedSellQty) {
+          setSellQty(res.flow.plannedSellQty);
+          setCryptoTransferQty(res.flow.plannedSellQty);
+        }
         setTransferAmount(res.flow.bankShortfallToman || res.flow.targetToman);
         setExpenseAmount(res.flow.targetToman);
         if (res.flow.destBankAccountId) setPayAccountId(res.flow.destBankAccountId);
+        router.refresh();
+      }
+    });
+  };
+
+  const handleExecuteCryptoTransfer = () => {
+    if (!flow || !fromCryptoId || !toCryptoId) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await executeCryptoTransferStepAction({
+        flowId: flow.id,
+        fromCryptoAccountId: fromCryptoId,
+        toCryptoAccountId: toCryptoId,
+        qty: cryptoTransferQty,
+        entryDate: cryptoTransferDate,
+      });
+      setFeedback({ ok: res.ok, text: res.message });
+      if (res.ok && res.flow) {
+        setFlow(res.flow);
+        setShowCryptoTransfer(false);
+        if (res.flow.sourceAccountId) setSourceAccountId(res.flow.sourceAccountId);
+        if (res.flow.plannedSellQty) setSellQty(res.flow.plannedSellQty);
         router.refresh();
       }
     });
@@ -512,6 +552,50 @@ export default function LiquidityFlowSheet({
               />
             </div>
 
+            {selectedSourceStable && (
+              <div className="liq-section">
+                <span className="label">وضعیت فعلی استیبل‌کوین</span>
+                <div className="liq-choice-row">
+                  <button
+                    type="button"
+                    className="liq-choice-btn"
+                    data-on={!alreadyTransferred || undefined}
+                    onClick={() => setAlreadyTransferred(false)}
+                  >
+                    هنوز به صرافی منتقل نشده
+                  </button>
+                  <button
+                    type="button"
+                    className="liq-choice-btn"
+                    data-on={alreadyTransferred || undefined}
+                    onClick={() => {
+                      setAlreadyTransferred(true);
+                      if (!transferredQty && Number(fxRate) > 0 && Number(planShortfall) > 0) {
+                        setTransferredQty((Number(planShortfall) / Number(fxRate)).toFixed(2));
+                      }
+                    }}
+                  >
+                    به صرافی منتقل شده (در انتظار فروش)
+                  </button>
+                </div>
+                {alreadyTransferred && (
+                  <label className="block mt-1">
+                    <span className="label">
+                      مقدار انتقال‌داده‌شده به صرافی ({faAssetUnit(selectedSourceStable.symbol)})
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      className="field num"
+                      value={transferredQty}
+                      onChange={(e) => setTransferredQty(e.target.value)}
+                      placeholder="مثلاً ۲۰۰"
+                    />
+                  </label>
+                )}
+              </div>
+            )}
+
             {/* Visual Route + Estimate Card */}
             {selectedSourceStable && Number(fxRate) > 0 && Number(planShortfall) > 0 && (
               <div className="liq-route-box">
@@ -540,9 +624,18 @@ export default function LiquidityFlowSheet({
                   </span>
                 </div>
                 <div className="liq-route-figure">
-                  <span>برآورد فروش با نرخ {toman(fxRate)}</span>
+                  <span>
+                    {alreadyTransferred && Number(transferredQty) > 0
+                      ? `مقدار آماده فروش در صرافی (نرخ ${toman(fxRate)})`
+                      : `برآورد فروش با نرخ ${toman(fxRate)}`}
+                  </span>
                   <b className="num" dir="rtl">
-                    {formatAssetAmount(Number(planShortfall) / Number(fxRate), selectedSourceStable.symbol)}
+                    {formatAssetAmount(
+                      alreadyTransferred && Number(transferredQty) > 0
+                        ? Number(transferredQty)
+                        : Number(planShortfall) / Number(fxRate),
+                      selectedSourceStable.symbol,
+                    )}
                   </b>
                 </div>
               </div>
@@ -566,11 +659,103 @@ export default function LiquidityFlowSheet({
               <h4 className="liq-card-title">
                 {showSupplementaryFx ? "فروش تکمیلی استیبل‌کوین" : "مرحله ۱: ثبت فروش واقعی استیبل‌کوین"}
               </h4>
-              <span className="liq-tag">تبدیل دارایی (بدون ثبت درآمد)</span>
+              <span className="liq-tag" data-tone={flow.notes?.includes("در انتظار فروش") ? "pos" : undefined}>
+                {flow.notes?.includes("در انتظار فروش")
+                  ? "منتقل‌شده به صرافی · در انتظار فروش"
+                  : "تبدیل دارایی (بدون ثبت درآمد)"}
+              </span>
             </div>
             <p className="liq-hint">
               پس از فروش در صرافی، مقدار دقیق فروخته‌شده و نرخ واقعی معامله را وارد کنید. این تراکنش فقط تبدیل دارایی است و درآمد ثبت نمی‌شود.
             </p>
+
+            {!showSupplementaryFx && liquidity.stablecoinAccounts.length > 1 && (
+              <div className="liq-done-box">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>هنوز نفروخته‌اید و فقط استیبل‌کوین را به صرافی منتقل کرده‌اید؟</span>
+                  <button
+                    type="button"
+                    className="liq-mini-btn"
+                    onClick={() => {
+                      const next = !showCryptoTransfer;
+                      setShowCryptoTransfer(next);
+                      if (next) {
+                        const src = liquidity.stablecoinAccounts.find((a) => a.id === (flow.sourceAccountId || fromCryptoId)) ?? liquidity.stablecoinAccounts[0];
+                        if (src) {
+                          setFromCryptoId(src.id);
+                          const sameCoinOther = liquidity.stablecoinAccounts.find(
+                            (a) => a.id !== src.id && a.symbol === src.symbol,
+                          );
+                          if (sameCoinOther) setToCryptoId(sameCoinOther.id);
+                        }
+                      }
+                    }}
+                  >
+                    {showCryptoTransfer ? "بستن فرم انتقال" : "ثبت انتقال به صرافی (بدون فروش)"}
+                  </button>
+                </div>
+
+                {showCryptoTransfer && (
+                  <div className="grid gap-3 pt-2 mt-2 border-t border-[var(--border)]">
+                    <div className="liq-section">
+                      <span className="label">از حساب استیبل‌کوین (مبدأ)</span>
+                      <AccountTiles
+                        accounts={liquidity.stablecoinAccounts}
+                        selectedId={fromCryptoId}
+                        onSelect={(id) => {
+                          setFromCryptoId(id);
+                          const picked = liquidity.stablecoinAccounts.find((a) => a.id === id);
+                          const other = picked
+                            ? liquidity.stablecoinAccounts.find((a) => a.id !== id && a.symbol === picked.symbol)
+                            : undefined;
+                          setToCryptoId(other?.id ?? "");
+                        }}
+                        tone="crypto"
+                        emptyText=""
+                      />
+                    </div>
+                    <div className="liq-section">
+                      <span className="label">به حساب استیبل‌کوین در صرافی (مقصد هم‌ارز)</span>
+                      <AccountTiles
+                        accounts={liquidity.stablecoinAccounts.filter((a) => {
+                          const src = liquidity.stablecoinAccounts.find((s) => s.id === fromCryptoId);
+                          return a.id !== fromCryptoId && (!src || a.symbol === src.symbol);
+                        })}
+                        selectedId={toCryptoId}
+                        onSelect={setToCryptoId}
+                        tone="crypto"
+                        emptyText="حساب هم‌ارز دیگری در صرافی یافت نشد."
+                      />
+                    </div>
+                    <div className="liq-grid-2">
+                      <label className="block">
+                        <span className="label">مقدار انتقال ({faAssetUnit(liquidity.stablecoinAccounts.find((a) => a.id === fromCryptoId)?.symbol)})</span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          className="field num"
+                          value={cryptoTransferQty}
+                          onChange={(e) => setCryptoTransferQty(e.target.value)}
+                          placeholder="مثلاً ۲۰۰"
+                        />
+                      </label>
+                      <div className="block">
+                        <span className="label">تاریخ انتقال</span>
+                        <JalaliDatePicker value={cryptoTransferDate} onChange={setCryptoTransferDate} />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary w-full"
+                      disabled={pending || !fromCryptoId || !toCryptoId || Number(cryptoTransferQty) <= 0}
+                      onClick={handleExecuteCryptoTransfer}
+                    >
+                      {pending ? "در حال ثبت انتقال…" : "ثبت انتقال به صرافی (در انتظار فروش)"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="liq-grid-2">
               <label className="block">
