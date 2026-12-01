@@ -13,3 +13,18 @@ export const STABLECOIN_SYMBOLS: ReadonlySet<string> = new Set([
 
 export const isStablecoinSymbol = (symbol: string | null | undefined): boolean =>
   STABLECOIN_SYMBOLS.has((symbol ?? "").trim().toUpperCase());
+
+/**
+ * A bare, wallet-less stablecoin account (no exchange or wallet name).
+ * Stablecoins are only meaningful where they are held («یو اس دی جی - ربی والت»).
+ */
+export const isBareUnhostedStablecoin = (account: {
+  symbol?: string | null;
+  walletName?: string | null;
+}): boolean => isStablecoinSymbol(account.symbol) && !(account.walletName ?? "").trim();
+
+/** Specifically a bare, wallet-less USDG account («یو اس دی جی» without a wallet). */
+export const isBareUsdg = (account: {
+  symbol?: string | null;
+  walletName?: string | null;
+}): boolean => (account.symbol ?? "").trim().toUpperCase() === "USDG" && !(account.walletName ?? "").trim();

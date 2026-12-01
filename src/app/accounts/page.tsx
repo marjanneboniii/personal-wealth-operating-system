@@ -183,7 +183,11 @@ export default async function AccountsPage() {
    */
   const isInvestmentRow = (b: Balance) => b.type === "asset" && classifyAccountFamily(b) === "investment";
   const moneyAccountsRaw = balances.filter(
-    (b) => b.type === "asset" && isLiquidAccount(b) && (!!b.walletName || !D(b.quantity).isZero()),
+    (b) =>
+      b.type === "asset" &&
+      isLiquidAccount(b) &&
+      !((b.symbol ?? "").trim().toUpperCase() === "USDG" && !(b.walletName ?? "").trim()) &&
+      (!!b.walletName || !D(b.quantity).isZero()),
   );
   const investmentAccounts = balances.filter(isInvestmentRow);
   const moneyById = new Map<string, Balance>();

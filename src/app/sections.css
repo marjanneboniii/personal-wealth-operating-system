@@ -3395,3 +3395,1843 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 .rwa-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding-top: 0.25rem; border-top: 1px solid var(--border); }
 .rwa-actions > .btn { min-height: 2.5rem; }
 .rwa-more { margin-inline-start: auto; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   وام‌ها و تسهیلات بانکی — Kashi 2.0 Web & PWA Redesign
+   ───────────────────────────────────────────────────────────────────────────
+   Uses ONLY Tavazon semantic tokens (--surface, --sunken, --text, --action,
+   --signal-mint, --mobile-bottomnav-h, --safe-bottom) so light mode, dark
+   mode, desktop web, and installed iOS/Android PWA stay visually cohesive.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.loan-hub {
+  display: grid;
+  gap: 1.1rem;
+  min-width: 0;
+}
+
+/* ── Dark Ink Hero Banner (matches .bgt-hero & .goal-hero) ── */
+.loan-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: calc(var(--r-lg) + 4px);
+  border: 1px solid rgba(230, 236, 242, 0.12);
+  color: #eef3f8;
+  background:
+    radial-gradient(115% 145% at 0% 0%, rgba(49, 242, 191, 0.18), transparent 56%),
+    radial-gradient(95% 130% at 100% 100%, rgba(15, 138, 124, 0.2), transparent 60%),
+    linear-gradient(135deg, #14263b, #0d1726);
+  box-shadow: var(--shadow-md);
+}
+.loan-hero::before {
+  content: "";
+  position: absolute;
+  inset-inline: 12%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(49, 242, 191, 0.72), transparent);
+}
+.loan-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+.loan-hero-copy {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 1 1 15rem;
+}
+.loan-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  color: #7df5d2;
+}
+.loan-hero-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #31f2bf;
+  box-shadow: 0 0 0 3px rgba(49, 242, 191, 0.22);
+}
+.loan-hero-title {
+  font-size: clamp(1rem, 2.5vw, 1.25rem);
+  font-weight: 800;
+  line-height: 1.4;
+  color: #ffffff;
+}
+.loan-hero-sub {
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  color: rgba(238, 243, 248, 0.76);
+}
+.loan-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.8rem;
+  padding: 0.55rem 1.05rem;
+  border-radius: var(--r-md);
+  background: #31f2bf;
+  color: #0d1726;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: filter var(--motion-micro) var(--ease), transform var(--motion-micro) var(--ease);
+}
+.loan-hero-cta:hover { filter: brightness(1.06); }
+.loan-hero-cta:active { transform: scale(0.97); }
+.loan-hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(238, 243, 248, 0.12);
+}
+.loan-hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: var(--r-pill);
+  background: rgba(238, 243, 248, 0.09);
+  border: 1px solid rgba(238, 243, 248, 0.12);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: rgba(238, 243, 248, 0.9);
+}
+.loan-hero-chip[data-tone="mint"] {
+  background: rgba(49, 242, 191, 0.15);
+  border-color: rgba(49, 242, 191, 0.3);
+  color: #7df5d2;
+}
+
+/* ── Two Independent Sub-Module Segmented Switcher ── */
+.loan-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+  padding: 0.35rem;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  background: var(--sunken);
+}
+.loan-mode-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: calc(var(--r-lg) - 3px);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: center;
+  touch-action: manipulation;
+  transition: background var(--motion-micro) var(--ease), color var(--motion-micro) var(--ease), box-shadow var(--motion-micro) var(--ease);
+}
+.loan-mode-tab:hover { color: var(--text); }
+.loan-mode-tab[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+.loan-mode-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0.08rem 0.48rem;
+  border-radius: var(--r-pill);
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+}
+.loan-mode-tab[aria-selected="true"] .loan-mode-count {
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+
+/* ── Explorer Sub-Bar (Browse vs Compare) ── */
+.loan-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.loan-subbar-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.loan-subpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  touch-action: manipulation;
+  transition: background var(--motion-micro) var(--ease), border-color var(--motion-micro) var(--ease), color var(--motion-micro) var(--ease);
+}
+.loan-subpill:hover { border-color: var(--border-strong); color: var(--text); }
+.loan-subpill[data-on] {
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--on-ink);
+  font-weight: 700;
+}
+
+/* ── Bank & Provider Section Header + Search Toolbar ── */
+.loan-bank-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.loan-bank-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+.loan-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.loan-search-box > svg {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.loan-search-box > .field {
+  padding-inline-start: 2.25rem;
+  min-height: 2.5rem;
+  padding-block: 0.35rem;
+  font-size: var(--fs-xs);
+}
+.loan-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* ── Colorful Kashi 2.0 Bank & Credit Provider Tiles ── */
+.loan-provider-group {
+  display: grid;
+  gap: 0.65rem;
+}
+.loan-provider-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.loan-provider-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-2);
+}
+.loan-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+@media (min-width: 480px) {
+  .loan-provider-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) {
+  .loan-provider-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .loan-provider-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+.loan-bank-tile {
+  --brand: #0f766e;
+  --brand-ink: color-mix(in srgb, var(--brand) 78%, var(--text));
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+  min-width: 0;
+  min-height: 6.4rem;
+  padding: 0.85rem 0.8rem 0.8rem;
+  border-radius: calc(var(--r-lg) + 2px);
+  border: 1px solid color-mix(in srgb, var(--brand) 26%, var(--border));
+  background:
+    radial-gradient(95% 95% at 100% 0%, color-mix(in srgb, var(--brand) 16%, transparent), transparent 62%),
+    linear-gradient(160deg, color-mix(in srgb, var(--brand) 10%, var(--surface)), var(--surface) 74%);
+  color: var(--text);
+  text-align: start;
+  box-shadow: var(--shadow-sm);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-normal) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard);
+}
+.loan-bank-tile::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0.85rem;
+  top: 0;
+  height: 3px;
+  border-radius: 0 0 999px 999px;
+  background: var(--brand);
+  opacity: 0.85;
+  transition: inset-inline var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard);
+}
+@media (hover: hover) {
+  .loan-bank-tile:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--brand) 58%, var(--border));
+    box-shadow: 0 10px 22px -14px color-mix(in srgb, var(--brand) 65%, transparent), var(--shadow-sm);
+  }
+  .loan-bank-tile:hover::before {
+    inset-inline: 0.35rem;
+    opacity: 1;
+  }
+}
+.loan-bank-tile:active {
+  transform: scale(0.97);
+}
+.loan-bank-tile[aria-pressed="true"] {
+  border-color: var(--brand);
+  background:
+    radial-gradient(105% 110% at 100% 0%, color-mix(in srgb, var(--brand) 26%, transparent), transparent 64%),
+    linear-gradient(160deg, color-mix(in srgb, var(--brand) 18%, var(--surface)), color-mix(in srgb, var(--brand) 6%, var(--surface)) 78%);
+  box-shadow:
+    inset 0 0 0 1.5px var(--brand),
+    0 12px 26px -14px color-mix(in srgb, var(--brand) 75%, transparent);
+}
+.loan-bank-tile[aria-pressed="true"]::before {
+  inset-inline: 0;
+  height: 4px;
+  opacity: 1;
+}
+.loan-bank-tile-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+.loan-logo-plate {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0.32rem;
+  border-radius: 0.85rem;
+  background: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--brand, var(--border-strong)) 24%, #e2e8f0);
+  box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--brand, #0d1726) 28%, rgba(13, 23, 38, 0.14));
+}
+.loan-logo-plate img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.loan-logo-plate-sm {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0.25rem;
+  border-radius: 0.7rem;
+}
+.loan-logo-plate-lg {
+  width: 3.1rem;
+  height: 3.1rem;
+  padding: 0.35rem;
+  border-radius: 0.95rem;
+}
+.loan-tile-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.loan-tile-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--brand) 15%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--brand) 26%, transparent);
+  color: var(--brand-ink);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.dark .loan-tile-count {
+  background: color-mix(in srgb, var(--brand) 26%, var(--surface));
+  color: color-mix(in srgb, var(--brand) 40%, #ffffff);
+}
+.loan-tile-check {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #ffffff;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--brand) 45%, transparent);
+}
+.loan-tile-body {
+  display: grid;
+  gap: 0.14rem;
+  min-width: 0;
+}
+.loan-tile-name {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.loan-tile-type {
+  font-size: 10.5px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Visually distinct container for Neobanks & Digital Credit Providers */
+.loan-neobank-section {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.9rem;
+  border-radius: var(--r-lg);
+  border: 1px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--sunken) 65%, var(--surface));
+}
+.loan-neobank-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.55rem;
+  border-radius: var(--r-pill);
+  background: var(--info-soft);
+  color: var(--text-2);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+/* ── Selected Bank Spotlight Banner ── */
+.loan-spotlight {
+  --brand: #0f766e;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.95rem 1.05rem;
+  border-radius: var(--r-lg);
+  border: 1px solid color-mix(in srgb, var(--brand) 42%, var(--border));
+  background:
+    radial-gradient(90% 140% at 100% 0%, color-mix(in srgb, var(--brand) 16%, transparent), transparent 60%),
+    linear-gradient(135deg, color-mix(in srgb, var(--brand) 10%, var(--surface)), var(--surface) 75%);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ── Swipeable Category Strip (PWA) → Wrapping Grid (Desktop) ── */
+.loan-filter-card {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0.95rem 1rem;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--card-lift);
+}
+.loan-cat-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0.15rem;
+}
+.loan-cat-strip::-webkit-scrollbar { display: none; }
+@media (min-width: 640px) {
+  .loan-cat-strip {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+}
+.loan-cat-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.35rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background var(--motion-micro) var(--ease), border-color var(--motion-micro) var(--ease), color var(--motion-micro) var(--ease);
+}
+.loan-cat-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.loan-cat-chip[data-on] {
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--on-ink);
+  font-weight: 700;
+}
+.loan-filter-fields {
+  display: grid;
+  gap: 0.55rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 540px) {
+  .loan-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .loan-filter-fields { grid-template-columns: 1.35fr repeat(3, minmax(0, 1fr)); }
+}
+
+/* ── Active Verified Loan Scheme Cards ── */
+.loan-cards-grid {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 820px) {
+  .loan-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.loan-card {
+  --brand: #0f766e;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 1rem 1.05rem;
+  border-radius: calc(var(--r-lg) + 2px);
+  border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--border));
+  background: linear-gradient(178deg, color-mix(in srgb, var(--brand) 7%, var(--surface)), var(--surface) 44%);
+  box-shadow: var(--card-lift);
+  transition: border-color var(--motion-micro) var(--ease), box-shadow var(--motion-micro) var(--ease);
+}
+.loan-card::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--brand) 38%, transparent));
+}
+.loan-card[data-compare="true"] {
+  border-color: var(--positive);
+  box-shadow: inset 0 0 0 1px var(--positive), var(--shadow-sm);
+}
+.loan-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.loan-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.loan-card-title {
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--text);
+}
+.loan-card-provider {
+  margin-top: 0.12rem;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.loan-card-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+@media (min-width: 520px) {
+  .loan-card-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.loan-metric-box {
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--r-md);
+  background: var(--sunken);
+  border: 1px solid var(--border);
+}
+.loan-metric-box dt {
+  font-size: var(--fs-micro);
+  color: var(--text-3);
+}
+.loan-metric-box dd {
+  margin: 0.18rem 0 0;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.loan-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.loan-info-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--r-pill);
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+.loan-info-pill[data-tone="eac"] {
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+.loan-card-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.loan-card-actions .btn {
+  min-height: 2.55rem;
+  padding-inline: 0.5rem;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+/* ── Floating Compare Bar (PWA Safe — sits cleanly ABOVE .app-bottom-nav!) ── */
+.loan-compare-bar {
+  position: sticky;
+  bottom: calc(var(--mobile-bottomnav-h) + 0.65rem);
+  z-index: 35;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--r-lg);
+  border: 1px solid rgba(49, 242, 191, 0.45);
+  background: linear-gradient(135deg, #14263b, #0d1726);
+  color: #eef3f8;
+  box-shadow: var(--shadow-lg);
+}
+@media (min-width: 1024px) {
+  .loan-compare-bar { bottom: 1.25rem; }
+}
+.loan-compare-logos {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.loan-compare-mini {
+  width: 1.85rem;
+  height: 1.85rem;
+  padding: 0.2rem;
+  border-radius: 0.55rem;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  object-fit: contain;
+}
+
+/* ── PWA-Safe Bottom Sheet / Centered Dialog ── */
+.loan-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  background: var(--overlay);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.loan-sheet-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 42rem;
+  max-height: calc(100dvh - var(--safe-top) - 0.75rem);
+  overflow: hidden;
+  border-radius: 1.25rem 1.25rem 0 0;
+  border: 1px solid var(--border-strong);
+  border-bottom: 0;
+  background: var(--surface-elev);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+.loan-sheet-grabber {
+  width: 2.5rem;
+  height: 4px;
+  margin: 0.55rem auto 0.1rem;
+  border-radius: 999px;
+  background: var(--border-strong);
+  flex: none;
+}
+.loan-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.15rem;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+.loan-sheet-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 1rem 1.15rem;
+}
+.loan-sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  padding: 0.85rem 1.15rem max(0.95rem, var(--safe-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface-elev);
+  flex: none;
+}
+@media (min-width: 640px) {
+  .loan-sheet-overlay {
+    align-items: center;
+    padding: 1.25rem;
+  }
+  .loan-sheet-panel {
+    max-height: min(88dvh, 48rem);
+    border-radius: calc(var(--r-lg) + 4px);
+    border-bottom: 1px solid var(--border-strong);
+  }
+  .loan-sheet-grabber { display: none; }
+  .loan-sheet-foot { padding-bottom: 0.95rem; }
+}
+
+/* ── Comparison Panel Enhancements ── */
+.loan-winners-grid {
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 520px) {
+  .loan-winners-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .loan-winners-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.loan-winner-card {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--card-lift);
+}
+.loan-winner-card[data-best="true"] {
+  grid-column: 1 / -1;
+  border-color: var(--positive);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--positive) 11%, var(--surface)), var(--surface) 72%);
+}
+.loan-bar-track {
+  height: 0.65rem;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sunken);
+}
+.loan-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width var(--duration-normal) var(--ease-standard);
+}
+.loan-cmp-table th,
+.loan-cmp-table td {
+  padding: 0.7rem 0.85rem;
+  font-size: var(--fs-xs);
+  vertical-align: top;
+}
+.loan-cmp-table thead th {
+  background: var(--sunken);
+  border-bottom: 1px solid var(--border);
+}
+
+/* ── Extra-Small Mobile & PWA Refinements (< 420px) ── */
+@media (max-width: 560px) {
+  .loan-hero { padding: 1rem; }
+  .loan-hero-cta { width: 100%; }
+  .loan-mode-tab {
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.55rem 0.4rem;
+    font-size: var(--fs-xs);
+  }
+  .loan-card-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .loan-card-actions > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 359px) {
+  .loan-provider-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+
+/* ============================================================================
+   Cheques Workspace, Bank-Branded Colorful Tiles & Stablecoin Funding (v2)
+   Kashi 2.0 — Desktop Web & Mobile PWA, Dark & Light Parity, Zero Purple
+   ============================================================================ */
+
+.chq-workspace {
+  display: grid;
+  gap: 1.2rem;
+  min-width: 0;
+  padding-bottom: calc(1.25rem + var(--safe-bottom, 0px));
+}
+
+/* ── Dark Ink Kashi 2.0 Hero ── */
+.chq-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.3rem;
+  padding: 1.4rem;
+  background:
+    radial-gradient(circle at 12% 14%, rgba(45, 212, 191, 0.2), transparent 46%),
+    linear-gradient(135deg, #09201d 0%, #0d3632 52%, #134a43 100%);
+  color: #f4faf8;
+  box-shadow: 0 16px 34px -20px rgba(7, 29, 26, 0.72);
+  display: grid;
+  gap: 1.15rem;
+}
+
+.chq-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+
+.chq-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: #7ee8d4;
+}
+
+.chq-hero-title {
+  margin: 0.25rem 0 0;
+  font-size: clamp(1.05rem, 2.2vw, 1.38rem);
+  font-weight: 800;
+  line-height: 1.45;
+  color: #ffffff;
+}
+
+.chq-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.chq-cta-primary,
+.chq-cta-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.55rem 1.05rem;
+  border-radius: 0.9rem;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease, background 0.14s ease;
+}
+
+.chq-cta-primary {
+  background: linear-gradient(135deg, #16b89e, #0d9488);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 8px 18px -10px rgba(13, 148, 136, 0.75);
+}
+
+.chq-cta-primary:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+.chq-cta-secondary {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.chq-cta-secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.chq-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 900px) {
+  .chq-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .chq-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.chq-kpi-tile {
+  border-radius: 1rem;
+  padding: 0.85rem 0.95rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: grid;
+  gap: 0.3rem;
+}
+
+.chq-kpi-tile[data-tone="amber"] {
+  border-inline-start: 3.5px solid #f59e0b;
+}
+
+.chq-kpi-tile[data-tone="rose"] {
+  border-inline-start: 3.5px solid #fb7185;
+  background: rgba(225, 29, 72, 0.15);
+}
+
+.chq-kpi-tile[data-tone="mint"] {
+  border-inline-start: 3.5px solid #34d399;
+  background: rgba(16, 185, 129, 0.15);
+}
+
+.chq-kpi-tile[data-tone="teal"] {
+  border-inline-start: 3.5px solid #2dd4bf;
+}
+
+.chq-kpi-tile[data-tone="sky"] {
+  border-inline-start: 3.5px solid #38bdf8;
+}
+
+.chq-kpi-label {
+  font-size: 0.72rem;
+  color: rgba(244, 250, 248, 0.8);
+}
+
+.chq-kpi-val {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.chq-kpi-sub {
+  font-size: 0.72rem;
+  color: rgba(244, 250, 248, 0.78);
+}
+
+/* ── Colorful Issuing Bank Tiles Strip ── */
+.chq-bank-section {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.chq-bank-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.chq-section-heading {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.chq-clear-bank-btn {
+  min-height: 36px;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--action);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chq-bank-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.8rem;
+}
+
+@media (max-width: 560px) {
+  .chq-bank-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.chq-bank-tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.15rem;
+  padding: 0.95rem 1rem;
+  background:
+    radial-gradient(circle at 8% 12%, rgba(255, 255, 255, 0.16), transparent 48%),
+    linear-gradient(135deg, var(--bank-primary, #0f766e) 0%, var(--bank-deep, #115e59) 100%);
+  color: #ffffff;
+  border: 2px solid transparent;
+  box-shadow: 0 12px 24px -16px color-mix(in srgb, var(--bank-deep, #0f766e) 70%, transparent);
+  display: grid;
+  gap: 0.75rem;
+  cursor: pointer;
+  min-height: 98px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.chq-bank-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 28px -16px color-mix(in srgb, var(--bank-deep, #0f766e) 85%, transparent);
+}
+
+.chq-bank-tile[data-active] {
+  border-color: #ffffff;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--bank-primary, #0f766e) 45%, transparent),
+    0 14px 26px -14px rgba(0, 0, 0, 0.4);
+}
+
+.chq-bank-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.chq-logo-plate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border-radius: 0.65rem;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+  flex-shrink: 0;
+}
+
+.chq-logo-plate-fallback {
+  width: 34px;
+  height: 34px;
+  color: var(--bank-deep, #0f766e);
+}
+
+.chq-bank-tile-name {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chq-bank-tile-count {
+  display: block;
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.84);
+  margin-top: 0.1rem;
+}
+
+.chq-bank-tile-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.chq-bank-tile-amount {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.chq-bank-tile-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(52, 211, 153, 0.24);
+  color: #d1fae5;
+  white-space: nowrap;
+}
+
+.chq-bank-tile-pill[data-shortfall] {
+  background: rgba(251, 191, 36, 0.26);
+  color: #fef3c7;
+}
+
+/* ── Filter Bar ── */
+.chq-filter-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 0.5rem;
+  padding-bottom: 0.25rem;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chq-filter-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.chq-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.42rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.chq-filter-pill[data-active] {
+  background: var(--action);
+  border-color: var(--action);
+  color: #ffffff;
+}
+
+.chq-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: var(--sunken);
+  color: var(--text-2);
+}
+
+.chq-filter-pill[data-active] .chq-filter-count {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+/* ── Bank-Branded Colorful Cheque Cards Grid ── */
+.chq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.05rem;
+  align-items: stretch;
+}
+
+@media (max-width: 880px) {
+  .chq-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.chq-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.2rem;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--bank-primary, #0f766e) 26%, var(--border));
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 10px 26px -18px color-mix(in srgb, var(--bank-deep, #0f766e) 42%, transparent);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.chq-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px -18px color-mix(in srgb, var(--bank-deep, #0f766e) 52%, transparent);
+}
+
+.chq-card-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  background:
+    radial-gradient(circle at 10% 50%, rgba(255, 255, 255, 0.18), transparent 46%),
+    linear-gradient(135deg, var(--bank-primary, #0f766e) 0%, var(--bank-deep, #115e59) 100%);
+  color: #ffffff;
+}
+
+.chq-banner-bank {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chq-banner-acc {
+  display: block;
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chq-banner-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  white-space: nowrap;
+}
+
+.chq-banner-status[data-status="cleared"] {
+  background: rgba(16, 185, 129, 0.32);
+  border-color: rgba(167, 243, 208, 0.55);
+}
+
+.chq-banner-status[data-status="bounced"] {
+  background: rgba(225, 29, 72, 0.42);
+  border-color: rgba(254, 205, 211, 0.55);
+}
+
+.chq-card-body {
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  flex: 1;
+}
+
+.chq-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.chq-card-title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.chq-card-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.chq-countdown[data-tone="neg"] {
+  color: var(--negative);
+  font-weight: 700;
+}
+
+.chq-countdown[data-tone="warn"] {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.chq-card-amount-col {
+  display: grid;
+  justify-items: end;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.chq-card-amount {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.chq-coverage-mini {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.chq-coverage-mini[data-kind="shortfall"] {
+  background: color-mix(in srgb, var(--warning) 16%, var(--surface));
+  color: var(--warning);
+}
+
+.chq-coverage-mini[data-kind="covered"] {
+  background: color-mix(in srgb, var(--positive) 15%, var(--surface));
+  color: var(--positive);
+}
+
+.chq-meta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chq-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--sunken);
+  color: var(--text-2);
+  border: 1px solid var(--border);
+}
+
+.chq-chip[data-kind="debt"] {
+  border-color: color-mix(in srgb, var(--bank-primary, #0f766e) 35%, var(--border));
+  color: var(--text);
+}
+
+/* ── 4-Step Stablecoin Funding Box + 3-Node Visual Route ── */
+.chq-funding-box {
+  border-radius: 0.95rem;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  padding: 0.85rem;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.chq-funding-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.chq-funding-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.58rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--text-2);
+  border: 1px solid var(--border);
+}
+
+.chq-funding-badge[data-status="planned"] {
+  border-color: color-mix(in srgb, var(--action) 42%, var(--border));
+  color: var(--action);
+}
+
+.chq-funding-badge[data-status="sold"] {
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
+  color: var(--warning);
+}
+
+.chq-funding-badge[data-status="transferred"],
+.chq-funding-badge[data-status="funded"] {
+  border-color: color-mix(in srgb, var(--positive) 45%, var(--border));
+  color: var(--positive);
+}
+
+.chq-route-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.48rem 0.6rem;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+}
+
+.chq-route-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.chq-route-arrow {
+  color: var(--text-3);
+  font-weight: 800;
+}
+
+.chq-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.3rem;
+  position: relative;
+}
+
+.chq-steps::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  inset-inline: 12%;
+  height: 2px;
+  background: var(--border);
+  z-index: 0;
+}
+
+.chq-steps li {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.25rem;
+  font-size: 0.67rem;
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+.chq-step-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  color: var(--text-3);
+}
+
+.chq-steps li[data-done] {
+  color: var(--text);
+}
+
+.chq-steps li[data-done] .chq-step-dot {
+  background: #0f8a7c;
+  border-color: #0f8a7c;
+  color: #ffffff;
+}
+
+.chq-trace-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--border);
+}
+
+.chq-trace-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 32px;
+  padding: 0.22rem 0.6rem;
+  border-radius: 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--action);
+}
+
+.chq-trace-link[data-tone="pos"] {
+  color: var(--positive);
+}
+
+.chq-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.chq-card-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border);
+}
+
+/* ── Sheet Bank-Branded Hero & Live Route ── */
+.chq-sheet-hero {
+  border-radius: 1.15rem;
+  padding: 1.1rem;
+  background:
+    radial-gradient(circle at 10% 12%, rgba(255, 255, 255, 0.16), transparent 46%),
+    linear-gradient(135deg, var(--bank-primary, #0f766e) 0%, var(--bank-deep, #115e59) 100%);
+  color: #ffffff;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.chq-hero-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.85rem;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: var(--fs-xs);
+}
+
+.chq-hero-route-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.chq-hero-route-arrow {
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 800;
+}
+
+.chq-fallback-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 0.7rem;
+  background: rgba(255, 255, 255, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.chq-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.26rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.chq-hero-pill[data-tone="pos"] {
+  background: rgba(52, 211, 153, 0.24);
+  color: #d1fae5;
+}
+
+.chq-hero-pill[data-tone="warn"] {
+  background: rgba(251, 191, 36, 0.24);
+  color: #fef3c7;
+}
+
+.chq-stable-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+@media (max-width: 480px) {
+  .chq-stable-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.chq-stable-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 60px;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.95rem;
+  background: var(--sunken);
+  border: 1.5px solid var(--border);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.chq-stable-tile[data-on] {
+  border-color: var(--tile-tone, var(--action));
+  background: var(--surface);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tile-tone, var(--action)) 20%, transparent);
+}
+
+.chq-chain-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.chq-chain-box {
+  border-radius: 0.95rem;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  padding: 0.85rem;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.chq-chain-box[data-done] {
+  border-color: color-mix(in srgb, var(--positive) 45%, var(--border));
+  background: color-mix(in srgb, var(--positive) 7%, var(--surface));
+}
+
+.chq-chain-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.chq-chain-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: var(--action);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.chq-chain-box[data-done] .chq-chain-num {
+  background: var(--positive);
+}
+
+.chq-linked-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.chq-clear-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 0.95rem;
+  border-radius: 0.95rem;
+  background: color-mix(in srgb, var(--action) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--action) 30%, var(--border));
+}
+
+/* ── Hybrid Purchase Split Bar & Bank-Branded Draft Cheque Cards ── */
+.chq-split-summary {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.9rem;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+}
+
+.chq-split-bar {
+  display: flex;
+  height: 9px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.chq-split-cash {
+  background: #10b981;
+  transition: width 0.2s ease;
+}
+
+.chq-split-cheque {
+  background: #f59e0b;
+  transition: width 0.2s ease;
+}
+
+.chq-draft-card {
+  overflow: hidden;
+  border-radius: 1.05rem;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--bank-primary, #0f766e) 30%, var(--border));
+  display: grid;
+  gap: 0.75rem;
+  padding: 0 0.9rem 0.9rem;
+}
+
+.chq-draft-banner {
+  margin: 0 -0.9rem;
+  padding: 0.7rem 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  background:
+    radial-gradient(circle at 12% 50%, rgba(255, 255, 255, 0.16), transparent 46%),
+    linear-gradient(135deg, var(--bank-primary, #0f766e) 0%, var(--bank-deep, #115e59) 100%);
+  color: #ffffff;
+}
+
+.chq-draft-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  flex-shrink: 0;
+}
+
+/* ── Mobile & PWA Refinements (< 560px) ── */
+@media (max-width: 560px) {
+  .chq-hero {
+    padding: 1rem;
+    border-radius: 1.1rem;
+  }
+  .chq-hero-actions {
+    width: 100%;
+  }
+  .chq-cta-primary,
+  .chq-cta-secondary {
+    flex: 1 1 100%;
+  }
+  .chq-card-body {
+    padding: 0.9rem;
+  }
+  .chq-card-amount-col {
+    justify-items: start;
+    width: 100%;
+    padding-top: 0.2rem;
+    border-top: 1px dashed var(--border);
+  }
+  .chq-steps li {
+    font-size: 0.64rem;
+  }
+}
