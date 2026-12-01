@@ -101,7 +101,7 @@ export const BUDGET_TEMPLATES: BudgetTemplate[] = [
     title: "دلخواه",
     hint: "هر رویداد یا پروژه دیگری",
     icon: "sparkle",
-    tone: "#6b5bd2",
+    tone: "#0f8a7c",
     name: "",
     tag: "",
     items: [],
