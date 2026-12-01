@@ -40,8 +40,8 @@ export default async function LoansPage(props: {
   const [debts, fx, providers, products, userAccountRows] = await Promise.all([
     listDebts(userId ?? undefined),
     getLatestUsdIrtRate(),
-    listLoanProviders(),
-    listLoanProducts({ onlyActiveVerified: true }),
+    listLoanProviders().catch(() => []),
+    listLoanProducts({ onlyActiveVerified: true }).catch(() => []),
     userId
       ? db
           .select({
