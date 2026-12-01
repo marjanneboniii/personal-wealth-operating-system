@@ -29,17 +29,30 @@ import Icon, { type IconName } from "@/components/ui/Icon";
 import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import Sheet from "@/components/ui/Sheet";
 import LiquidityFlowSheet, { type LiquidityFlowSeed } from "@/components/planning/LiquidityFlowSheet";
+import { PaymentBrandMark } from "@/components/planning/PaymentBrandMark";
+import PurchaseFundingSheet, { type PurchaseFundingSeed } from "@/components/planning/PurchaseFundingSheet";
+import { returnPurchaseCaseAction } from "@/app/actions/purchaseCase";
 import { EXPENSE_GROUP_LOOK, FALLBACK_LOOK } from "@/components/forms/txKit";
 import { EXPENSE_CATEGORY_CATALOG } from "@/features/categories/catalog";
 import { budgetTemplate } from "@/features/planning/budgetTemplates";
 import type { listBudgets } from "@/features/planning/service";
+import {
+  PAYMENT_METHOD_LABELS,
+  SAYAD_STAGE_LABELS,
+  type BudgetObligationsOverview,
+  type BudgetPlanStatus,
+  type ExistingLoanOption,
+  type FundingStatus,
+  type PurchaseCaseView,
+  type PurchaseStatus,
+} from "@/features/budgets/purchaseCaseService";
 import type {
   BudgetItemStatus,
   BudgetPriority,
   LiquidityFlowItem,
   LiquidityOverview,
 } from "@/features/liquidity/service";
-import { faCount, formatJalaliIso, formatMoney } from "@/lib/format";
+import { faCount, formatDate, formatJalaliIso, formatMoney } from "@/lib/format";
 import { toneVars } from "@/lib/toneColors";
 
 type Budget = Awaited<ReturnType<typeof listBudgets>>[number];
@@ -78,6 +91,29 @@ const FLOW_STEP_BADGE: Record<string, string> = {
   planned: "مرحله ۱ از ۳ — فروش استیبل‌کوین",
   converted: "مرحله ۲ از ۳ — انتقال به بانک",
   transferred: "مرحله ۳ از ۳ — پرداخت هزینه",
+};
+
+const PLAN_STATUS_FA: Record<BudgetPlanStatus, string> = {
+  planned: "برنامه‌ریزی‌شده",
+  in_progress: "در حال اجرا",
+  completed: "تکمیل‌شده",
+  cancelled: "لغوشده",
+};
+
+const FUNDING_STATUS_FA: Record<FundingStatus, string> = {
+  unspecified: "منبع نامشخص",
+  awaiting_funding: "در انتظار تأمین",
+  partially_funded: "تأمین جزئی",
+  fully_funded: "تأمین کامل",
+};
+
+const PURCHASE_STATUS_FA: Record<PurchaseStatus, { label: string; tone: "muted" | "info" | "warn" | "pos" | "neg" }> = {
+  not_purchased: { label: "خرید انجام نشده", tone: "muted" },
+  purchased: { label: "خریداری‌شده", tone: "info" },
+  partially_paid: { label: "پرداخت جزئی", tone: "warn" },
+  fully_paid: { label: "پرداخت کامل", tone: "pos" },
+  active_debt: { label: "دارای بدهی و اقساط فعال", tone: "warn" },
+  returned: { label: "مرجوع‌شده", tone: "neg" },
 };
 
 function categoryLookForBudget(name: string) {
@@ -502,26 +538,169 @@ const expenseHref = (tag: string, title: string, capToman: string, spentToman: s
   return `/new?${new URLSearchParams(params).toString()}`;
 };
 
+function PurchaseCaseSummaryPanel({
+  cases,
+  onReturnCase,
+}: {
+  cases: PurchaseCaseView[];
+  onReturnCase: (caseId: string) => void;
+}) {
+  if (cases.length === 0) return null;
+  return (
+    <div className="pf-case-list">
+      {cases.map((c) => {
+        const pBadge = PURCHASE_STATUS_FA[c.purchaseStatus] ?? PURCHASE_STATUS_FA.not_purchased;
+        return (
+          <div key={c.id} className="pf-case-panel">
+            <div className="pf-case-head">
+              <div className="min-w-0">
+                <b className="text-[length:var(--fs-xs)]">تأمین مالی و تعهدات</b>
+                {c.merchantName && (
+                  <span className="muted text-[length:var(--fs-micro)] mr-1.5">· {c.merchantName}</span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <span className="bgt-status-pill" data-tone="muted">{PLAN_STATUS_FA[c.budgetPlanStatus]}</span>
+                <span className="bgt-status-pill" data-tone="info">{FUNDING_STATUS_FA[c.fundingStatus]}</span>
+                <span className="bgt-status-pill" data-tone={pBadge.tone}>{pBadge.label}</span>
+              </div>
+            </div>
+
+            <div className="pf-case-metrics">
+              <div>
+                <span>خرید واقعی</span>
+                <b className="num" dir="rtl">{toman(c.actualPurchaseToman || c.estimatedToman)}</b>
+              </div>
+              <div>
+                <span>پرداخت نقدی</span>
+                <b className="num" dir="rtl">{toman(c.totalCashPaidToman)}</b>
+              </div>
+              <div>
+                <span>مانده بدهی</span>
+                <b
+                  className="num"
+                  dir="rtl"
+                  style={{ color: Number(c.remainingDebtToman) > 0 ? "var(--warning)" : "var(--positive)" }}
+                >
+                  {toman(c.remainingDebtToman)}
+                </b>
+              </div>
+            </div>
+
+            {c.sources.length > 0 && (
+              <ul className="pf-case-sources">
+                {c.sources.map((s) => {
+                  const href =
+                    s.sourceType === "sayad_cheque"
+                      ? "/cheques"
+                      : s.debtId
+                        ? "/debts"
+                        : s.entryId
+                          ? "/transactions"
+                          : null;
+                  const markKind =
+                    s.sourceType === "sayad_cheque"
+                      ? "sayad_cheque"
+                      : s.sourceType === "bnpl_installment" || s.sourceType === "wallet_credit"
+                        ? "bnpl"
+                        : s.sourceType === "bank_cash" || s.sourceType === "cash"
+                          ? "bank"
+                          : s.sourceType === "existing_loan" || s.sourceType === "new_loan"
+                            ? "loan"
+                            : s.sourceType === "asset_sale" || s.sourceType === "gold_asset_sale"
+                              ? "asset"
+                              : "other";
+                  const inner = (
+                    <>
+                      <span className="min-w-0 flex items-center gap-2">
+                        <PaymentBrandMark
+                          kind={markKind}
+                          bankName={s.accountName}
+                          providerName={s.providerName}
+                          size={24}
+                        />
+                        <span className="truncate">{s.label}</span>
+                        <small className="pf-method-tag">{PAYMENT_METHOD_LABELS[s.paymentMethod]}</small>
+                      </span>
+                      <b className="num shrink-0" dir="rtl">{toman(s.amountToman)}</b>
+                    </>
+                  );
+                  return (
+                    <li key={s.id}>
+                      {href ? (
+                        <Link href={href} className="pf-source-link">
+                          {inner}
+                        </Link>
+                      ) : (
+                        <span className="pf-source-link">{inner}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {(c.remainingInstallments > 0 || c.pendingChequesCount > 0) && (
+              <div className="pf-case-obligation">
+                <span>
+                  {c.remainingInstallments > 0 ? `${faCount(c.remainingInstallments)} قسط باقی‌مانده` : ""}
+                  {c.pendingChequesCount > 0
+                    ? `${c.remainingInstallments > 0 ? " · " : ""}${faCount(c.pendingChequesCount)} چک در جریان`
+                    : ""}
+                  {c.nextInstallmentToman ? ` · قسط بعدی ${toman(c.nextInstallmentToman)}` : ""}
+                  {c.nextDueDate ? ` (${formatDate(c.nextDueDate)})` : ""}
+                </span>
+                <Link href={c.pendingChequesCount > 0 ? "/cheques" : "/debts"} className="pf-case-nav">
+                  مدیریت تعهدات ←
+                </Link>
+              </div>
+            )}
+
+            {c.purchaseStatus !== "returned" && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  className="liq-mini-btn"
+                  style={{ color: "var(--negative)" }}
+                  onClick={() => onReturnCase(c.id)}
+                >
+                  ثبت مرجوعی و برگشت سند
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function ProjectCard({
   b,
   today,
   bankTotal,
   activeFlow,
+  cases,
   onEdit,
   onMeta,
   onDelete,
   onFund,
   onResumeFlow,
+  onPurchase,
+  onReturnCase,
 }: {
   b: Budget;
   today: string;
   bankTotal: number;
   activeFlow?: LiquidityFlowItem;
+  cases: PurchaseCaseView[];
   onEdit: (e: Editing) => void;
   onMeta: (b: Budget) => void;
   onDelete: (b: Budget) => void;
   onFund: (seed: LiquidityFlowSeed) => void;
   onResumeFlow: (flow: LiquidityFlowItem) => void;
+  onPurchase: (seed: PurchaseFundingSeed) => void;
+  onReturnCase: (caseId: string) => void;
 }) {
   const t = budgetTemplate(b.template) ?? budgetTemplate("custom")!;
   const status = statusOf(b.usage, b.over);
@@ -700,6 +879,8 @@ function ProjectCard({
         </p>
       )}
 
+      <PurchaseCaseSummaryPanel cases={cases} onReturnCase={onReturnCase} />
+
       <footer className="bgt-project-foot">
         <button
           type="button"
@@ -722,10 +903,24 @@ function ProjectCard({
           <Icon name="plus" size={14} strokeWidth={2.2} />
           {b.items.length ? "قلم تازه" : "ریز اقلام"}
         </button>
-        <Link href={expenseHref(b.tag!, b.name, b.amountToman, b.spentToman)} className="bgt-foot-btn bgt-foot-primary">
-          <Icon name="receipt" size={14} />
+        <Link href={expenseHref(b.tag!, b.name, b.amountToman, b.spentToman)} className="bgt-foot-btn">
           ثبت هزینه
         </Link>
+        <button
+          type="button"
+          className="bgt-foot-btn bgt-foot-primary"
+          onClick={() =>
+            onPurchase({
+              title: b.name,
+              estimatedToman: String(neededForRemaining > 0 ? neededForRemaining : Number(b.amountToman)),
+              budgetId: b.id,
+              budgetTag: b.tag,
+            })
+          }
+        >
+          <Icon name="receipt" size={14} />
+          خرید / اقساط
+        </button>
       </footer>
     </article>
   );
@@ -862,21 +1057,48 @@ export default function BudgetsView({
   today,
   liquidity = EMPTY_LIQUIDITY,
   flows = [],
+  purchaseCases = [],
+  existingLoans = [],
+  obligations,
 }: {
   budgets: Budget[];
   today: string;
   liquidity?: LiquidityOverview;
   flows?: LiquidityFlowItem[];
+  purchaseCases?: PurchaseCaseView[];
+  existingLoans?: ExistingLoanOption[];
+  obligations?: BudgetObligationsOverview;
 }) {
+  const router = useRouter();
   const [editing, setEditing] = useState<Editing>(null);
   const [metaEditing, setMetaEditing] = useState<Budget | null>(null);
   const [deleting, setDeleting] = useState<Budget | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [purchaseSeed, setPurchaseSeed] = useState<PurchaseFundingSeed | null>(null);
+  const [, startReturnTransition] = useTransition();
 
   const [flowSheet, setFlowSheet] = useState<{
     flow?: LiquidityFlowItem | null;
     seed?: LiquidityFlowSeed | null;
   } | null>(null);
+
+  const casesByBudget = useMemo(() => {
+    const m = new Map<string, PurchaseCaseView[]>();
+    for (const c of purchaseCases) {
+      if (!c.budgetId) continue;
+      const arr = m.get(c.budgetId) ?? [];
+      arr.push(c);
+      m.set(c.budgetId, arr);
+    }
+    return m;
+  }, [purchaseCases]);
+
+  const handleReturnCase = (caseId: string) => {
+    startReturnTransition(async () => {
+      const res = await returnPurchaseCaseAction(caseId, "مرجوعی از صفحه بودجه");
+      if (res.ok) router.refresh();
+    });
+  };
 
   const [priorityFilter, setPriorityFilter] = useState<"all" | BudgetPriority>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | BudgetItemStatus>("all");
@@ -955,19 +1177,116 @@ export default function BudgetsView({
 
         <dl className="bgt-hero-kpis">
           <div className="bgt-hero-kpi">
-            <dt>موجودی نقد بانکی</dt>
+            <dt>موجودی واقعی بانکی</dt>
             <dd className="num" dir="rtl">{toman(bankTotal)}</dd>
           </div>
-          <div className="bgt-hero-kpi">
-            <dt>استیبل‌کوین قابل تبدیل</dt>
-            <dd className="num" dir="rtl">{toman(stableTotal)}</dd>
+          <div
+            className="bgt-hero-kpi"
+            data-tone={obligations && Number(obligations.freeBankBalanceToman) < 0 ? "neg" : "pos"}
+          >
+            <dt>
+              موجودی آزاد
+              {obligations && obligations.pendingIssuedChequesCount > 0
+                ? ` (پس از ${faCount(obligations.pendingIssuedChequesCount)} چک)`
+                : ""}
+            </dt>
+            <dd className="num" dir="rtl">
+              {toman(obligations ? obligations.freeBankBalanceToman : bankTotal)}
+            </dd>
           </div>
-          <div className="bgt-hero-kpi" data-tone={remaining < 0 ? "neg" : "pos"}>
-            <dt>{remaining < 0 ? "کسری سقف کل" : "مانده کل سقف‌ها"}</dt>
-            <dd className="num" dir="rtl">{toman(Math.abs(remaining))}</dd>
+          <div className="bgt-hero-kpi">
+            <dt>
+              {obligations && Number(obligations.next30DaysObligationsToman) > 0
+                ? `تعهدات ۳۰ روز آینده (${faCount(obligations.next30DaysCount)})`
+                : "استیبل‌کوین قابل تبدیل"}
+            </dt>
+            <dd className="num" dir="rtl">
+              {obligations && Number(obligations.next30DaysObligationsToman) > 0
+                ? toman(obligations.next30DaysObligationsToman)
+                : toman(stableTotal)}
+            </dd>
           </div>
         </dl>
+
+        {obligations?.hasFreeBalanceWarning && (
+          <div className="bgt-free-warn">
+            <Icon name="info" size={15} />
+            <span>
+              هشدار نقدینگی: موجودی آزاد بانکی شما ({toman(obligations.freeBankBalanceToman)}) برای پوشش چک‌ها و اقساط ۳۰ روز آینده ({toman(obligations.next30DaysObligationsToman)}) به میزان{" "}
+              <b className="num" dir="rtl">{toman(obligations.freeBalanceShortfallToman)}</b> کمبود دارد.
+            </span>
+          </div>
+        )}
       </section>
+
+      {/* Unified Financial Calendar: Sayad Cheques + BNPL + Loans */}
+      {obligations && obligations.calendarItems.length > 0 && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="bgt-section-title">
+              <Icon name="calendar" size={15} />
+              تقویم مالی تعهدات آینده (چک صیادی، اقساط اعتباری و وام)
+            </h2>
+            <Link href="/debts" className="text-[length:var(--fs-xs)] font-semibold text-[var(--action)]">
+              مشاهده همه ←
+            </Link>
+          </div>
+          <ul className="bgt-cal-list">
+            {obligations.calendarItems.slice(0, 8).map((item) => (
+              <li key={item.id}>
+                <Link href={item.href} className="bgt-cal-row" data-kind={item.kind}>
+                  <PaymentBrandMark
+                    kind={
+                      item.kind === "sayad_cheque"
+                        ? "sayad_cheque"
+                        : item.kind === "bnpl_installment"
+                          ? "bnpl"
+                          : "loan"
+                    }
+                    bankName={item.bankName}
+                    providerName={item.creditor}
+                    size={32}
+                  />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className="bgt-status-pill"
+                        data-tone={
+                          item.kind === "sayad_cheque"
+                            ? "warn"
+                            : item.kind === "bnpl_installment"
+                              ? "info"
+                              : "muted"
+                        }
+                      >
+                        {item.kind === "sayad_cheque"
+                          ? "چک صیادی"
+                          : item.kind === "bnpl_installment"
+                            ? "قسط اعتباری"
+                            : "قسط وام"}
+                      </span>
+                      <b className="text-[length:var(--fs-xs)] truncate">{item.title}</b>
+                    </div>
+                    <p className="text-[length:var(--fs-micro)] text-[var(--text-3)]">
+                      {item.creditor}
+                      {item.bankName ? ` · ${item.bankName}` : ""}
+                      {item.sayadStage ? ` · ${SAYAD_STAGE_LABELS[item.sayadStage]}` : ""}
+                    </p>
+                  </div>
+                  <div className="text-left shrink-0">
+                    <b className="num text-[length:var(--fs-xs)] block" dir="rtl">
+                      {toman(item.amountToman)}
+                    </b>
+                    <span className="num text-[length:var(--fs-micro)] text-[var(--text-3)]">
+                      {formatDate(item.dueDate)}
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Active Liquidity Funding Flows Strip */}
       {activeFlows.length > 0 && (
@@ -1096,11 +1415,14 @@ export default function BudgetsView({
                 today={today}
                 bankTotal={bankTotal}
                 activeFlow={activeFlowByBudget.get(b.id)}
+                cases={casesByBudget.get(b.id) ?? []}
                 onEdit={setEditing}
                 onMeta={setMetaEditing}
                 onDelete={setDeleting}
                 onFund={(seed) => setFlowSheet({ seed })}
                 onResumeFlow={(flow) => setFlowSheet({ flow })}
+                onPurchase={setPurchaseSeed}
+                onReturnCase={handleReturnCase}
               />
             ))}
           </div>
@@ -1149,6 +1471,29 @@ export default function BudgetsView({
           liquidity={liquidity}
           initialFlow={flowSheet.flow}
           seed={flowSheet.seed}
+        />
+      )}
+      {purchaseSeed && (
+        <PurchaseFundingSheet
+          key={purchaseSeed.budgetId || purchaseSeed.title}
+          open
+          onClose={() => setPurchaseSeed(null)}
+          today={today}
+          liquidity={liquidity}
+          flows={flows}
+          existingLoans={existingLoans}
+          seed={purchaseSeed}
+          onOpenAssetSaleFlow={() =>
+            setFlowSheet({
+              seed: {
+                title: purchaseSeed.title,
+                targetToman: purchaseSeed.estimatedToman,
+                budgetId: purchaseSeed.budgetId,
+                budgetItemId: purchaseSeed.budgetItemId,
+                budgetTag: purchaseSeed.budgetTag,
+              },
+            })
+          }
         />
       )}
     </div>

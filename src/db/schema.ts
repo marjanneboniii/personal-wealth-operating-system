@@ -850,6 +850,14 @@ export const cheques = pgTable(
     status: text("status").notNull().default("pending"), // pending | cleared | bounced | cancelled
     statusChangedAt: timestamp("status_changed_at", { withTimezone: true }),
     clearedEntryId: uuid("cleared_entry_id").references(() => journalEntries.id),
+    /** Issue date of the cheque (تاریخ صدور). */
+    issueDate: date("issue_date"),
+    /** Detailed Sayad lifecycle stage (registered_local | awaiting_sayad_registration | registered_in_sayad | delivered_to_payee | awaiting_payee_confirmation | confirmed_by_payee | awaiting_due_date | cleared | settled | cancelled | replaced | bounced). */
+    sayadStage: text("sayad_stage").notNull().default("registered_local"),
+    /** Replacement cheque if this cheque was replaced (preserving full audit trail). */
+    replacedByChequeId: uuid("replaced_by_cheque_id").references((): AnyPgColumn => cheques.id, { onDelete: "set null" }),
+    /** Append-only audit log of stage/due-date/replacement changes. */
+    historyJson: jsonb("history_json").notNull().default([]),
   },
   (t) => [
     index("cheques_user_due_idx").on(t.userId, t.status, t.dueDate),
@@ -2319,4 +2327,76 @@ export const liquidityFundingFlows = pgTable(
     notes: text("notes"),
   },
   (t) => [index("liquidity_funding_flows_user_status_idx").on(t.userId, t.status)],
+);
+
+/**
+ * پرونده خرید یکپارچه (drizzle/0067) — central link connecting a Budget (or
+ * Budget Item) with multiple Funding Sources, Ledger Entries, Loans/Debts,
+ * BNPL Installments, and Sayad Cheques with 3 independent lifecycle statuses.
+ */
+export const budgetPurchaseCases = pgTable(
+  "budget_purchase_cases",
+  {
+    ...base,
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    budgetId: uuid("budget_id").references(() => budgets.id, { onDelete: "set null" }),
+    /** Logical link to budget_items.id (no DB FK so legacy pre-0054 tests stay safe). */
+    budgetItemId: uuid("budget_item_id"),
+    budgetTag: text("budget_tag"),
+    title: text("title").notNull(),
+    merchantName: text("merchant_name"),
+    estimatedToman: money("estimated_toman").notNull(),
+    actualPurchaseToman: money("actual_purchase_toman"),
+    purchaseDate: date("purchase_date"),
+    /** planned | in_progress | completed | cancelled */
+    budgetPlanStatus: text("budget_plan_status").notNull().default("planned"),
+    /** unspecified | awaiting_funding | partially_funded | fully_funded */
+    fundingStatus: text("funding_status").notNull().default("unspecified"),
+    /** not_purchased | purchased | partially_paid | fully_paid | active_debt | returned */
+    purchaseStatus: text("purchase_status").notNull().default("not_purchased"),
+    notes: text("notes"),
+    snapshotJson: jsonb("snapshot_json").notNull().default({}),
+  },
+  (t) => [index("budget_purchase_cases_user_budget_idx").on(t.userId, t.budgetId)],
+);
+
+/**
+ * منابع تأمین مالی یک پرونده خرید (drizzle/0067).
+ * Supports multi-source combinations: bank cash, existing loan, new loan,
+ * asset sale (liquidity flow), BNPL / store installments, Sayad cheques, and manual.
+ */
+export const budgetFundingSources = pgTable(
+  "budget_funding_sources",
+  {
+    ...base,
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    caseId: uuid("case_id")
+      .notNull()
+      .references(() => budgetPurchaseCases.id, { onDelete: "cascade" }),
+    /** Funding source: bank_cash | cash | existing_loan | new_loan | asset_sale | gold_asset_sale | bnpl_installment | wallet_credit | sayad_cheque | manual_other */
+    sourceType: text("source_type").notNull(),
+    /** Payment instrument: bank_card_transfer | cash | sayad_cheque | bnpl_snapppay | bnpl_digipay | bnpl_torobpay | bnpl_other | store_installment | wallet_credit | hybrid */
+    paymentMethod: text("payment_method").notNull().default("bank_card_transfer"),
+    label: text("label").notNull(),
+    providerName: text("provider_name"),
+    amountToman: money("amount_toman").notNull(),
+    cashPaidToman: money("cash_paid_toman").notNull().default("0"),
+    feeOrInterestToman: money("fee_or_interest_toman").notNull().default("0"),
+    /** planned | requested | disbursed | applied | active_debt | settled | reversed | cancelled */
+    status: text("status").notNull().default("planned"),
+    accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
+    entryId: uuid("entry_id").references(() => journalEntries.id, { onDelete: "set null" }),
+    disbursementEntryId: uuid("disbursement_entry_id").references(() => journalEntries.id, { onDelete: "set null" }),
+    debtId: uuid("debt_id").references(() => debts.id, { onDelete: "set null" }),
+    liquidityFlowId: uuid("liquidity_flow_id").references(() => liquidityFundingFlows.id, { onDelete: "set null" }),
+    snapshotJson: jsonb("snapshot_json").notNull().default({}),
+  },
+  (t) => [
+    index("budget_funding_sources_case_idx").on(t.caseId),
+    index("budget_funding_sources_user_idx").on(t.userId),
+  ],
 );
