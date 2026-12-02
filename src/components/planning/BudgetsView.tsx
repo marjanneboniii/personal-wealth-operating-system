@@ -994,15 +994,24 @@ function ProjectCard({
 
       {b.items.length > 0 && (
         <ul className="bgt-lines">
-          {b.items.map((i) => {
+          {b.items.map((i, idx) => {
             const s = statusOf(i.usage, i.over);
             const capped = i.amountToman !== "0";
             const lineLeft = Math.max(0, Number(i.amountToman) - Number(i.spentToman));
+            const lineTone = ROTATING_TONES[idx % ROTATING_TONES.length]!;
+            const barColor = capped && s.tone !== "pos" ? s.color : lineTone;
             return (
-              <li key={i.id} className="bgt-line">
+              <li
+                key={i.id}
+                className="bgt-line bgt-line-colorful"
+                style={{ ["--line-tone" as string]: lineTone } as CSSProperties}
+              >
                 <button type="button" className="bgt-line-main" onClick={() => onEdit({ budget: b, line: i })} aria-label={`ویرایش ${i.title}`}>
                   <span className="bgt-line-top">
-                    <span className="bgt-line-title">{i.title}</span>
+                    <span className="bgt-line-title-wrap">
+                      <span className="bgt-line-dot" aria-hidden="true" />
+                      <span className="bgt-line-title">{i.title}</span>
+                    </span>
                     <span className="num bgt-line-amount" dir="rtl">
                       {toman(i.spentToman)}
                       {capped && <span className="muted"> از {toman(i.amountToman)}</span>}
@@ -1014,7 +1023,7 @@ function ProjectCard({
                     </span>
                   )}
                   <span className="bgt-bar" aria-hidden="true">
-                    <i style={{ width: `${capped ? Math.min(100, i.usage) : Number(i.spentToman) > 0 ? 100 : 0}%`, background: capped && s.tone !== "pos" ? s.color : "var(--tone)" }} />
+                    <i style={{ width: `${capped ? Math.min(100, i.usage) : Number(i.spentToman) > 0 ? 100 : 0}%`, background: barColor }} />
                   </span>
                 </button>
                 {lineLeft > 0 && (

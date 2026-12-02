@@ -1,21 +1,18 @@
 "use client";
 
 /**
- * نمای بازار — sections by kind, instant search, both prices per row.
- *
- * The server hands over every row once; everything after that — section
- * switching, typing, «نمایش بیشتر» — is in-memory work in the browser. The
- * shared catalogue copy is primed from here, so a picker opened later in the
- * session loads nothing.
+ * نمای بازار — Kashi 2.0 colourful category tiles, framed asset logos,
+ * two-column responsive market grid, instant search, both prices per card.
  *
  * No exchange name appears anywhere on this screen.
  */
 import Link from "next/link";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { MarketCatalogLoadResult } from "@/app/actions/pricing";
 import { rankMarketRows } from "@/features/pricing/marketSearch";
 import { MARKET_KIND_ORDER, WALLEX_KIND_LABELS } from "@/features/pricing/wallexKinds";
 import AssetLogo from "@/components/ui/AssetLogo";
+import Icon, { type IconName } from "@/components/ui/Icon";
 import NoLivePrice from "./NoLivePrice";
 import { formatMoney, toFaDigits } from "@/lib/format";
 import { primeMarketCatalog, refreshMarketCatalog } from "./marketCatalogClient";
@@ -24,6 +21,29 @@ import type { ReferenceQuoteView } from "@/features/pricing/referencePresentatio
 import ReferencePrice from "./ReferencePrice";
 
 const PAGE = 50;
+
+const KIND_LOOK: Record<string, { tone: string; icon: IconName }> = {
+  all: { tone: "#0f8a7c", icon: "overview" },
+  gold_bullion: { tone: "#b87a1a", icon: "coins" },
+  gold_coin: { tone: "#c27c1a", icon: "coins" },
+  silver_bullion: { tone: "#52637a", icon: "layers" },
+  fiat: { tone: "#0f8a7c", icon: "globe" },
+  crypto: { tone: "#2563eb", icon: "crypto" },
+  stablecoin: { tone: "#12a594", icon: "wallet" },
+  tokenized_stock: { tone: "#1e5fa8", icon: "networth" },
+  index: { tone: "#0e7490", icon: "pie" },
+  commodity: { tone: "#b8651f", icon: "layers" },
+  energy: { tone: "#c94a59", icon: "sparkle" },
+  bond: { tone: "#2c6b4f", icon: "shield" },
+  gold: { tone: "#c0841a", icon: "coins" },
+  ir_fund: { tone: "#0f889e", icon: "briefcase" },
+  ir_stock: { tone: "#2d64b3", icon: "trend-up" },
+  ir_right: { tone: "#8b4c24", icon: "ticket" },
+};
+
+function kindLook(kind: string): { tone: string; icon: IconName } {
+  return KIND_LOOK[kind] ?? { tone: "#0f8a7c", icon: "coins" };
+}
 
 export default function MarketView({
   initial,
@@ -49,8 +69,6 @@ export default function MarketView({
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  // Only the exchange catalogue primes the pickers' shared copy: reference and
-  // Tehran-exchange rows are market-view-only and must never be pickable.
   useEffect(() => primeMarketCatalog(initial), [initial]);
 
   const counts = useMemo(() => {
@@ -79,44 +97,101 @@ export default function MarketView({
     setRefreshing(false);
   };
 
+  const activeLook = kindLook(section);
+  const activeLabel = section === "all" ? "همه بازارها" : WALLEX_KIND_LABELS[section] ?? "بازار";
+
   return (
-    <div className="space-y-4" dir="rtl">
-      <div className="mny-chips mny-market-sections" role="group" aria-label="بخش بازار">
-        <button type="button" aria-pressed={section === "all"} className={section === "all" ? "seg-on" : ""} onClick={() => pick("all")}>
-          همه <span className="muted num">{toFaDigits(String(catalog.rows.length))}</span>
+    <div className="mkt-wrap" dir="rtl">
+      {/* Colourful Kashi 2.0 Market Category Tiles */}
+      <div className="mkt-cats" role="group" aria-label="بخش بازار">
+        <button
+          type="button"
+          aria-pressed={section === "all"}
+          className="mkt-cat-tile"
+          data-on={section === "all" || undefined}
+          style={{ ["--mkt-tone" as string]: KIND_LOOK.all.tone } as CSSProperties}
+          onClick={() => pick("all")}
+        >
+          <span className="mkt-cat-icon" aria-hidden="true">
+            <Icon name="overview" size={16} />
+          </span>
+          <span className="mkt-cat-name">همه</span>
+          <span className="mkt-cat-count num">{toFaDigits(String(catalog.rows.length))}</span>
         </button>
-        {sections.map((k) => (
-          <button key={k} type="button" aria-pressed={section === k} className={section === k ? "seg-on" : ""} onClick={() => pick(k)}>
-            {WALLEX_KIND_LABELS[k]} <span className="muted num">{toFaDigits(String(counts.get(k) ?? 0))}</span>
-          </button>
-        ))}
+
+        {sections.map((k) => {
+          const look = kindLook(k);
+          const on = section === k;
+          return (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={on}
+              className="mkt-cat-tile"
+              data-on={on || undefined}
+              style={{ ["--mkt-tone" as string]: look.tone } as CSSProperties}
+              onClick={() => pick(k)}
+            >
+              <span className="mkt-cat-icon" aria-hidden="true">
+                <Icon name={look.icon} size={16} />
+              </span>
+              <span className="mkt-cat-name">{WALLEX_KIND_LABELS[k]}</span>
+              <span className="mkt-cat-count num">{toFaDigits(String(counts.get(k) ?? 0))}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setShown(PAGE);
-          }}
-          placeholder="جست‌وجوی نام یا نماد: بیت‌کوین، مونرو، اپل، S&P، نفت، فولاد…"
-          className="field min-w-0 flex-1"
-          aria-label="جست‌وجوی نماد"
-          autoComplete="off"
-        />
-        <button type="button" onClick={refresh} disabled={refreshing} className="btn btn-ghost shrink-0">
+      {/* Search & Refresh Toolbar */}
+      <div className="mkt-toolbar">
+        <div className="mkt-search-box">
+          <Icon name="search" size={16} />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setShown(PAGE);
+            }}
+            placeholder="جست‌وجوی نام یا نماد: بیت‌کوین، طلا، دلار، اپل، S&P، نفت، فولاد…"
+            className="field"
+            aria-label="جست‌وجوی نماد"
+            autoComplete="off"
+          />
+        </div>
+        <button type="button" onClick={refresh} disabled={refreshing} className="btn btn-soft mkt-refresh-btn shrink-0">
+          <Icon name="refresh" size={15} className={refreshing ? "animate-spin" : ""} />
           {refreshing ? "در حال به‌روزرسانی…" : "به‌روزرسانی قیمت‌ها"}
         </button>
       </div>
 
+      {/* Active Category Spotlight Header */}
+      <div className="mkt-spotlight" style={{ ["--mkt-tone" as string]: activeLook.tone } as CSSProperties}>
+        <div className="mkt-spotlight-id">
+          <span className="mkt-spotlight-icon" aria-hidden="true">
+            <Icon name={activeLook.icon} size={17} />
+          </span>
+          <div>
+            <b className="mkt-spotlight-title">{activeLabel}</b>
+            <span className="mkt-spotlight-sub num">
+              {toFaDigits(String(matches.length))} نماد قابل مشاهده
+            </span>
+          </div>
+        </div>
+        {section !== "all" && (
+          <button type="button" className="mkt-reset-btn" onClick={() => pick("all")}>
+            نمایش همه بازارها
+          </button>
+        )}
+      </div>
+
       {catalog.freshness === "stale" && (
-        <p className="soft rounded-[var(--r-md)] p-2 text-[length:var(--fs-xs)] leading-5" role="status">
+        <p className="soft rounded-[var(--r-md)] p-2.5 text-[length:var(--fs-xs)] leading-5" role="status">
           قیمت‌ها در حال به‌روزرسانی‌اند؛ تا آن زمان آخرین قیمت ذخیره‌شده نمایش داده می‌شود.
         </p>
       )}
       {catalog.freshness === "unavailable" && (
-        <p className="soft rounded-[var(--r-md)] p-2 text-[length:var(--fs-xs)] leading-5" role="status">
+        <p className="soft rounded-[var(--r-md)] p-2.5 text-[length:var(--fs-xs)] leading-5" role="status">
           فهرست بازار هنوز دریافت نشده است. «به‌روزرسانی قیمت‌ها» را بزنید.
         </p>
       )}
@@ -126,54 +201,70 @@ export default function MarketView({
         </p>
       )}
 
-      <ul className="card mny-market-list divide-y overflow-hidden" style={{ borderColor: "var(--border)" }}>
-        {matches.slice(0, shown).map((row) => {
-          const reference = referenceQuotes[`${row.kind}:${row.symbol}`];
-          return (
-          <li key={`${row.kind}:${row.symbol}`} className="flex min-h-14 items-center gap-3 px-3 py-2.5">
-            <AssetLogo symbol={row.symbol} name={row.displayName} logoUrl={row.logoUrl} size={32} radius={9} />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <b className="truncate text-[length:var(--fs-sm)]">{row.displayName}</b>
-                <span className="muted num text-[length:var(--fs-xs)]" dir="ltr">{row.symbol}</span>
-              </div>
-              <span className="chip mt-0.5 text-[length:var(--fs-xs)]">
-                {reference?.boardLabel ? `${row.kindLabel} · ${reference.boardLabel}` : row.kindLabel}
-              </span>
-            </div>
-            <div className="shrink-0 text-end text-[length:var(--fs-xs)] leading-5">
-              {reference ? (
-                <ReferencePrice quote={reference} />
-              ) : row.priceTmn || row.priceUsdt ? (
-                <>
-                  <div className="num" dir="rtl">
-                    {row.priceTmn ? <b>{formatMoney(row.priceTmn, "IRT")}</b> : <span className="muted">—</span>}
+      {/* Kashi 2.0 Two-Column Market Card Grid */}
+      {matches.length === 0 ? (
+        <div className="card p-8 text-center">
+          <p className="muted text-[length:var(--fs-sm)]">نمادی با این نام پیدا نشد.</p>
+        </div>
+      ) : (
+        <ul className="mkt-grid">
+          {matches.slice(0, shown).map((row) => {
+            const reference = referenceQuotes[`${row.kind}:${row.symbol}`];
+            const look = kindLook(row.kind);
+            return (
+              <li
+                key={`${row.kind}:${row.symbol}`}
+                className="mkt-card"
+                style={{ ["--mkt-tone" as string]: look.tone } as CSSProperties}
+              >
+                <div className="mkt-card-id">
+                  <span className="mkt-logo-wrap">
+                    <AssetLogo symbol={row.symbol} name={row.displayName} logoUrl={row.logoUrl} size={40} radius={11} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="mkt-card-name-row">
+                      <b className="mkt-card-name">{row.displayName}</b>
+                      <span className="mkt-symbol-pill num" dir="ltr">
+                        {row.symbol}
+                      </span>
+                    </div>
+                    <span className="mkt-kind-chip">
+                      {reference?.boardLabel ? `${row.kindLabel} · ${reference.boardLabel}` : row.kindLabel}
+                    </span>
                   </div>
-                  <div className="num muted" dir="rtl">
-                    {row.priceUsdt ? formatMoney(row.priceUsdt, "USDT") : "—"}
-                  </div>
-                </>
-              ) : (
-                <NoLivePrice />
-              )}
-            </div>
-          </li>
-          );
-        })}
-        {matches.length === 0 && (
-          <li className="muted p-6 text-center text-[length:var(--fs-sm)]">نمادی با این نام پیدا نشد.</li>
-        )}
-      </ul>
+                </div>
+
+                <div className="mkt-price-box">
+                  {reference ? (
+                    <ReferencePrice quote={reference} />
+                  ) : row.priceTmn || row.priceUsdt ? (
+                    <>
+                      <div className="mkt-price-main num" dir="rtl">
+                        {row.priceTmn ? <b>{formatMoney(row.priceTmn, "IRT")}</b> : <span className="muted">—</span>}
+                      </div>
+                      <div className="mkt-price-sub num" dir="rtl">
+                        {row.priceUsdt ? formatMoney(row.priceUsdt, "USDT") : "—"}
+                      </div>
+                    </>
+                  ) : (
+                    <NoLivePrice />
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {matches.length > shown && (
-        <button type="button" className="btn btn-ghost w-full" onClick={() => setShown((n) => n + PAGE)}>
+        <button type="button" className="btn btn-soft w-full" onClick={() => setShown((n) => n + PAGE)}>
           نمایش بیشتر ({toFaDigits(String(matches.length - shown))} نماد دیگر)
         </button>
       )}
 
       <p className="muted text-[length:var(--fs-xs)] leading-6">
         این صفحه فقط قیمت بازار را نشان می‌دهد. برای ثبت خرید یا فروش به{" "}
-        <Link href="/new?type=buy" className="font-medium">
+        <Link href="/new?type=buy" className="font-medium underline">
           ثبت تراکنش
         </Link>{" "}
         بروید.

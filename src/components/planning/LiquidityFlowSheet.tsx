@@ -1100,7 +1100,7 @@ export default function LiquidityFlowSheet({
                 {fxFeeNum > 0 && (
                   <div className="liq-math-row" data-sub="neg">
                     <span>کسر کارمزد معامله صرافی</span>
-                    <b className="num" dir="rtl">− {toman(fxFeeNum)}</b>
+                    <b className="num" dir="rtl">{toman(fxFeeNum)}</b>
                   </div>
                 )}
                 <div className="liq-math-row liq-math-total">
@@ -1155,9 +1155,9 @@ export default function LiquidityFlowSheet({
 
             {flow.netTomanFromFx && (
               <div className="liq-done-box">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold">خلاصه مرحله ۱ (فروش ثبت‌شده)</span>
-                  <div className="flex gap-2">
+                <div className="liq-done-head">
+                  <span className="liq-done-title">خلاصه مرحله ۱ (فروش ثبت‌شده)</span>
+                  <div className="liq-done-actions">
                     <button
                       type="button"
                       className="liq-mini-btn"
@@ -1176,18 +1176,24 @@ export default function LiquidityFlowSheet({
                   </div>
                 </div>
                 <div className="liq-step-recap-grid">
-                  <div>
+                  <div className="liq-recap-wide">
                     <span>فروش استیبل‌کوین</span>
-                    <b className="num" dir="rtl">
-                      {formatAssetAmount(Number(flow.actualSellQty || 0), flow.assetSymbol)}
-                      {flow.exchangeRateToman ? ` × ${toman(flow.exchangeRateToman)}` : ""}
-                    </b>
+                    <div className="liq-recap-split">
+                      <b className="num" dir="rtl">
+                        {formatAssetAmount(Number(flow.actualSellQty || 0), flow.assetSymbol)}
+                      </b>
+                      {flow.exchangeRateToman && (
+                        <small className="liq-recap-rate num" dir="rtl">
+                          نرخ فروش: {toman(flow.exchangeRateToman)}
+                        </small>
+                      )}
+                    </div>
                   </div>
                   {Number(flow.tradeFeeToman || 0) > 0 && (
                     <div>
-                      <span>کارمزد فروش</span>
+                      <span>کارمزد فروش (کسر‌شده)</span>
                       <b className="num" dir="rtl" style={{ color: "var(--negative)" }}>
-                        − {toman(flow.tradeFeeToman || 0)}
+                        {toman(flow.tradeFeeToman || 0)}
                       </b>
                     </div>
                   )}
@@ -1273,7 +1279,7 @@ export default function LiquidityFlowSheet({
                 {transferFeeNum > 0 && (
                   <div className="liq-math-row" data-sub="neg">
                     <span>کسر کارمزد انتقال بانکی</span>
-                    <b className="num" dir="rtl">− {toman(transferFeeNum)}</b>
+                    <b className="num" dir="rtl">{toman(transferFeeNum)}</b>
                   </div>
                 )}
                 <div className="liq-math-row liq-math-total">
@@ -1331,8 +1337,8 @@ export default function LiquidityFlowSheet({
 
             {flow.transferEntryId && (
               <div className="liq-done-box">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold">خلاصه مرحله ۲ (واریز به بانک)</span>
+                <div className="liq-done-head">
+                  <span className="liq-done-title">خلاصه مرحله ۲ (واریز به بانک)</span>
                   <button
                     type="button"
                     className="liq-mini-btn"
@@ -1352,14 +1358,14 @@ export default function LiquidityFlowSheet({
                         </b>
                       </div>
                       <div>
-                        <span>کارمزد انتقال</span>
+                        <span>کارمزد انتقال (کسر‌شده)</span>
                         <b className="num" dir="rtl" style={{ color: "var(--negative)" }}>
-                          − {toman(flow.transferFeeToman || 0)}
+                          {toman(flow.transferFeeToman || 0)}
                         </b>
                       </div>
                     </>
                   )}
-                  <div>
+                  <div className={Number(flow.transferFeeToman || 0) > 0 ? "liq-recap-wide" : undefined}>
                     <span>خالص واریزی به بانک</span>
                     <b className="num" dir="rtl" style={{ color: "var(--positive)" }}>
                       {toman(flow.actualTransferToman || 0)}
@@ -1547,8 +1553,8 @@ export default function LiquidityFlowSheet({
                 )}
                 {tradeFeeNum > 0 && (
                   <div>
-                    <dt>کارمزد فروش در صرافی</dt>
-                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>− {toman(tradeFeeNum)}</dd>
+                    <dt>کارمزد فروش در صرافی (کسر‌شده)</dt>
+                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>{toman(tradeFeeNum)}</dd>
                   </div>
                 )}
                 {flow.netTomanFromFx && (
@@ -1565,8 +1571,8 @@ export default function LiquidityFlowSheet({
                 )}
                 {transferFeeDone > 0 && (
                   <div>
-                    <dt>کارمزد انتقال به بانک</dt>
-                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>− {toman(transferFeeDone)}</dd>
+                    <dt>کارمزد انتقال به بانک (کسر‌شده)</dt>
+                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>{toman(transferFeeDone)}</dd>
                   </div>
                 )}
                 {flow.actualTransferToman && (

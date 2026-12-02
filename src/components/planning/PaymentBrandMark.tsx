@@ -153,6 +153,7 @@ type CustomEmblemKind =
   | "sayad_cheque"
   | "vehicle"
   | "home"
+  | "carpet"
   | "appliance"
   | "tech"
   | "gold"
@@ -214,7 +215,10 @@ function detectCustomEmblem(
   if (/مسکن|خانه|اجاره|رهن|آپارتمان|ملک|ساختمان|ودیعه|تعمیرات منزل/.test(combined)) {
     return "home";
   }
-  if (/فرش|مبل|یخچال|لباسشویی|ظرفشویی|تلویزیون|کولر|لوازم خانگی|جهیزیه|اجاق|جاروبرقی|لوستر|پرده|اتو|بخاری/.test(combined)) {
+  if (/فرش|قالی|قالیچه|موکت|گلیم/.test(combined)) {
+    return "carpet";
+  }
+  if (/مبل|یخچال|لباسشویی|ظرفشویی|تلویزیون|کولر|لوازم خانگی|جهیزیه|اجاق|جاروبرقی|لوستر|پرده|اتو|بخاری/.test(combined)) {
     return "appliance";
   }
   if (/موبایل|گوشی|آیفون|سامسونگ|شیائومی|لپتاپ|لپ تاپ|تبلت|کامپیوتر|کنسول|پلی استیشن|اپل|ساعت هوشمند/.test(combined)) {
@@ -279,6 +283,7 @@ function BespokeVectorLogo({
     sayad_cheque: { bg: "#eef1f4", ink: "#2b3a4a" },
     vehicle: { bg: "#eaf2fb", ink: "#26598f" },
     home: { bg: "#eef1f4", ink: "#2b3a4a" },
+    carpet: { bg: "#f7e8e8", ink: "#9e2a2b" },
     appliance: { bg: "#f5ebe4", ink: "#8b4c24" },
     tech: { bg: "#eaf2fb", ink: "#26598f" },
     gold: { bg: "#f8f1df", ink: "#8c6216" },
@@ -383,6 +388,16 @@ function BespokeVectorLogo({
               <path d="M4.5 11.5 12 5l7.5 6.5" />
               <path d="M6.5 10.5V19h11v-8.5" />
               <path d="M10 19v-4.5h4V19" />
+            </>
+          )}
+
+          {emblem === "carpet" && (
+            <>
+              <path d="M7.5 3v2M10.5 3v2M13.5 3v2M16.5 3v2" />
+              <path d="M7.5 19v2M10.5 19v2M13.5 19v2M16.5 19v2" />
+              <rect x="6" y="5" width="12" height="14" rx="0.8" />
+              <rect x="8.2" y="7.2" width="7.6" height="9.6" rx="0.4" strokeWidth="1.2" />
+              <path d="M12 9.4 14.2 12 12 14.6 9.8 12 12 9.4Z" strokeWidth="1.35" />
             </>
           )}
 
