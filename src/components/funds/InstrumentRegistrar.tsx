@@ -23,11 +23,12 @@
  * per family, so a round trip per keystroke would be slower and would not
  * survive the unreliable connections this audience actually has.
  */
+import Link from "next/link";
 import CatalogPicker from "@/components/ui/CatalogPicker";
 import { useMemo, useState, useTransition } from "react";
 import Icon from "@/components/ui/Icon";
 import { registerInstrumentAction } from "@/app/actions/funds";
-import { FUND_KIND_MARKS } from "@/components/ui/AssetTypeMarks";
+import { FUND_KIND_MARKS, FUND_SYMBOL_MARKS } from "@/components/ui/AssetTypeMarks";
 import {
   FUND_KIND_LABELS,
   STOCK_SECTOR_LABELS,
@@ -46,6 +47,7 @@ const FUND_TABS: { key: FundKind | "all"; label: string }[] = [
   { key: "fixed_income", label: FUND_KIND_LABELS.fixed_income },
   { key: "etf", label: FUND_KIND_LABELS.etf },
   { key: "commodity", label: FUND_KIND_LABELS.commodity },
+  { key: "retirement", label: FUND_KIND_LABELS.retirement },
 ];
 
 const STOCK_TABS: { key: StockSector | "all"; label: string }[] = [
@@ -66,8 +68,8 @@ type Registered = { symbol: string; name: string; created: boolean; family: Fami
 type Row = { symbol: string; name: string; groupLabel: string; kind?: FundKind };
 
 /** Plate-wrapped kind mark, so every row shares one 30px silhouette. */
-function FundKindMark({ kind, size }: { kind: FundKind; size: number }) {
-  const Mark = FUND_KIND_MARKS[kind];
+function FundKindMark({ kind, symbol, size }: { kind: FundKind; symbol?: string; size: number }) {
+  const Mark = (symbol ? FUND_SYMBOL_MARKS[symbol.trim()] : undefined) ?? FUND_KIND_MARKS[kind];
   if (!Mark) return null;
   return (
     <span
@@ -181,13 +183,18 @@ export default function InstrumentRegistrar() {
           {done.map((d) => (
             <li
               key={`${d.family}-${d.symbol}`}
-              className="card flex items-center gap-2 p-3 text-[length:var(--fs-xs)]"
+              className="card flex flex-wrap items-center justify-between gap-2 p-3 text-[length:var(--fs-xs)]"
               style={{ color: "var(--positive)" }}
             >
-              <Icon name="check" size={15} />
-              <span>
-                <strong>{d.name}</strong> {d.created ? "ثبت شد" : "از قبل ثبت شده بود"}
+              <span className="flex items-center gap-2">
+                <Icon name="check" size={15} />
+                <span>
+                  <strong>{d.name}</strong> {d.created ? "ثبت شد" : "از قبل ثبت شده بود"}
+                </span>
               </span>
+              <Link href="/new?type=buy" className="btn btn-primary !min-h-9 !px-3 text-[length:var(--fs-xs)]">
+                ثبت خرید این {d.family === "stock" ? "سهم" : "صندوق"}
+              </Link>
             </li>
           ))}
         </ul>
@@ -221,7 +228,7 @@ export default function InstrumentRegistrar() {
         <div className="card space-y-3 p-4">
           <p className="muted text-[length:var(--fs-xs)]">پیش‌نمایش پیش از ثبت</p>
           <div className="flex items-center gap-3">
-            {selected.kind ? <FundKindMark kind={selected.kind} size={36} /> : <StockMark size={36} />}
+            {selected.kind ? <FundKindMark kind={selected.kind} symbol={selected.symbol} size={36} /> : <StockMark size={36} />}
             <div className="min-w-0">
               <p className="text-[length:var(--fs-md)] font-bold">{selected.name}</p>
               <p className="muted mt-1 text-[length:var(--fs-xs)]">
@@ -294,7 +301,7 @@ export default function InstrumentRegistrar() {
                 ))}
           </div>
 
-          <CatalogPicker label={isStock ? "انتخاب سهام بورسی" : "انتخاب صندوق"} options={results.map(row=>({id:row.symbol,label:row.name,detail:row.groupLabel,searchText:row.symbol,mark:row.kind ? <FundKindMark kind={row.kind} size={30}/> : <StockMark size={30}/>}))} onSelect={symbol=>{const row=results.find(r=>r.symbol===symbol);if(row)setSelected(row);}}/>
+          <CatalogPicker label={isStock ? "انتخاب سهام بورسی" : "انتخاب صندوق"} options={results.map(row=>({id:row.symbol,label:row.name,detail:row.groupLabel,searchText:row.symbol,mark:row.kind ? <FundKindMark kind={row.kind} symbol={row.symbol} size={30}/> : <StockMark size={30}/>}))} onSelect={symbol=>{const row=results.find(r=>r.symbol===symbol);if(row)setSelected(row);}}/>
 
         </>
       )}

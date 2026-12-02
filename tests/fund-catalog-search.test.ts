@@ -28,7 +28,7 @@ test("every sub-kind is present and Persian", () => {
   // The brief separates three; «صندوق کالایی» was added for زعفران, which it
   // names, and which is a physical good rather than a security.
   const kinds = new Set(FUND_CATALOG.map((f) => f.kind));
-  assert.deepEqual([...kinds].sort(), ["commodity", "etf", "fixed_income", "gold"]);
+  assert.deepEqual([...kinds].sort(), ["commodity", "etf", "fixed_income", "gold", "retirement"]);
   for (const [, label] of Object.entries(FUND_KIND_LABELS)) {
     assert.ok(/[؀-ۿ]/.test(label), `kind label «${label}» is not Persian`);
   }
@@ -87,7 +87,7 @@ test("an empty query shows every family, not a screen of gold funds", () => {
   assert.ok(hits.length <= 12, "default listing is capped");
   assert.deepEqual(
     [...new Set(hits.map((h) => h.kind))].sort(),
-    ["commodity", "etf", "fixed_income", "gold"],
+    ["commodity", "etf", "fixed_income", "gold", "retirement"],
     "every sub-kind must be visible before the user types",
   );
 });
@@ -122,4 +122,16 @@ test("every result carries its Persian kind label for the UI", () => {
   for (const hit of searchFunds("", { limit: 50 })) {
     assert.equal(hit.kindLabel, FUND_KIND_LABELS[hit.kind]);
   }
+});
+
+test("all 6 supplementary retirement funds (صدور و ابطال) are present and searchable", () => {
+  const expected = ["آتیه مفید", "اندوخته آگاه", "کاریز", "آینده‌ساز", "آتیه حافظ", "مدیریت ثروت"];
+  for (const sym of expected) {
+    const fund = FUND_BY_SYMBOL.get(sym);
+    assert.ok(fund, `«${sym}» is missing from FUND_CATALOG`);
+    assert.equal(fund.kind, "retirement");
+  }
+  const hits = searchFunds("آتیه", { limit: 20 });
+  assert.ok(hits.some((h) => h.symbol === "آتیه مفید"));
+  assert.ok(hits.some((h) => h.symbol === "آتیه حافظ"));
 });
