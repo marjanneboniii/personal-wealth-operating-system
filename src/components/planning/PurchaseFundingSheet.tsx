@@ -10,6 +10,7 @@ import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import Sheet from "@/components/ui/Sheet";
 import { BNPL_BRAND_CATALOG, BnplLogo } from "@/components/planning/PaymentBrandMark";
 import SayadStagePicker from "@/components/debts/SayadStagePicker";
+import ChequeCountPicker from "@/components/debts/ChequeCountPicker";
 import { recordUnifiedPurchaseAction } from "@/app/actions/purchaseCase";
 import {
   type BnplCreditMode,
@@ -861,25 +862,19 @@ export default function PurchaseFundingSheet({
                       </label>
                     </div>
 
-                    <div className="liq-grid-2">
-                      <label className="block">
-                        <span className="label">تعداد فقره چک صیادی</span>
-                        <input
-                          type="number"
-                          min={1}
-                          max={24}
-                          className="field num"
-                          value={leg.installmentCount}
-                          onChange={(e) =>
-                            syncChequeRows(
-                              leg.uid,
-                              Number(e.target.value) || 1,
-                              financed,
-                              leg.firstDueDate || addJalaliMonths(purchaseDate, 1),
-                            )
-                          }
-                        />
-                      </label>
+                    <div className="ccp-pair">
+                      <ChequeCountPicker
+                        value={Number(leg.installmentCount) || 1}
+                        totalChequeToman={financed}
+                        onChange={(nextCount) =>
+                          syncChequeRows(
+                            leg.uid,
+                            nextCount,
+                            financed,
+                            leg.firstDueDate || addJalaliMonths(purchaseDate, 1),
+                          )
+                        }
+                      />
                       <div className="block">
                         <span className="label">سررسید چک اول</span>
                         <JalaliDatePicker

@@ -958,7 +958,7 @@ ${question}`;
           type="button"
           role="tab"
           aria-selected={activeTab === "purchases"}
-          data-tone="amber"
+          data-tone="cyan"
           className={`cl-tab ${activeTab === "purchases" ? "is-on" : ""}`}
           onClick={() => setActiveTab("purchases")}
         >
@@ -1194,7 +1194,7 @@ ${question}`;
                     <span>اقساط فعال: <strong className="num">{short(activeDebtBurdenToman)} ت</strong></span>
                     <Icon name="chevron-left" size={14} />
                   </button>
-                  <button type="button" onClick={() => setActiveTab("purchases")} className="cl-jump-chip" data-tone="amber">
+                  <button type="button" onClick={() => setActiveTab("purchases")} className="cl-jump-chip" data-tone="cyan">
                     <span>خریدهای آینده: <strong className="num">{includePurchases ? `${short(totalSelectedPurchasesToman)} ت` : "غیرفعال"}</strong></span>
                     <Icon name="chevron-left" size={14} />
                   </button>
@@ -1634,7 +1634,7 @@ ${question}`;
           <section className="cl-section-card space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
               <div className="cl-section-head">
-                <span className="cl-section-icon" data-tone="amber">
+                <span className="cl-section-icon" data-tone="mint">
                   <Icon name="gift" size={18} />
                 </span>
                 <div>
@@ -1927,7 +1927,7 @@ ${question}`;
                 <p className="text-xs text-[var(--text-3)]">هیچ خریدی در این دسته‌بندی یافت نشد.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[30rem] overflow-y-auto pr-1">
+              <div className="cl-purchase-grid">
                 {visiblePurchases.map((item) => {
                   const isEditing = editingPurchaseId === item.id;
                   const catMeta = KNOWN_PURCHASE_CATEGORIES[item.category];
@@ -1936,15 +1936,12 @@ ${question}`;
 
                   if (isEditing) {
                     return (
-                      <div
-                        key={item.id}
-                        className="p-4 rounded-2xl border-2 border-[var(--action)] bg-[var(--surface)] shadow-md space-y-3"
-                      >
-                        <div className="flex items-center justify-between text-xs font-bold text-[var(--text)]">
+                      <div key={item.id} className="cl-purchase-card is-editing">
+                        <div className="flex items-center justify-between text-xs font-extrabold text-[var(--text)]">
                           <span className="flex items-center gap-1.5 text-[var(--action)]">
                             <Icon name="edit" size={14} /> ویرایش قلم خرید
                           </span>
-                          <button type="button" onClick={cancelEditPurchase} className="text-[var(--text-3)] hover:text-[var(--text)]">
+                          <button type="button" onClick={cancelEditPurchase} className="cl-p-icon-btn" aria-label="بستن">
                             <Icon name="x" size={14} />
                           </button>
                         </div>
@@ -1953,22 +1950,22 @@ ${question}`;
                           type="text"
                           value={editTitle}
                           onChange={(e) => setEditTitle(e.target.value)}
-                          className="w-full text-xs font-bold bg-[var(--sunken)] border border-[var(--border)] rounded-xl px-3 py-2 text-[var(--text)] outline-none focus:border-[var(--action)]"
+                          className="w-full text-xs font-bold bg-[var(--sunken)] border border-[var(--border)] rounded-xl px-3 py-2.5 text-[var(--text)] outline-none focus:border-[var(--action)]"
                           placeholder="عنوان خرید"
                         />
 
                         <div className="space-y-1">
-                          <label className="text-[10.5px] text-[var(--text-3)] block font-medium">مبلغ (تومان):</label>
+                          <label className="text-[11px] text-[var(--text-3)] block font-semibold">مبلغ برآوردی (تومان):</label>
                           <AmountInput
                             value={editAmount}
                             onValueChange={(val) => setEditAmount(Math.max(0, Number(val) || 0))}
-                            className="w-full text-xs font-bold bg-[var(--sunken)] border border-[var(--border)] rounded-xl px-2.5 py-1.5 text-[var(--text)] num focus:border-[var(--action)] outline-none"
+                            className="w-full text-xs font-bold bg-[var(--sunken)] border border-[var(--border)] rounded-xl px-3 py-2 text-[var(--text)] num focus:border-[var(--action)] outline-none"
                             unit="toman"
                             showWords={false}
                             placeholder="۰"
                           />
                           {editAmount > 0 && (
-                            <p className="text-[10px] text-[var(--text-2)] font-semibold px-1">
+                            <p className="text-[10.5px] text-[var(--text-2)] font-semibold px-1">
                               {amountToWords(editAmount, "toman")}
                             </p>
                           )}
@@ -1987,20 +1984,20 @@ ${question}`;
                           ))}
                         </div>
 
-                        <div className="flex items-center justify-end gap-1.5 pt-1">
+                        <div className="flex items-center justify-end gap-2 pt-1">
                           <button
                             type="button"
                             onClick={cancelEditPurchase}
-                            className="px-3 py-1.5 rounded-xl text-xs bg-[var(--sunken)] text-[var(--text-3)] hover:text-[var(--text)]"
+                            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--sunken)] text-[var(--text-2)] hover:text-[var(--text)]"
                           >
                             انصراف
                           </button>
                           <button
                             type="button"
                             onClick={saveEditPurchase}
-                            className="px-4 py-1.5 rounded-xl text-xs font-bold bg-[var(--action)] text-[var(--on-ink)] flex items-center gap-1 shadow-sm"
+                            className="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--action)] text-[var(--on-ink)] flex items-center gap-1.5 shadow-sm"
                           >
-                            <Icon name="check" size={13} /> ذخیره
+                            <Icon name="check" size={13} /> ذخیره تغییرات
                           </button>
                         </div>
                       </div>
@@ -2008,35 +2005,30 @@ ${question}`;
                   }
 
                   return (
-                    <div
+                    <article
                       key={item.id}
-                      className={`p-3.5 rounded-2xl border transition-all flex flex-col justify-between gap-3 ai-cat-tone-${item.category} ai-cat-card ${
-                        item.selected
-                          ? "bg-[var(--surface)] border-[var(--border)] hover:border-[var(--border-strong)] shadow-xs"
-                          : "bg-[var(--sunken)]/60 border-[var(--border)] opacity-60"
-                      }`}
+                      className={`cl-purchase-card ai-cat-tone-${item.category} ${item.selected ? "" : "is-muted"}`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      {/* ردیف اول: تیک، لوگوی دایره‌ای، عنوان کامل و دکمه‌های عملیات */}
+                      <div className="cl-purchase-head">
+                        <label className="cl-purchase-check">
                           <input
                             type="checkbox"
                             checked={item.selected}
                             onChange={() => togglePurchase(item.id)}
-                            className="w-4 h-4 accent-[var(--action)] rounded cursor-pointer shrink-0"
+                            className="w-4 h-4 accent-[var(--action)] rounded cursor-pointer"
+                            aria-label={`انتخاب ${item.title}`}
                           />
-                          <PresetItemLogo title={item.title} category={item.category} size={38} />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-[var(--text)] truncate">{item.title}</p>
-                            <div className="flex flex-wrap items-center gap-1 mt-0.5">
-                              <span className="px-2 py-0.5 rounded-md text-[9.5px] font-semibold border ai-cat-badge">
-                                {catLabel}
-                              </span>
-                              <span className="text-[9px] text-[var(--text-3)]">· {natureLabel}</span>
-                            </div>
+                        </label>
+                        <PresetItemLogo title={item.title} category={item.category} size={42} />
+                        <div className="cl-purchase-id">
+                          <h5 className="cl-purchase-title">{item.title}</h5>
+                          <div className="cl-purchase-meta">
+                            <span className="cl-purchase-badge ai-cat-badge">{catLabel}</span>
+                            <span className="cl-purchase-nature">{natureLabel}</span>
                           </div>
                         </div>
-
-                        <div className="flex items-center gap-0.5 shrink-0">
+                        <div className="cl-purchase-actions">
                           <button
                             type="button"
                             onClick={() =>
@@ -2046,55 +2038,54 @@ ${question}`;
                                 }),
                               )
                             }
-                            className="p-1.5 rounded-lg text-[var(--action)] hover:bg-[var(--accent-soft)] transition-colors"
+                            className="cl-p-icon-btn is-ask"
                             title="تحلیل با مشاور خرید"
                           >
-                            <Icon name="sparkle" size={13} />
+                            <Icon name="sparkle" size={14} />
                           </button>
                           <button
                             type="button"
                             onClick={() => startEditPurchase(item)}
-                            className="p-1.5 rounded-lg text-[var(--text-3)] hover:text-[var(--text)] hover:bg-[var(--sunken)] transition-colors"
+                            className="cl-p-icon-btn"
                             title="ویرایش قلم خرید"
                           >
-                            <Icon name="edit" size={13} />
+                            <Icon name="edit" size={14} />
                           </button>
                           <button
                             type="button"
                             onClick={() => deletePurchase(item.id)}
-                            className="p-1.5 rounded-lg text-[var(--text-3)] hover:text-[var(--negative)] hover:bg-[var(--negative-soft)] transition-colors"
+                            className="cl-p-icon-btn is-del"
                             title="حذف قلم خرید"
                           >
-                            <Icon name="trash" size={13} />
+                            <Icon name="trash" size={14} />
                           </button>
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-[var(--border)] space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] text-[var(--text-3)] font-medium">مبلغ برآوردی:</span>
-                          <div className="w-32 shrink-0">
+                      {/* ردیف دوم: باکس مبلغ برآوردی و نمایش به حروف با فضای کافی */}
+                      <div className="cl-purchase-footer">
+                        <div className="cl-purchase-amount-row">
+                          <span className="cl-purchase-amount-label">مبلغ برآوردی</span>
+                          <div className="cl-purchase-input-wrap">
                             <AmountInput
                               value={item.estimatedToman}
                               onValueChange={(val) => updatePurchaseAmount(item.id, Number(val) || 0)}
                               disabled={!item.selected}
-                              className="w-full text-right text-xs font-bold bg-[var(--sunken)] border border-[var(--border)] rounded-xl px-2 py-1 text-[var(--text)] num focus:border-[var(--action)] outline-none"
+                              className="cl-purchase-input num"
                               unit="toman"
                               showWords={false}
                               placeholder="۰"
                             />
+                            <span className="cl-purchase-unit">تومان</span>
                           </div>
                         </div>
                         {item.estimatedToman > 0 && (
-                          <div className="flex items-center justify-between gap-1 text-[10.5px] text-[var(--text-2)] font-semibold bg-[var(--sunken)] px-2.5 py-1 rounded-xl border border-[var(--border)] select-none">
-                            <span className="text-[var(--text-3)] text-[9.5px] shrink-0 font-normal">به حروف:</span>
-                            <span className="truncate text-left" title={amountToWords(item.estimatedToman, "toman") ?? ""}>
-                              {amountToWords(item.estimatedToman, "toman")}
-                            </span>
-                          </div>
+                          <p className="cl-purchase-words" title={amountToWords(item.estimatedToman, "toman") ?? ""}>
+                            {amountToWords(item.estimatedToman, "toman")}
+                          </p>
                         )}
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>

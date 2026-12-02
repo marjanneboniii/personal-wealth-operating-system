@@ -47,14 +47,14 @@ export const BNPL_BRAND_CATALOG: BnplBrandMeta[] = [
     id: "tara",
     name: "تارا",
     logoSrc: null,
-    tone: "#c98216",
+    tone: "#8b4c24",
     hint: "اعتبار خرید تارا",
   },
   {
     id: "lendo",
     name: "لندو",
     logoSrc: null,
-    tone: "#1f8a5b",
+    tone: "#2c6b4f",
     hint: "وام خرید کالا لندو",
   },
 ];
@@ -163,36 +163,36 @@ type CustomEmblemKind =
   | "loan"
   | "asset"
   | "receivable"
+  | "event"
+  | "shopping"
+  | "travel"
   | "personal";
 
-type CustomPalette = {
-  bgFrom: string;
-  bgTo: string;
-  border: string;
+type PastelCirclePalette = {
+  bg: string;
   ink: string;
-  soft: string;
 };
 
 /**
- * Light, vibrant Kashi 2.0 palettes matching Tavazon's official `--lc-*-soft` / `--lc-*-ink`
- * surface language — bright airy tinted plates with crisp borders and vivid duotone strokes.
- * Zero dark muddy gradients, zero purple; pairs seamlessly beside official white-plate SVGs.
+ * Tavazon Signature Circular Pastel Palette (matching the Cheque Purpose / Expense Tiles):
+ * Soft airy pastel circle + clean single-color 1.75px line icon.
+ * Zero heavy borders, zero dark boxes, zero purple.
  */
-const CUSTOM_PALETTES: CustomPalette[] = [
-  { bgFrom: "#f0fdfa", bgTo: "#ccfbf1", border: "#5eead4", ink: "#0f766e", soft: "#99f6e4" }, // Mint-Teal
-  { bgFrom: "#eff6ff", bgTo: "#dbeafe", border: "#93c5fd", ink: "#1d4ed8", soft: "#bfdbfe" }, // Sky-Cobalt
-  { bgFrom: "#fffbeb", bgTo: "#fef3c7", border: "#fcd34d", ink: "#b45309", soft: "#fde68a" }, // Saffron-Gold
-  { bgFrom: "#fff1f2", bgTo: "#ffe4e6", border: "#fda4af", ink: "#be123c", soft: "#fecdd3" }, // Coral-Rose
-  { bgFrom: "#ecfeff", bgTo: "#cffafe", border: "#67e8f9", ink: "#0e7490", soft: "#a5f3fc" }, // Cyan-Aqua
-  { bgFrom: "#f0fdf4", bgTo: "#dcfce7", border: "#86efac", ink: "#15803d", soft: "#bbf7d0" }, // Emerald-Leaf
+const PERSONAL_PASTELS: PastelCirclePalette[] = [
+  { bg: "#e7f2ec", ink: "#2c6b4f" }, // Sage Mint
+  { bg: "#eaf2fb", ink: "#26598f" }, // Soft Sky
+  { bg: "#f5ebe4", ink: "#8b4c24" }, // Warm Sand
+  { bg: "#eef1f4", ink: "#2b3a4a" }, // Cool Slate
+  { bg: "#f7e8e8", ink: "#9e2a2b" }, // Soft Rose
+  { bg: "#f8f1df", ink: "#8c6216" }, // Soft Amber
 ];
 
-function hashPalette(seed: string): CustomPalette {
+function hashPalette(seed: string): PastelCirclePalette {
   let h = 0;
   for (let i = 0; i < seed.length; i += 1) {
     h = (h * 31 + seed.charCodeAt(i)) >>> 0;
   }
-  return CUSTOM_PALETTES[h % CUSTOM_PALETTES.length]!;
+  return PERSONAL_PASTELS[h % PERSONAL_PASTELS.length]!;
 }
 
 function detectCustomEmblem(
@@ -214,7 +214,7 @@ function detectCustomEmblem(
   if (/مسکن|خانه|اجاره|رهن|آپارتمان|ملک|ساختمان|ودیعه|تعمیرات منزل/.test(combined)) {
     return "home";
   }
-  if (/فرش|مبل|یخچال|لباسشویی|ظرفشویی|تلویزیون|کولر|لوازم خانگی|جهیزیه|اجاق|جاروبرقی/.test(combined)) {
+  if (/فرش|مبل|یخچال|لباسشویی|ظرفشویی|تلویزیون|کولر|لوازم خانگی|جهیزیه|اجاق|جاروبرقی|لوستر|پرده|اتو|بخاری/.test(combined)) {
     return "appliance";
   }
   if (/موبایل|گوشی|آیفون|سامسونگ|شیائومی|لپتاپ|لپ تاپ|تبلت|کامپیوتر|کنسول|پلی استیشن|اپل|ساعت هوشمند/.test(combined)) {
@@ -229,15 +229,24 @@ function detectCustomEmblem(
   if (/شهریه|دانشگاه|مدرسه|دوره|آموزش|کلاس|کتاب/.test(combined)) {
     return "education";
   }
-  if (/بیمه|ثالث|بدنه/.test(combined)) {
+  if (/بیمه|ثالث|بدنه|ضمانت/.test(combined)) {
     return "insurance";
+  }
+  if (/سفر|مسافرت|بلیت|هتل|پرواز/.test(combined)) {
+    return "travel";
+  }
+  if (/رویداد|عقد|عروسی|جشن|مراسم|تولد/.test(combined)) {
+    return "event";
+  }
+  if (/خرید|فروشگاه|سفارش|کالا/.test(combined)) {
+    return "shopping";
   }
   if (kind === "bnpl" || /اعتبار|اقساطی|کیپا|قسطا|بالون|مانیسا|ایزی پی/.test(combined)) {
     return "bnpl";
   }
   if (kind === "receivable") return "receivable";
   if (kind === "asset") return "asset";
-  if (kind === "loan" || /وام|تسهیلات|قرض الحسنه|مرابحه|جعاله|بانک/.test(combined)) {
+  if (kind === "loan" || /وام|تسهیلات|قرض الحسنه|قرض|مرابحه|جعاله|بانک/.test(combined)) {
     return "loan";
   }
   return "personal";
@@ -252,8 +261,8 @@ function persianInitial(name?: string | null): string {
 }
 
 /**
- * Bespoke Kashi 2.0 Custom Vector Logo — bright, airy, light-plate 40×40 duotone SVG badge
- * harmonized with Tavazon's official `--lc-*` palette. Zero dark backgrounds, zero purple.
+ * Tavazon Circular Pastel Minimal Vector Mark:
+ * Soft pastel circle + crisp 1.75px single-color line icon (exact visual grammar as cheque/expense tiles).
  */
 function BespokeVectorLogo({
   emblem,
@@ -264,27 +273,31 @@ function BespokeVectorLogo({
   label: string;
   size: number;
 }) {
-  const paletteByKind: Record<CustomEmblemKind, CustomPalette> = {
-    tara: { bgFrom: "#fff7ed", bgTo: "#ffedd5", border: "#fdba74", ink: "#c2410c", soft: "#fed7aa" },
-    lendo: { bgFrom: "#ecfdf5", bgTo: "#d1fae5", border: "#6ee7b7", ink: "#047857", soft: "#a7f3d0" },
-    sayad_cheque: { bgFrom: "#e6fbf6", bgTo: "#ccfbf1", border: "#5eead4", ink: "#0f766e", soft: "#99f6e4" },
-    vehicle: { bgFrom: "#eff6ff", bgTo: "#dbeafe", border: "#93c5fd", ink: "#1d4ed8", soft: "#bfdbfe" },
-    home: { bgFrom: "#fff7ed", bgTo: "#ffedd5", border: "#fdba74", ink: "#c2410c", soft: "#fed7aa" },
-    appliance: { bgFrom: "#fffbeb", bgTo: "#fef3c7", border: "#fcd34d", ink: "#b45309", soft: "#fde68a" },
-    tech: { bgFrom: "#ecfeff", bgTo: "#cffafe", border: "#67e8f9", ink: "#0e7490", soft: "#a5f3fc" },
-    gold: { bgFrom: "#fefce8", bgTo: "#fef08a", border: "#facc15", ink: "#a16207", soft: "#fde047" },
-    medical: { bgFrom: "#fff1f2", bgTo: "#ffe4e6", border: "#fda4af", ink: "#be123c", soft: "#fecdd3" },
-    education: { bgFrom: "#f0fdf4", bgTo: "#dcfce7", border: "#86efac", ink: "#15803d", soft: "#bbf7d0" },
-    insurance: { bgFrom: "#f0fdfa", bgTo: "#ccfbf1", border: "#5eead4", ink: "#0f766e", soft: "#99f6e4" },
-    bnpl: { bgFrom: "#eff6ff", bgTo: "#dbeafe", border: "#93c5fd", ink: "#1d4ed8", soft: "#bfdbfe" },
-    loan: { bgFrom: "#ecfeff", bgTo: "#cffafe", border: "#67e8f9", ink: "#0f766e", soft: "#a5f3fc" },
-    asset: { bgFrom: "#ecfdf5", bgTo: "#d1fae5", border: "#6ee7b7", ink: "#047857", soft: "#a7f3d0" },
-    receivable: { bgFrom: "#f0fdf4", bgTo: "#dcfce7", border: "#86efac", ink: "#15803d", soft: "#bbf7d0" },
+  const paletteByKind: Record<CustomEmblemKind, PastelCirclePalette> = {
+    tara: { bg: "#f5ebe4", ink: "#8b4c24" },
+    lendo: { bg: "#e7f2ec", ink: "#2c6b4f" },
+    sayad_cheque: { bg: "#eef1f4", ink: "#2b3a4a" },
+    vehicle: { bg: "#eaf2fb", ink: "#26598f" },
+    home: { bg: "#eef1f4", ink: "#2b3a4a" },
+    appliance: { bg: "#f5ebe4", ink: "#8b4c24" },
+    tech: { bg: "#eaf2fb", ink: "#26598f" },
+    gold: { bg: "#f8f1df", ink: "#8c6216" },
+    medical: { bg: "#f7e8e8", ink: "#9e2a2b" },
+    education: { bg: "#e7f2ec", ink: "#2c6b4f" },
+    insurance: { bg: "#f7e8e8", ink: "#9e2a2b" },
+    bnpl: { bg: "#eaf2fb", ink: "#26598f" },
+    loan: { bg: "#e7f2ec", ink: "#2c6b4f" },
+    asset: { bg: "#e7f2ec", ink: "#2c6b4f" },
+    receivable: { bg: "#e7f2ec", ink: "#2c6b4f" },
+    event: { bg: "#f5ebe4", ink: "#8b4c24" },
+    shopping: { bg: "#f5ebe4", ink: "#8b4c24" },
+    travel: { bg: "#eaf2fb", ink: "#26598f" },
     personal: hashPalette(label || "توازن"),
   };
 
   const p = paletteByKind[emblem];
   const initial = persianInitial(label);
+  const iconPx = Math.round(size * 0.5);
 
   return (
     <span
@@ -292,347 +305,163 @@ function BespokeVectorLogo({
       style={{
         width: size,
         height: size,
-        background: `linear-gradient(145deg, ${p.bgFrom}, ${p.bgTo})`,
-        border: `1px solid ${p.border}`,
+        backgroundColor: p.bg,
+        color: p.ink,
       }}
       title={label}
       aria-hidden="true"
     >
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 40 40"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        {/* Subtle luminous highlight sheen */}
-        <circle cx="32" cy="8" r="10" fill="#ffffff" fillOpacity="0.55" />
+      {emblem === "personal" ? (
+        <span
+          style={{
+            fontSize: Math.max(12, Math.round(size * 0.42)),
+            fontWeight: 800,
+            lineHeight: 1,
+            fontFamily: "var(--font-sans), Vazirmatn, Tahoma, sans-serif",
+          }}
+        >
+          {initial}
+        </span>
+      ) : (
+        <svg
+          width={iconPx}
+          height={iconPx}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          {emblem === "tara" && (
+            <>
+              <rect x="4" y="6" width="16" height="12" rx="2.5" />
+              <path d="M4 10h16M8 14.5h4" />
+            </>
+          )}
 
-        {emblem === "tara" && (
-          <>
-            {/* Tara bespoke bright 4-point star */}
-            <path
-              d="M20 8.5L23.2 16.8L31.5 20L23.2 23.2L20 31.5L16.8 23.2L8.5 20L16.8 16.8L20 8.5Z"
-              fill={p.soft}
-              stroke={p.ink}
-              strokeWidth="2.1"
-              strokeLinejoin="round"
-            />
-            <circle cx="20" cy="20" r="2.8" fill={p.ink} />
-          </>
-        )}
+          {emblem === "lendo" && (
+            <>
+              <path d="M7.5 5.5V16a2 2 0 0 0 2 2h7" />
+              <circle cx="16.5" cy="7.5" r="2" />
+            </>
+          )}
 
-        {emblem === "lendo" && (
-          <>
-            {/* Lendo bright ribbon-L + mint spark */}
-            <path
-              d="M14 11V25.5C14 27.2 15.3 28.5 17 28.5H27"
-              stroke={p.ink}
-              strokeWidth="3.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="26.5" cy="13.5" r="3.4" fill={p.soft} stroke={p.ink} strokeWidth="2" />
-          </>
-        )}
+          {emblem === "sayad_cheque" && (
+            <>
+              <rect x="3.5" y="6" width="17" height="12" rx="2.2" />
+              <path d="M7 10h6M7 14h4M15.5 13.5h1.5" />
+            </>
+          )}
 
-        {emblem === "sayad_cheque" && (
-          <>
-            {/* Sayad cheque slip — bright duotone mint-teal */}
-            <rect
-              x="8.5"
-              y="12"
-              width="23"
-              height="16"
-              rx="3"
-              fill="#ffffff"
-              fillOpacity="0.72"
-              stroke={p.ink}
-              strokeWidth="2.1"
-            />
-            <line x1="12.5" y1="16.8" x2="21.5" y2="16.8" stroke={p.ink} strokeWidth="2" strokeLinecap="round" />
-            <path
-              d="M12.5 22.8C14.2 21 15.8 24.4 17.6 22.6C19.2 21 20.5 23.2 22 22.4"
-              stroke={p.ink}
-              strokeOpacity="0.75"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-            />
-            <circle cx="26.5" cy="21.5" r="2.5" fill={p.soft} stroke={p.ink} strokeWidth="1.7" />
-          </>
-        )}
+          {emblem === "loan" && (
+            <>
+              <ellipse cx="10.5" cy="9" rx="4.5" ry="2" />
+              <path d="M6 9v6c0 1.1 2 2 4.5 2s4.5-.9 4.5-2V9" />
+              <path d="M15 11.5c1.8.3 3 .9 3 1.8v2.7c0 .9-1.3 1.6-3 1.9" />
+            </>
+          )}
 
-        {emblem === "loan" && (
-          <>
-            {/* Bank columns + roof — crisp duotone teal */}
-            <path
-              d="M9.5 15.5L20 9.5L30.5 15.5H9.5Z"
-              fill={p.soft}
-              stroke={p.ink}
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M13 18.5V26.5M20 18.5V26.5M27 18.5V26.5"
-              stroke={p.ink}
-              strokeWidth="2.3"
-              strokeLinecap="round"
-            />
-            <line x1="9.5" y1="29.5" x2="30.5" y2="29.5" stroke={p.ink} strokeWidth="2.3" strokeLinecap="round" />
-          </>
-        )}
+          {emblem === "bnpl" && (
+            <>
+              <rect x="3.5" y="6" width="17" height="12" rx="2.5" />
+              <path d="M3.5 10.5h17M7.5 14.5h3M13 14.5h2" />
+            </>
+          )}
 
-        {emblem === "bnpl" && (
-          <>
-            {/* Split-payment credit card — bright cobalt */}
-            <rect
-              x="8.5"
-              y="11.5"
-              width="23"
-              height="17"
-              rx="3.2"
-              fill="#ffffff"
-              fillOpacity="0.72"
-              stroke={p.ink}
-              strokeWidth="2.1"
-            />
-            <line x1="8.5" y1="16.5" x2="31.5" y2="16.5" stroke={p.ink} strokeWidth="2" />
-            <rect x="12" y="20.8" width="3.6" height="3.4" rx="1" fill={p.ink} />
-            <rect x="17" y="20.8" width="3.6" height="3.4" rx="1" fill={p.ink} fillOpacity="0.7" />
-            <rect x="22" y="20.8" width="3.6" height="3.4" rx="1" fill={p.soft} stroke={p.ink} strokeWidth="1.2" />
-          </>
-        )}
+          {emblem === "vehicle" && (
+            <>
+              <path d="M4.5 14l1.6-4.5A2 2 0 0 1 8 8h8a2 2 0 0 1 1.9 1.5L19.5 14v3.5h-15V14Z" />
+              <circle cx="7.8" cy="17.5" r="1.5" />
+              <circle cx="16.2" cy="17.5" r="1.5" />
+            </>
+          )}
 
-        {emblem === "vehicle" && (
-          <>
-            {/* Crisp sky-blue car silhouette */}
-            <path
-              d="M10.5 22.2L12.6 15.6C13.1 14.2 14.3 13.3 15.8 13.3H24.2C25.7 13.3 26.9 14.2 27.4 15.6L29.5 22.2"
-              fill={p.soft}
-              stroke={p.ink}
-              strokeWidth="2.1"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <rect
-              x="9"
-              y="21.2"
-              width="22"
-              height="5.8"
-              rx="2.4"
-              fill="#ffffff"
-              fillOpacity="0.82"
-              stroke={p.ink}
-              strokeWidth="2"
-            />
-            <circle cx="14" cy="27.2" r="2.2" fill={p.ink} />
-            <circle cx="26" cy="27.2" r="2.2" fill={p.ink} />
-          </>
-        )}
+          {emblem === "home" && (
+            <>
+              <path d="M4.5 11.5 12 5l7.5 6.5" />
+              <path d="M6.5 10.5V19h11v-8.5" />
+              <path d="M10 19v-4.5h4V19" />
+            </>
+          )}
 
-        {emblem === "home" && (
-          <>
-            {/* Bright warm terracotta house */}
-            <path
-              d="M9.5 19.5L20 10.5L30.5 19.5"
-              stroke={p.ink}
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M13 18.5V28.5H27V18.5"
-              fill="#ffffff"
-              fillOpacity="0.75"
-              stroke={p.ink}
-              strokeWidth="2.1"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M17.5 28.5V23.2C17.5 21.8 18.6 20.8 20 20.8C21.4 20.8 22.5 21.8 22.5 23.2V28.5"
-              fill={p.soft}
-              stroke={p.ink}
-              strokeWidth="1.8"
-            />
-          </>
-        )}
+          {emblem === "appliance" && (
+            <>
+              <rect x="5" y="4.5" width="14" height="15" rx="2.2" />
+              <path d="M5 8.5h14" />
+              <circle cx="12" cy="14" r="3" />
+            </>
+          )}
 
-        {emblem === "appliance" && (
-          <>
-            {/* Bright saffron home-appliance / diamond rug motif */}
-            <rect
-              x="11"
-              y="9.5"
-              width="18"
-              height="21"
-              rx="3.2"
-              fill="#ffffff"
-              fillOpacity="0.72"
-              stroke={p.ink}
-              strokeWidth="2.1"
-            />
-            <path
-              d="M20 14L25 20L20 26L15 20L20 14Z"
-              fill={p.soft}
-              stroke={p.ink}
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
-            <circle cx="20" cy="20" r="1.9" fill={p.ink} />
-          </>
-        )}
+          {emblem === "tech" && (
+            <>
+              <rect x="7" y="3.5" width="10" height="17" rx="2.2" />
+              <path d="M11 17.5h2" />
+            </>
+          )}
 
-        {emblem === "tech" && (
-          <>
-            {/* Fresh cyan smartphone emblem */}
-            <rect
-              x="13"
-              y="9"
-              width="14"
-              height="22"
-              rx="3"
-              fill="#ffffff"
-              fillOpacity="0.78"
-              stroke={p.ink}
-              strokeWidth="2.1"
-            />
-            <line x1="17.5" y1="12.6" x2="22.5" y2="12.6" stroke={p.ink} strokeWidth="1.9" strokeLinecap="round" />
-            <circle cx="20" cy="27" r="1.5" fill={p.ink} />
-          </>
-        )}
+          {emblem === "gold" && (
+            <>
+              <path d="M6.5 10h11l2 7.5h-15l2-7.5Z" />
+              <path d="M9 10 10.2 6.5h3.6L15 10" />
+            </>
+          )}
 
-        {emblem === "gold" && (
-          <>
-            {/* Sunlit gold bullion bar */}
-            <path
-              d="M12.5 16H27.5L30.5 26.5H9.5L12.5 16Z"
-              fill={p.soft}
-              stroke={p.ink}
-              strokeWidth="2.1"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M15.5 16L17.5 11.8H22.5L24.5 16"
-              fill="#ffffff"
-              fillOpacity="0.7"
-              stroke={p.ink}
-              strokeWidth="1.9"
-              strokeLinejoin="round"
-            />
-          </>
-        )}
+          {emblem === "medical" && (
+            <>
+              <path d="M12 4 19 7v5c0 4.2-2.9 7.5-7 8.8-4.1-1.3-7-4.6-7-8.8V7l7-3Z" />
+              <path d="M12 9v6M9 12h6" />
+            </>
+          )}
 
-        {emblem === "medical" && (
-          <>
-            {/* Fresh coral-rose medical shield + cross */}
-            <path
-              d="M20 9.5L29 13.2V20.4C29 25.4 25.2 29.2 20 30.8C14.8 29.2 11 25.4 11 20.4V13.2L20 9.5Z"
-              fill="#ffffff"
-              fillOpacity="0.78"
-              stroke={p.ink}
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            <path d="M20 15.5V24.5M15.5 20H24.5" stroke={p.ink} strokeWidth="2.6" strokeLinecap="round" />
-          </>
-        )}
+          {emblem === "education" && (
+            <>
+              <path d="M3.5 10 12 6l8.5 4L12 14 3.5 10Z" />
+              <path d="M7.5 12v4c0 1.2 2 2.2 4.5 2.2s4.5-1 4.5-2.2v-4" />
+            </>
+          )}
 
-        {emblem === "education" && (
-          <>
-            {/* Bright emerald graduation cap */}
-            <path
-              d="M9 17.5L20 12L31 17.5L20 23L9 17.5Z"
-              fill={p.soft}
-              stroke={p.ink}
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M14 20.5V25.5C14 26.8 16.7 28 20 28C23.3 28 26 26.8 26 25.5V20.5"
-              stroke={p.ink}
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </>
-        )}
+          {emblem === "insurance" && (
+            <path d="M12 4 19 7v5c0 4.2-2.9 7.5-7 8.8-4.1-1.3-7-4.6-7-8.8V7l7-3Z" />
+          )}
 
-        {emblem === "insurance" && (
-          <>
-            {/* Bright turquoise-teal protective shield */}
-            <path
-              d="M20 9.5L29 13V20.5C29 25.6 25.1 29.3 20 31C14.9 29.3 11 25.6 11 20.5V13L20 9.5Z"
-              fill="#ffffff"
-              fillOpacity="0.78"
-              stroke={p.ink}
-              strokeWidth="2.1"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M15.8 20.2L18.8 23.2L24.6 17.2"
-              stroke={p.ink}
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </>
-        )}
+          {emblem === "asset" && (
+            <>
+              <path d="M6 9h12m0 0-3-3m3 3-3 3" />
+              <path d="M18 15H6m0 0 3-3m-3 3 3 3" />
+            </>
+          )}
 
-        {emblem === "asset" && (
-          <>
-            {/* Bright mint liquidity conversion arrows */}
-            <path
-              d="M13 16H26.5M26.5 16L22.5 12M27 24H13.5M13.5 24L17.5 28"
-              stroke={p.ink}
-              strokeWidth="2.3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="20" cy="20" r="2.4" fill={p.soft} stroke={p.ink} strokeWidth="1.6" />
-          </>
-        )}
+          {emblem === "receivable" && (
+            <>
+              <circle cx="12" cy="12" r="8" />
+              <path d="M12 8.5v7m0 0-3-3m3 3 3-3" />
+            </>
+          )}
 
-        {emblem === "receivable" && (
-          <>
-            {/* Fresh green inbound receivable crest */}
-            <circle cx="20" cy="20" r="10.5" fill="#ffffff" fillOpacity="0.72" stroke={p.ink} strokeWidth="1.9" />
-            <path
-              d="M20 13.5V25.5M20 25.5L15.2 20.7M20 25.5L24.8 20.7"
-              stroke={p.ink}
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </>
-        )}
+          {emblem === "event" && (
+            <>
+              <rect x="4" y="6" width="16" height="14" rx="2.5" />
+              <path d="M4 10.5h16M8.5 4v3M15.5 4v3" />
+            </>
+          )}
 
-        {emblem === "personal" && (
-          <>
-            {/* Bright airy Kashi monogram crest for personal debts & merchants */}
-            <circle
-              cx="20"
-              cy="20"
-              r="12.2"
-              fill="#ffffff"
-              fillOpacity="0.72"
-              stroke={p.ink}
-              strokeOpacity="0.32"
-              strokeWidth="1.5"
-            />
-            <text
-              x="20"
-              y="25.5"
-              textAnchor="middle"
-              fill={p.ink}
-              fontSize="16"
-              fontWeight="800"
-              fontFamily="var(--font-sans), Vazirmatn, Tahoma, sans-serif"
-            >
-              {initial}
-            </text>
-          </>
-        )}
-      </svg>
+          {emblem === "shopping" && (
+            <>
+              <path d="M6.5 9h11l-1 10.5h-9L6.5 9Z" />
+              <path d="M9.5 9V7.5a2.5 2.5 0 0 1 5 0V9" />
+            </>
+          )}
+
+          {emblem === "travel" && (
+            <>
+              <rect x="5" y="8" width="14" height="11" rx="2" />
+              <path d="M9 8V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2" />
+            </>
+          )}
+        </svg>
+      )}
     </span>
   );
 }
@@ -665,10 +494,9 @@ export function BnplLogo({ name, size = 28 }: { name?: string | null; size?: num
  * Unified Obligation & Payment Brand Mark:
  * 1. Matches official local SVGs (Iranian banks, BNPL providers, automakers, brands, insurers)
  *    across `bankName`, `providerName`, AND `title`.
- * 2. When no official SVG file exists, renders a bespoke custom Kashi 2.0 vector logo
- *    tailored to the exact brand (Tara, Lendo), instrument (Sayad cheque, bank loan, BNPL),
- *    purchase domain (vehicle, home, appliance, tech, gold, medical, education), or a
- *    personalized Persian monogram crest — so 100% of debts & installments have a crisp logo.
+ * 2. When no official SVG file exists, renders a clean Tavazon circular pastel vector emblem
+ *    tailored to the exact subject/obligation (car, home, appliance, tech, gold, medical,
+ *    education, insurance, event, shopping, travel, cheque, loan, BNPL, or Persian monogram).
  */
 export function PaymentBrandMark({
   kind,

@@ -30,6 +30,7 @@ import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import Sheet from "@/components/ui/Sheet";
 import LiquidityFlowSheet, { type LiquidityFlowSeed } from "@/components/planning/LiquidityFlowSheet";
 import { PaymentBrandMark } from "@/components/planning/PaymentBrandMark";
+import { PresetItemLogo } from "@/components/assistant/PresetItemLogo";
 import PurchaseFundingSheet, { type PurchaseFundingSeed } from "@/components/planning/PurchaseFundingSheet";
 import { returnPurchaseCaseAction } from "@/app/actions/purchaseCase";
 import { EXPENSE_GROUP_LOOK, FALLBACK_LOOK } from "@/components/forms/txKit";
@@ -721,9 +722,7 @@ function ProjectCard({
   return (
     <article className="bgt-project" style={toneVars(t.tone) as CSSProperties} data-cancelled={sKey === "cancelled" || undefined}>
       <header className="bgt-project-head">
-        <span className="bgt-project-icon" aria-hidden="true">
-          <Icon name={t.icon} size={20} />
-        </span>
+        <PresetItemLogo title={b.name} size={46} className="bgt-project-emblem" />
         <div className="min-w-0 flex-1">
           <div className="bgt-title-line">
             <h3 className="bgt-project-name">{b.name}</h3>
@@ -755,14 +754,14 @@ function ProjectCard({
             <Countdown start={b.periodStart} end={b.periodEnd} today={today} />
           </div>
         </div>
-        <button type="button" className="icon-btn" aria-label={`حذف بودجه ${b.name}`} onClick={() => onDelete(b)}>
+        <button type="button" className="icon-btn bgt-project-del" aria-label={`حذف بودجه ${b.name}`} onClick={() => onDelete(b)}>
           <Icon name="trash" size={15} />
         </button>
       </header>
 
       {/* Progress overview + dedicated non-overlapping KPI tiles */}
       <div className="bgt-progress-strip">
-        <Ring value={b.usage} color={status.color === "var(--positive)" ? t.tone : status.color} size={64} stroke={6}>
+        <Ring value={b.usage} color={status.tone === "pos" ? "#2fa987" : status.color} size={58} stroke={5.5}>
           <b className="num bgt-ring-small">{pct(b.usage)}</b>
         </Ring>
         <div className="min-w-0 flex-1 space-y-1.5">
@@ -799,7 +798,7 @@ function ProjectCard({
             <i
               style={{
                 width: `${Math.min(100, Math.max(0, b.usage))}%`,
-                background: status.tone === "pos" ? t.tone : status.color,
+                background: status.tone === "pos" ? "#2fa987" : status.color,
               }}
             />
           </span>
@@ -1406,7 +1405,7 @@ export default function BudgetsView({
       {projects.length > 0 && (
         <section className="space-y-3">
           <h2 className="bgt-section-title">
-            <Icon name="sparkle" size={15} />
+            <Icon name="calendar" size={15} />
             رویدادها و پروژه‌ها
           </h2>
           <div className="bgt-project-grid">
