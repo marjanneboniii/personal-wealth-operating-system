@@ -80,6 +80,14 @@ function dayLabel(iso: string) {
   return y === CURRENT_JALALI_YEAR ? formatShortDate(iso) : `${formatShortDate(iso)} ${toFaDigits(String(y))}`;
 }
 
+/** Strip redundant type prefix in compact list rows when the type pill already shows it. */
+function compactRowTitle(description: string, type: string) {
+  if (type === "expense") return description.replace(/^هزینه\s*[—–-]\s*/, "").trim() || description;
+  if (type === "income") return description.replace(/^درآمد\s*[—–-]\s*/, "").trim() || description;
+  if (type === "transfer") return description.replace(/^انتقال\s*[—–-]\s*/, "").trim() || description;
+  return description;
+}
+
 
 /** «چهارشنبه، ۶ آبان» — weekday first, as Persian dates are read — and a red occasion chip on an official holiday. */
 function DayHeading({ iso, label }: { iso: string; label: string }) {
@@ -302,6 +310,8 @@ export default function TransactionsView({
     const isVoid = e.status === "void";
     const flow = moneyFlowLabel(h.from, h.to);
     const category = e.categoryName ? `${e.categoryParentName ? `${e.categoryParentName} › ` : ""}${e.categoryName}` : null;
+    const compactCategory = e.categoryName ?? null;
+    const rowTitle = compactRowTitle(e.description, e.type);
     // A buy / sell / swap is recorded with its frozen quantity and unit prices.
     const trade = e.fx?.trade ?? null;
     // A property or vehicle sale is one whole asset: its label («ملک ۱») is the quantity.
@@ -310,7 +320,6 @@ export default function TransactionsView({
         ? trade.tradeSymbol
         : `${formatQty(trade.tradeQuantity, 8)} ${currencyLabel(trade.tradeSymbol)}`
       : h.qtyLabel;
-    const tagLine = e.tags.length ? e.tags.map((t) => `#${t}`).join(" ") : null;
 
     const amount = txAmountLabel(h, e.fx?.irtAmount, rate);
 
@@ -357,27 +366,21 @@ export default function TransactionsView({
               className="tx-item-main mny-tx-main"
             >
               <FlowIcon sign={h.sign} type={e.type} />
-              <span className="mny-tx-id">
-                <span className="mny-tx-title">
-                  <span className={`mny-tx-text${isVoid ? " line-through" : ""}`}>{e.description}</span>
-                  {!e.reviewed && (
-                    <span className="tx-unreviewed-dot" title="بررسی‌نشده">
-                      <span className="sr-only">بررسی‌نشده</span>
-                    </span>
-                  )}
-                  {isVoid && <span className="badge badge-neg shrink-0">ابطال‌شده</span>}
-                </span>
-                <span className="mny-tx-meta">
-                  <span className="mny-tx-kind">{h.typeLabel}</span>
-                  {!byDay && <span>{formatShortDate(e.entryDate)}</span>}
-                  {category && <span>{category}</span>}
-                  {tradeQty && <span className="num">{tradeQty}</span>}
-                  {h.feeToman && <span className="num" style={{ color: "var(--negative)" }}>کارمزد {formatMoney(h.feeToman, "IRT")}</span>}
-                  {tagLine && <span className="mny-tx-tags">{tagLine}</span>}
-                </span>
+              <span className="mny-tx-title">
+                <span className={`mny-tx-text${isVoid ? " line-through" : ""}`}>{rowTitle}</span>
+                {!e.reviewed && (
+                  <span className="tx-unreviewed-dot" title="بررسی‌نشده">
+                    <span className="sr-only">بررسی‌نشده</span>
+                  </span>
+                )}
+                {isVoid && <span className="badge badge-neg shrink-0">ابطال‌شده</span>}
               </span>
-              {/* Its own column on a wide screen; on a phone the flow is in the
-                  row's detail, so each row stays two lines. */}
+              <span className="mny-tx-meta">
+                <span className="mny-tx-kind">{h.typeLabel}</span>
+                {!byDay && <span className="mny-tx-chip">{formatShortDate(e.entryDate)}</span>}
+                {compactCategory && <span className="mny-tx-chip">{compactCategory}</span>}
+                {tradeQty && <span className="mny-tx-chip num">{tradeQty}</span>}
+              </span>
               {flow && <span className="mny-tx-flow">{flow}</span>}
               <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={h.sign}>
                 {amount}
@@ -681,23 +684,21 @@ export default function TransactionsView({
             }
           >
             <FlowIcon sign={first.sign} type={run.rows[0].type} />
-            <span className="mny-tx-id">
-              <span className="mny-tx-title">
-                <span className="mny-tx-text">{run.title}</span>
-                {unreviewed && (
-                  <span className="tx-unreviewed-dot" title="بررسی‌نشده">
-                    <span className="sr-only">بررسی‌نشده</span>
-                  </span>
-                )}
-              </span>
-              <span className="mny-tx-meta">
-                <span className="mny-tx-kind">{faCount(run.rows.length)} قسط</span>
-                {seqs.length > 1 && (
-                  <span>
-                    {faCount(seqs[0])} تا {faCount(seqs[seqs.length - 1])}
-                  </span>
-                )}
-              </span>
+            <span className="mny-tx-title">
+              <span className="mny-tx-text">{run.title}</span>
+              {unreviewed && (
+                <span className="tx-unreviewed-dot" title="بررسی‌نشده">
+                  <span className="sr-only">بررسی‌نشده</span>
+                </span>
+              )}
+            </span>
+            <span className="mny-tx-meta">
+              <span className="mny-tx-kind">{faCount(run.rows.length)} قسط</span>
+              {seqs.length > 1 && (
+                <span className="mny-tx-chip">
+                  {faCount(seqs[0])} تا {faCount(seqs[seqs.length - 1])}
+                </span>
+              )}
             </span>
             {first.from && <span className="mny-tx-flow">{moneyFlowLabel(first.from, first.to)}</span>}
             <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={first.sign}>

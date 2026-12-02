@@ -24,7 +24,7 @@ test("transaction presentation keeps native money, category and bank flow withou
   const before = structuredClone(row);
   const View = (await import("../src/components/transactions/TransactionsView")).default;
   const html = renderToStaticMarkup(createElement(View, { rows: [row], accountGroups: [], rate: "300000", filters, truncated: true }));
-  for (const text of [row.description, "سوخت خودرو", "از بانک تجارت به سوخت خودرو", "#سفر", "فقط موارد اخیر"]) assert.ok(html.includes(text), text);
+  for (const text of [row.description, "سوخت خودرو", "از بانک تجارت به سوخت خودرو", "فقط موارد اخیر"]) assert.ok(html.includes(text), text);
   assert.ok(html.includes(formatMoneyWithSign("−", "200000", "IRT")), "native Toman does not change with current FX");
   assert.ok(html.includes("۱ مورد در فهرست فعلی"), "counts are explicitly scoped to loaded rows");
   assert.deepEqual(row, before);
