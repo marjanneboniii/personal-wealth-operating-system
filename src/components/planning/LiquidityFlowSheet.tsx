@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AccountMark } from "@/components/ui/AccountPicker";
 import AmountInput from "@/components/ui/AmountInput";
-import Icon from "@/components/ui/Icon";
+import Icon, { type IconName } from "@/components/ui/Icon";
 import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import Sheet from "@/components/ui/Sheet";
 import {
@@ -633,17 +633,27 @@ export default function LiquidityFlowSheet({
 
         {/* STEP 0: Plan & Account Selection with Kashi Account Tiles */}
         {!flow && (
-          <div className="liq-card">
+          <div className="liq-card liq-card-colorful" style={{ ["--liq-tone" as string]: "#0f8a7c" } as CSSProperties}>
             <div className="liq-card-head">
-              <h4 className="liq-card-title">تنظیم مسیر تأمین وجه</h4>
-              <span className="liq-tag">تأیید مرحله‌به‌مرحله</span>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="pf-head-badge" style={{ ["--badge-tone" as string]: "#0f8a7c" } as CSSProperties}>
+                  <Icon name={"swap" satisfies IconName} size={17} />
+                </span>
+                <h4 className="liq-card-title">تنظیم مسیر تأمین وجه</h4>
+              </div>
+              <span className="liq-tag" data-tone="teal">تأیید مرحله‌به‌مرحله</span>
             </div>
             <p className="liq-hint">
               هیچ معامله یا برداشتی خودکار انجام نمی‌شود؛ فروش استیبل‌کوین فقط در صرافی‌های داخلی انجام می‌شود و هر مرحله با مبلغ دقیق خودتان تأیید می‌شود.
             </p>
 
-            <label className="block">
-              <span className="label">مبلغ موردنیاز برای تأمین (تومان)</span>
+            <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#0f8a7c" } as CSSProperties}>
+              <span className="liq-field-label-row">
+                <span className="liq-field-icon">
+                  <Icon name={"wallet" satisfies IconName} size={14} />
+                </span>
+                <span className="liq-field-label">مبلغ موردنیاز برای تأمین (تومان)</span>
+              </span>
               <AmountInput
                 value={planShortfall}
                 onValueChange={setPlanShortfall}
@@ -654,8 +664,13 @@ export default function LiquidityFlowSheet({
             </label>
 
             {/* Stablecoin transfer status switch (controls Domestic Exchange vs Wallet -> Exchange flow) */}
-            <div className="liq-section">
-              <span className="label">وضعیت فعلی استیبل‌کوین</span>
+            <div className="liq-section-tile" style={{ ["--sec-tone" as string]: "#0f889e" } as CSSProperties}>
+              <div className="liq-field-label-row">
+                <span className="liq-field-icon">
+                  <Icon name={"coins" satisfies IconName} size={14} />
+                </span>
+                <span className="liq-field-label">وضعیت فعلی استیبل‌کوین</span>
+              </div>
               <div className="liq-choice-row">
                 <button
                   type="button"
@@ -689,8 +704,13 @@ export default function LiquidityFlowSheet({
             {alreadyTransferred ? (
               /* ── MODE A: Ready on Domestic Iranian Exchange (default) ── */
               <>
-                <div className="liq-section">
-                  <span className="label">۱. حساب مبدأ در صرافی داخلی (استیبل‌کوین یا تومان دارای موجودی)</span>
+                <div className="liq-section-tile" style={{ ["--sec-tone" as string]: "#0f889e" } as CSSProperties}>
+                  <div className="liq-field-label-row">
+                    <span className="liq-field-icon">
+                      <Icon name={"crypto" satisfies IconName} size={14} />
+                    </span>
+                    <span className="liq-field-label">۱. حساب مبدأ در صرافی داخلی (استیبل‌کوین یا تومان دارای موجودی)</span>
+                  </div>
                   {domesticExchangeStablesWithBalance.length > 0 && (
                     <AccountTiles
                       accounts={domesticExchangeStablesWithBalance}
@@ -718,10 +738,15 @@ export default function LiquidityFlowSheet({
 
                 {selectedDomesticStable && (
                   <>
-                    <div className="liq-section">
-                      <span className="label">
-                        ۲. حساب تومان صرافی (مقصد فروش {faAssetUnit(selectedDomesticStable.symbol)})
-                      </span>
+                    <div className="liq-section-tile" style={{ ["--sec-tone" as string]: "#2d64b3" } as CSSProperties}>
+                      <div className="liq-field-label-row">
+                        <span className="liq-field-icon">
+                          <Icon name={"accounts" satisfies IconName} size={14} />
+                        </span>
+                        <span className="liq-field-label">
+                          ۲. حساب تومان صرافی (مقصد فروش {faAssetUnit(selectedDomesticStable.symbol)})
+                        </span>
+                      </div>
                       <AccountTiles
                         accounts={
                           domesticExchangeTomansAll.length > 0
@@ -735,9 +760,14 @@ export default function LiquidityFlowSheet({
                       />
                     </div>
 
-                    <label className="block">
-                      <span className="label">
-                        مقدار آماده فروش در صرافی ({faAssetUnit(selectedDomesticStable.symbol)}) — اختیاری
+                    <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#b87a1a" } as CSSProperties}>
+                      <span className="liq-field-label-row">
+                        <span className="liq-field-icon">
+                          <Icon name={"coins" satisfies IconName} size={14} />
+                        </span>
+                        <span className="liq-field-label">
+                          مقدار آماده فروش در صرافی ({faAssetUnit(selectedDomesticStable.symbol)}) — اختیاری
+                        </span>
                       </span>
                       <input
                         type="text"
@@ -751,10 +781,15 @@ export default function LiquidityFlowSheet({
                   </>
                 )}
 
-                <div className="liq-section">
-                  <span className="label">
-                    {selectedDomesticStable ? "۳. حساب بانکی مقصد (برای پرداخت هزینه)" : "۲. حساب بانکی مقصد"}
-                  </span>
+                <div className="liq-section-tile" style={{ ["--sec-tone" as string]: "#0f8a7c" } as CSSProperties}>
+                  <div className="liq-field-label-row">
+                    <span className="liq-field-icon">
+                      <Icon name={"card" satisfies IconName} size={14} />
+                    </span>
+                    <span className="liq-field-label">
+                      {selectedDomesticStable ? "۳. حساب بانکی مقصد (برای پرداخت هزینه)" : "۲. حساب بانکی مقصد"}
+                    </span>
+                  </div>
                   <AccountTiles
                     accounts={liquidity.bankAccounts}
                     selectedId={destBankAccountId}
@@ -944,12 +979,17 @@ export default function LiquidityFlowSheet({
 
         {/* STEP 1: FX Conversion (Stablecoin -> Exchange Toman) */}
         {flow && (flow.status === "planned" || showSupplementaryFx) && (
-          <div className="liq-card">
+          <div className="liq-card liq-card-colorful" style={{ ["--liq-tone" as string]: "#0f889e" } as CSSProperties}>
             <div className="liq-card-head">
-              <h4 className="liq-card-title">
-                {showSupplementaryFx ? "فروش تکمیلی استیبل‌کوین" : "مرحله ۱: ثبت فروش واقعی استیبل‌کوین"}
-              </h4>
-              <span className="liq-tag" data-tone={flow.notes?.includes("در انتظار فروش") ? "pos" : undefined}>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="pf-head-badge" style={{ ["--badge-tone" as string]: "#0f889e" } as CSSProperties}>
+                  <Icon name={"coins" satisfies IconName} size={17} />
+                </span>
+                <h4 className="liq-card-title">
+                  {showSupplementaryFx ? "فروش تکمیلی استیبل‌کوین" : "مرحله ۱: ثبت فروش واقعی استیبل‌کوین"}
+                </h4>
+              </div>
+              <span className="liq-tag" data-tone={flow.notes?.includes("در انتظار فروش") ? "pos" : "info"}>
                 {flow.notes?.includes("در انتظار فروش")
                   ? "منتقل‌شده به صرافی · در انتظار فروش"
                   : "تبدیل دارایی (بدون ثبت درآمد)"}
@@ -960,7 +1000,7 @@ export default function LiquidityFlowSheet({
             </p>
 
             {!showSupplementaryFx && externalWalletStablesWithBalance.length > 0 && domesticExchangeStablesAll.length > 0 && (
-              <div className="liq-done-box">
+              <div className="liq-done-box liq-done-box-colorful" style={{ ["--done-tone" as string]: "#0f889e" } as CSSProperties}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>هنوز نفروخته‌اید و می‌خواهید استیبل‌کوین را از کیف پول به صرافی منتقل کنید؟</span>
                   <button
@@ -1018,8 +1058,15 @@ export default function LiquidityFlowSheet({
                       />
                     </div>
                     <div className="liq-grid-2">
-                      <label className="block">
-                        <span className="label">مقدار انتقال ({faAssetUnit(externalWalletStablesWithBalance.find((a) => a.id === fromCryptoId)?.symbol)})</span>
+                      <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#0f889e" } as CSSProperties}>
+                        <span className="liq-field-label-row">
+                          <span className="liq-field-icon">
+                            <Icon name={"coins" satisfies IconName} size={14} />
+                          </span>
+                          <span className="liq-field-label">
+                            مقدار انتقال ({faAssetUnit(externalWalletStablesWithBalance.find((a) => a.id === fromCryptoId)?.symbol)})
+                          </span>
+                        </span>
                         <input
                           type="text"
                           inputMode="decimal"
@@ -1029,8 +1076,13 @@ export default function LiquidityFlowSheet({
                           placeholder="مثلاً ۲۰۰"
                         />
                       </label>
-                      <div className="block">
-                        <span className="label">تاریخ انتقال</span>
+                      <div className="liq-field-tile" style={{ ["--field-tone" as string]: "#b87a1a" } as CSSProperties}>
+                        <div className="liq-field-label-row">
+                          <span className="liq-field-icon">
+                            <Icon name={"calendar" satisfies IconName} size={14} />
+                          </span>
+                          <span className="liq-field-label">تاریخ انتقال</span>
+                        </div>
                         <JalaliDatePicker value={cryptoTransferDate} onChange={setCryptoTransferDate} />
                       </div>
                     </div>
@@ -1048,8 +1100,13 @@ export default function LiquidityFlowSheet({
             )}
 
             <div className="liq-grid-2">
-              <label className="block">
-                <span className="label">مقدار واقعی فروش ({faAssetUnit(flow.assetSymbol)})</span>
+              <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#0f889e" } as CSSProperties}>
+                <span className="liq-field-label-row">
+                  <span className="liq-field-icon">
+                    <Icon name={"coins" satisfies IconName} size={14} />
+                  </span>
+                  <span className="liq-field-label">مقدار واقعی فروش ({faAssetUnit(flow.assetSymbol)})</span>
+                </span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -1059,8 +1116,13 @@ export default function LiquidityFlowSheet({
                   placeholder="مثلاً ۵۰۰"
                 />
               </label>
-              <label className="block">
-                <span className="label">نرخ واقعی تبدیل (تومان)</span>
+              <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#2d64b3" } as CSSProperties}>
+                <span className="liq-field-label-row">
+                  <span className="liq-field-icon">
+                    <Icon name={"swap" satisfies IconName} size={14} />
+                  </span>
+                  <span className="liq-field-label">نرخ واقعی تبدیل (تومان)</span>
+                </span>
                 <AmountInput
                   value={fxRate}
                   onValueChange={setFxRate}
@@ -1072,8 +1134,13 @@ export default function LiquidityFlowSheet({
             </div>
 
             <div className="liq-grid-2">
-              <label className="block">
-                <span className="label">کارمزد معامله (اختیاری)</span>
+              <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#c94a59" } as CSSProperties}>
+                <span className="liq-field-label-row">
+                  <span className="liq-field-icon">
+                    <Icon name={"receipt" satisfies IconName} size={14} />
+                  </span>
+                  <span className="liq-field-label">کارمزد معامله (اختیاری)</span>
+                </span>
                 <AmountInput
                   value={tradeFee}
                   onValueChange={setTradeFee}
@@ -1082,8 +1149,13 @@ export default function LiquidityFlowSheet({
                   aria-label="کارمزد معامله"
                 />
               </label>
-              <div className="block">
-                <span className="label">تاریخ معامله</span>
+              <div className="liq-field-tile" style={{ ["--field-tone" as string]: "#b87a1a" } as CSSProperties}>
+                <div className="liq-field-label-row">
+                  <span className="liq-field-icon">
+                    <Icon name={"calendar" satisfies IconName} size={14} />
+                  </span>
+                  <span className="liq-field-label">تاریخ معامله</span>
+                </div>
                 <JalaliDatePicker value={fxDate} onChange={setFxDate} />
               </div>
             </div>
@@ -1100,7 +1172,7 @@ export default function LiquidityFlowSheet({
                 {fxFeeNum > 0 && (
                   <div className="liq-math-row" data-sub="neg">
                     <span>کسر کارمزد معامله صرافی</span>
-                    <b className="num" dir="rtl">− {toman(fxFeeNum)}</b>
+                    <b className="num" dir="rtl">{toman(fxFeeNum)}</b>
                   </div>
                 )}
                 <div className="liq-math-row liq-math-total">
@@ -1147,17 +1219,22 @@ export default function LiquidityFlowSheet({
 
         {/* STEP 2: Transfer Exchange Toman -> Bank */}
         {flow && flow.status === "converted" && !showSupplementaryFx && (
-          <div className="liq-card">
+          <div className="liq-card liq-card-colorful" style={{ ["--liq-tone" as string]: "#2d64b3" } as CSSProperties}>
             <div className="liq-card-head">
-              <h4 className="liq-card-title">مرحله ۲: انتقال تومان از صرافی به حساب بانکی</h4>
-              <span className="liq-tag">انتقال داخلی (کارمزد از برداشت کسر می‌شود)</span>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="pf-head-badge" style={{ ["--badge-tone" as string]: "#2d64b3" } as CSSProperties}>
+                  <Icon name={"arrow-down" satisfies IconName} size={17} />
+                </span>
+                <h4 className="liq-card-title">مرحله ۲: انتقال تومان از صرافی به حساب بانکی</h4>
+              </div>
+              <span className="liq-tag" data-tone="blue">انتقال داخلی (کارمزد از برداشت کسر می‌شود)</span>
             </div>
 
             {flow.netTomanFromFx && (
-              <div className="liq-done-box">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold">خلاصه مرحله ۱ (فروش ثبت‌شده)</span>
-                  <div className="flex gap-2">
+              <div className="liq-done-box liq-done-box-colorful" style={{ ["--done-tone" as string]: "#0f889e" } as CSSProperties}>
+                <div className="liq-done-head">
+                  <span className="liq-done-title">خلاصه مرحله ۱ (فروش ثبت‌شده)</span>
+                  <div className="liq-done-actions">
                     <button
                       type="button"
                       className="liq-mini-btn"
@@ -1176,18 +1253,24 @@ export default function LiquidityFlowSheet({
                   </div>
                 </div>
                 <div className="liq-step-recap-grid">
-                  <div>
+                  <div className="liq-recap-wide">
                     <span>فروش استیبل‌کوین</span>
-                    <b className="num" dir="rtl">
-                      {formatAssetAmount(Number(flow.actualSellQty || 0), flow.assetSymbol)}
-                      {flow.exchangeRateToman ? ` × ${toman(flow.exchangeRateToman)}` : ""}
-                    </b>
+                    <div className="liq-recap-split">
+                      <b className="num" dir="rtl">
+                        {formatAssetAmount(Number(flow.actualSellQty || 0), flow.assetSymbol)}
+                      </b>
+                      {flow.exchangeRateToman && (
+                        <small className="liq-recap-rate num" dir="rtl">
+                          نرخ فروش: {toman(flow.exchangeRateToman)}
+                        </small>
+                      )}
+                    </div>
                   </div>
                   {Number(flow.tradeFeeToman || 0) > 0 && (
                     <div>
-                      <span>کارمزد فروش</span>
+                      <span>کارمزد فروش (کسر‌شده)</span>
                       <b className="num" dir="rtl" style={{ color: "var(--negative)" }}>
-                        − {toman(flow.tradeFeeToman || 0)}
+                        {toman(flow.tradeFeeToman || 0)}
                       </b>
                     </div>
                   )}
@@ -1211,9 +1294,14 @@ export default function LiquidityFlowSheet({
               </div>
             )}
 
-            <div className="space-y-1.5">
+            <div className="liq-field-tile" style={{ ["--field-tone" as string]: "#2d64b3" } as CSSProperties}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="label !mb-0">مبلغ کل برداشت از تومان صرافی (تومان)</span>
+                <div className="liq-field-label-row">
+                  <span className="liq-field-icon">
+                    <Icon name={"wallet" satisfies IconName} size={14} />
+                  </span>
+                  <span className="liq-field-label">مبلغ کل برداشت از تومان صرافی (تومان)</span>
+                </div>
                 <div className="liq-quick-pills">
                   {selectedExchangeTomanBal > 0 && (
                     <button
@@ -1245,8 +1333,13 @@ export default function LiquidityFlowSheet({
             </div>
 
             <div className="liq-grid-2">
-              <label className="block">
-                <span className="label">کارمزد انتقال به بانک (کسر از برداشت — اختیاری)</span>
+              <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#c94a59" } as CSSProperties}>
+                <span className="liq-field-label-row">
+                  <span className="liq-field-icon">
+                    <Icon name={"receipt" satisfies IconName} size={14} />
+                  </span>
+                  <span className="liq-field-label">کارمزد انتقال به بانک (کسر از برداشت — اختیاری)</span>
+                </span>
                 <AmountInput
                   value={transferFee}
                   onValueChange={setTransferFee}
@@ -1255,8 +1348,13 @@ export default function LiquidityFlowSheet({
                   aria-label="کارمزد انتقال به بانک"
                 />
               </label>
-              <div className="block">
-                <span className="label">تاریخ انتقال</span>
+              <div className="liq-field-tile" style={{ ["--field-tone" as string]: "#b87a1a" } as CSSProperties}>
+                <div className="liq-field-label-row">
+                  <span className="liq-field-icon">
+                    <Icon name={"calendar" satisfies IconName} size={14} />
+                  </span>
+                  <span className="liq-field-label">تاریخ انتقال</span>
+                </div>
                 <JalaliDatePicker value={transferDate} onChange={setTransferDate} />
               </div>
             </div>
@@ -1273,7 +1371,7 @@ export default function LiquidityFlowSheet({
                 {transferFeeNum > 0 && (
                   <div className="liq-math-row" data-sub="neg">
                     <span>کسر کارمزد انتقال بانکی</span>
-                    <b className="num" dir="rtl">− {toman(transferFeeNum)}</b>
+                    <b className="num" dir="rtl">{toman(transferFeeNum)}</b>
                   </div>
                 )}
                 <div className="liq-math-row liq-math-total">
@@ -1293,8 +1391,13 @@ export default function LiquidityFlowSheet({
               </div>
             )}
 
-            <div className="liq-section">
-              <span className="label">حساب بانکی مقصد</span>
+            <div className="liq-section-tile" style={{ ["--sec-tone" as string]: "#0f8a7c" } as CSSProperties}>
+              <div className="liq-field-label-row">
+                <span className="liq-field-icon">
+                  <Icon name={"card" satisfies IconName} size={14} />
+                </span>
+                <span className="liq-field-label">حساب بانکی مقصد</span>
+              </div>
               <AccountTiles
                 accounts={liquidity.bankAccounts}
                 selectedId={destBankAccountId}
@@ -1323,16 +1426,21 @@ export default function LiquidityFlowSheet({
 
         {/* STEP 3: Pay Final Budget Expense */}
         {flow && flow.status === "transferred" && !showSupplementaryFx && (
-          <div className="liq-card">
+          <div className="liq-card liq-card-colorful" style={{ ["--liq-tone" as string]: "#12a594" } as CSSProperties}>
             <div className="liq-card-head">
-              <h4 className="liq-card-title">مرحله ۳: پرداخت نهایی و ثبت قیمت واقعی خرید</h4>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="pf-head-badge" style={{ ["--badge-tone" as string]: "#12a594" } as CSSProperties}>
+                  <Icon name={"bag" satisfies IconName} size={17} />
+                </span>
+                <h4 className="liq-card-title">مرحله ۳: پرداخت نهایی و ثبت قیمت واقعی خرید</h4>
+              </div>
               <span className="liq-tag" data-tone="pos">ثبت قطعی هزینه</span>
             </div>
 
             {flow.transferEntryId && (
-              <div className="liq-done-box">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold">خلاصه مرحله ۲ (واریز به بانک)</span>
+              <div className="liq-done-box liq-done-box-colorful" style={{ ["--done-tone" as string]: "#2d64b3" } as CSSProperties}>
+                <div className="liq-done-head">
+                  <span className="liq-done-title">خلاصه مرحله ۲ (واریز به بانک)</span>
                   <button
                     type="button"
                     className="liq-mini-btn"
@@ -1352,14 +1460,14 @@ export default function LiquidityFlowSheet({
                         </b>
                       </div>
                       <div>
-                        <span>کارمزد انتقال</span>
+                        <span>کارمزد انتقال (کسر‌شده)</span>
                         <b className="num" dir="rtl" style={{ color: "var(--negative)" }}>
-                          − {toman(flow.transferFeeToman || 0)}
+                          {toman(flow.transferFeeToman || 0)}
                         </b>
                       </div>
                     </>
                   )}
-                  <div>
+                  <div className={Number(flow.transferFeeToman || 0) > 0 ? "liq-recap-wide" : undefined}>
                     <span>خالص واریزی به بانک</span>
                     <b className="num" dir="rtl" style={{ color: "var(--positive)" }}>
                       {toman(flow.actualTransferToman || 0)}
@@ -1369,9 +1477,14 @@ export default function LiquidityFlowSheet({
               </div>
             )}
 
-            <div className="space-y-1.5">
+            <div className="liq-field-tile" style={{ ["--field-tone" as string]: "#12a594" } as CSSProperties}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="label !mb-0">قیمت واقعی خرید کالا / هزینه (تومان)</span>
+                <div className="liq-field-label-row">
+                  <span className="liq-field-icon">
+                    <Icon name={"bag" satisfies IconName} size={14} />
+                  </span>
+                  <span className="liq-field-label">قیمت واقعی خرید کالا / هزینه (تومان)</span>
+                </div>
                 <div className="liq-quick-pills">
                   {targetNum > 0 && (
                     <button
@@ -1405,8 +1518,13 @@ export default function LiquidityFlowSheet({
               </p>
             </div>
 
-            <div className="liq-section">
-              <span className="label">حساب بانکی پرداخت</span>
+            <div className="liq-section-tile" style={{ ["--sec-tone" as string]: "#0f8a7c" } as CSSProperties}>
+              <div className="liq-field-label-row">
+                <span className="liq-field-icon">
+                  <Icon name={"card" satisfies IconName} size={14} />
+                </span>
+                <span className="liq-field-label">حساب بانکی پرداخت</span>
+              </div>
               <AccountTiles
                 accounts={liquidity.bankAccounts}
                 selectedId={payAccountId}
@@ -1417,8 +1535,13 @@ export default function LiquidityFlowSheet({
             </div>
 
             <div className="liq-grid-2">
-              <label className="block">
-                <span className="label">شرح هزینه</span>
+              <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#2d64b3" } as CSSProperties}>
+                <span className="liq-field-label-row">
+                  <span className="liq-field-icon">
+                    <Icon name={"note" satisfies IconName} size={14} />
+                  </span>
+                  <span className="liq-field-label">شرح هزینه</span>
+                </span>
                 <input
                   className="field"
                   value={expenseNote}
@@ -1426,8 +1549,13 @@ export default function LiquidityFlowSheet({
                   placeholder="شرح خرید یا هزینه"
                 />
               </label>
-              <div className="block">
-                <span className="label">تاریخ پرداخت</span>
+              <div className="liq-field-tile" style={{ ["--field-tone" as string]: "#b87a1a" } as CSSProperties}>
+                <div className="liq-field-label-row">
+                  <span className="liq-field-icon">
+                    <Icon name={"calendar" satisfies IconName} size={14} />
+                  </span>
+                  <span className="liq-field-label">تاریخ پرداخت</span>
+                </div>
                 <JalaliDatePicker value={expenseDate} onChange={setExpenseDate} />
               </div>
             </div>
@@ -1547,8 +1675,8 @@ export default function LiquidityFlowSheet({
                 )}
                 {tradeFeeNum > 0 && (
                   <div>
-                    <dt>کارمزد فروش در صرافی</dt>
-                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>− {toman(tradeFeeNum)}</dd>
+                    <dt>کارمزد فروش در صرافی (کسر‌شده)</dt>
+                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>{toman(tradeFeeNum)}</dd>
                   </div>
                 )}
                 {flow.netTomanFromFx && (
@@ -1565,8 +1693,8 @@ export default function LiquidityFlowSheet({
                 )}
                 {transferFeeDone > 0 && (
                   <div>
-                    <dt>کارمزد انتقال به بانک</dt>
-                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>− {toman(transferFeeDone)}</dd>
+                    <dt>کارمزد انتقال به بانک (کسر‌شده)</dt>
+                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>{toman(transferFeeDone)}</dd>
                   </div>
                 )}
                 {flow.actualTransferToman && (

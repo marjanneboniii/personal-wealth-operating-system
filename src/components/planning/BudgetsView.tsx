@@ -705,11 +705,13 @@ function BudgetFlowHistoryPanel({
     <details className="bgt-history" open={flows.some((f) => f.status !== "paid")}>
       <summary className="bgt-history-summary">
         <span className="bgt-history-title">
-          <Icon name="history" size={14} />
+          <span className="bgt-history-icon">
+            <Icon name="clock" size={14} />
+          </span>
           تاریخچه تأمین وجه و خرید
           <span className="bgt-history-count num">{faCount(flows.length)}</span>
         </span>
-        <Icon name="chevron-down" size={14} className="bgt-history-chev" />
+        <Icon name="chevronDown" size={14} className="bgt-history-chev" />
       </summary>
 
       <div className="bgt-history-list">
@@ -727,11 +729,19 @@ function BudgetFlowHistoryPanel({
           return (
             <div key={f.id} className="bgt-history-item" data-status={f.status}>
               <div className="bgt-history-head">
-                <div className="min-w-0">
-                  <b className="bgt-history-name">{f.title}</b>
-                  <span className="bgt-history-budget num" dir="rtl">
-                    بودجه: {toman(f.targetToman)}
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="bgt-history-badge"
+                    style={{ ["--hist-tone" as string]: isPaid ? "#0f8a7c" : "#b87a1a" } as CSSProperties}
+                  >
+                    <Icon name={isPaid ? "check" : "wallet"} size={14} />
                   </span>
+                  <div className="min-w-0">
+                    <b className="bgt-history-name">{f.title}</b>
+                    <span className="bgt-history-budget num" dir="rtl">
+                      بودجه مصوب: <b>{toman(f.targetToman)}</b>
+                    </span>
+                  </div>
                 </div>
                 <span className="bgt-status-pill" data-tone={isPaid ? "pos" : "warn"}>
                   {isPaid ? "تکمیل‌شده" : FLOW_STEP_BADGE[f.status] || f.status}
@@ -740,24 +750,29 @@ function BudgetFlowHistoryPanel({
 
               <div className="bgt-history-steps">
                 {qtyNum > 0 && (
-                  <div className="bgt-history-step">
+                  <div
+                    className="bgt-history-step"
+                    style={{ ["--step-tone" as string]: "#0f889e" } as CSSProperties}
+                  >
                     <span className="bgt-history-step-num">۱</span>
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="bgt-history-step-row">
-                        <span>فروش {flowAssetName(f.assetSymbol)}</span>
+                        <span className="bgt-history-step-title">فروش {flowAssetName(f.assetSymbol)}</span>
                         <b className="num" dir="rtl">
                           {qtyNum.toLocaleString("fa-IR", { maximumFractionDigits: 4 })}{" "}
                           {flowAssetName(f.assetSymbol)}
                           {f.exchangeRateToman ? ` × ${toman(f.exchangeRateToman)}` : ""}
                         </b>
                       </div>
-                      <div className="bgt-history-step-sub">
+                      <div className="bgt-history-pills">
                         {tradeFee > 0 && (
-                          <span className="num" dir="rtl">کارمزد فروش: {toman(tradeFee)}</span>
+                          <span className="bgt-hist-pill num" data-tone="neg" dir="rtl">
+                            کارمزد فروش: <b>{toman(tradeFee)}</b>
+                          </span>
                         )}
                         {f.netTomanFromFx && (
-                          <span className="num" dir="rtl">
-                            خالص تومان صرافی: <b>{toman(f.netTomanFromFx)}</b>
+                          <span className="bgt-hist-pill num" data-tone="pos" dir="rtl">
+                            خالص صرافی: <b>{toman(f.netTomanFromFx)}</b>
                           </span>
                         )}
                       </div>
@@ -766,17 +781,24 @@ function BudgetFlowHistoryPanel({
                 )}
 
                 {netBank > 0 && (
-                  <div className="bgt-history-step">
+                  <div
+                    className="bgt-history-step"
+                    style={{ ["--step-tone" as string]: "#2d64b3" } as CSSProperties}
+                  >
                     <span className="bgt-history-step-num">۲</span>
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="bgt-history-step-row">
-                        <span>واریز خالص به حساب بانکی</span>
+                        <span className="bgt-history-step-title">واریز خالص به حساب بانکی</span>
                         <b className="num" dir="rtl">{toman(netBank)}</b>
                       </div>
                       {transferFee > 0 && (
-                        <div className="bgt-history-step-sub">
-                          <span className="num" dir="rtl">برداشت از صرافی: {toman(grossTransfer)}</span>
-                          <span className="num" dir="rtl">کارمزد انتقال: {toman(transferFee)}</span>
+                        <div className="bgt-history-pills">
+                          <span className="bgt-hist-pill num" data-tone="info" dir="rtl">
+                            برداشت صرافی: <b>{toman(grossTransfer)}</b>
+                          </span>
+                          <span className="bgt-hist-pill num" data-tone="neg" dir="rtl">
+                            کارمزد انتقال: <b>{toman(transferFee)}</b>
+                          </span>
                         </div>
                       )}
                     </div>
@@ -784,27 +806,32 @@ function BudgetFlowHistoryPanel({
                 )}
 
                 {actualExpense > 0 && (
-                  <div className="bgt-history-step">
+                  <div
+                    className="bgt-history-step"
+                    style={{ ["--step-tone" as string]: "#0f8a7c" } as CSSProperties}
+                  >
                     <span className="bgt-history-step-num" data-done="true">۳</span>
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="bgt-history-step-row">
-                        <span>قیمت واقعی خرید</span>
+                        <span className="bgt-history-step-title">قیمت واقعی خرید</span>
                         <b className="num" dir="rtl">{toman(actualExpense)}</b>
                       </div>
-                      <div className="bgt-history-step-sub">
+                      <div className="bgt-history-pills">
                         {variance < -1000 ? (
-                          <span className="num" dir="rtl" style={{ color: "var(--positive)" }}>
-                            صرفه‌جویی نسبت به بودجه: <b>{toman(-variance)}</b>
+                          <span className="bgt-hist-pill num" data-tone="pos" dir="rtl">
+                            صرفه‌جویی: <b>{toman(-variance)}</b>
                           </span>
                         ) : variance > 1000 ? (
-                          <span className="num" dir="rtl" style={{ color: "var(--negative)" }}>
-                            اضافه‌پرداخت نسبت به بودجه: <b>{toman(variance)}</b>
+                          <span className="bgt-hist-pill num" data-tone="neg" dir="rtl">
+                            اضافه‌پرداخت: <b>{toman(variance)}</b>
                           </span>
                         ) : (
-                          <span>مطابق سقف بودجه</span>
+                          <span className="bgt-hist-pill" data-tone="pos">مطابق سقف بودجه</span>
                         )}
                         {totalFees > 0 && (
-                          <span className="num" dir="rtl">کل کارمزدها: {toman(totalFees)}</span>
+                          <span className="bgt-hist-pill num" data-tone="warn" dir="rtl">
+                            کل کارمزدها: <b>{toman(totalFees)}</b>
+                          </span>
                         )}
                       </div>
                     </div>
@@ -815,24 +842,27 @@ function BudgetFlowHistoryPanel({
               <div className="bgt-history-foot">
                 <div className="bgt-history-receipts">
                   {f.fxEntryId && (
-                    <Link href={`/transactions/receipt?id=${f.fxEntryId}`} className="liq-mini-btn">
+                    <Link href={`/transactions/receipt?id=${f.fxEntryId}`} className="bgt-hist-action" data-tone="cyan">
+                      <Icon name="receipt" size={12} />
                       رسید فروش
                     </Link>
                   )}
                   {f.transferEntryId && (
-                    <Link href={`/transactions/receipt?id=${f.transferEntryId}`} className="liq-mini-btn">
+                    <Link href={`/transactions/receipt?id=${f.transferEntryId}`} className="bgt-hist-action" data-tone="blue">
+                      <Icon name="receipt" size={12} />
                       رسید انتقال
                     </Link>
                   )}
                   {f.expenseEntryId && (
-                    <Link href={`/transactions/receipt?id=${f.expenseEntryId}`} className="liq-mini-btn">
+                    <Link href={`/transactions/receipt?id=${f.expenseEntryId}`} className="bgt-hist-action" data-tone="teal">
+                      <Icon name="receipt" size={12} />
                       رسید خرید
                     </Link>
                   )}
                 </div>
                 <button
                   type="button"
-                  className="liq-mini-btn"
+                  className="bgt-hist-action bgt-hist-action-primary"
                   onClick={() => onOpenFlow(f)}
                 >
                   {isPaid ? "جزئیات / اصلاح" : "ادامه مراحل"}
@@ -994,15 +1024,24 @@ function ProjectCard({
 
       {b.items.length > 0 && (
         <ul className="bgt-lines">
-          {b.items.map((i) => {
+          {b.items.map((i, idx) => {
             const s = statusOf(i.usage, i.over);
             const capped = i.amountToman !== "0";
             const lineLeft = Math.max(0, Number(i.amountToman) - Number(i.spentToman));
+            const lineTone = ROTATING_TONES[idx % ROTATING_TONES.length]!;
+            const barColor = capped && s.tone !== "pos" ? s.color : lineTone;
             return (
-              <li key={i.id} className="bgt-line">
+              <li
+                key={i.id}
+                className="bgt-line bgt-line-colorful"
+                style={{ ["--line-tone" as string]: lineTone } as CSSProperties}
+              >
                 <button type="button" className="bgt-line-main" onClick={() => onEdit({ budget: b, line: i })} aria-label={`ویرایش ${i.title}`}>
                   <span className="bgt-line-top">
-                    <span className="bgt-line-title">{i.title}</span>
+                    <span className="bgt-line-title-wrap">
+                      <span className="bgt-line-dot" aria-hidden="true" />
+                      <span className="bgt-line-title">{i.title}</span>
+                    </span>
                     <span className="num bgt-line-amount" dir="rtl">
                       {toman(i.spentToman)}
                       {capped && <span className="muted"> از {toman(i.amountToman)}</span>}
@@ -1014,7 +1053,7 @@ function ProjectCard({
                     </span>
                   )}
                   <span className="bgt-bar" aria-hidden="true">
-                    <i style={{ width: `${capped ? Math.min(100, i.usage) : Number(i.spentToman) > 0 ? 100 : 0}%`, background: capped && s.tone !== "pos" ? s.color : "var(--tone)" }} />
+                    <i style={{ width: `${capped ? Math.min(100, i.usage) : Number(i.spentToman) > 0 ? 100 : 0}%`, background: barColor }} />
                   </span>
                 </button>
                 {lineLeft > 0 && (
