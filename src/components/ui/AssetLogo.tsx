@@ -41,6 +41,7 @@ import {
   EquityFundMark,
   FIAT_MARKS,
   FixedIncomeFundMark,
+  FUND_SYMBOL_MARKS,
   GoldFundMark,
   GramCoinMark,
   HalfCoinMark,
@@ -48,6 +49,7 @@ import {
   OilMark,
   QuarterCoinMark,
   RealEstateMark,
+  RetirementFundMark,
   SilverMark,
   StockMark,
   VehicleMark,
@@ -66,6 +68,7 @@ const KIND_MARKS: Record<string, typeof StockMark> = {
   "fund-fixed_income": FixedIncomeFundMark,
   "fund-etf": EquityFundMark,
   "fund-commodity": CommodityFundMark,
+  "fund-retirement": RetirementFundMark,
   // Gold, coins, silver and oil as the Iranian market lists them.
   coin: CoinMark,
   "coin-half": HalfCoinMark,
@@ -168,11 +171,13 @@ export default function AssetLogo({
    * with no trustworthy artwork that asks for the drawn mark of its kind.
    * An explicit user logo, or a real local market logo, still wins.
    */
-  const upperSymbol = (input.symbol ?? "").trim().toUpperCase();
+  const trimmedSymbol = (input.symbol ?? "").trim();
+  const upperSymbol = trimmedSymbol.toUpperCase();
   // `mark:fiat-EUR` → the euro's sign; any other `mark:<key>` → KIND_MARKS.
   const markKey = input.logoUrl?.startsWith("mark:") ? input.logoUrl.slice(5) : null;
   const commodityMark = !input.userLogoUrl && !marketLogo
     ? WALLEX_ASSET_MARKS[upperSymbol] ??
+      FUND_SYMBOL_MARKS[trimmedSymbol] ??
       (markKey
         ? (markKey.startsWith("fiat-") ? FIAT_MARKS[markKey.slice(5)] : KIND_MARKS[markKey]) ?? StockMark
         : undefined) ??

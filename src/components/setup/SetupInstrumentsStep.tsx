@@ -22,7 +22,7 @@ import Icon from "@/components/ui/Icon";
 import AmountInput from "@/components/ui/AmountInput";
 import AssetLogo from "@/components/ui/AssetLogo";
 import WallexAssetPicker from "@/components/assets/WallexAssetPicker";
-import { FUND_KIND_MARKS } from "@/components/ui/AssetTypeMarks";
+import { FUND_KIND_MARKS, FUND_SYMBOL_MARKS } from "@/components/ui/AssetTypeMarks";
 import StepIntro, { CurrencySwitch } from "@/components/setup/StepIntro";
 import { formatMoney } from "@/lib/format";
 import { WALLEX_RWA_KINDS } from "@/features/pricing/wallexKinds";
@@ -60,7 +60,7 @@ function Mark({ row, size }: { row: Pick<InstrumentDraftRow, "kind" | "symbol" |
   if (row.kind === "wallex") {
     return <AssetLogo symbol={row.symbol} name={row.name} logoUrl={row.logoUrl ?? null} size={size} />;
   }
-  const FundMark = row.fundKind ? FUND_KIND_MARKS[row.fundKind] : null;
+  const FundMark = (row.symbol ? FUND_SYMBOL_MARKS[row.symbol.trim()] : undefined) ?? (row.fundKind ? FUND_KIND_MARKS[row.fundKind] : null);
   if (FundMark) {
     return (
       <span className="inline-flex shrink-0 overflow-hidden" style={{ width: size, height: size, borderRadius: Math.round(size * 0.28) }} aria-hidden="true">

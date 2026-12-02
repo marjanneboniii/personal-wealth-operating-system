@@ -23,7 +23,7 @@
  * Data-only: no database, HTTP or valuation imports.
  */
 
-export type FundKind = "gold" | "fixed_income" | "etf" | "commodity";
+export type FundKind = "gold" | "fixed_income" | "etf" | "commodity" | "retirement";
 
 export type FundSeed = {
   /** Tehran-exchange trading symbol, in Persian, e.g. «عیار». */
@@ -38,6 +38,7 @@ export const FUND_KIND_LABELS: Record<FundKind, string> = {
   fixed_income: "صندوق درآمد ثابت",
   etf: "صندوق سهامی (ETF)",
   commodity: "صندوق کالایی",
+  retirement: "بازنشستگی تکمیلی",
 };
 
 /** Ordered so the picker groups gold first — the brief's headline example. */
@@ -113,6 +114,14 @@ export const FUND_CATALOG: readonly FundSeed[] = [
   { symbol: "سحرخیز", name: "صندوق کالایی زعفران سحرخیز", kind: "commodity" },
   { symbol: "نهال", name: "صندوق کالایی زعفران نهال سرمایه", kind: "commodity" },
   { symbol: "نقره", name: "صندوق کالایی نقره", kind: "commodity" },
+
+  // ── صندوق‌های بازنشستگی تکمیلی (صدور و ابطال) ──
+  { symbol: "آتیه مفید", name: "صندوق بازنشستگی تکمیلی آتیه مفید", kind: "retirement" },
+  { symbol: "اندوخته آگاه", name: "صندوق بازنشستگی تکمیلی اندوخته آگاه", kind: "retirement" },
+  { symbol: "کاریز", name: "صندوق بازنشستگی تکمیلی کاریز (کاریزما)", kind: "retirement" },
+  { symbol: "آینده‌ساز", name: "صندوق بازنشستگی تکمیلی کارگزاری فارابی", kind: "retirement" },
+  { symbol: "آتیه حافظ", name: "صندوق بازنشستگی تکمیلی هدف حافظ", kind: "retirement" },
+  { symbol: "مدیریت ثروت", name: "صندوق سرمایه‌گذاری مدیریت ثروت (بازنشستگی کشوری)", kind: "retirement" },
 ];
 
 /** Symbol → seed, for a fast exact-symbol lookup. */
