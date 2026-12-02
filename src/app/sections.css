@@ -1745,7 +1745,7 @@
   box-shadow: 0 3px 10px -4px color-mix(in srgb, var(--brand-tone, #0d1726) 32%, rgba(13, 23, 38, 0.14));
 }
 .pf-custom-logo {
-  box-shadow: 0 4px 12px -5px rgba(9, 32, 29, 0.35);
+  box-shadow: 0 3px 10px -4px rgba(13, 23, 38, 0.14);
 }
 .pf-custom-logo svg {
   display: block;
@@ -4491,27 +4491,33 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.75rem;
+  min-width: 0;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1120px) {
   .chq-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 520px) {
   .chq-kpi-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0.55rem;
   }
 }
 
 .chq-kpi-tile {
+  min-width: 0;
+  overflow: hidden;
   border-radius: 1rem;
   padding: 0.85rem 0.95rem;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  display: grid;
-  gap: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.35rem;
 }
 
 .chq-kpi-tile[data-tone="amber"] {
@@ -4539,17 +4545,45 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 .chq-kpi-label {
   font-size: 0.72rem;
   color: rgba(244, 250, 248, 0.8);
+  line-height: 1.45;
+  overflow-wrap: break-word;
 }
 
 .chq-kpi-val {
-  font-size: 1rem;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  font-size: clamp(0.86rem, 1.3vw, 1rem);
   font-weight: 800;
   color: #ffffff;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .chq-kpi-sub {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
   font-size: 0.72rem;
-  color: rgba(244, 250, 248, 0.78);
+  line-height: 1.5;
+  color: rgba(244, 250, 248, 0.8);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.chq-kpi-coins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.chq-kpi-coin-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
 }
 
 /* ── Colorful Issuing Bank Tiles Strip ── */
@@ -6080,8 +6114,9 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 }
 
 .lrs-body {
-  display: grid;
-  gap: 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }
 
 .lrs-section {
@@ -6281,17 +6316,23 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 .lrs-scheme-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem;
-  max-height: 17.5rem;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 0.65rem;
+  max-height: 22rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0.15rem;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.3rem;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--sunken) 55%, transparent);
+  border: 1px solid var(--border);
 }
 
-@media (max-width: 560px) {
+@media (max-width: 600px) {
   .lrs-scheme-grid {
     grid-template-columns: minmax(0, 1fr);
-    max-height: 16rem;
+    max-height: 19rem;
   }
 }
 
@@ -6299,10 +6340,13 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   --brand: #0f766e;
   position: relative;
   overflow: hidden;
-  display: grid;
-  gap: 0.55rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.6rem;
   min-width: 0;
-  padding: 0.72rem 0.75rem;
+  min-height: 5.8rem;
+  padding: 0.8rem 0.85rem;
   border-radius: 0.95rem;
   border: 1px solid color-mix(in srgb, var(--brand) 28%, var(--border));
   background:
@@ -7515,4 +7559,317 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 @media (max-width: 560px) {
   .gl-hero { padding: 1rem; border-radius: 1.1rem; }
   .gl-hero-actions, .gl-hero-cta { width: 100%; }
+}
+
+/* ============================================================================
+   Sayad Stage Picker (وضعیت ثبت در سامانه صیاد — Bright Kashi 2.0 Tiles)
+   Web & PWA responsive, airy pastel plates, zero purple, dark/light parity
+   ============================================================================ */
+.sayad-picker {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.sayad-picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.sayad-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.18rem 0.62rem;
+  border-radius: 999px;
+  background: var(--st-bg, #fef3c7);
+  border: 1px solid var(--st-border, #fcd34d);
+  color: var(--st-ink, #b45309);
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.dark .sayad-active-pill {
+  background: color-mix(in srgb, var(--st-ink, #f59e0b) 20%, var(--surface));
+  border-color: color-mix(in srgb, var(--st-ink, #f59e0b) 45%, transparent);
+  color: var(--st-border, #fde68a);
+}
+
+.sayad-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .sayad-tile-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 379px) {
+  .sayad-tile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sayad-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  min-height: 3.45rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--st-border, var(--border)) 72%, var(--border));
+  background: linear-gradient(155deg, var(--st-bg, var(--surface)) 0%, var(--surface) 78%);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.dark .sayad-tile {
+  border-color: color-mix(in srgb, var(--st-ink, var(--border)) 30%, var(--border));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--st-ink, var(--action)) 12%, var(--surface)), var(--surface) 78%);
+}
+
+@media (hover: hover) {
+  .sayad-tile:hover {
+    transform: translateY(-1px);
+    border-color: var(--st-ink, var(--action));
+    box-shadow: 0 6px 14px -10px color-mix(in srgb, var(--st-ink, #0d1726) 45%, transparent);
+  }
+}
+
+.sayad-tile:active {
+  transform: scale(0.98);
+}
+
+.sayad-tile[data-on] {
+  border-color: var(--st-ink, var(--action));
+  background: linear-gradient(155deg, var(--st-soft, var(--st-bg)) 0%, var(--st-bg, var(--surface)) 100%);
+  box-shadow: inset 0 0 0 1.25px var(--st-ink, var(--action)), 0 6px 16px -10px color-mix(in srgb, var(--st-ink, #0d1726) 45%, transparent);
+}
+
+.dark .sayad-tile[data-on] {
+  border-color: var(--st-border, var(--action));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--st-ink, var(--action)) 24%, var(--surface)), color-mix(in srgb, var(--st-ink, var(--action)) 10%, var(--surface)));
+  box-shadow: inset 0 0 0 1.25px var(--st-border, var(--action));
+}
+
+.sayad-tile-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.65rem;
+  background: var(--st-soft, var(--sunken));
+  border: 1px solid color-mix(in srgb, var(--st-border, var(--border)) 80%, transparent);
+  color: var(--st-ink, var(--text-2));
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.dark .sayad-tile-icon {
+  background: color-mix(in srgb, var(--st-ink, var(--action)) 22%, var(--surface));
+  border-color: color-mix(in srgb, var(--st-border, var(--border)) 40%, transparent);
+  color: var(--st-border, #ffffff);
+}
+
+.sayad-tile[data-on] .sayad-tile-icon {
+  background: var(--st-ink, var(--action));
+  border-color: var(--st-ink, var(--action));
+  color: #ffffff;
+}
+
+.sayad-tile-copy {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.sayad-tile-copy b {
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1.38;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.sayad-tile[data-on] .sayad-tile-copy b {
+  color: var(--st-ink, var(--text));
+}
+
+.dark .sayad-tile[data-on] .sayad-tile-copy b {
+  color: var(--st-border, #ffffff);
+}
+
+.sayad-tile-copy small {
+  font-size: 0.65rem;
+  line-height: 1.35;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sayad-tile-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--st-border, var(--border-strong)) 80%, var(--border-strong));
+  background: rgba(255, 255, 255, 0.7);
+  color: #ffffff;
+}
+
+.dark .sayad-tile-check {
+  background: transparent;
+}
+
+.sayad-tile[data-on] .sayad-tile-check {
+  border-color: var(--st-ink, var(--action));
+  background: var(--st-ink, var(--action));
+}
+
+/* Sayad status pill on cheque cards + edit button + update sheet summary */
+.sayad-card-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  background: var(--st-bg, #fef3c7);
+  border: 1px solid var(--st-border, #fcd34d);
+  color: var(--st-ink, #b45309);
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.sayad-card-pill.is-editable {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sayad-card-pill.is-editable:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px -6px color-mix(in srgb, var(--st-ink, #0d1726) 55%, transparent);
+}
+
+.dark .sayad-card-pill {
+  background: color-mix(in srgb, var(--st-ink, #f59e0b) 20%, var(--surface));
+  border-color: color-mix(in srgb, var(--st-border, #fcd34d) 45%, transparent);
+  color: var(--st-border, #fde68a);
+}
+
+.sayad-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--r-md);
+  border: 1px solid var(--st-border, #fcd34d);
+  background: linear-gradient(155deg, var(--st-bg, #fffbeb), var(--st-soft, #fef3c7));
+  color: var(--st-ink, #b45309);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.14s ease, border-color 0.14s ease, filter 0.14s ease;
+}
+
+.sayad-edit-btn:hover {
+  border-color: var(--st-ink, #b45309);
+  filter: brightness(0.98);
+}
+
+.dark .sayad-edit-btn {
+  background: color-mix(in srgb, var(--st-ink, #f59e0b) 20%, var(--surface));
+  border-color: color-mix(in srgb, var(--st-border, #fcd34d) 45%, transparent);
+  color: var(--st-border, #fde68a);
+}
+
+.sayad-sheet-summary {
+  padding: 0.85rem 0.95rem;
+  border-radius: 1rem;
+  border: 1px solid var(--st-border, var(--border));
+  background: linear-gradient(155deg, var(--st-bg, var(--surface)) 0%, var(--surface) 82%);
+}
+
+.dark .sayad-sheet-summary {
+  border-color: color-mix(in srgb, var(--st-border, var(--border)) 40%, var(--border));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--st-ink, var(--action)) 14%, var(--surface)), var(--surface) 82%);
+}
+
+.sayad-final-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.85rem;
+  border: 1px solid #86efac;
+  background: #f0fdf4;
+  color: #15803d;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.65;
+}
+
+.dark .sayad-final-hint {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(52, 211, 153, 0.14);
+  color: #86efac;
+}
+
+.sayad-final-hint > svg {
+  flex: none;
+  margin-top: 0.15rem;
+}
+
+/* Quick Persian installment term preset chips in LoanRegisterSheet */
+.lrs-term-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+}
+
+.lrs-term-chip {
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.lrs-term-chip:hover {
+  border-color: var(--brand, var(--action));
+  color: var(--text);
+}
+
+.lrs-term-chip[data-on] {
+  border-color: var(--brand, var(--action));
+  background: var(--brand, var(--action));
+  color: #ffffff;
 }

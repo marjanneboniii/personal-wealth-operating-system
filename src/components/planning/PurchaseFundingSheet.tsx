@@ -9,9 +9,9 @@ import { BankLogo } from "@/components/ui/IranLogo";
 import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import Sheet from "@/components/ui/Sheet";
 import { BNPL_BRAND_CATALOG, BnplLogo } from "@/components/planning/PaymentBrandMark";
+import SayadStagePicker from "@/components/debts/SayadStagePicker";
 import { recordUnifiedPurchaseAction } from "@/app/actions/purchaseCase";
 import {
-  SAYAD_STAGE_LABELS,
   type BnplCreditMode,
   type ExistingLoanOption,
   type FundingSourceType,
@@ -979,34 +979,14 @@ export default function PurchaseFundingSheet({
                               placeholder="شماره سریال چک (اختیاری)"
                             />
                           </div>
-                          <label className="block">
-                            <span className="label">وضعیت در سامانه صیاد (ثبت دستی در توازن)</span>
-                            <select
-                              className="field"
-                              value={ch.sayadStage || "awaiting_sayad_registration"}
-                              onChange={(e) => {
-                                const next = [...leg.cheques];
-                                next[cIdx] = { ...next[cIdx], sayadStage: e.target.value as SayadChequeStage };
-                                updateLeg(leg.uid, { cheques: next });
-                              }}
-                            >
-                              {(
-                                [
-                                  "registered_local",
-                                  "awaiting_sayad_registration",
-                                  "registered_in_sayad",
-                                  "delivered_to_payee",
-                                  "awaiting_payee_confirmation",
-                                  "confirmed_by_payee",
-                                  "awaiting_due_date",
-                                ] as SayadChequeStage[]
-                              ).map((st) => (
-                                <option key={st} value={st}>
-                                  {SAYAD_STAGE_LABELS[st]}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
+                          <SayadStagePicker
+                            value={(ch.sayadStage || "awaiting_sayad_registration") as SayadChequeStage}
+                            onChange={(nextStage) => {
+                              const next = [...leg.cheques];
+                              next[cIdx] = { ...next[cIdx], sayadStage: nextStage };
+                              updateLeg(leg.uid, { cheques: next });
+                            }}
+                          />
                         </div>
                         );
                       })}

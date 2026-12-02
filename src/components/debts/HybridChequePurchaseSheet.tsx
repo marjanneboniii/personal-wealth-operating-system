@@ -8,9 +8,9 @@ import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import Icon from "@/components/ui/Icon";
 import { AccountMark } from "@/components/ui/AccountPicker";
 import { BankLogo } from "@/components/ui/IranLogo";
+import SayadStagePicker from "@/components/debts/SayadStagePicker";
 import { recordUnifiedPurchaseAction } from "@/app/actions/purchaseCase";
 import {
-  SAYAD_STAGE_LABELS,
   type SayadChequeDraft,
   type SayadChequeStage,
 } from "@/features/budgets/purchaseCaseTypes";
@@ -406,34 +406,14 @@ export default function HybridChequePurchaseSheet({ open, onClose, today, liquid
                 />
               </div>
 
-              <label className="block">
-                <span className="label">وضعیت ثبت در سامانه صیاد</span>
-                <select
-                  className="field"
-                  value={ch.sayadStage || "awaiting_sayad_registration"}
-                  onChange={(e) => {
-                    const next = [...cheques];
-                    next[idx] = { ...next[idx], sayadStage: e.target.value as SayadChequeStage };
-                    setCheques(next);
-                  }}
-                >
-                  {(
-                    [
-                      "registered_local",
-                      "awaiting_sayad_registration",
-                      "registered_in_sayad",
-                      "delivered_to_payee",
-                      "awaiting_payee_confirmation",
-                      "confirmed_by_payee",
-                      "awaiting_due_date",
-                    ] as SayadChequeStage[]
-                  ).map((st) => (
-                    <option key={st} value={st}>
-                      {SAYAD_STAGE_LABELS[st]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <SayadStagePicker
+                value={(ch.sayadStage || "awaiting_sayad_registration") as SayadChequeStage}
+                onChange={(nextStage) => {
+                  const next = [...cheques];
+                  next[idx] = { ...next[idx], sayadStage: nextStage };
+                  setCheques(next);
+                }}
+              />
             </div>
           ))}
         </div>

@@ -12,6 +12,11 @@ import ChequeRowActions from "@/components/debts/ChequeRowActions";
 import ChequeFundingPlanSheet from "@/components/debts/ChequeFundingPlanSheet";
 import HybridChequePurchaseSheet from "@/components/debts/HybridChequePurchaseSheet";
 import {
+  SayadStageUpdateSheet,
+  canUpdateSayadStage,
+  getSayadStageMeta,
+} from "@/components/debts/SayadStagePicker";
+import {
   CHEQUE_FUNDING_STATUS_LABEL,
   CHEQUE_STATUS_LABEL,
   type ChequeRow,
@@ -114,6 +119,7 @@ export default function ChequeWorkspace({
   const [filter, setFilter] = useState<FilterKey>("all");
   const [selectedBankKey, setSelectedBankKey] = useState<string | null>(null);
   const [fundingCheque, setFundingCheque] = useState<ChequeRow | null>(null);
+  const [stageCheque, setStageCheque] = useState<ChequeRow | null>(null);
   const [hybridOpen, setHybridOpen] = useState(false);
 
   const summary = useMemo(() => {
@@ -293,22 +299,35 @@ export default function ChequeWorkspace({
             <span className="chq-kpi-label">
               {summary.totalShortfall > 0 ? "کسری حساب بانکی دسته‌چک" : "وضعیت پوشش حساب بانکی"}
             </span>
-            <b className="chq-kpi-val num" dir="rtl">
-              {summary.totalShortfall > 0 ? toman(summary.totalShortfall) : "موجودی کافی است"}
+            <b className="chq-kpi-val" dir="rtl">
+              {summary.totalShortfall > 0 ? (
+                <bdi className="num">{toman(summary.totalShortfall)}</bdi>
+              ) : (
+                "موجودی کافی است"
+              )}
             </b>
-            <span className="chq-kpi-sub num" dir="rtl">
-              {summary.estStablecoinNeeded > 0
-                ? `معادل ≈ ${toFaDigits(summary.estStablecoinNeeded.toFixed(1))} USDT/USDC`
-                : `موجودی کل استیبل‌کوین: ${toman(liquidity.totalStablecoinToman)}`}
+            <span className="chq-kpi-sub">
+              {summary.estStablecoinNeeded > 0 ? (
+                <>
+                  معادل تقریبی{" "}
+                  <bdi className="num" dir="ltr">
+                    {toFaDigits(summary.estStablecoinNeeded.toFixed(1))} USDT/USDC
+                  </bdi>
+                </>
+              ) : (
+                "بدون کسری در حساب دسته‌چک"
+              )}
             </span>
           </div>
 
           <div className="chq-kpi-tile" data-tone="teal">
             <span className="chq-kpi-label">موجودی استیبل‌کوین در دسترس</span>
             <b className="chq-kpi-val num" dir="rtl">{toman(liquidity.totalStablecoinToman)}</b>
-            <span className="chq-kpi-sub flex items-center gap-1.5">
-              <AssetLogo assetType="crypto" symbol="USDT" name="USDT" size={17} />
-              <AssetLogo assetType="crypto" symbol="USDC" name="USDC" size={17} />
+            <span className="chq-kpi-sub chq-kpi-coins">
+              <span className="chq-kpi-coin-icons" aria-hidden="true">
+                <AssetLogo assetType="crypto" symbol="USDT" name="USDT" size={16} />
+                <AssetLogo assetType="crypto" symbol="USDC" name="USDC" size={16} />
+              </span>
               <span>آماده برنامه‌ریزی تأمین چک</span>
             </span>
           </div>
@@ -453,10 +472,12 @@ export default function ChequeWorkspace({
               ? getVerifiedExchangeLogo(plan.sourceVenueName)
               : null;
 
-            const stageLabel =
-              c.sayadStage && c.sayadStage in SAYAD_STAGE_LABELS
-                ? SAYAD_STAGE_LABELS[c.sayadStage as SayadChequeStage]
-                : null;
+            const resolvedStage = (c.sayadStage && c.sayadStage in SAYAD_STAGE_LABELS
+              ? c.sayadStage
+              : "registered_local") as SayadChequeStage;
+            const stageLabel = SAYAD_STAGE_LABELS[resolvedStage];
+            const stageMeta = getSayadStageMeta(resolvedStage);
+            const stageEditable = canUpdateSayadStage(c.status, resolvedStage);
 
             const step1Done = Boolean(plan) || c.fundingStatus !== "unplanned";
             const step2Done =
@@ -565,8 +586,36 @@ export default function ChequeWorkspace({
                     {c.sayadId && (
                       <span className="chq-chip num">صیادی {faCount(c.sayadId)}</span>
                     )}
-                    {stageLabel && c.status === "pending" && (
-                      <span className="chq-chip">{stageLabel}</span>
+                    {c.status === "pending" && (
+                      stageEditable ? (
+                        <button
+                          type="button"
+                          className="sayad-card-pill is-editable"
+                          style={{
+                            ["--st-bg" as string]: stageMeta.soft,
+                            ["--st-border" as string]: stageMeta.border,
+                            ["--st-ink" as string]: stageMeta.ink,
+                          }}
+                          onClick={() => setStageCheque(c)}
+                          title="تغییر وضعیت ثبت در سامانه صیاد"
+                        >
+                          <Icon name={stageMeta.icon} size={12} />
+                          <span>{stageLabel}</span>
+                          <Icon name="edit" size={11} />
+                        </button>
+                      ) : (
+                        <span
+                          className="sayad-card-pill"
+                          style={{
+                            ["--st-bg" as string]: stageMeta.soft,
+                            ["--st-border" as string]: stageMeta.border,
+                            ["--st-ink" as string]: stageMeta.ink,
+                          }}
+                        >
+                          <Icon name={stageMeta.icon} size={12} />
+                          <span>{stageLabel}</span>
+                        </span>
+                      )
                     )}
                   </div>
 
@@ -682,6 +731,23 @@ export default function ChequeWorkspace({
                   {/* Card Footer Actions */}
                   <div className="chq-card-foot">
                     <div className="flex flex-wrap items-center gap-2">
+                      {stageEditable && (
+                        <button
+                          type="button"
+                          className="sayad-edit-btn"
+                          style={{
+                            ["--st-bg" as string]: stageMeta.bg,
+                            ["--st-soft" as string]: stageMeta.soft,
+                            ["--st-border" as string]: stageMeta.border,
+                            ["--st-ink" as string]: stageMeta.ink,
+                          }}
+                          onClick={() => setStageCheque(c)}
+                        >
+                          <Icon name="shield" size={14} />
+                          <span>تغییر وضعیت صیاد</span>
+                        </button>
+                      )}
+
                       {issued && (c.status === "pending" || c.status === "bounced") && (
                         <button
                           type="button"
@@ -739,6 +805,27 @@ export default function ChequeWorkspace({
         onClose={() => setHybridOpen(false)}
         today={today}
         liquidity={liquidity}
+      />
+
+      {/* Sayad Registration Stage Update Sheet */}
+      <SayadStageUpdateSheet
+        key={stageCheque?.id ?? "closed"}
+        open={Boolean(stageCheque)}
+        onClose={() => setStageCheque(null)}
+        cheque={
+          stageCheque
+            ? {
+                id: stageCheque.id,
+                counterparty: stageCheque.counterparty,
+                direction: stageCheque.direction,
+                amountToman: stageCheque.amountToman,
+                dueDate: stageCheque.dueDate,
+                bankLabel: resolveChequeBankLabel(stageCheque),
+                hasBankLogo: Boolean(getBankTheme(resolveChequeBankLabel(stageCheque)).logoPath),
+                sayadStage: stageCheque.sayadStage,
+              }
+            : null
+        }
       />
     </div>
   );
