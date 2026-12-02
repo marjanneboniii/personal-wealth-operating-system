@@ -135,7 +135,9 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
     if (value != null && value !== "") rows.push([label, value]);
   };
   const fromLine = entry.lines.find((l) => D(l.baseValue).lt(0));
-  const toLine = entry.lines.find((l) => D(l.baseValue).gt(0));
+  const toLine =
+    entry.lines.find((l) => D(l.baseValue).gt(0) && l.accountType !== "expense") ??
+    entry.lines.find((l) => D(l.baseValue).gt(0));
 
   add("نوع تراکنش", h.typeLabel);
   if (h.from) {
@@ -164,6 +166,30 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
       );
     }
     add("دسته", category);
+  }
+  const displayFeeToman =
+    h.feeToman ?? (h.feeBase && (snap?.fxRate || rate) ? D(h.feeBase).mul(snap?.fxRate || rate!).toFixed(0) : null);
+  if (displayFeeToman) {
+    if (h.grossToman) {
+      add(
+        entry.type === "fx" || entry.type === "sell" ? "فروش ناخالص" : "برداشت از مبدأ",
+        <FormattedMoney value={formatMoney(h.grossToman, "IRT")} />,
+      );
+    }
+    add(
+      "کارمزد کسرشده",
+      <span className="num" dir="rtl" style={{ color: "var(--negative)" }}>
+        <FormattedMoney value={formatMoney(displayFeeToman, "IRT")} />
+      </span>,
+    );
+    if (h.grossToman && h.nativeIrt) {
+      add(
+        "خالص دریافتی",
+        <span className="num" dir="rtl" style={{ color: "var(--positive)" }}>
+          <FormattedMoney value={formatMoney(h.nativeIrt, "IRT")} />
+        </span>,
+      );
+    }
   }
   add("مقدار", h.qtyLabel ? <span className="num" dir="rtl">{h.qtyLabel}</span> : null);
   add("معادل دلاری", <FormattedMoney value={formatMoney(h.amount)} />);

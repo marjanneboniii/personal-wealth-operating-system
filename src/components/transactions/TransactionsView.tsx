@@ -372,6 +372,7 @@ export default function TransactionsView({
                   {!byDay && <span>{formatShortDate(e.entryDate)}</span>}
                   {category && <span>{category}</span>}
                   {tradeQty && <span className="num">{tradeQty}</span>}
+                  {h.feeToman && <span className="num" style={{ color: "var(--negative)" }}>کارمزد {formatMoney(h.feeToman, "IRT")}</span>}
                   {tagLine && <span className="mny-tx-tags">{tagLine}</span>}
                 </span>
               </span>
@@ -401,6 +402,27 @@ export default function TransactionsView({
                   <dt>جریان</dt>
                   <dd>{flow}</dd>
                 </div>
+              )}
+              {(h.feeToman || (h.feeBase && (e.fx?.fxRate || rate))) && (
+                <>
+                  {h.grossToman && (
+                    <div>
+                      <dt>{e.type === "fx" || e.type === "sell" ? "فروش ناخالص" : "برداشت از مبدأ"}</dt>
+                      <dd className="num" dir="rtl">
+                        {formatMoney(h.grossToman, "IRT")}
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>کارمزد کسرشده</dt>
+                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>
+                      {formatMoney(
+                        h.feeToman ?? D(h.feeBase!).mul(e.fx?.fxRate || rate).toFixed(0),
+                        "IRT",
+                      )}
+                    </dd>
+                  </div>
+                </>
               )}
               {category && (
                 <div>
