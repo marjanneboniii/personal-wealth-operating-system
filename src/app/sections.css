@@ -1340,6 +1340,9 @@
   margin: 0;
   min-width: 0;
 }
+.bgt-kpi-grid[data-cols="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .bgt-kpi-tile {
   display: grid;
   gap: 0.22rem;
@@ -1964,14 +1967,14 @@
 .bgt-history-budget { display: block; font-size: 11px; color: var(--text-3); margin-top: 0.1rem; }
 .bgt-history-budget b { color: var(--text-2); font-weight: 700; }
 
-.bgt-history-steps { display: grid; gap: 0.5rem; }
+.bgt-history-steps { display: grid; gap: 0.4rem; }
 .bgt-history-step {
   --step-tone: #0f8a7c;
   display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.6rem 0.7rem;
-  border-radius: 12px;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.48rem 0.65rem;
+  border-radius: 11px;
   border: 1px solid color-mix(in srgb, var(--step-tone) 24%, var(--border));
   border-inline-start: 3.5px solid var(--step-tone);
   background: linear-gradient(165deg, color-mix(in srgb, var(--step-tone) 8%, var(--surface)), var(--surface) 74%);
@@ -1980,27 +1983,28 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.45rem;
+  height: 1.45rem;
   border-radius: 999px;
   background: var(--step-tone);
   color: #ffffff;
   font-size: 11px;
   font-weight: 800;
-  margin-top: 0.05rem;
   box-shadow: 0 3px 8px -3px var(--step-tone);
 }
-.bgt-history-step-row {
+.bgt-history-step-inline {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.25rem 0.5rem;
+  gap: 0.3rem 0.6rem;
+  flex: 1;
+  min-width: 0;
   font-size: var(--fs-micro);
   color: var(--text-2);
 }
-.bgt-history-step-title { font-weight: 700; color: color-mix(in srgb, var(--step-tone) 78%, var(--text)); }
-.bgt-history-step-row b { font-weight: 800; color: var(--text); overflow-wrap: anywhere; }
+.bgt-history-step-title { font-weight: 700; color: color-mix(in srgb, var(--step-tone) 78%, var(--text)); white-space: nowrap; }
+.bgt-history-step-val { font-weight: 800; color: var(--text); overflow-wrap: anywhere; }
 .bgt-history-pills {
   display: flex;
   flex-wrap: wrap;
