@@ -2,18 +2,10 @@
 
 /**
  * «+ افزودن» — one button, one sheet, the same everywhere.
- *
- * Planning used to hide its capture forms in stacked `<details>` panels at the
- * bottom of every page, so adding a budget or a goal meant scrolling past the
- * whole report first. The button now sits in the page header (and inside the
- * empty state, where it is the obvious next step) and opens the form as a
- * sheet — the pattern «ثبت هزینه» already uses.
- *
- * Where a page can add more than one thing, the sheet opens on a segment and
- * the forms share it; nothing is nested deeper than that.
+ * Upgraded AddGoalButton with colorful Kashi 2.0 mode tiles (هدف مالی · صندوق ذخیره · رویداد آینده).
  */
-import { useState, type ReactNode } from "react";
-import Icon from "@/components/ui/Icon";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import Icon, { type IconName } from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
 import {
   BudgetCardForm,
@@ -24,12 +16,13 @@ import {
   type RateProps,
 } from "./PlanningForms";
 import { FundCardForm, UndatedForm } from "./PlanExtraForms";
+import { toneVars } from "@/lib/toneColors";
 
 type LauncherProps = {
   /** Header button caption — the empty states pass their own wording. */
   label?: string;
-  /** Soft inside an empty state, primary in a page header. */
-  variant?: "primary" | "soft";
+  /** Soft inside an empty state, primary in a page header, hero inside dark-ink hero. */
+  variant?: "primary" | "soft" | "hero";
 };
 
 function Launcher({
@@ -40,16 +33,22 @@ function Launcher({
 }: LauncherProps & { title: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const btnClass =
+    variant === "hero"
+      ? "gl-hero-cta"
+      : variant === "soft"
+        ? "btn btn-soft"
+        : "btn btn-primary";
   return (
     <>
       <button
         type="button"
-        className={`btn ${variant === "soft" ? "btn-soft" : "btn-primary"}`}
+        className={btnClass}
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <Icon name="plus" size={16} strokeWidth={2.2} />
+        <Icon name="plus" size={16} strokeWidth={2.4} />
         {label ?? title}
       </button>
       <Sheet open={open} onClose={close} title={title} wide>
@@ -94,26 +93,68 @@ export function AddBudgetButton({ accounts, tags, today, label, variant, ...rate
   );
 }
 
-/** اهداف و صندوق‌ها — a goal or a future event. */
-export function AddGoalButton({ accounts, balances, today, label, variant, ...rate }: FormProps & LauncherProps) {
-  const [kind, setKind] = useState<"goal" | "fund" | "event">("goal");
+const GOAL_SHEET_MODES: Array<{
+  key: "goal" | "fund" | "event";
+  title: string;
+  hint: string;
+  icon: IconName;
+  tone: string;
+}> = [
+  { key: "goal", title: "هدف مالی", hint: "پس‌انداز با سقف و سررسید", icon: "goals", tone: "#0f8a7c" },
+  { key: "fund", title: "صندوق ذخیره", hint: "اضطراری، ذخیره یا خانواده", icon: "shield", tone: "#1e5fa8" },
+  { key: "event", title: "رویداد آینده", hint: "سفر، مراسم، هدیه یا خرید", icon: "calendar", tone: "#c2691b" },
+];
+
+/** اهداف و صندوق‌ها — colorful Kashi 2.0 mode tiles for Goal, Fund, or Event. */
+export function AddGoalButton({
+  accounts,
+  balances,
+  today,
+  label,
+  variant,
+  initialKind = "goal",
+  ...rate
+}: FormProps & LauncherProps & { initialKind?: "goal" | "fund" | "event" }) {
+  const [kind, setKind] = useState<"goal" | "fund" | "event">(initialKind);
+  const sheetTitle = kind === "goal" ? "هدف جدید" : kind === "fund" ? "صندوق جدید" : "رویداد جدید";
   return (
-    <Launcher title="افزودن" label={label ?? "افزودن"} variant={variant}>
+    <Launcher title={sheetTitle} label={label ?? "افزودن"} variant={variant}>
       {(close) => (
-        <>
-          <KindSeg
-            value={kind}
-            onChange={setKind}
-            options={[
-              ["goal", "هدف"],
-              ["fund", "صندوق"],
-              ["event", "رویداد"],
-            ]}
-          />
+        <div className="gl-sheet-wrap">
+          <div className="gl-mode-tiles" role="tablist" aria-label="چه چیزی اضافه می‌کنید؟">
+            {GOAL_SHEET_MODES.map((m) => {
+              const on = kind === m.key;
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  className="gl-mode-tile"
+                  data-on={on || undefined}
+                  style={toneVars(m.tone) as CSSProperties}
+                  onClick={() => setKind(m.key)}
+                >
+                  <span className="gl-mode-icon" aria-hidden="true">
+                    <Icon name={m.icon} size={18} />
+                  </span>
+                  <span className="gl-mode-copy">
+                    <b>{m.title}</b>
+                    <small>{m.hint}</small>
+                  </span>
+                  {on && (
+                    <span className="gl-mode-check" aria-hidden="true">
+                      <Icon name="check" size={11} strokeWidth={3} />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
           {kind === "goal" && <GoalCardForm accounts={accounts} balances={balances} today={today} onDone={close} {...rate} />}
           {kind === "fund" && <FundCardForm accounts={accounts} balances={balances} onDone={close} />}
           {kind === "event" && <EventCardForm today={today} onDone={close} {...rate} />}
-        </>
+        </div>
       )}
     </Launcher>
   );

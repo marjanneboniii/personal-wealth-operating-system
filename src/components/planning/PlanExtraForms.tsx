@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
-import Icon from "@/components/ui/Icon";
+import { useActionState, useState, useTransition, type CSSProperties } from "react";
+import Icon, { type IconName } from "@/components/ui/Icon";
 import type { ActionResult } from "@/app/actions";
 import { createFundAction, createUndatedAction, deleteUndatedAction } from "@/app/actions/planning";
 import { type PickerAccount } from "@/components/ui/AccountPicker";
@@ -9,6 +9,7 @@ import SavingsAccountChooser from "./SavingsAccountChooser";
 import AmountInput from "@/components/ui/AmountInput";
 import DualDateInput from "@/components/ui/DualDateInput";
 import { FormStatus } from "@/components/ui/FormStatus";
+import { toneVars } from "@/lib/toneColors";
 
 function useResetOnOk(state: ActionResult | null, reset: () => void, onDone?: () => void) {
   const [handled, setHandled] = useState(state);
@@ -21,36 +22,80 @@ function useResetOnOk(state: ActionResult | null, reset: () => void, onDone?: ()
   }
 }
 
-const FUND_KINDS = [
-  ["emergency", "اضطراری", "برای روز مبادا"],
-  ["reserve", "ذخیره", "پس‌انداز آزاد"],
-  ["family_support", "خانواده", "حمایت از عزیزان"],
-] as const;
+const FUND_KINDS: Array<{
+  key: "emergency" | "reserve" | "family_support";
+  title: string;
+  meta: string;
+  icon: IconName;
+  tone: string;
+}> = [
+  { key: "emergency", title: "اضطراری", meta: "برای روز مبادا", icon: "shield", tone: "#c94a59" },
+  { key: "reserve", title: "ذخیره", meta: "پس‌انداز آزاد", icon: "wallet", tone: "#0e7490" },
+  { key: "family_support", title: "خانواده", meta: "حمایت از عزیزان", icon: "users", tone: "#0f8a7c" },
+];
 
-/** صندوق اختصاصی — what it is for, its target and, optionally, where it is kept. */
+const FUND_PRESETS: Array<[string, string]> = [
+  ["۲۰ میلیون", "20000000"],
+  ["۵۰ میلیون", "50000000"],
+  ["۱۰۰ میلیون", "100000000"],
+  ["۲۵۰ میلیون", "250000000"],
+  ["۵۰۰ میلیون", "500000000"],
+];
+
+/** صندوق اختصاصی — Kashi 2.0 colorful tiles with live preview & quick presets. */
 export function FundCardForm({ accounts, balances, onDone }: { accounts: PickerAccount[]; balances?: Record<string, string>; onDone?: () => void }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(createFundAction, null);
-  const [kind, setKind] = useState<(typeof FUND_KINDS)[number][0]>("emergency");
+  const [kind, setKind] = useState<(typeof FUND_KINDS)[number]["key"]>("emergency");
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
   const [accountId, setAccountId] = useState("");
   useResetOnOk(state, () => (setName(""), setTarget("")), onDone);
+
+  const activeKind = FUND_KINDS.find((f) => f.key === kind) ?? FUND_KINDS[0]!;
+  const targetNum = Number(target) || 0;
+
   return (
-    <form action={action} className="expense-form space-y-3 p-3 sm:p-4" dir="rtl">
+    <form action={action} className="expense-form gl-form space-y-3 p-3 sm:p-4" dir="rtl">
       <input type="hidden" name="kind" value={kind} />
+
+      <div className="gl-form-hero" style={{ ["--gl-brand" as string]: activeKind.tone } as CSSProperties}>
+        <span className="gl-form-hero-icon" aria-hidden="true">
+          <Icon name={activeKind.icon} size={22} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <span className="gl-form-hero-eyebrow">صندوق {activeKind.title}</span>
+          <b className="gl-form-hero-title">{name.trim() || `صندوق ${activeKind.title}`}</b>
+        </div>
+        {targetNum > 0 && (
+          <span className="gl-form-hero-amt num" dir="rtl">
+            {targetNum.toLocaleString("fa-IR")} تومان
+          </span>
+        )}
+      </div>
 
       <section className="card expense-card" aria-labelledby="fund-kind-title">
         <header className="expense-head">
           <h2 id="fund-kind-title">صندوق برای چیست؟</h2>
         </header>
-        <div className="expense-squares fund-kinds" role="radiogroup" aria-label="نوع صندوق">
-          {FUND_KINDS.map(([k, t, meta]) => {
-            const on = kind === k;
+        <div className="gl-prio-grid" role="radiogroup" aria-label="نوع صندوق">
+          {FUND_KINDS.map((f) => {
+            const on = kind === f.key;
             return (
-              <button key={k} type="button" role="radio" aria-checked={on} className="expense-square" data-on={on || undefined} onClick={() => setKind(k)}>
-                {on && <Check />}
-                <span className="expense-square-label">{t}</span>
-                <span className="expense-square-meta">{meta}</span>
+              <button
+                key={f.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                className="gl-prio-tile"
+                data-on={on || undefined}
+                style={toneVars(f.tone) as CSSProperties}
+                onClick={() => setKind(f.key)}
+              >
+                <span className="gl-prio-icon" aria-hidden="true">
+                  <Icon name={f.icon} size={16} />
+                </span>
+                <b>{f.title}</b>
+                <small>{f.meta}</small>
               </button>
             );
           })}
@@ -59,15 +104,28 @@ export function FundCardForm({ accounts, balances, onDone }: { accounts: PickerA
 
       <section className="card expense-card" aria-labelledby="fund-details-title">
         <header className="expense-head">
-          <h2 id="fund-details-title">مشخصات</h2>
+          <h2 id="fund-details-title">مشخصات و سقف صندوق</h2>
         </header>
         <div>
           <label className="label" htmlFor="fund-name">نام صندوق</label>
           <input id="fund-name" name="name" className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="مثلاً صندوق اضطراری خانه" maxLength={80} autoComplete="off" required />
         </div>
-        <div>
+        <div className="space-y-2">
           <label className="label">مبلغ هدف به تومان</label>
           <AmountInput name="target" value={target} onValueChange={setTarget} className="field num" unit="toman" placeholder="۰" aria-label="مبلغ هدف" />
+          <div className="expense-presets" role="group" aria-label="مبالغ آماده صندوق">
+            {FUND_PRESETS.map(([lbl, val]) => (
+              <button
+                key={val}
+                type="button"
+                className="expense-preset"
+                data-on={target === val || undefined}
+                onClick={() => setTarget(val)}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 

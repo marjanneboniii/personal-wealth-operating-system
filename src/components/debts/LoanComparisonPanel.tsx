@@ -65,14 +65,14 @@ export default function LoanComparisonPanel({
       <div className="card p-6 text-center">
         <p className="text-[length:var(--fs-sm)] font-bold">برای مقایسه حداقل ۲ و حداکثر ۴ وام فعال انتخاب کنید</p>
         <p className="muted mt-1.5 text-[length:var(--fs-xs)] leading-relaxed">
-          روی دکمه «مقایسه» در کارت هر وام کلیک کنید تا تحلیل هزینه واقعی (EAC)، قسط ماهانه، ضمانت و ارزش اقتصادی آن‌ها کنار هم نمایش داده شود.
+          روی دکمه «مقایسه» در کارت هر وام کلیک کنید تا تحلیل نرخ تمام‌شده واقعی، قسط ماهانه، ضمانت و ارزش اقتصادی آن‌ها کنار هم نمایش داده شود.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="loan-panel-stack">
       {/* ── Controls: target amount + opportunity cost rate ── */}
       <div className="card p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -106,7 +106,7 @@ export default function LoanComparisonPanel({
           </button>
         </div>
         <p className="muted mt-2.5 text-[length:var(--fs-xs)] leading-relaxed">
-          معیار امتیازدهی ارزش اقتصادی: {toFaDigits(String(result.weights.effectiveCost))}٪ هزینه واقعی تأمین مالی (EAC) ·{" "}
+          معیار امتیازدهی ارزش اقتصادی: {toFaDigits(String(result.weights.effectiveCost))}٪ نرخ تمام‌شده واقعی ·{" "}
           {toFaDigits(String(result.weights.guaranteeEase))}٪ سهولت ضمانت و سپرده ·{" "}
           {toFaDigits(String(result.weights.installmentLoad))}٪ فشار قسط ماهانه ·{" "}
           {toFaDigits(String(result.weights.flexibility))}٪ سقف و انعطاف بازپرداخت (بدون هیچ اولویت تبلیغاتی).
@@ -117,7 +117,7 @@ export default function LoanComparisonPanel({
       <div className="loan-winners-grid">
         {[
           { label: "پیشنهاد برتر از نظر ارزش اقتصادی", id: result.winners.bestEconomicValueId, highlight: true },
-          { label: "کمترین هزینه واقعی (EAC)", id: result.winners.lowestEffectiveCostId },
+          { label: "کمترین نرخ تمام‌شده واقعی", id: result.winners.lowestEffectiveCostId },
           { label: "کم‌هزینه‌ترین وام (ریالی)", id: result.winners.lowestTotalCostId },
           { label: "کمترین مبلغ قسط", id: result.winners.lowestMonthlyInstallmentId },
           { label: "بیشترین سقف تسهیلات", id: result.winners.highestCeilingId },
@@ -227,11 +227,11 @@ export default function LoanComparisonPanel({
       </div>
 
       {/* ── Side-by-side Full Comparison Table (Sticky First Column for PWA) ── */}
-      <div className="space-y-1.5">
+      <div className="min-w-0 max-w-full space-y-1.5">
         <p className="muted text-[length:var(--fs-xs)] sm:hidden">
           برای مشاهده همه ستون‌ها، جدول را به صورت افقی بکشید.
         </p>
-        <div className="card overflow-x-auto !p-0">
+        <div className="card max-w-full min-w-0 overflow-x-auto !p-0">
           <table className="table table-sticky loan-cmp-table min-w-[660px] text-right">
             <thead>
               <tr>
@@ -288,7 +288,7 @@ export default function LoanComparisonPanel({
                     `${fmtPct(i.product.annualInterestRatePct)} (${LOAN_INTEREST_TYPE_LABELS[i.product.interestType]})`,
                 },
                 {
-                  label: "نرخ هزینه مؤثر واقعی (EAC)",
+                  label: "نرخ تمام‌شده واقعی سالانه (با کارمزد و خواب سپرده)",
                   cell: (i: (typeof result.items)[number]) =>
                     i.economics.effectiveAnnualCostPct != null
                       ? `${fmtPct(i.economics.effectiveAnnualCostPct)}${i.economics.eacStatus === "partial_estimate" ? " (برآورد ناقص)" : ""}`

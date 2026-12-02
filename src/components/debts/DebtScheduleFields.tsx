@@ -1,13 +1,10 @@
 "use client";
 
 /**
- * برنامه بازپرداخت — یکجا · ماهانه · سفارشی.
+ * برنامه بازپرداخت — یکجا · ماهانه · سفارشی (Kashi 2.0 Colorful Tiles).
  *
  * ONE schedule editor for «ثبت بدهی یا طلب» and the setup wizard's «بدهی‌ها و
- * اقساط», so a loan entered on day one gets exactly the choices it would get
- * later: a lump sum, a fixed cadence (monthly or every few months), or its own
- * list of due dates. The dates and per-instalment amounts come from the SAME
- * pure generators the server writes with (`features/planning/obligations`).
+ * اقساط». All Jalali-only pickers and pure schedule generators remain unchanged.
  */
 import { D } from "@/domain/decimal";
 import { faCount, formatMoney } from "@/lib/format";
@@ -23,7 +20,6 @@ import AmountInput from "@/components/ui/AmountInput";
 import Icon from "@/components/ui/Icon";
 import { estimateLoan } from "@/features/planning/loanEstimate";
 
-/** How the due dates are produced. `none` carries no schedule at all. */
 export type ScheduleMode = "none" | "recurring" | "custom";
 
 export type ScheduleValue = {
@@ -55,13 +51,18 @@ export const INTERVAL_LABELS: Record<number, string> = {
   6: "هر ۶ ماه",
 };
 
-const TILES: Array<[ScheduleMode, string, string]> = [
-  ["none", "یکجا", "بدون قسط"],
-  ["recurring", "ماهانه", "یا هر چند ماه"],
-  ["custom", "سفارشی", "تاریخ‌های دلخواه"],
+const TILES: Array<{
+  mode: ScheduleMode;
+  label: string;
+  meta: string;
+  tone: string;
+  icon: "wallet" | "calendar" | "layers";
+}> = [
+  { mode: "none", label: "یکجا", meta: "تسویه تک‌مرحله‌ای", tone: "#b45309", icon: "wallet" },
+  { mode: "recurring", label: "دوره‌ای", meta: "ماهانه یا هر چند ماه", tone: "#0f766e", icon: "calendar" },
+  { mode: "custom", label: "سفارشی", meta: "تاریخ دلخواه هر قسط", tone: "#1d4ed8", icon: "layers" },
 ];
 
-/** The dates, amounts and readiness a schedule describes. */
 export function computeSchedule(value: ScheduleValue, principalIrt: string, startDate: string) {
   const count = Math.max(0, Math.min(MAX_INSTALLMENTS, Number(value.count) || 0));
   const customDates = value.customDates.filter((d) => d.length > 0);
@@ -91,8 +92,10 @@ export function computeSchedule(value: ScheduleValue, principalIrt: string, star
   }
   const total = amounts.reduce((sum, a) => sum.add(D(a)), D("0"));
 
-  const firstDueBeforeStart = value.mode === "recurring" && !!value.firstDueDate && !!startDate && value.firstDueDate < startDate;
-  const customDueBeforeStart = value.mode === "custom" && !!startDate && customDates.some((due) => due < startDate);
+  const firstDueBeforeStart =
+    value.mode === "recurring" && !!value.firstDueDate && !!startDate && value.firstDueDate < startDate;
+  const customDueBeforeStart =
+    value.mode === "custom" && !!startDate && customDates.some((due) => due < startDate);
   const ready =
     value.mode === "none" ||
     (value.mode === "recurring" && count > 0 && !!value.firstDueDate && !firstDueBeforeStart) ||
@@ -101,7 +104,6 @@ export function computeSchedule(value: ScheduleValue, principalIrt: string, star
   return { count, customDates, dueDates, amounts, total, ready, firstDueBeforeStart, customDueBeforeStart };
 }
 
-/** What the server reads — a custom schedule sends ONLY its dates, a recurring one only its cadence. */
 export function scheduleSubmission(value: ScheduleValue, principalIrt = "", startDate = "") {
   const { count, customDates } = computeSchedule(value, principalIrt, startDate);
   return {
@@ -111,14 +113,6 @@ export function scheduleSubmission(value: ScheduleValue, principalIrt = "", star
     customDueDates: value.mode === "custom" ? customDates : [],
     installmentIrt: value.mode === "none" ? "" : value.installmentIrt,
   };
-}
-
-function Check() {
-  return (
-    <span className="expense-check" aria-hidden="true">
-      <Icon name="check" size={11} strokeWidth={3} />
-    </span>
-  );
 }
 
 export default function DebtScheduleFields({
@@ -135,42 +129,49 @@ export default function DebtScheduleFields({
   onChange: (next: ScheduleValue) => void;
   principalIrt: string;
   startDate: string;
-  /** Distinguishes several editors on one page (the setup wizard lists many debts). */
   idPrefix: string;
   countLabel?: string;
   firstDueLabel?: string;
-  /** Annual rate (%) of the debt; enables «محاسبهٔ قسط تقریبی». */
   interestRate?: string;
 }) {
   const patch = (updates: Partial<ScheduleValue>) => onChange({ ...value, ...updates });
   const s = computeSchedule(value, principalIrt, startDate);
-  // Equal payments over the scheduled installments; a period of N months carries N months of interest.
   const period = value.mode === "recurring" ? Math.max(1, Number(value.intervalMonths) || 1) : 1;
   let approxInstallment: string | null = null;
   try {
-    if (interestRate !== undefined && s.dueDates.length > 0) approxInstallment = estimateLoan(principalIrt, D(interestRate || "0").mul(String(period)).toString(), s.dueDates.length).monthly;
+    if (interestRate !== undefined && s.dueDates.length > 0) {
+      approxInstallment = estimateLoan(
+        principalIrt,
+        D(interestRate || "0").mul(String(period)).toString(),
+        s.dueDates.length,
+      ).monthly;
+    }
   } catch {}
   const setCustomDate = (index: number, iso: string) =>
     patch({ customDates: value.customDates.map((d, i) => (i === index ? iso : d)) });
 
   return (
-    <div className="space-y-3">
-      <div className="expense-squares debt-modes" role="radiogroup" aria-label="برنامه بازپرداخت">
-        {TILES.map(([mode, label, meta]) => {
-          const on = value.mode === mode;
+    <div className="space-y-3.5">
+      {/* 3 Colorful Mode Tiles */}
+      <div className="df-mode-grid" role="radiogroup" aria-label="برنامه بازپرداخت">
+        {TILES.map((t) => {
+          const on = value.mode === t.mode;
           return (
             <button
-              key={mode}
+              key={t.mode}
               type="button"
               role="radio"
               aria-checked={on}
-              className="expense-square"
+              className="df-mode-tile"
               data-on={on || undefined}
-              onClick={() => patch({ mode })}
+              style={{ ["--tile-tone" as string]: t.tone }}
+              onClick={() => patch({ mode: t.mode })}
             >
-              {on && <Check />}
-              <span className="expense-square-label">{label}</span>
-              <span className="expense-square-meta">{meta}</span>
+              <span className="df-mode-icon">
+                <Icon name={t.icon} size={16} />
+              </span>
+              <b className="df-mode-label">{t.label}</b>
+              <small className="df-mode-meta">{t.meta}</small>
             </button>
           );
         })}
@@ -206,9 +207,10 @@ export default function DebtScheduleFields({
               />
             </div>
           </div>
+
           <div className="space-y-1.5">
             <span className="label">فاصله اقساط</span>
-            <div className="expense-squares debt-intervals" role="radiogroup" aria-label="فاصله اقساط">
+            <div className="df-interval-grid" role="radiogroup" aria-label="فاصله اقساط">
               {RECURRING_INTERVALS.map((months) => {
                 const on = value.intervalMonths === String(months);
                 return (
@@ -217,17 +219,17 @@ export default function DebtScheduleFields({
                     type="button"
                     role="radio"
                     aria-checked={on}
-                    className="expense-square"
+                    className="df-interval-tile"
                     data-on={on || undefined}
                     onClick={() => patch({ intervalMonths: String(months) })}
                   >
-                    {on && <Check />}
-                    <span className="expense-square-label">{INTERVAL_LABELS[months]}</span>
+                    <span>{INTERVAL_LABELS[months]}</span>
                   </button>
                 );
               })}
             </div>
           </div>
+
           {s.firstDueBeforeStart && (
             <p className="expense-note expense-note-warn" role="alert">
               {firstDueLabel} باید در تاریخ شروع یا بعد از آن باشد.
@@ -238,10 +240,10 @@ export default function DebtScheduleFields({
 
       {value.mode === "custom" && (
         <>
-          <ul className="debt-dates">
+          <ul className="df-custom-dates">
             {value.customDates.map((iso, index) => (
-              <li key={index} className="debt-date-row">
-                <span className="debt-date-seq">قسط {faCount(index + 1)}</span>
+              <li key={index} className="df-custom-date-row">
+                <span className="df-inst-num num">{faCount(index + 1)}</span>
                 <div className="min-w-0 flex-1">
                   <JalaliDatePicker
                     value={iso || undefined}
@@ -254,7 +256,7 @@ export default function DebtScheduleFields({
                   <button
                     type="button"
                     onClick={() => patch({ customDates: value.customDates.filter((_, i) => i !== index) })}
-                    className="icon-btn !min-h-9 !min-w-9"
+                    className="icon-btn !min-h-10 !min-w-10"
                     aria-label={`حذف قسط ${index + 1}`}
                   >
                     <Icon name="x" size={15} />
@@ -267,9 +269,10 @@ export default function DebtScheduleFields({
             type="button"
             onClick={() => patch({ customDates: [...value.customDates, ""] })}
             disabled={value.customDates.length >= MAX_INSTALLMENTS}
-            className="expense-square expense-square-add debt-date-add disabled:opacity-40"
+            className="df-add-date-btn disabled:opacity-40"
           >
-            <span className="expense-square-label">+ افزودن قسط</span>
+            <Icon name="plus" size={15} />
+            <span>افزودن تاریخ قسط جدید</span>
           </button>
           {s.customDueBeforeStart && (
             <p className="expense-note expense-note-warn" role="alert">
@@ -280,13 +283,18 @@ export default function DebtScheduleFields({
       )}
 
       {value.mode !== "none" && (
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <label className="label" htmlFor={`${idPrefix}-installment`}>
+        <div className="df-inst-amount-box">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <label className="label m-0" htmlFor={`${idPrefix}-installment`}>
               مبلغ هر قسط به تومان (اختیاری)
             </label>
             {interestRate !== undefined && (
-              <button type="button" className="btn btn-ghost !min-h-8 !px-2.5 text-[length:var(--fs-xs)]" disabled={!approxInstallment} onClick={() => approxInstallment && patch({ installmentIrt: approxInstallment })}>
+              <button
+                type="button"
+                className="btn btn-soft !min-h-9 !px-3 text-[length:var(--fs-xs)]"
+                disabled={!approxInstallment}
+                onClick={() => approxInstallment && patch({ installmentIrt: approxInstallment })}
+              >
                 محاسبهٔ قسط تقریبی
               </button>
             )}
@@ -307,15 +315,15 @@ export default function DebtScheduleFields({
             disabled={s.dueDates.length === 0}
           />
           {interestRate !== undefined && approxInstallment && value.installmentIrt === approxInstallment && (
-            <p className="expense-sub mt-1">تخمینی است؛ مبلغ قرارداد را وارد کنید.</p>
+            <p className="expense-sub m-0">تخمینی است؛ در صورت تفاوت، مبلغ دقیق قرارداد را وارد کنید.</p>
           )}
           {s.dueDates.length > 0 && s.amounts.length > 0 && (
-            <p className="expense-sub mt-1">
-              {faCount(s.dueDates.length)} قسط · مجموع{" "}
-              <span className="num" dir="rtl">
-                {formatMoney(s.total.toFixed(0), "IRT")}
-              </span>
-            </p>
+            <div className="df-schedule-sum">
+              <span>{faCount(s.dueDates.length)} قسط برنامه‌ریزی‌شده</span>
+              <b className="num" dir="rtl">
+                مجموع: {formatMoney(s.total.toFixed(0), "IRT")}
+              </b>
+            </div>
           )}
         </div>
       )}

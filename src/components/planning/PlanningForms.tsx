@@ -686,7 +686,24 @@ export function BudgetCardForm({
   );
 }
 
-/* ────────────────────────── هدف مالی ────────────────────────── */
+/* ────────────────────────── هدف مالی (Kashi 2.0 Colorful Tiles) ────────────────────────── */
+
+const GOAL_TEMPLATES: Array<{ key: string; title: string; icon: IconName; tone: string }> = [
+  { key: "home", title: "خرید خانه", icon: "home", tone: "#c2691b" },
+  { key: "car", title: "خرید خودرو", icon: "car", tone: "#1e5fa8" },
+  { key: "trip", title: "سفر و تفریح", icon: "plane", tone: "#0e7490" },
+  { key: "wedding", title: "ازدواج و مراسم", icon: "sparkle", tone: "#c94a59" },
+  { key: "gold", title: "طلا و سکه", icon: "wallet", tone: "#b87a1a" },
+  { key: "emergency", title: "ذخیره امن", icon: "shield", tone: "#0f8a7c" },
+  { key: "tech", title: "لوازم و دیجیتال", icon: "bag", tone: "#1f8a5b" },
+  { key: "custom", title: "هدف دلخواه", icon: "goals", tone: "#2d64b3" },
+];
+
+const GOAL_PRIORITIES: Array<{ key: string; label: string; hint: string; tone: string; icon: IconName }> = [
+  { key: "1", label: "بالا", hint: "اولویت اول", tone: "#c94a59", icon: "sparkle" },
+  { key: "2", label: "متوسط", hint: "در برنامه", tone: "#0f8a7c", icon: "check" },
+  { key: "3", label: "پایین", hint: "بلندمدت", tone: "#1e5fa8", icon: "clock" },
+];
 
 export function GoalCardForm({
   accounts,
@@ -700,6 +717,7 @@ export function GoalCardForm({
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(createGoalAction, null);
   useCloseOnSuccess(state, onDone);
   const [fundAccountId, setFundAccountId] = useState("");
+  const [tplKey, setTplKey] = useState("custom");
 
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
@@ -707,36 +725,102 @@ export function GoalCardForm({
   const [when, setWhen] = useState<"6m" | "12m" | "custom" | "none">("12m");
   const [targetDate, setTargetDate] = useState(addMonthsIso(today, 12));
 
+  const activeTpl = GOAL_TEMPLATES.find((t) => t.key === tplKey) ?? GOAL_TEMPLATES[GOAL_TEMPLATES.length - 1]!;
   const presetDate = when === "6m" ? addMonthsIso(today, 6) : when === "12m" ? addMonthsIso(today, 12) : "";
-  const ready = name.trim().length >= 2 && Number(amount) > 0;
+  const effectiveDate = when === "custom" ? targetDate : presetDate;
+  const amountNum = Number(amount) || 0;
+  const monthsEst = effectiveDate
+    ? Math.max(1, Math.ceil((Date.parse(`${effectiveDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / (30 * 86_400_000)))
+    : null;
+  const monthlyPace = amountNum > 0 && monthsEst ? Math.ceil(amountNum / monthsEst) : null;
+  const ready = name.trim().length >= 2 && amountNum > 0;
 
   return (
-    <form action={action} className="expense-form p-3 sm:p-4">
+    <form action={action} className="expense-form gl-form p-3 sm:p-4">
       {when !== "custom" && <input type="hidden" name="targetDate" value={presetDate} />}
+      <input type="hidden" name="priority" value={priority} />
 
-      <Card title="هدف">
+      <div className="gl-form-hero" style={{ ["--gl-brand" as string]: activeTpl.tone } as CSSProperties}>
+        <span className="gl-form-hero-icon" aria-hidden="true">
+          <Icon name={activeTpl.icon} size={22} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <span className="gl-form-hero-eyebrow">پیش‌نمایش هدف مالی</span>
+          <b className="gl-form-hero-title">{name.trim() || "عنوان هدف را انتخاب یا وارد کنید"}</b>
+          {monthlyPace != null && (
+            <span className="gl-form-hero-pace num" dir="rtl">
+              پس‌انداز ماهانه موردنیاز: <b>{faNum(monthlyPace)} تومان</b> / ماه
+            </span>
+          )}
+        </div>
+        {amountNum > 0 && (
+          <span className="gl-form-hero-amt num" dir="rtl">
+            {faNum(amountNum)} تومان
+          </span>
+        )}
+      </div>
+
+      <Card title="الگوی سریع هدف">
+        <div className="gl-tpl-grid" role="radiogroup" aria-label="انتخاب سریع نوع هدف">
+          {GOAL_TEMPLATES.map((t) => {
+            const on = tplKey === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                className="gl-tpl-tile"
+                data-on={on || undefined}
+                style={toneVars(t.tone) as CSSProperties}
+                onClick={() => {
+                  setTplKey(t.key);
+                  if (t.key !== "custom") setName(t.title);
+                }}
+              >
+                {on && <Check />}
+                <span className="gl-tpl-icon" aria-hidden="true">
+                  <Icon name={t.icon} size={17} />
+                </span>
+                <span className="gl-tpl-label">{t.title}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card title="عنوان و اولویت هدف">
         <input
           className="field"
           value={name}
           onChange={(e) => setName(e.target.value)}
           name="name"
-          placeholder="مثلاً خرید خانه"
+          placeholder="مثلاً خرید خانه، سفر نوروز، خرید طلا…"
           maxLength={120}
           autoFocus
         />
-        <div className="expense-row !p-0">
-          <span className="expense-row-label">اولویت</span>
-          <Seg
-            value={priority}
-            onChange={setPriority}
-            label="اولویت هدف"
-            options={[
-              ["1", "بالا"],
-              ["2", "متوسط"],
-              ["3", "پایین"],
-            ]}
-          />
-          <input type="hidden" name="priority" value={priority} />
+        <div className="gl-prio-grid" role="radiogroup" aria-label="اولویت هدف">
+          {GOAL_PRIORITIES.map((p) => {
+            const on = priority === p.key;
+            return (
+              <button
+                key={p.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                className="gl-prio-tile"
+                data-on={on || undefined}
+                style={toneVars(p.tone) as CSSProperties}
+                onClick={() => setPriority(p.key)}
+              >
+                <span className="gl-prio-icon" aria-hidden="true">
+                  <Icon name={p.icon} size={14} />
+                </span>
+                <b>{p.label}</b>
+                <small>{p.hint}</small>
+              </button>
+            );
+          })}
         </div>
       </Card>
 
@@ -785,19 +869,19 @@ export function GoalCardForm({
       </section>
 
       <Feedback state={state} />
-      <Submit pending={pending} disabled={!ready} label="ثبت هدف" note="پیشرفت هدف از موجودی حساب پس‌انداز آن خوانده می‌شود." />
+      <Submit pending={pending} disabled={!ready} label="ثبت هدف مالی" note="پیشرفت هدف از موجودی حساب پس‌انداز یا واریزهای مستقیم شما محاسبه می‌شود." />
     </form>
   );
 }
 
-/* ────────────────────────── رویداد آینده ────────────────────────── */
+/* ────────────────────────── رویداد آینده (Kashi 2.0 Colorful Tiles) ────────────────────────── */
 
-const EVENT_CATEGORIES: Array<[string, string]> = [
-  ["trip", "سفر"],
-  ["ceremony", "مراسم"],
-  ["gift", "هدیه"],
-  ["purchase", "خرید بزرگ"],
-  ["other", "سایر"],
+const EVENT_CATEGORIES: Array<{ key: string; label: string; icon: IconName; tone: string }> = [
+  { key: "trip", label: "سفر", icon: "plane", tone: "#1e5fa8" },
+  { key: "ceremony", label: "مراسم", icon: "sparkle", tone: "#c94a59" },
+  { key: "gift", label: "هدیه", icon: "gift", tone: "#b8552a" },
+  { key: "purchase", label: "خرید بزرگ", icon: "bag", tone: "#c2691b" },
+  { key: "other", label: "سایر", icon: "calendar", tone: "#0f8a7c" },
 ];
 
 export function EventCardForm({
@@ -815,41 +899,61 @@ export function EventCardForm({
   const [category, setCategory] = useState("trip");
   const [eventDate, setEventDate] = useState(addMonthsIso(today, 1));
 
+  const activeCat = EVENT_CATEGORIES.find((c) => c.key === category) ?? EVENT_CATEGORIES[0]!;
   const ready = name.trim().length >= 2 && Number(amount) > 0 && !!eventDate;
 
   return (
-    <form action={action} className="expense-form p-3 sm:p-4">
+    <form action={action} className="expense-form gl-form p-3 sm:p-4">
       <input type="hidden" name="category" value={category} />
 
-      <Card title="رویداد">
+      <div className="gl-form-hero" style={{ ["--gl-brand" as string]: activeCat.tone } as CSSProperties}>
+        <span className="gl-form-hero-icon" aria-hidden="true">
+          <Icon name={activeCat.icon} size={22} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <span className="gl-form-hero-eyebrow">رویداد آینده · {activeCat.label}</span>
+          <b className="gl-form-hero-title">{name.trim() || "عنوان رویداد را وارد کنید"}</b>
+        </div>
+        {Number(amount) > 0 && (
+          <span className="gl-form-hero-amt num" dir="rtl">
+            {faNum(Number(amount))} تومان
+          </span>
+        )}
+      </div>
+
+      <Card title="دسته و عنوان رویداد">
+        <div className="gl-event-grid" role="radiogroup" aria-label="دسته رویداد">
+          {EVENT_CATEGORIES.map((c) => {
+            const on = category === c.key;
+            return (
+              <button
+                key={c.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                className="gl-tpl-tile"
+                data-on={on || undefined}
+                style={toneVars(c.tone) as CSSProperties}
+                onClick={() => setCategory(c.key)}
+              >
+                {on && <Check />}
+                <span className="gl-tpl-icon" aria-hidden="true">
+                  <Icon name={c.icon} size={17} />
+                </span>
+                <span className="gl-tpl-label">{c.label}</span>
+              </button>
+            );
+          })}
+        </div>
         <input
           className="field"
           name="name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="مثلاً سفر نوروز"
+          placeholder="مثلاً سفر نوروز، هدیه سالگرد…"
           maxLength={120}
           autoFocus
         />
-        <div className="expense-squares" role="radiogroup" aria-label="دسته رویداد">
-          {EVENT_CATEGORIES.map(([key, label]) => {
-            const on = category === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                className="expense-square"
-                data-on={on || undefined}
-                onClick={() => setCategory(key)}
-              >
-                {on && <Check />}
-                <span className="expense-square-label">{label}</span>
-              </button>
-            );
-          })}
-        </div>
       </Card>
 
       <AmountCard

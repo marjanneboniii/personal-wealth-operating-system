@@ -33,7 +33,7 @@ const VALID: TxType[] = ["expense", "income", "transfer", "buy", "sell", "debt_r
 export default async function NewTransactionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; debtId?: string; installmentId?: string; irtAmount?: string; title?: string; entryDate?: string; planId?: string; chequeId?: string; accountId?: string; toAccountId?: string; repeat?: string; template?: string; tags?: string }>;
+  searchParams: Promise<{ type?: string; debtId?: string; installmentId?: string; irtAmount?: string; quantity?: string; title?: string; entryDate?: string; planId?: string; chequeId?: string; accountId?: string; toAccountId?: string; repeat?: string; template?: string; tags?: string }>;
 }) {
   const user = await ensureAuth();
   const userId = (user as { id?: string } | null)?.id ?? null;
@@ -197,6 +197,7 @@ export default async function NewTransactionPage({
         initialDebtId={params.debtId}
         initialInstallmentId={params.installmentId}
         initialIrtAmount={params.irtAmount ?? (cheque ? D(cheque.amountToman).toFixed(0) : premiumPlan ? premiumPlan.premiumToman : (source?.amountToman ?? undefined))}
+        initialQuantity={params.quantity}
         initialTitle={params.title ?? (cheque ? `پاس شدن چک ${cheque.direction === "issued" ? "به" : "از"} ${cheque.counterparty}` : premiumPlan ? `حق بیمه «${premiumPlan.title}»` : source?.description)}
         prefill={
           premiumPlan

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ensureAuth } from "@/lib/authGuard";
 import {
@@ -13,19 +14,16 @@ import {
 } from "@/features/insurance/service";
 import { listRealEstateAssets } from "@/features/rwa/realEstate/service";
 import { listUserVehicles } from "@/features/rwa/vehicle/service";
-import { EmptyState, PageHeader, Section } from "@/components/ui/Card";
-import StatCard from "@/components/money/StatCard";
-import FormattedMoney from "@/components/ui/FormattedMoney";
+import { EmptyState, PageHeader } from "@/components/ui/Card";
 import DisclosurePanel from "@/components/ui/DisclosurePanel";
 import Icon from "@/components/ui/Icon";
 import { DEBT_TABS } from "@/components/ui/ModuleTabs";
 import ModuleHeader from "@/components/money/ModuleHeader";
 import PolicyForm from "@/components/insurance/PolicyForm";
 import PolicyRowActions from "@/components/insurance/PolicyRowActions";
-import { POLICY_KIND_VISUAL, policyKindStyle } from "@/components/insurance/kindVisual";
-import AssetLogo from "@/components/ui/AssetLogo";
+import { POLICY_KIND_VISUAL } from "@/components/insurance/kindVisual";
 import type { PickerAccount } from "@/components/ui/AccountPicker";
-import { resolveAssetLogoDetailed } from "@/features/branding/assetLogo";
+import { getInsuranceLogo } from "@/features/branding/persianIcons";
 import { getAccountBalances } from "@/features/ledger/queries";
 import { D, Decimal } from "@/domain/decimal";
 import { faCount, formatDaysUntil, formatJalaliIso, formatMoney, todayIso } from "@/lib/format";
@@ -34,11 +32,23 @@ export const dynamic = "force-dynamic";
 
 export const metadata = { title: "بیمه‌نامه‌ها" };
 
+/** Kashi 2.0 semantic hues per policy kind (zero purple, dark & light parity). */
+const KIND_HEX: Record<string, string> = {
+  third_party: "#1e5fa8",
+  car_body: "#0e7490",
+  fire: "#c94a59",
+  health: "#12917f",
+  life: "#0f8a7c",
+  travel: "#b87a1a",
+  liability: "#c2691b",
+  other: "#3b6978",
+};
+
 function daysBetween(from: string, to: string) {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-function PolicyList({
+function PolicyGrid({
   rows,
   today,
   bankAccounts,
@@ -50,73 +60,156 @@ function PolicyList({
   balances: Record<string, string>;
 }) {
   return (
-    <ul className="card plan-list">
+    <ul className="ins-policy-grid" role="list">
       {rows.map((p) => {
         const active = p.status === "active";
         const toEnd = p.endDate ? daysBetween(today, p.endDate) : null;
+        const expired = active && toEnd != null && toEnd < 0;
         const renewSoon = active && toEnd != null && toEnd <= RENEWAL_HORIZON_DAYS;
         const onDebt = !!p.debtId;
-        const meta = [
-          INSURANCE_KIND_META[p.kind].label,
-          p.insurer,
-          p.endDate ? `تا ${formatJalaliIso(p.endDate)}${active && toEnd != null ? ` · ${formatDaysUntil(toEnd)}` : ""}` : null,
-        ].filter(Boolean);
-        const detail = onDebt
-          ? [
-              p.debtTotalCount ? `اقساطی · ${faCount(p.debtPaidCount ?? 0)} از ${faCount(p.debtTotalCount)} قسط پرداخت شده` : "اقساطی",
-              p.debtRemainingToman && D(p.debtRemainingToman).gt(0) ? `مانده ${formatMoney(D(p.debtRemainingToman).toFixed(0), "IRT")}` : "تسویه شده",
-            ]
-          : [
-              active && p.nextPremiumDate ? `حق بیمه‌ی بعدی ${formatJalaliIso(p.nextPremiumDate)}` : null,
-              p.savingsBalanceToman != null ? `اندوخته ${formatMoney(D(p.savingsBalanceToman).toFixed(0), "IRT")}` : null,
-            ].filter(Boolean);
-        const debtPct = onDebt && p.debtTotalCount ? Math.round(((p.debtPaidCount ?? 0) * 100) / p.debtTotalCount) : null;
+        const brandHex = KIND_HEX[p.kind] ?? KIND_HEX.other;
+        const kindVisual = POLICY_KIND_VISUAL[p.kind] ?? POLICY_KIND_VISUAL.other;
+        const kindLabel = INSURANCE_KIND_META[p.kind]?.label ?? "بیمه‌نامه";
+
+        // Match official Iranian insurer logo across BOTH `p.insurer` and `p.title`
+        // (e.g. «بیمه شخص ثالث تعاون» resolves to `/ir-icons/insurance/taavon.svg` even if `insurer` was omitted).
+        const insurerLogoSrc = getInsuranceLogo(p.insurer) ?? getInsuranceLogo(p.title);
+
+        const debtPaidCount = p.debtPaidCount ?? 0;
+        const debtTotalCount = p.debtTotalCount ?? 0;
+        const debtPct = onDebt && debtTotalCount > 0 ? Math.round((debtPaidCount * 100) / debtTotalCount) : null;
+        const debtRemainingNum = p.debtRemainingToman ? Number(D(p.debtRemainingToman).toFixed(0)) : 0;
+
+        const statusBadge = !active
+          ? { label: p.status === "renewed" ? "تمدیدشده" : "لغوشده", tone: "neutral" as const }
+          : expired
+            ? { label: "منقضی‌شده", tone: "neg" as const }
+            : renewSoon
+              ? { label: "نزدیک تمدید", tone: "warn" as const }
+              : { label: "فعال و معتبر", tone: "pos" as const };
+
         return (
-          <li key={p.id} id={`policy-${p.id}`} className="plan-queue-row reconcile-row flex-wrap">
-            {p.insurer && resolveAssetLogoDetailed({ assetType: "insurance", brandName: p.insurer, name: p.insurer }).source === "persianlabs" ? (
-              <span className="flex shrink-0" aria-hidden="true">
-                <AssetLogo assetType="insurance" brandName={p.insurer} name={p.insurer} size={36} />
-              </span>
-            ) : (
-              <span className="plan-icon" style={policyKindStyle(p.kind)} aria-hidden="true">
-                <Icon name={(POLICY_KIND_VISUAL[p.kind] ?? POLICY_KIND_VISUAL.other).icon} size={16} />
-              </span>
-            )}
-            <span className="min-w-0 flex-1">
-              <b className="flex items-center gap-2 text-[length:var(--fs-sm)]">
-                <span className="min-w-0 truncate">{p.title}</span>
-                {!active && <span className="badge badge-neutral shrink-0">{p.status === "renewed" ? "تمدیدشده" : "لغوشده"}</span>}
-              </b>
-              <span className="expense-sub block truncate" style={renewSoon ? { color: toEnd! < 0 ? "var(--negative)" : "var(--warning)" } : undefined}>
-                {meta.join(" · ")}
-              </span>
-              {detail.length > 0 && <span className="expense-sub block">{detail.join(" · ")}</span>}
-              {debtPct != null && active && (
-                <span className="policy-progress" aria-hidden="true">
-                  <span style={{ width: `${debtPct}%` }} />
+          <li
+            key={p.id}
+            id={`policy-${p.id}`}
+            className="ins-card"
+            data-inactive={!active || undefined}
+            style={{ ["--ins-tone" as string]: brandHex } as CSSProperties}
+          >
+            {/* Header: Official Insurer Logo / Kind Emblem + Full Title + Status Pill */}
+            <header className="ins-card-head">
+              {insurerLogoSrc ? (
+                <span className="ins-logo-plate" aria-hidden="true">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={insurerLogoSrc} alt={p.insurer || p.title} width={32} height={32} />
+                </span>
+              ) : (
+                <span className="ins-kind-plate" aria-hidden="true">
+                  <Icon name={kindVisual.icon} size={20} />
                 </span>
               )}
-            </span>
-            <span className="flex shrink-0 flex-col items-end">
-              <span className="num plan-amount money-nowrap" dir="rtl">
-                {formatMoney(D(p.premiumToman).toFixed(0), "IRT")}
+
+              <div className="ins-card-id">
+                <h3 className="ins-card-title">{p.title}</h3>
+                <div className="ins-card-sub">
+                  <span className="ins-kind-chip">{kindLabel}</span>
+                  {p.insurer && <span className="ins-insurer-name">{p.insurer}</span>}
+                </div>
+              </div>
+
+              <span className="ins-status-pill" data-tone={statusBadge.tone}>
+                {statusBadge.label}
               </span>
-              <span className="muted text-[length:var(--fs-xs)]">{onDebt ? "کل" : PREMIUM_FREQUENCY_LABEL[p.premiumFrequency]}</span>
-            </span>
-            <PolicyRowActions
-              id={p.id}
-              active={active}
-              payHref={p.nextPlanId ? `/new?type=${p.savingsAccountId ? "transfer" : "expense"}&planId=${p.nextPlanId}` : null}
-              debtHref={onDebt ? "/debts/installments" : null}
-              endDate={p.endDate}
-              premiumToman={D(p.premiumToman).toFixed(0)}
-              coverageToman={p.coverageToman ? D(p.coverageToman).toFixed(0) : null}
-              today={today}
-              renewSoon={renewSoon}
-              bankAccounts={bankAccounts}
-              balances={balances}
-              needsAccount={!p.payAccountId}
-            />
+            </header>
+
+            {/* Structured Metrics Grid — full readable Jalali dates & Toman figures, zero truncation */}
+            <dl className="ins-metrics">
+              <div className="ins-metric-tile">
+                <dt>{onDebt ? "حق بیمه کل" : `حق بیمه (${PREMIUM_FREQUENCY_LABEL[p.premiumFrequency]})`}</dt>
+                <dd className="num" dir="rtl">
+                  {formatMoney(D(p.premiumToman).toFixed(0), "IRT")}
+                </dd>
+              </div>
+
+              <div
+                className="ins-metric-tile"
+                data-tone={expired ? "neg" : renewSoon ? "warn" : undefined}
+              >
+                <dt>{p.endDate ? "اعتبار تا" : p.nextPremiumDate ? "حق بیمه بعدی" : "وضعیت دوره"}</dt>
+                <dd className="num" dir="rtl">
+                  {p.endDate ? (
+                    <>
+                      <span>{formatJalaliIso(p.endDate)}</span>
+                      {active && toEnd != null && (
+                        <small className="ins-metric-sub">{formatDaysUntil(toEnd)}</small>
+                      )}
+                    </>
+                  ) : p.nextPremiumDate ? (
+                    formatJalaliIso(p.nextPremiumDate)
+                  ) : (
+                    "بدون تاریخ پایان"
+                  )}
+                </dd>
+              </div>
+
+              {onDebt ? (
+                <div className="ins-metric-tile ins-metric-wide" data-tone={debtRemainingNum > 0 ? "warn" : "pos"}>
+                  <dt>وضعیت اقساط</dt>
+                  <dd className="num" dir="rtl">
+                    {debtRemainingNum > 0
+                      ? `مانده ${formatMoney(String(debtRemainingNum), "IRT")}`
+                      : "اقساط تسویه شده"}
+                  </dd>
+                </div>
+              ) : p.savingsBalanceToman != null ? (
+                <div className="ins-metric-tile ins-metric-wide" data-tone="pos">
+                  <dt>اندوخته بیمه‌نامه</dt>
+                  <dd className="num" dir="rtl">
+                    {formatMoney(D(p.savingsBalanceToman).toFixed(0), "IRT")}
+                  </dd>
+                </div>
+              ) : active && p.nextPremiumDate && p.endDate ? (
+                <div className="ins-metric-tile ins-metric-wide">
+                  <dt>سررسید قسط / حق بیمه بعدی</dt>
+                  <dd className="num" dir="rtl">
+                    {formatJalaliIso(p.nextPremiumDate)}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+
+            {/* Full-Width Installment Progress Bar */}
+            {debtPct != null && active && (
+              <div className="ins-progress-box">
+                <div className="ins-progress-head">
+                  <span>
+                    اقساطی · {faCount(debtPaidCount)} از {faCount(debtTotalCount)} قسط پرداخت شده
+                  </span>
+                  <b className="num">{debtPct.toLocaleString("fa-IR")}٪</b>
+                </div>
+                <span className="ins-progress-track" aria-hidden="true">
+                  <span className="ins-progress-fill" style={{ width: `${Math.min(100, Math.max(0, debtPct))}%` }} />
+                </span>
+              </div>
+            )}
+
+            {/* Clean Action Bar */}
+            <footer className="ins-card-foot">
+              <PolicyRowActions
+                id={p.id}
+                active={active}
+                payHref={p.nextPlanId ? `/new?type=${p.savingsAccountId ? "transfer" : "expense"}&planId=${p.nextPlanId}` : null}
+                debtHref={onDebt ? "/debts/installments" : null}
+                endDate={p.endDate}
+                premiumToman={D(p.premiumToman).toFixed(0)}
+                coverageToman={p.coverageToman ? D(p.coverageToman).toFixed(0) : null}
+                today={today}
+                renewSoon={renewSoon}
+                bankAccounts={bankAccounts}
+                balances={balances}
+                needsAccount={!p.payAccountId}
+              />
+            </footer>
           </li>
         );
       })}
@@ -163,67 +256,119 @@ export default async function InsurancePage({ searchParams }: { searchParams: Pr
   const balances = Object.fromEntries(balanceRows.map((b) => [b.accountId, b.quantity]));
 
   return (
-    <div className="mny-page">
-      <ModuleHeader title="بیمه‌نامه‌ها" tabs={DEBT_TABS} active="/insurance" label="بخش‌های تعهدات مالی" actions={<Link href="#new-policy" className="btn btn-primary">
-              <Icon name="plus" size={16} />
-              ثبت بیمه‌نامه
-            </Link>} />
+    <div className="mny-page ins-page">
+      <ModuleHeader
+        title="بیمه‌نامه‌ها"
+        tabs={DEBT_TABS}
+        active="/insurance"
+        label="بخش‌های تعهدات مالی"
+        actions={
+          <Link href="#new-policy" className="btn btn-primary">
+            <Icon name="plus" size={16} />
+            ثبت بیمه‌نامه
+          </Link>
+        }
+      />
 
-      {/* Figures only once there is something to sum — four zeros are noise, not information. */}
-      {active.length > 0 && (
-        <section className="mny-stats" style={{ ["--mny-cols" as string]: 5 }} aria-label="خلاصهٔ بیمه‌نامه‌ها">
-          <StatCard
-            tone="ink"
-            className="mny-stat-lead"
-            icon="shield"
-            label="حق بیمه‌ی سالانه"
-            period={`${faCount(active.length)} بیمه‌نامه‌ی فعال`}
-            value={<FormattedMoney value={formatMoney(yearly.toFixed(0), "IRT")} />}
-          />
-          <StatCard icon="shield" label="بیمه‌نامه‌ی فعال" value={faCount(active.length)} />
-          <StatCard
-            icon="calendar"
-            label="حق بیمه‌ی بعدی"
-            period={nextPremium ? formatDaysUntil(daysBetween(today, nextPremium)) : undefined}
-            value={nextPremium ? formatJalaliIso(nextPremium) : "—"}
-          />
-          <StatCard
-            tone={expiring.length ? "negative" : "plain"}
-            icon="refresh"
-            label={`تمدید تا ${faCount(RENEWAL_HORIZON_DAYS)} روز`}
-            value={faCount(expiring.length)}
-          />
-        </section>
-      )}
+      {/* Kashi 2.0 Dark Emerald-Teal Ink Hero */}
+      <section className="ins-hero" aria-label="خلاصهٔ بیمه‌نامه‌ها">
+        <div className="ins-hero-top">
+          <div className="ins-hero-copy">
+            <span className="ins-hero-eyebrow">
+              <span className="ins-hero-dot" aria-hidden="true" />
+              پوشش بیمه‌ای دارایی‌ها و تعهدات
+            </span>
+            <h2 className="ins-hero-title">
+              {active.length > 0
+                ? `${faCount(active.length)} بیمه‌نامه فعال تحت پایش سررسید و تمدید`
+                : "مدیریت یکپارچه بیمه‌نامه‌های خودرو، ملک و درمان"}
+            </h2>
+          </div>
+          <Link href="#new-policy" className="ins-hero-cta">
+            <Icon name="plus" size={16} strokeWidth={2.4} />
+            ثبت بیمه‌نامه جدید
+          </Link>
+        </div>
 
+        <dl className="ins-hero-kpis">
+          <div className="ins-hero-kpi" data-tone="mint">
+            <dt>حق بیمه سالانه</dt>
+            <dd className="num" dir="rtl">
+              {active.length > 0 ? formatMoney(yearly.toFixed(0), "IRT") : "۰ تومان"}
+            </dd>
+          </div>
+          <div className="ins-hero-kpi" data-tone="teal">
+            <dt>بیمه‌نامه‌های فعال</dt>
+            <dd className="num">{faCount(active.length)} مورد</dd>
+          </div>
+          <div className="ins-hero-kpi" data-tone="sky">
+            <dt>حق بیمه بعدی</dt>
+            <dd className="num">
+              {nextPremium ? (
+                <>
+                  {formatJalaliIso(nextPremium)}
+                  <small className="ins-hero-kpi-sub">{formatDaysUntil(daysBetween(today, nextPremium))}</small>
+                </>
+              ) : (
+                "—"
+              )}
+            </dd>
+          </div>
+          <div className="ins-hero-kpi" data-tone={expiring.length > 0 ? "rose" : "amber"}>
+            <dt>تمدید تا {faCount(RENEWAL_HORIZON_DAYS)} روز</dt>
+            <dd className="num">
+              {expiring.length > 0 ? `${faCount(expiring.length)} مورد` : "همه معتبر"}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      {/* Coverage Gaps (بدون بیمه) */}
       {gaps.length > 0 && (
-        <Section title="بدون بیمه" hint={`${faCount(gaps.length)} مورد`}>
-          <ul className="obl-list uninsured-list" role="list">
+        <section className="ins-section" aria-label="دارایی‌های بدون بیمه">
+          <div className="ins-section-head">
+            <h2 className="ins-section-title">
+              <Icon name="alert" size={16} />
+              بدون بیمه
+            </h2>
+            <span className="ins-section-count num">{faCount(gaps.length)} مورد</span>
+          </div>
+          <ul className="ins-gap-grid" role="list">
             {gaps.map((g) => {
               const critical = g.kind === "vehicle_no_third_party";
               const vehicle = !!g.vehicleId;
               return (
-                <li key={`${g.kind}-${g.vehicleId ?? g.propertyId}`} className="uninsured-row" data-tone={critical ? "neg" : "warn"}>
-                  <span className="uninsured-icon" aria-hidden="true">
-                    <Icon name={vehicle ? "car" : "home"} size={18} />
+                <li
+                  key={`${g.kind}-${g.vehicleId ?? g.propertyId}`}
+                  className="ins-gap-card"
+                  data-tone={critical ? "neg" : "warn"}
+                >
+                  <span className="ins-gap-icon" aria-hidden="true">
+                    <Icon name={vehicle ? "car" : "home"} size={20} />
                   </span>
-                  <div className="uninsured-main">
-                    <span className="uninsured-head">
-                      <b className="uninsured-subject">{g.subject}</b>
-                      <span className={critical ? "badge badge-neg" : "badge badge-warn"}>{critical ? "اجباری" : "توصیه‌شده"}</span>
-                    </span>
-                    <span className="uninsured-title">{g.title}</span>
-                    <span className="uninsured-detail">{g.detail}</span>
+                  <div className="ins-gap-body">
+                    <div className="ins-gap-top">
+                      <b className="ins-gap-subject">{g.subject}</b>
+                      <span className={critical ? "badge badge-neg" : "badge badge-warn"}>
+                        {critical ? "اجباری" : "توصیه‌شده"}
+                      </span>
+                    </div>
+                    <p className="ins-gap-title">{g.title}</p>
+                    {g.detail && <p className="ins-gap-detail">{g.detail}</p>}
                   </div>
-                  <Link href={gapHref(g)} className="btn btn-soft uninsured-cta" aria-label={`ثبت بیمه‌نامه برای ${g.subject}`}>
-                    <Icon name="plus" size={15} />
-                    ثبت
+                  <Link
+                    href={gapHref(g)}
+                    className="ins-gap-cta"
+                    aria-label={`ثبت بیمه‌نامه برای ${g.subject}`}
+                  >
+                    <Icon name="plus" size={15} strokeWidth={2.4} />
+                    ثبت بیمه
                   </Link>
                 </li>
               );
             })}
           </ul>
-        </Section>
+        </section>
       )}
 
       <DisclosurePanel anchor="new-policy" label="ثبت بیمه‌نامه" defaultOpen={opened} sheet toggle={false}>
@@ -239,7 +384,15 @@ export default async function InsurancePage({ searchParams }: { searchParams: Pr
         />
       </DisclosurePanel>
 
-      <Section title="بیمه‌نامه‌های فعال" hint={active.length ? `${faCount(active.length)} مورد` : undefined}>
+      {/* Active Policies */}
+      <section className="ins-section" aria-label="بیمه‌نامه‌های فعال">
+        <div className="ins-section-head">
+          <h2 className="ins-section-title">
+            <Icon name="shield" size={16} />
+            بیمه‌نامه‌های فعال
+          </h2>
+          {active.length > 0 && <span className="ins-section-count num">{faCount(active.length)} مورد</span>}
+        </div>
         {active.length === 0 ? (
           <div className="card">
             <EmptyState
@@ -254,20 +407,30 @@ export default async function InsurancePage({ searchParams }: { searchParams: Pr
             />
           </div>
         ) : (
-          <PolicyList rows={active} today={today} bankAccounts={bankAccounts} balances={balances} />
+          <PolicyGrid rows={active} today={today} bankAccounts={bankAccounts} balances={balances} />
         )}
-      </Section>
+      </section>
 
+      {/* Past / Renewed / Cancelled Policies */}
       {past.length > 0 && (
-        <Section title="دوره‌های گذشته">
-          <PolicyList rows={past} today={today} bankAccounts={bankAccounts} balances={balances} />
-        </Section>
+        <section className="ins-section" aria-label="دوره‌های گذشته">
+          <div className="ins-section-head">
+            <h2 className="ins-section-title">
+              <Icon name="clock" size={16} />
+              دوره‌های گذشته
+            </h2>
+            <span className="ins-section-count num">{faCount(past.length)} مورد</span>
+          </div>
+          <PolicyGrid rows={past} today={today} bankAccounts={bankAccounts} balances={balances} />
+        </section>
       )}
 
-      <p className="expense-sub flex items-center gap-1.5">
-        <Icon name="info" size={13} />
-        ثبت بیمه‌نامه سندی نمی‌سازد؛ هر پرداخت در سررسیدش یادآوری و با یک ضربه ثبت می‌شود.
-      </p>
+      <div className="ins-info-banner">
+        <Icon name="info" size={15} />
+        <span>
+          ثبت بیمه‌نامه سندی نمی‌سازد؛ هر پرداخت در سررسیدش یادآوری و با یک ضربه ثبت می‌شود.
+        </span>
+      </div>
     </div>
   );
 }
