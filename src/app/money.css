@@ -1466,8 +1466,46 @@
    Colours are this app's tokens only, so both follow the dark theme.
    ═══════════════════════════════════════════════════════════════════════ */
 
-.receipt-page { display: grid; gap: var(--s-3); width: 100%; max-width: 28rem; margin-inline: auto; padding-block: var(--s-2) var(--s-8); }
-.receipt-toolbar { display: flex; align-items: center; }
+/* ── Unified Composed Account Logo (Exchange base + Currency nested inside corner) ── */
+.acct-composed-mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.acct-composed-sub {
+  position: absolute;
+  inset-block-end: -3px;
+  inset-inline-start: -3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--surface-elev);
+  box-shadow: 0 0 0 2px var(--surface-elev), 0 1px 4px rgba(13, 23, 38, 0.18);
+  overflow: hidden;
+}
+.acct-special-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 9999px;
+}
+
+.receipt-page {
+  display: grid;
+  gap: var(--s-3);
+  width: 100%;
+  max-width: 30rem;
+  margin-inline: auto;
+  padding-block: var(--s-2) calc(var(--s-8) + env(safe-area-inset-bottom, 0px));
+}
+.receipt-toolbar {
+  display: flex;
+  align-items: center;
+}
 .receipt {
   --tone: var(--positive);
   --tone-soft: var(--positive-soft);
@@ -1475,50 +1513,131 @@
   display: grid;
   background: var(--surface-elev);
   border: 1px solid var(--border);
-  border-radius: calc(var(--r-lg) + 4px);
+  border-radius: 22px;
   box-shadow: var(--shadow-md);
+  overflow: hidden;
 }
-.receipt[data-status="pending"] { --tone: var(--warning); --tone-soft: var(--warning-soft); }
-.receipt[data-status="failed"] { --tone: var(--negative); --tone-soft: var(--negative-soft); }
-.receipt-head { display: grid; justify-items: center; gap: var(--s-1); padding: var(--s-6) var(--s-5) var(--s-5); text-align: center; }
+.receipt[data-status="pending"] {
+  --tone: var(--warning);
+  --tone-soft: var(--warning-soft);
+}
+.receipt[data-status="failed"] {
+  --tone: var(--negative);
+  --tone-soft: var(--negative-soft);
+}
+
+.receipt-head {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  padding: 1rem 1.25rem 1.35rem;
+  text-align: center;
+}
+.receipt-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2rem;
+  margin-bottom: 0.25rem;
+}
+.receipt-type-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.7rem;
+  border-radius: var(--r-pill);
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.receipt-stamp {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.75rem;
+  border-radius: var(--r-md);
+  border: 1.5px dashed var(--tone);
+  background: color-mix(in srgb, var(--tone-soft) 65%, transparent);
+  color: var(--tone);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  white-space: nowrap;
+  transform: rotate(-4deg);
+}
 .receipt-icon {
   display: grid;
   place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  margin-bottom: var(--s-2);
+  width: 3.4rem;
+  height: 3.4rem;
+  margin-bottom: 0.25rem;
   border-radius: var(--r-pill);
   background: var(--tone);
   color: var(--on-ink);
-  box-shadow: 0 0 0 8px var(--tone-soft);
+  box-shadow: 0 0 0 7px var(--tone-soft);
   animation: receipt-pop 320ms var(--ease) both;
 }
-@keyframes receipt-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.receipt-title { font-size: var(--fs-lg); font-weight: 700; color: var(--text); }
-.receipt-desc { max-width: 22rem; font-size: var(--fs-sm); line-height: 1.7; color: var(--text-2); }
+@keyframes receipt-pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.receipt-title {
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.35;
+}
+.receipt-desc {
+  max-width: 24rem;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: var(--text-2);
+  text-wrap: balance;
+}
+.receipt-amount-box {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  margin-top: 0.65rem;
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+}
 .receipt-amount {
   display: inline-flex;
   align-items: baseline;
   gap: 0.35rem;
-  margin-top: var(--s-3);
-  /* A 13-digit figure still fits a 320px phone without wrapping. */
-  font-size: clamp(1.5rem, 7.5vw, var(--fs-2xl));
+  font-size: clamp(1.45rem, 6.8vw, var(--fs-2xl));
   font-weight: 800;
   line-height: 1.2;
   color: var(--text);
 }
-.receipt-approx { font-size: 0.6em; font-weight: 600; color: var(--text-3); }
-.receipt[data-status="failed"] .receipt-amount { color: var(--text-3); text-decoration: line-through; }
-.receipt-words { max-width: 22rem; font-size: var(--fs-xs); line-height: 1.8; color: var(--text-3); text-wrap: balance; }
+.receipt-approx {
+  font-size: 0.6em;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.receipt[data-status="failed"] .receipt-amount {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.receipt-words {
+  max-width: 22rem;
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  color: var(--text-3);
+  text-wrap: balance;
+}
 
 /* The tear line: dashed, with a half-circle notch cut into each side. */
 .receipt-body {
   position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--s-4);
-  padding: var(--s-5);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1.25rem;
   border-top: 2px dashed var(--border-strong);
 }
 .receipt-body::before,
@@ -1534,18 +1653,108 @@
 }
 .receipt-body::before { inset-inline-start: calc(-0.7rem - 1px); clip-path: inset(0 50% 0 0); }
 .receipt-body::after { inset-inline-end: calc(-0.7rem - 1px); clip-path: inset(0 0 0 50%); }
-.receipt-rows { display: grid; gap: 0.6rem; min-width: 0; }
-.receipt-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); min-height: 1.75rem; font-size: var(--fs-sm); line-height: 1.6; }
-.receipt-row dt { flex-shrink: 0; color: var(--text-3); }
-.receipt-row dd { min-width: 0; font-weight: 600; color: var(--text); text-align: end; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.receipt-row dd .money-unit { color: var(--text-2); }
-.receipt-code { display: inline-flex; align-items: center; gap: 0.4rem; }
+
+/* Dedicated full-width Jalali date & time card so detail rows never get squished. */
+.receipt-date-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sunken) 65%, var(--surface));
+  border: 1px solid var(--border);
+}
+.receipt-date-meta {
+  display: grid;
+  gap: 0.12rem;
+  min-width: 0;
+  text-align: start;
+}
+.receipt-date-label {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--text-3);
+}
+.receipt-date-val {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.5;
+}
+.receipt-date-time {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.receipt-rows {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+}
+.receipt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  min-height: 2.8rem;
+  padding-block: 0.55rem;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+.receipt-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.receipt-row dt {
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.receipt-row dd {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-weight: 700;
+  color: var(--text);
+  text-align: end;
+  overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
+}
+.receipt-row dd .money-unit {
+  color: var(--text-2);
+}
+.receipt-account {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.receipt-account-name {
+  min-width: 0;
+  overflow-wrap: break-word;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.receipt-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
 .receipt-copy {
   position: relative;
   display: grid;
   place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1.9rem;
+  height: 1.9rem;
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
   background: var(--sunken);
@@ -1553,21 +1762,55 @@
   transition: background var(--motion-micro) var(--ease);
 }
 .receipt-copy:hover { background: var(--hover); }
-/* 28px to the eye, a 44px touch target (Apple HIG / WCAG 2.5.5). */
-.receipt-copy::after { content: ""; position: absolute; inset: -8px; }
+/* 30px to the eye, a 44px touch target (Apple HIG / WCAG 2.5.5). */
+.receipt-copy::after { content: ""; position: absolute; inset: -7px; }
 .receipt-copy:focus-visible { outline: none; box-shadow: var(--ring); }
-.receipt-note,
-.receipt-tags { padding: 0 var(--s-5) var(--s-3); font-size: var(--fs-xs); }
-.receipt-note { color: var(--negative); font-weight: 600; }
-.receipt-tags { color: var(--text-3); }
-.receipt-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); padding: var(--s-4) var(--s-5) var(--s-5); border-top: 1px solid var(--border); }
-.receipt-actions > * { flex: 1 1 0; justify-content: center; white-space: nowrap; }
-/* Equal-width buttons squeeze their flex children; the icon must keep its size. */
+
+.receipt-note {
+  margin: 0;
+  padding: 0 1.25rem 0.75rem;
+  font-size: var(--fs-xs);
+  color: var(--negative);
+  font-weight: 600;
+}
+.receipt-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0 1.25rem 0.9rem;
+}
+.receipt-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--r-pill);
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding: 1rem 1.25rem 1.2rem;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--sunken) 35%, var(--surface-elev));
+}
+.receipt-actions > * {
+  flex: 1 1 8.5rem;
+  min-height: 46px;
+  justify-content: center;
+  white-space: nowrap;
+}
 .receipt-actions svg { flex-shrink: 0; }
 .receipt-after-save { display: inline-flex; margin-top: var(--s-2); }
-@media (max-width: 380px) {
-  .receipt-body { grid-template-columns: minmax(0, 1fr); }
-  .receipt-tile { justify-self: center; }
+
+@media (max-width: 420px) {
+  .receipt-head { padding: 0.9rem 1rem 1.15rem; }
+  .receipt-body { padding: 1rem; }
+  .receipt-actions { padding: 0.9rem 1rem 1.05rem; }
+  .receipt-row { gap: 0.55rem; font-size: var(--fs-xs); }
 }
 @media (prefers-reduced-motion: reduce) {
   .receipt-icon { animation: none; }
@@ -1576,7 +1819,7 @@
 @media print {
   body:has(.receipt) * { visibility: hidden; }
   .receipt, .receipt * { visibility: visible; }
-  .receipt { position: absolute; inset-block-start: 0; inset-inline: 0; margin-inline: auto; max-width: 26rem; box-shadow: none; }
+  .receipt { position: absolute; inset-block-start: 0; inset-inline: 0; margin-inline: auto; max-width: 28rem; box-shadow: none; }
   .receipt-actions, .receipt-copy { display: none; }
 }
 
@@ -2149,4 +2392,429 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   font-weight: 600;
   line-height: 1.5rem;
   text-align: center;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   «زمان‌بندی تعهدات» — Kashi 2.0 Month-Tabbed Tiles (Web & PWA)
+   Zero mid-word clipping, zero endless scroll in PWA, calm Tavazon palette.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.oblt-page {
+  padding-bottom: calc(1.5rem + var(--safe-bottom, 0px));
+}
+.oblt-wrap {
+  display: grid;
+  gap: 0.95rem;
+  min-width: 0;
+}
+
+/* Kind Filter Tabs */
+.oblt-kind-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0.1rem;
+}
+.oblt-kind-bar::-webkit-scrollbar { display: none; }
+.oblt-kind-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.35rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background var(--motion-micro) var(--ease), border-color var(--motion-micro) var(--ease), color var(--motion-micro) var(--ease);
+}
+.oblt-kind-tab > .num {
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--r-pill);
+  background: var(--sunken);
+  color: var(--text-3);
+  font-size: var(--fs-micro);
+}
+.oblt-kind-tab[data-on] {
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--on-ink);
+}
+.oblt-kind-tab[data-on] > .num {
+  background: color-mix(in srgb, var(--on-ink) 18%, transparent);
+  color: var(--on-ink);
+}
+
+/* Month Selector Strip — swipeable pills on PWA, wrapping row on Web */
+.oblt-months {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-block: 0.15rem;
+}
+.oblt-months::-webkit-scrollbar { display: none; }
+@media (min-width: 768px) {
+  .oblt-months {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+.oblt-month-pill {
+  display: grid;
+  gap: 0.18rem;
+  flex: none;
+  min-width: 7.4rem;
+  padding: 0.58rem 0.8rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--motion-micro) var(--ease), background var(--motion-micro) var(--ease), transform var(--motion-micro) var(--ease);
+}
+.oblt-month-pill:hover {
+  border-color: var(--border-strong);
+}
+.oblt-month-pill:active {
+  transform: scale(0.97);
+}
+.oblt-month-pill[data-on] {
+  border-color: #0f7e6c;
+  background: #e6faf4;
+  box-shadow: inset 0 0 0 1px #0f7e6c;
+}
+.dark .oblt-month-pill[data-on] {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.16);
+  box-shadow: inset 0 0 0 1px #34d399;
+}
+.oblt-month-pill[data-overdue][data-on] {
+  border-color: var(--negative);
+  background: var(--negative-soft);
+  box-shadow: inset 0 0 0 1px var(--negative);
+}
+.oblt-month-pill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+.oblt-month-pill-top b {
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+}
+.oblt-month-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  padding-inline: 0.32rem;
+  border-radius: var(--r-pill);
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 700;
+}
+.oblt-month-pill[data-on] .oblt-month-count {
+  background: #0f7e6c;
+  color: #ffffff;
+}
+.dark .oblt-month-pill[data-on] .oblt-month-count {
+  background: #34d399;
+  color: #0d1726;
+}
+.oblt-month-pill[data-overdue][data-on] .oblt-month-count {
+  background: var(--negative);
+  color: #ffffff;
+}
+.oblt-month-sum {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.oblt-month-pill[data-on] .oblt-month-sum {
+  color: #0f7e6c;
+}
+.dark .oblt-month-pill[data-on] .oblt-month-sum {
+  color: #6ee7c4;
+}
+.oblt-month-pill[data-overdue][data-on] .oblt-month-sum {
+  color: var(--negative);
+}
+
+/* Month Section & Responsive Tile Grid */
+.oblt-groups {
+  display: grid;
+  gap: 1.15rem;
+  min-width: 0;
+}
+.oblt-group {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.oblt-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 12px;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+}
+.oblt-group-head[data-overdue] {
+  background: var(--negative-soft);
+  border-color: color-mix(in srgb, var(--negative) 28%, var(--border));
+}
+.oblt-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.oblt-group-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #0f7e6c;
+}
+.oblt-group-head[data-overdue] .oblt-group-dot {
+  background: var(--negative);
+}
+.oblt-group-title h3 {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: var(--text);
+}
+.oblt-group-count {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.oblt-group-total {
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.oblt-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 720px) {
+  .oblt-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+}
+@media (min-width: 1240px) {
+  .oblt-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Individual Kashi 2.0 Obligation Tile */
+.oblt-card {
+  --oblt-accent: #0f7e6c;
+  --oblt-soft: #e6faf4;
+  --oblt-ink: #0f7e6c;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.95rem 1rem;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  border-inline-start: 3.5px solid var(--oblt-accent);
+  background: var(--surface);
+  box-shadow: var(--card-lift);
+  transition: border-color var(--motion-micro) var(--ease), transform var(--motion-micro) var(--ease), box-shadow var(--motion-micro) var(--ease);
+}
+@media (hover: hover) {
+  .oblt-card:hover {
+    border-color: color-mix(in srgb, var(--oblt-accent) 45%, var(--border));
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+  }
+}
+.oblt-card[data-tone="late"] {
+  --oblt-accent: #b4232c;
+  --oblt-soft: #fdeced;
+  --oblt-ink: #b4232c;
+}
+.oblt-card[data-tone="soon"] {
+  --oblt-accent: #8b4c24;
+  --oblt-soft: #f5ebe4;
+  --oblt-ink: #8b4c24;
+}
+.oblt-card[data-tone="cheque"] {
+  --oblt-accent: #0e7490;
+  --oblt-soft: #e5f7fb;
+  --oblt-ink: #0e7490;
+}
+.oblt-card[data-tone="other"] {
+  --oblt-accent: #334155;
+  --oblt-soft: #eef1f5;
+  --oblt-ink: #2b3a4a;
+}
+.dark .oblt-card {
+  --oblt-soft: rgba(45, 212, 191, 0.14);
+  --oblt-ink: #6ee7c4;
+}
+.dark .oblt-card[data-tone="late"] {
+  --oblt-soft: rgba(248, 113, 113, 0.16);
+  --oblt-ink: #fca5a5;
+}
+.dark .oblt-card[data-tone="soon"] {
+  --oblt-soft: rgba(251, 146, 60, 0.16);
+  --oblt-ink: #fdba74;
+}
+.dark .oblt-card[data-tone="cheque"] {
+  --oblt-soft: rgba(56, 189, 248, 0.16);
+  --oblt-ink: #7dd3fc;
+}
+.dark .oblt-card[data-tone="other"] {
+  --oblt-soft: rgba(148, 163, 184, 0.16);
+  --oblt-ink: #cbd5e1;
+}
+
+.oblt-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.oblt-date-tile {
+  flex: none;
+}
+.oblt-card-info {
+  display: grid;
+  gap: 0.35rem;
+  flex: 1;
+  min-width: 0;
+}
+.oblt-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.oblt-card-title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.oblt-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.oblt-kind-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.52rem;
+  border-radius: var(--r-pill);
+  background: var(--oblt-soft);
+  color: var(--oblt-ink);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.oblt-detail {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+.oblt-cheque-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 10px;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  font-size: 11px;
+}
+.oblt-funding-asset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.oblt-cheque-link {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  font-weight: 700;
+  color: var(--oblt-ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.oblt-cheque-link:hover {
+  text-decoration: underline;
+}
+
+.oblt-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: auto;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--sunken) 70%, var(--surface));
+  border: 1px solid var(--border);
+}
+.oblt-amount {
+  font-size: var(--fs-md);
+  font-weight: 800;
+  color: var(--text);
+}
+.oblt-countdown {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.62rem;
+  border-radius: var(--r-pill);
+  background: var(--oblt-soft);
+  color: var(--oblt-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
 }

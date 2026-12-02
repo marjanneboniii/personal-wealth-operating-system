@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AccountMark } from "@/components/ui/AccountPicker";
 import AmountInput from "@/components/ui/AmountInput";
@@ -324,8 +325,14 @@ export default function LiquidityFlowSheet({
   const fxFeeNum = Number(tradeFee) || 0;
   const fxGrossToman = fxQtyNum * fxRateNum;
   const fxNetToman = Math.max(0, fxGrossToman - fxFeeNum);
+  const fxFeeExceedsGross = fxGrossToman > 0 && fxFeeNum >= fxGrossToman;
   const flowShortfallNum = Number(flow?.bankShortfallToman ?? planShortfall) || 0;
   const fxDiffVsShortfall = fxNetToman - flowShortfallNum;
+
+  const transferGrossNum = Number(transferAmount) || 0;
+  const transferFeeNum = Number(transferFee) || 0;
+  const transferNetToBank = Math.max(0, transferGrossNum - transferFeeNum);
+  const transferFeeExceedsGross = transferGrossNum > 0 && transferFeeNum >= transferGrossNum;
 
   const expenseNum = Number(expenseAmount) || 0;
   const expenseDiffVsTarget = expenseNum - targetNum;
@@ -347,6 +354,9 @@ export default function LiquidityFlowSheet({
     domesticExchangeTomansAll.find((a) => a.id === exchangeTomanAccountId) ??
     liquidity.exchangeTomanAccounts.find((a) => a.id === exchangeTomanAccountId) ??
     liquidity.bankAccounts.find((a) => a.id === exchangeTomanAccountId);
+  const selectedExchangeTomanBal = Number(selectedExchangeAcc?.valueToman ?? 0);
+  const transferExceedsExchange =
+    transferGrossNum > 0 && Boolean(selectedExchangeAcc) && transferGrossNum > selectedExchangeTomanBal;
   const selectedDestBank = liquidity.bankAccounts.find((a) => a.id === destBankAccountId);
 
   const syncExchangeTomanForWallet = (exchangeWalletName: string | null | undefined) => {
@@ -1078,13 +1088,30 @@ export default function LiquidityFlowSheet({
               </div>
             </div>
 
-            {fxNetToman > 0 && (
-              <div className="liq-variance" data-tone={fxDiffVsShortfall >= 0 ? "pos" : "warn"}>
-                <div className="liq-variance-row">
-                  <span>خالص واریزی به تومان صرافی:</span>
+            {fxGrossToman > 0 && (
+              <div
+                className="liq-math-card"
+                data-tone={fxFeeExceedsGross ? "neg" : fxDiffVsShortfall >= 0 ? "pos" : "warn"}
+              >
+                <div className="liq-math-row">
+                  <span>ناخالص فروش ({formatAssetAmount(fxQtyNum, flow.assetSymbol)} × {toman(fxRateNum)})</span>
+                  <b className="num" dir="rtl">{toman(fxGrossToman)}</b>
+                </div>
+                {fxFeeNum > 0 && (
+                  <div className="liq-math-row" data-sub="neg">
+                    <span>کسر کارمزد معامله صرافی</span>
+                    <b className="num" dir="rtl">− {toman(fxFeeNum)}</b>
+                  </div>
+                )}
+                <div className="liq-math-row liq-math-total">
+                  <span>خالص واریزی به تومان صرافی</span>
                   <b className="num" dir="rtl">{toman(fxNetToman)}</b>
                 </div>
-                {!showSupplementaryFx && flowShortfallNum > 0 && (
+                {fxFeeExceedsGross ? (
+                  <p className="liq-variance-note" style={{ color: "var(--negative)" }}>
+                    کارمزد معامله باید کمتر از مبلغ ناخالص فروش باشد.
+                  </p>
+                ) : !showSupplementaryFx && flowShortfallNum > 0 ? (
                   <p className="liq-variance-note">
                     {fxDiffVsShortfall > 1000
                       ? `مازاد تأمین‌شده: ${toman(fxDiffVsShortfall)} بیشتر از کسری است و به‌عنوان نقدینگی آزاد در صرافی/بانک می‌ماند (درآمد نیست).`
@@ -1092,7 +1119,7 @@ export default function LiquidityFlowSheet({
                         ? `کسری باقی‌مانده: ${toman(-fxDiffVsShortfall)} کمتر از مبلغ هدف است؛ پس از ثبت می‌توانید فروش تکمیلی بزنید یا با همین مبلغ ادامه دهید.`
                         : "دقیقاً مطابق مبلغ موردنیاز تأمین شد."}
                   </p>
-                )}
+                ) : null}
               </div>
             )}
 
@@ -1109,7 +1136,7 @@ export default function LiquidityFlowSheet({
               <button
                 type="button"
                 className="btn btn-primary flex-1"
-                disabled={pending || fxQtyNum <= 0 || fxRateNum <= 0}
+                disabled={pending || fxQtyNum <= 0 || fxRateNum <= 0 || fxFeeExceedsGross}
                 onClick={() => handleExecuteFx(showSupplementaryFx)}
               >
                 {pending ? "در حال ثبت سند…" : "تأیید و ثبت فروش در دفتر کل"}
@@ -1123,15 +1150,13 @@ export default function LiquidityFlowSheet({
           <div className="liq-card">
             <div className="liq-card-head">
               <h4 className="liq-card-title">مرحله ۲: انتقال تومان از صرافی به حساب بانکی</h4>
-              <span className="liq-tag">انتقال داخلی (بدون درآمد/هزینه)</span>
+              <span className="liq-tag">انتقال داخلی (کارمزد از برداشت کسر می‌شود)</span>
             </div>
 
             {flow.netTomanFromFx && (
               <div className="liq-done-box">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    فروش ثبت‌شده: <b className="num" dir="rtl">{formatAssetAmount(Number(flow.actualSellQty || 0), flow.assetSymbol)}</b> ← <b className="num" dir="rtl">{toman(flow.netTomanFromFx)}</b>
-                  </span>
+                  <span className="font-semibold">خلاصه مرحله ۱ (فروش ثبت‌شده)</span>
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -1150,6 +1175,29 @@ export default function LiquidityFlowSheet({
                     </button>
                   </div>
                 </div>
+                <div className="liq-step-recap-grid">
+                  <div>
+                    <span>فروش استیبل‌کوین</span>
+                    <b className="num" dir="rtl">
+                      {formatAssetAmount(Number(flow.actualSellQty || 0), flow.assetSymbol)}
+                      {flow.exchangeRateToman ? ` × ${toman(flow.exchangeRateToman)}` : ""}
+                    </b>
+                  </div>
+                  {Number(flow.tradeFeeToman || 0) > 0 && (
+                    <div>
+                      <span>کارمزد فروش</span>
+                      <b className="num" dir="rtl" style={{ color: "var(--negative)" }}>
+                        − {toman(flow.tradeFeeToman || 0)}
+                      </b>
+                    </div>
+                  )}
+                  <div>
+                    <span>خالص در تومان صرافی</span>
+                    <b className="num" dir="rtl" style={{ color: "var(--positive)" }}>
+                      {toman(flow.netTomanFromFx)}
+                    </b>
+                  </div>
+                </div>
                 {flow.fxSurplusOrShortfallToman && Number(flow.fxSurplusOrShortfallToman) > 1000 && (
                   <p className="liq-done-meta pos">
                     مازاد تأمین‌شده: {toman(flow.fxSurplusOrShortfallToman)} (به‌عنوان نقدینگی آزاد باقی می‌ماند)
@@ -1163,26 +1211,48 @@ export default function LiquidityFlowSheet({
               </div>
             )}
 
-            <label className="block">
-              <span className="label">مبلغ برداشت به حساب بانکی (تومان)</span>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="label !mb-0">مبلغ کل برداشت از تومان صرافی (تومان)</span>
+                <div className="liq-quick-pills">
+                  {selectedExchangeTomanBal > 0 && (
+                    <button
+                      type="button"
+                      className="liq-mini-btn"
+                      onClick={() => setTransferAmount(String(Math.round(selectedExchangeTomanBal)))}
+                    >
+                      کل موجودی صرافی ({toman(selectedExchangeTomanBal)})
+                    </button>
+                  )}
+                  {flow.netTomanFromFx && Number(flow.netTomanFromFx) > 0 && Math.round(Number(flow.netTomanFromFx)) !== Math.round(selectedExchangeTomanBal) && (
+                    <button
+                      type="button"
+                      className="liq-mini-btn"
+                      onClick={() => setTransferAmount(String(Math.round(Number(flow.netTomanFromFx))))}
+                    >
+                      خالص فروش ({toman(flow.netTomanFromFx)})
+                    </button>
+                  )}
+                </div>
+              </div>
               <AmountInput
                 value={transferAmount}
                 onValueChange={setTransferAmount}
                 className="field num"
                 unit="toman"
-                aria-label="مبلغ برداشت به بانک"
+                aria-label="مبلغ کل برداشت از تومان صرافی"
               />
-            </label>
+            </div>
 
             <div className="liq-grid-2">
               <label className="block">
-                <span className="label">کارمزد برداشت بانکی (اختیاری)</span>
+                <span className="label">کارمزد انتقال به بانک (کسر از برداشت — اختیاری)</span>
                 <AmountInput
                   value={transferFee}
                   onValueChange={setTransferFee}
                   className="field num"
                   unit="toman"
-                  aria-label="کارمزد برداشت بانکی"
+                  aria-label="کارمزد انتقال به بانک"
                 />
               </label>
               <div className="block">
@@ -1190,6 +1260,38 @@ export default function LiquidityFlowSheet({
                 <JalaliDatePicker value={transferDate} onChange={setTransferDate} />
               </div>
             </div>
+
+            {transferGrossNum > 0 && (
+              <div
+                className="liq-math-card"
+                data-tone={transferFeeExceedsGross || transferExceedsExchange ? "neg" : "pos"}
+              >
+                <div className="liq-math-row">
+                  <span>برداشت از {selectedExchangeAcc ? displayAccountName(selectedExchangeAcc.name) : "تومان صرافی"}</span>
+                  <b className="num" dir="rtl">{toman(transferGrossNum)}</b>
+                </div>
+                {transferFeeNum > 0 && (
+                  <div className="liq-math-row" data-sub="neg">
+                    <span>کسر کارمزد انتقال بانکی</span>
+                    <b className="num" dir="rtl">− {toman(transferFeeNum)}</b>
+                  </div>
+                )}
+                <div className="liq-math-row liq-math-total">
+                  <span>خالص واریزی نهایی به حساب بانکی</span>
+                  <b className="num" dir="rtl">{toman(transferNetToBank)}</b>
+                </div>
+                {transferFeeExceedsGross && (
+                  <p className="liq-variance-note" style={{ color: "var(--negative)" }}>
+                    کارمزد انتقال باید کمتر از مبلغ برداشت از صرافی باشد.
+                  </p>
+                )}
+                {!transferFeeExceedsGross && transferExceedsExchange && (
+                  <p className="liq-variance-note" style={{ color: "var(--negative)" }}>
+                    مبلغ برداشت ({toman(transferGrossNum)}) بیشتر از موجودی فعلی حساب تومان صرافی ({toman(selectedExchangeTomanBal)}) است.
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="liq-section">
               <span className="label">حساب بانکی مقصد</span>
@@ -1205,7 +1307,13 @@ export default function LiquidityFlowSheet({
             <button
               type="button"
               className="btn btn-primary w-full"
-              disabled={pending || Number(transferAmount) <= 0 || !destBankAccountId}
+              disabled={
+                pending ||
+                transferGrossNum <= 0 ||
+                transferFeeExceedsGross ||
+                transferExceedsExchange ||
+                !destBankAccountId
+              }
               onClick={handleExecuteTransfer}
             >
               {pending ? "در حال ثبت انتقال…" : "تأیید و ثبت انتقال به بانک"}
@@ -1217,16 +1325,14 @@ export default function LiquidityFlowSheet({
         {flow && flow.status === "transferred" && !showSupplementaryFx && (
           <div className="liq-card">
             <div className="liq-card-head">
-              <h4 className="liq-card-title">مرحله ۳: پرداخت نهایی هزینه بودجه</h4>
+              <h4 className="liq-card-title">مرحله ۳: پرداخت نهایی و ثبت قیمت واقعی خرید</h4>
               <span className="liq-tag" data-tone="pos">ثبت قطعی هزینه</span>
             </div>
 
             {flow.transferEntryId && (
               <div className="liq-done-box">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    وجه منتقل‌شده به بانک: <b className="num">{toman(flow.actualTransferToman || 0)}</b>
-                  </span>
+                  <span className="font-semibold">خلاصه مرحله ۲ (واریز به بانک)</span>
                   <button
                     type="button"
                     className="liq-mini-btn"
@@ -1236,19 +1342,68 @@ export default function LiquidityFlowSheet({
                     اصلاح انتقال
                   </button>
                 </div>
+                <div className="liq-step-recap-grid">
+                  {Number(flow.transferFeeToman || 0) > 0 && (
+                    <>
+                      <div>
+                        <span>برداشت از صرافی</span>
+                        <b className="num" dir="rtl">
+                          {toman(Number(flow.actualTransferToman || 0) + Number(flow.transferFeeToman || 0))}
+                        </b>
+                      </div>
+                      <div>
+                        <span>کارمزد انتقال</span>
+                        <b className="num" dir="rtl" style={{ color: "var(--negative)" }}>
+                          − {toman(flow.transferFeeToman || 0)}
+                        </b>
+                      </div>
+                    </>
+                  )}
+                  <div>
+                    <span>خالص واریزی به بانک</span>
+                    <b className="num" dir="rtl" style={{ color: "var(--positive)" }}>
+                      {toman(flow.actualTransferToman || 0)}
+                    </b>
+                  </div>
+                </div>
               </div>
             )}
 
-            <label className="block">
-              <span className="label">مبلغ واقعی پرداخت‌شده (تومان)</span>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="label !mb-0">قیمت واقعی خرید کالا / هزینه (تومان)</span>
+                <div className="liq-quick-pills">
+                  {targetNum > 0 && (
+                    <button
+                      type="button"
+                      className="liq-mini-btn"
+                      onClick={() => setExpenseAmount(String(Math.round(targetNum)))}
+                    >
+                      سقف بودجه ({toman(targetNum)})
+                    </button>
+                  )}
+                  {flow.actualTransferToman && Number(flow.actualTransferToman) > 0 && Math.round(Number(flow.actualTransferToman)) !== Math.round(targetNum) && (
+                    <button
+                      type="button"
+                      className="liq-mini-btn"
+                      onClick={() => setExpenseAmount(String(Math.round(Number(flow.actualTransferToman))))}
+                    >
+                      خالص واریزی بانک ({toman(flow.actualTransferToman)})
+                    </button>
+                  )}
+                </div>
+              </div>
               <AmountInput
                 value={expenseAmount}
                 onValueChange={setExpenseAmount}
                 className="field num"
                 unit="toman"
-                aria-label="مبلغ واقعی پرداخت‌شده"
+                aria-label="قیمت واقعی خرید کالا"
               />
-            </label>
+              <p className="liq-hint">
+                قیمت واقعی خرید می‌تواند کمتر، برابر یا بیشتر از بودجه پیش‌بینی‌شده باشد؛ مابه‌التفاوت به‌طور شفاف در تاریخچه بودجه ثبت می‌شود.
+              </p>
+            </div>
 
             <div className="liq-section">
               <span className="label">حساب بانکی پرداخت</span>
@@ -1268,7 +1423,7 @@ export default function LiquidityFlowSheet({
                   className="field"
                   value={expenseNote}
                   onChange={(e) => setExpenseNote(e.target.value)}
-                  placeholder="مثلاً خرید جاروبرقی"
+                  placeholder="شرح خرید یا هزینه"
                 />
               </label>
               <div className="block">
@@ -1277,49 +1432,78 @@ export default function LiquidityFlowSheet({
               </div>
             </div>
 
-            {/* Underspend / Overspend Live Feedback */}
-            {expenseNum > 0 && expenseDiffVsTarget < -1000 && (
-              <div className="liq-variance" data-tone="pos">
-                <div className="liq-variance-row">
-                  <span>صرفه‌جویی نسبت به بودجه:</span>
-                  <b className="num" dir="rtl">{toman(-expenseDiffVsTarget)}</b>
+            {/* Budget vs Actual Live Comparison */}
+            {expenseNum > 0 && (
+              <div
+                className="liq-math-card"
+                data-tone={expenseDiffVsTarget > 1000 ? "neg" : "pos"}
+              >
+                <div className="liq-math-row">
+                  <span>بودجه درنظر گرفته‌شده</span>
+                  <b className="num" dir="rtl">{toman(targetNum)}</b>
                 </div>
-                <p className="liq-variance-note">
-                  مبلغ واقعی ثبت می‌شود و مابه‌التفاوت به‌عنوان موجودی آزاد در حساب بانکی باقی می‌ماند (درآمد ثبت نمی‌شود).
-                </p>
-                <div className="liq-choice-row">
-                  <button
-                    type="button"
-                    className="liq-choice-btn"
-                    data-on={closeItemOnUnderspend || undefined}
-                    onClick={() => setCloseItemOnUnderspend(true)}
-                  >
-                    تکمیل و بستن قلم
-                  </button>
-                  <button
-                    type="button"
-                    className="liq-choice-btn"
-                    data-on={!closeItemOnUnderspend || undefined}
-                    onClick={() => setCloseItemOnUnderspend(false)}
-                  >
-                    پرداخت جزئی (باز بماند)
-                  </button>
+                <div className="liq-math-row">
+                  <span>قیمت واقعی خرید</span>
+                  <b className="num" dir="rtl">{toman(expenseNum)}</b>
                 </div>
-              </div>
-            )}
+                <div className="liq-math-row liq-math-total">
+                  <span>
+                    {expenseDiffVsTarget < -1000
+                      ? "صرفه‌جویی نسبت به بودجه"
+                      : expenseDiffVsTarget > 1000
+                        ? "اضافه‌پرداخت نسبت به بودجه"
+                        : "تطابق با بودجه"}
+                  </span>
+                  <b
+                    className="num"
+                    dir="rtl"
+                    style={{
+                      color:
+                        expenseDiffVsTarget > 1000
+                          ? "var(--negative)"
+                          : "var(--positive)",
+                    }}
+                  >
+                    {Math.abs(expenseDiffVsTarget) <= 1000
+                      ? "دقیقاً برابر با بودجه"
+                      : toman(Math.abs(expenseDiffVsTarget))}
+                  </b>
+                </div>
 
-            {expenseNum > 0 && expenseDiffVsTarget > 1000 && (
-              <div className="liq-variance" data-tone="neg">
-                <div className="liq-variance-row">
-                  <span>اضافه‌پرداخت نسبت به سقف بودجه:</span>
-                  <b className="num" dir="rtl">{toman(expenseDiffVsTarget)}</b>
-                </div>
-                <p className="liq-variance-note">
-                  مبلغ واقعی کامل در دفتر کل ثبت می‌شود و انحراف بودجه به‌صورت شفاف نمایش داده خواهد شد.
-                  {expenseExceedsBank
-                    ? ` موجودی حساب انتخاب‌شده (${toman(selectedPayBankBal)}) کافی نیست؛ می‌توانید حساب بانکی دیگری انتخاب کنید یا فروش تکمیلی بزنید.`
-                    : ""}
-                </p>
+                {expenseDiffVsTarget < -1000 && (
+                  <>
+                    <p className="liq-variance-note">
+                      قیمت واقعی در دفتر کل ثبت می‌شود و مابه‌التفاوت به‌عنوان موجودی آزاد در حساب بانکی باقی می‌ماند (درآمد ثبت نمی‌شود).
+                    </p>
+                    <div className="liq-choice-row">
+                      <button
+                        type="button"
+                        className="liq-choice-btn"
+                        data-on={closeItemOnUnderspend || undefined}
+                        onClick={() => setCloseItemOnUnderspend(true)}
+                      >
+                        تکمیل و بستن بودجه
+                      </button>
+                      <button
+                        type="button"
+                        className="liq-choice-btn"
+                        data-on={!closeItemOnUnderspend || undefined}
+                        onClick={() => setCloseItemOnUnderspend(false)}
+                      >
+                        پرداخت جزئی (باز بماند)
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {expenseDiffVsTarget > 1000 && (
+                  <p className="liq-variance-note">
+                    قیمت واقعی کامل در دفتر کل ثبت می‌شود و انحراف بودجه به‌صورت شفاف در تاریخچه بودجه نمایش داده خواهد شد.
+                    {expenseExceedsBank
+                      ? ` موجودی حساب انتخاب‌شده (${toman(selectedPayBankBal)}) کافی نیست؛ می‌توانید حساب بانکی دیگری انتخاب کنید یا فروش تکمیلی بزنید.`
+                      : ""}
+                  </p>
+                )}
               </div>
             )}
 
@@ -1335,65 +1519,124 @@ export default function LiquidityFlowSheet({
         )}
 
         {/* COMPLETED STATE */}
-        {flow && flow.status === "paid" && (
-          <div className="liq-card liq-paid-card">
-            <div className="liq-card-head">
-              <h4 className="liq-card-title">چرخه تأمین و پرداخت تکمیل شد</h4>
-              <span className="badge badge-pos">پرداخت‌شده</span>
-            </div>
-            <dl className="liq-receipt">
-              {flow.actualSellQty && (
-                <div>
-                  <dt>فروش استیبل‌کوین</dt>
-                  <dd className="num" dir="rtl">
-                    {formatAssetAmount(Number(flow.actualSellQty), flow.assetSymbol)} ({toman(flow.netTomanFromFx || 0)})
-                  </dd>
-                </div>
-              )}
-              {flow.actualTransferToman && (
-                <div>
-                  <dt>انتقال به بانک</dt>
-                  <dd className="num">{toman(flow.actualTransferToman)}</dd>
-                </div>
-              )}
-              <div>
-                <dt>هزینه واقعی ثبت‌شده</dt>
-                <dd className="num">{toman(flow.actualExpenseToman || 0)}</dd>
+        {flow && flow.status === "paid" && (() => {
+          const tradeFeeNum = Number(flow.tradeFeeToman || 0);
+          const transferFeeDone = Number(flow.transferFeeToman || 0);
+          const totalFees = tradeFeeNum + transferFeeDone;
+          const grossTransferDone = Number(flow.actualTransferToman || 0) + transferFeeDone;
+          const varianceNum = Number(flow.expenseVarianceToman || 0);
+          return (
+            <div className="liq-card liq-paid-card">
+              <div className="liq-card-head">
+                <h4 className="liq-card-title">چرخه تأمین و پرداخت تکمیل شد</h4>
+                <span className="badge badge-pos">پرداخت‌شده</span>
               </div>
-              {flow.expenseVarianceToman && Number(flow.expenseVarianceToman) !== 0 && (
+              <dl className="liq-receipt">
                 <div>
-                  <dt>
-                    {Number(flow.expenseVarianceToman) < 0
-                      ? "صرفه‌جویی نسبت به بودجه"
-                      : "اضافه‌پرداخت نسبت به بودجه"}
-                  </dt>
-                  <dd
-                    className="num"
-                    style={{
-                      color:
-                        Number(flow.expenseVarianceToman) < 0 ? "var(--positive)" : "var(--negative)",
-                    }}
-                  >
-                    {toman(Math.abs(Number(flow.expenseVarianceToman)))}
-                  </dd>
+                  <dt>بودجه درنظر گرفته‌شده</dt>
+                  <dd className="num" dir="rtl">{toman(flow.targetToman)}</dd>
+                </div>
+                {flow.actualSellQty && (
+                  <div>
+                    <dt>مرحله ۱ · فروش استیبل‌کوین</dt>
+                    <dd className="num" dir="rtl">
+                      {formatAssetAmount(Number(flow.actualSellQty), flow.assetSymbol)}
+                      {flow.exchangeRateToman ? ` × ${toman(flow.exchangeRateToman)}` : ""}
+                    </dd>
+                  </div>
+                )}
+                {tradeFeeNum > 0 && (
+                  <div>
+                    <dt>کارمزد فروش در صرافی</dt>
+                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>− {toman(tradeFeeNum)}</dd>
+                  </div>
+                )}
+                {flow.netTomanFromFx && (
+                  <div>
+                    <dt>خالص دریافتی در تومان صرافی</dt>
+                    <dd className="num" dir="rtl">{toman(flow.netTomanFromFx)}</dd>
+                  </div>
+                )}
+                {flow.actualTransferToman && transferFeeDone > 0 && (
+                  <div>
+                    <dt>مرحله ۲ · برداشت از صرافی</dt>
+                    <dd className="num" dir="rtl">{toman(grossTransferDone)}</dd>
+                  </div>
+                )}
+                {transferFeeDone > 0 && (
+                  <div>
+                    <dt>کارمزد انتقال به بانک</dt>
+                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>− {toman(transferFeeDone)}</dd>
+                  </div>
+                )}
+                {flow.actualTransferToman && (
+                  <div>
+                    <dt>خالص واریزی نهایی به حساب بانکی</dt>
+                    <dd className="num" dir="rtl">{toman(flow.actualTransferToman)}</dd>
+                  </div>
+                )}
+                {totalFees > 0 && (
+                  <div>
+                    <dt>مجموع کارمزدهای مسیر</dt>
+                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>{toman(totalFees)}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>مرحله ۳ · قیمت واقعی خرید</dt>
+                  <dd className="num" dir="rtl">{toman(flow.actualExpenseToman || 0)}</dd>
+                </div>
+                {varianceNum !== 0 && (
+                  <div>
+                    <dt>
+                      {varianceNum < 0 ? "صرفه‌جویی نسبت به بودجه" : "اضافه‌پرداخت نسبت به بودجه"}
+                    </dt>
+                    <dd
+                      className="num"
+                      dir="rtl"
+                      style={{ color: varianceNum < 0 ? "var(--positive)" : "var(--negative)" }}
+                    >
+                      {toman(Math.abs(varianceNum))}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+
+              {(flow.fxEntryId || flow.transferEntryId || flow.expenseEntryId) && (
+                <div className="liq-receipt-links">
+                  {flow.fxEntryId && (
+                    <Link href={`/transactions/receipt?id=${flow.fxEntryId}`} className="liq-mini-btn">
+                      رسید فروش
+                    </Link>
+                  )}
+                  {flow.transferEntryId && (
+                    <Link href={`/transactions/receipt?id=${flow.transferEntryId}`} className="liq-mini-btn">
+                      رسید انتقال بانکی
+                    </Link>
+                  )}
+                  {flow.expenseEntryId && (
+                    <Link href={`/transactions/receipt?id=${flow.expenseEntryId}`} className="liq-mini-btn">
+                      رسید خرید
+                    </Link>
+                  )}
                 </div>
               )}
-            </dl>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className="btn btn-ghost flex-1"
-                disabled={pending}
-                onClick={() => handleCorrectStep("expense")}
-              >
-                اصلاح هزینه (برگشت سند)
-              </button>
-              <button type="button" className="btn btn-primary flex-1" onClick={onClose}>
-                بستن
-              </button>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="btn btn-ghost flex-1"
+                  disabled={pending}
+                  onClick={() => handleCorrectStep("expense")}
+                >
+                  اصلاح هزینه (برگشت سند)
+                </button>
+                <button type="button" className="btn btn-primary flex-1" onClick={onClose}>
+                  بستن
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Footer Cancel */}
         {flow && flow.status !== "paid" && flow.status !== "cancelled" && (

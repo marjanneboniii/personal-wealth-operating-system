@@ -226,14 +226,15 @@ test("Budget Liquidity Funding Flow (Cash Loop): double-entry integrity, 4 varia
     .where(sql`${journalEntries.userId} = ${u1.id} and ${journalEntries.type} = 'income' and ${journalEntries.status} = 'posted'`);
   assert.equal(incomeAfterFx.length, 0, "Selling stablecoin must NEVER create an income entry");
 
-  // 4) Step 2: Transfer 44,000,000 Toman from Exchange to Bank (with 50,000 Toman bank withdrawal fee)
+  // 4) Step 2: Transfer 44,050,000 Toman from Exchange to Bank (50,000 Toman fee deducted from withdrawal -> 44,000,000 net to bank)
   const afterTransfer = await executeTransferStep(u1.id, flow.id, {
-    actualTransferToman: "44000000",
+    actualTransferToman: "44050000",
     transferFeeToman: "50000",
     entryDate: today,
   });
   assert.equal(afterTransfer.status, "transferred");
   assert.equal(afterTransfer.actualTransferToman, "44000000");
+  assert.equal(afterTransfer.transferFeeToman, "50000");
 
   // Verify budget spend is STILL 0 before Step 3 (FX & Transfer must NOT count as budget spend!)
   let [bState] = await listBudgets(u1.id);
@@ -270,7 +271,7 @@ test("Budget Liquidity Funding Flow (Cash Loop): double-entry integrity, 4 varia
 
   // Check final account balances:
   // USDT: 1500 - 450 = 1050
-  // Exchange IRT: 44,900,000 - (44,000,000 + 50,000 fee) = 850,000
+  // Exchange IRT: 44,900,000 - 44,050,000 = 850,000
   // Bank IRT: 20,000,000 + 44,000,000 - 55,000,000 = 9,000,000 (surplus + savings stay as free bank cash!)
   const balances = await getAccountBalances(u1.id);
   const qtyOf = (id: string) => Math.round(Number(balances.find((b) => b.accountId === id)?.quantity ?? 0));

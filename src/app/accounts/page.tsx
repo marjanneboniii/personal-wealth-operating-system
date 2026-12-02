@@ -416,8 +416,10 @@ export default async function AccountsPage() {
               const walletLogo = w.meta ? walletLogoFor(w.meta.name) : null;
               const useWalletMark =
                 !!walletLogo || resolveAssetLogoDetailed({ assetType: logoType, brandName, name: w.name }).source === "persianlabs";
-              // A single stablecoin wallet keeps both marks (e.g. Nobitex + Tether).
-              const showAssetBadge = single && useWalletMark && !isIrt(first) && (!!firstMeta?.logoUrl || !!firstMeta?.coingeckoId);
+              // A single account at an exchange/wallet nests its currency/asset badge inside the venue logo.
+              const showCryptoBadge = single && useWalletMark && !isIrt(first) && (!!firstMeta?.logoUrl || !!firstMeta?.coingeckoId || !!first.symbol);
+              const showVenueTomanBadge = single && !!walletLogo && isIrt(first) && (w.meta?.kind === "exchange" || w.meta?.kind === "broker");
+              const showAssetBadge = showCryptoBadge || showVenueTomanBadge;
 
               let primary: string;
               let secondary: string | null;
@@ -438,8 +440,8 @@ export default async function AccountsPage() {
               const subtitle = [w.subtitle, tail, single ? null : `${faCount(w.rows.length)} حساب`].filter(Boolean).join(" · ");
               const head = (
                 <>
-                    {useWalletMark ? (
-                    <span className="acct-icon flex shrink-0 items-center">
+                  {useWalletMark ? (
+                    <span className="acct-icon acct-composed-mark" style={{ width: 34, height: 34 }}>
                       <AssetLogo
                         assetType={logoType}
                         brandName={brandName}
@@ -449,16 +451,19 @@ export default async function AccountsPage() {
                         radius={17}
                       />
                       {showAssetBadge && (
-                        <span className="wallet-badge">
-                          <AssetLogo
-                            symbol={first.symbol}
-                            name={first.name ?? w.name}
-                            logoUrl={firstMeta?.logoUrl ?? null}
-                            assetClassName={first.className}
-                            coingeckoId={firstMeta?.coingeckoId ?? null}
-                            size={18}
-                            radius={9}
-                          />
+                        <span className="acct-composed-sub">
+                          {showVenueTomanBadge ? (
+                            <AssetLogo symbol="IRT" name="تومان" size={16} />
+                          ) : (
+                            <AssetLogo
+                              symbol={first.symbol}
+                              name={first.name ?? w.name}
+                              logoUrl={firstMeta?.logoUrl ?? null}
+                              assetClassName={first.className}
+                              coingeckoId={firstMeta?.coingeckoId ?? null}
+                              size={16}
+                            />
+                          )}
                         </span>
                       )}
                     </span>

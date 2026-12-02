@@ -706,7 +706,14 @@ export async function executeFxStep(
 
 /**
  * Step 2: Withdraw Exchange Toman -> Destination Bank Account via `recordTransfer`.
- * Pure internal transfer (NOT income, NOT expense). Optional transfer fee posts to 5040.
+ * Pure internal transfer (NOT income, NOT expense).
+ *
+ * Fee model (Iranian exchanges): the user withdraws `grossAmount` from the
+ * exchange Toman account and the exchange deducts `feeToman` from it, so:
+ *   - Exchange Toman account is debited `grossAmount` (never `gross + fee`,
+ *     preventing false overdrafts when withdrawing 100% of exchange Toman).
+ *   - Destination Bank account is credited `netToBank = grossAmount - feeToman`.
+ *   - Fee expense account (5040) is debited `feeToman`.
  */
 export async function executeTransferStep(
   userId: string,
@@ -719,10 +726,14 @@ export async function executeTransferStep(
     entryDate?: string | null;
   },
 ): Promise<LiquidityFlowItem> {
-  const amount = D(input.actualTransferToman);
+  const grossAmount = D(input.actualTransferToman);
   const feeToman = D(input.transferFeeToman || "0");
-  if (!amount.gt(0)) throw new Error("مبلغ انتقال به حساب بانکی باید بزرگ‌تر از صفر باشد.");
+  if (!grossAmount.gt(0)) throw new Error("مبلغ برداشت از صرافی باید بزرگ‌تر از صفر باشد.");
   if (feeToman.lt(0)) throw new Error("کارمزد انتقال نمی‌تواند منفی باشد.");
+  if (feeToman.gte(grossAmount)) {
+    throw new Error("کارمزد برداشت بانکی باید کمتر از مبلغ برداشت از صرافی باشد.");
+  }
+  const netToBank = grossAmount.sub(feeToman);
 
   const entryDate = input.entryDate?.trim() || todayIso();
 
@@ -764,6 +775,12 @@ export async function executeTransferStep(
     const feeBase = feeToman.gt(0) ? feeToman.div(rate).toString() : "0";
     const feeAccount = feeToman.gt(0) ? await ensureFeeExpenseAccount(userId, tx) : null;
 
+    // `recordTransfer` debits `fromAccountId` by `quantity + fee`, credits
+    // `toAccountId` by `quantity`, and debits `feeAccountId` by `fee`.
+    // Passing `netToBank` as `quantity` makes:
+    //   fromAccountId: -(netToBank + fee) = -grossAmount
+    //   toAccountId:   +netToBank
+    //   feeAccountId:  +fee
     const entry = await recordTransfer(
       {
         entryDate,
@@ -771,7 +788,7 @@ export async function executeTransferStep(
         fromAccountId: fromAcc.id,
         toAccountId: toAcc.id,
         assetId: fromAcc.assetId,
-        quantity: amount.toFixed(0),
+        quantity: netToBank.toFixed(0),
         unitPrice,
         feeBase,
         feeAccountId: feeAccount?.id ?? null,
@@ -787,7 +804,7 @@ export async function executeTransferStep(
       .set({
         exchangeTomanAccountId: fromAcc.id,
         destBankAccountId: toAcc.id,
-        actualTransferToman: amount.toFixed(0),
+        actualTransferToman: netToBank.toFixed(0),
         transferFeeToman: feeToman.toFixed(0),
         transferEntryId: entry.id,
         status: "transferred",

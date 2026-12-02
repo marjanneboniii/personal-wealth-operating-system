@@ -677,11 +677,181 @@ function PurchaseCaseSummaryPanel({
   );
 }
 
+const FLOW_ASSET_FA: Record<string, string> = {
+  USDT: "تتر",
+  USDC: "یو اس دی سی",
+  DAI: "دای",
+  USDG: "یو اس دی جی",
+  USDE: "یو اس دی ای",
+  USDS: "یو اس دی اس",
+  USD: "دلار",
+  IRT: "تومان",
+};
+
+function flowAssetName(symbol: string | null | undefined) {
+  if (!symbol) return "استیبل‌کوین";
+  return FLOW_ASSET_FA[symbol.trim().toUpperCase()] ?? symbol;
+}
+
+function BudgetFlowHistoryPanel({
+  flows,
+  onOpenFlow,
+}: {
+  flows: LiquidityFlowItem[];
+  onOpenFlow: (flow: LiquidityFlowItem) => void;
+}) {
+  if (flows.length === 0) return null;
+  return (
+    <details className="bgt-history" open={flows.some((f) => f.status !== "paid")}>
+      <summary className="bgt-history-summary">
+        <span className="bgt-history-title">
+          <Icon name="history" size={14} />
+          تاریخچه تأمین وجه و خرید
+          <span className="bgt-history-count num">{faCount(flows.length)}</span>
+        </span>
+        <Icon name="chevron-down" size={14} className="bgt-history-chev" />
+      </summary>
+
+      <div className="bgt-history-list">
+        {flows.map((f) => {
+          const tradeFee = Number(f.tradeFeeToman || 0);
+          const transferFee = Number(f.transferFeeToman || 0);
+          const totalFees = tradeFee + transferFee;
+          const netBank = Number(f.actualTransferToman || 0);
+          const grossTransfer = netBank + transferFee;
+          const actualExpense = Number(f.actualExpenseToman || 0);
+          const variance = Number(f.expenseVarianceToman || 0);
+          const isPaid = f.status === "paid";
+          const qtyNum = Number(f.actualSellQty || 0);
+
+          return (
+            <div key={f.id} className="bgt-history-item" data-status={f.status}>
+              <div className="bgt-history-head">
+                <div className="min-w-0">
+                  <b className="bgt-history-name">{f.title}</b>
+                  <span className="bgt-history-budget num" dir="rtl">
+                    بودجه: {toman(f.targetToman)}
+                  </span>
+                </div>
+                <span className="bgt-status-pill" data-tone={isPaid ? "pos" : "warn"}>
+                  {isPaid ? "تکمیل‌شده" : FLOW_STEP_BADGE[f.status] || f.status}
+                </span>
+              </div>
+
+              <div className="bgt-history-steps">
+                {qtyNum > 0 && (
+                  <div className="bgt-history-step">
+                    <span className="bgt-history-step-num">۱</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="bgt-history-step-row">
+                        <span>فروش {flowAssetName(f.assetSymbol)}</span>
+                        <b className="num" dir="rtl">
+                          {qtyNum.toLocaleString("fa-IR", { maximumFractionDigits: 4 })}{" "}
+                          {flowAssetName(f.assetSymbol)}
+                          {f.exchangeRateToman ? ` × ${toman(f.exchangeRateToman)}` : ""}
+                        </b>
+                      </div>
+                      <div className="bgt-history-step-sub">
+                        {tradeFee > 0 && (
+                          <span className="num" dir="rtl">کارمزد فروش: {toman(tradeFee)}</span>
+                        )}
+                        {f.netTomanFromFx && (
+                          <span className="num" dir="rtl">
+                            خالص تومان صرافی: <b>{toman(f.netTomanFromFx)}</b>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {netBank > 0 && (
+                  <div className="bgt-history-step">
+                    <span className="bgt-history-step-num">۲</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="bgt-history-step-row">
+                        <span>واریز خالص به حساب بانکی</span>
+                        <b className="num" dir="rtl">{toman(netBank)}</b>
+                      </div>
+                      {transferFee > 0 && (
+                        <div className="bgt-history-step-sub">
+                          <span className="num" dir="rtl">برداشت از صرافی: {toman(grossTransfer)}</span>
+                          <span className="num" dir="rtl">کارمزد انتقال: {toman(transferFee)}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {actualExpense > 0 && (
+                  <div className="bgt-history-step">
+                    <span className="bgt-history-step-num" data-done="true">۳</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="bgt-history-step-row">
+                        <span>قیمت واقعی خرید</span>
+                        <b className="num" dir="rtl">{toman(actualExpense)}</b>
+                      </div>
+                      <div className="bgt-history-step-sub">
+                        {variance < -1000 ? (
+                          <span className="num" dir="rtl" style={{ color: "var(--positive)" }}>
+                            صرفه‌جویی نسبت به بودجه: <b>{toman(-variance)}</b>
+                          </span>
+                        ) : variance > 1000 ? (
+                          <span className="num" dir="rtl" style={{ color: "var(--negative)" }}>
+                            اضافه‌پرداخت نسبت به بودجه: <b>{toman(variance)}</b>
+                          </span>
+                        ) : (
+                          <span>مطابق سقف بودجه</span>
+                        )}
+                        {totalFees > 0 && (
+                          <span className="num" dir="rtl">کل کارمزدها: {toman(totalFees)}</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="bgt-history-foot">
+                <div className="bgt-history-receipts">
+                  {f.fxEntryId && (
+                    <Link href={`/transactions/receipt?id=${f.fxEntryId}`} className="liq-mini-btn">
+                      رسید فروش
+                    </Link>
+                  )}
+                  {f.transferEntryId && (
+                    <Link href={`/transactions/receipt?id=${f.transferEntryId}`} className="liq-mini-btn">
+                      رسید انتقال
+                    </Link>
+                  )}
+                  {f.expenseEntryId && (
+                    <Link href={`/transactions/receipt?id=${f.expenseEntryId}`} className="liq-mini-btn">
+                      رسید خرید
+                    </Link>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="liq-mini-btn"
+                  onClick={() => onOpenFlow(f)}
+                >
+                  {isPaid ? "جزئیات / اصلاح" : "ادامه مراحل"}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
 function ProjectCard({
   b,
   today,
   bankTotal,
   activeFlow,
+  budgetFlows,
   cases,
   onEdit,
   onMeta,
@@ -695,6 +865,7 @@ function ProjectCard({
   today: string;
   bankTotal: number;
   activeFlow?: LiquidityFlowItem;
+  budgetFlows: LiquidityFlowItem[];
   cases: PurchaseCaseView[];
   onEdit: (e: Editing) => void;
   onMeta: (b: Budget) => void;
@@ -879,6 +1050,7 @@ function ProjectCard({
         </p>
       )}
 
+      <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} />
       <PurchaseCaseSummaryPanel cases={cases} onReturnCase={onReturnCase} />
 
       <footer className="bgt-project-foot">
@@ -929,15 +1101,19 @@ function ProjectCard({
 function CategoryRow({
   b,
   bankTotal,
+  budgetFlows,
   onMeta,
   onDelete,
   onFund,
+  onResumeFlow,
 }: {
   b: Budget;
   bankTotal: number;
+  budgetFlows: LiquidityFlowItem[];
   onMeta: (b: Budget) => void;
   onDelete: (b: Budget) => void;
   onFund: (seed: LiquidityFlowSeed) => void;
+  onResumeFlow: (flow: LiquidityFlowItem) => void;
 }) {
   const look = categoryLookForBudget(b.name);
   const status = statusOf(b.usage, b.over);
@@ -1015,6 +1191,8 @@ function CategoryRow({
           <dd className="num" dir="rtl">{toman(Math.abs(left))}</dd>
         </div>
       </dl>
+
+      <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} />
 
       <footer className="bgt-cat-actions">
         <button
@@ -1117,6 +1295,16 @@ export default function BudgetsView({
     }
     return m;
   }, [activeFlows]);
+  const flowsByBudget = useMemo(() => {
+    const m = new Map<string, LiquidityFlowItem[]>();
+    for (const f of flows) {
+      if (!f.budgetId || f.status === "cancelled") continue;
+      const arr = m.get(f.budgetId) ?? [];
+      arr.push(f);
+      m.set(f.budgetId, arr);
+    }
+    return m;
+  }, [flows]);
 
   const filteredBudgets = useMemo(
     () =>
@@ -1416,6 +1604,7 @@ export default function BudgetsView({
                 today={today}
                 bankTotal={bankTotal}
                 activeFlow={activeFlowByBudget.get(b.id)}
+                budgetFlows={flowsByBudget.get(b.id) ?? []}
                 cases={casesByBudget.get(b.id) ?? []}
                 onEdit={setEditing}
                 onMeta={setMetaEditing}
@@ -1443,9 +1632,11 @@ export default function BudgetsView({
                 key={b.id}
                 b={b}
                 bankTotal={bankTotal}
+                budgetFlows={flowsByBudget.get(b.id) ?? []}
                 onMeta={setMetaEditing}
                 onDelete={setDeleting}
                 onFund={(seed) => setFlowSheet({ seed })}
+                onResumeFlow={(flow) => setFlowSheet({ flow })}
               />
             ))}
           </ul>
