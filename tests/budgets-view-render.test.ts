@@ -82,4 +82,36 @@ test("the budgets board renders both kinds", async () => {
   assert.ok(visible.includes("بیشتر از برآورد"), "a line that cost more than planned shows the gap");
   assert.ok(linkFor("عروسی_لباس") && !linkFor("عروسی_لباس").includes("irtAmount"), "an over-spent line prefills no amount");
   assert.ok(visible.includes("۹۳ روز مانده"), "the countdown to the event");
+
+  // Paid budget with 55M spent out of 60M ceiling is closed cleanly: shows تکمیل‌شده, hides مانده and صرفه‌جویی
+  const paidBudgets = [
+    {
+      ...base,
+      id: "b-paid",
+      name: "خرید جاروبرقی",
+      tag: "خرید_لوازم_خانگی",
+      template: "appliances",
+      periodStart: "2026-09-01",
+      periodEnd: "2026-12-30",
+      amountBase: "60000000",
+      amountToman: "60000000",
+      spentToman: "55000000",
+      remainingToman: "5000000",
+      spentBase: "55000000",
+      remainingBase: "5000000",
+      usage: 91.67,
+      over: false,
+      itemStatus: "paid",
+      priority: "essential",
+      items: [],
+    },
+  ];
+  const paidHtml = renderToStaticMarkup(React.createElement(BudgetsView, { budgets: paidBudgets as any, today: "2026-09-28" }));
+  const paidVisible = paidHtml.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  assert.ok(paidVisible.includes("تکمیل‌شده"), "paid budget shows completed status");
+  assert.ok(paidVisible.includes("۵۵٬۰۰۰٬۰۰۰") && paidVisible.includes("۶۰٬۰۰۰٬۰۰۰"), "paid budget shows spent and ceiling");
+  assert.ok(!paidVisible.includes("نزدیک به سقف"), "paid budget must not warn near ceiling");
+  assert.ok(!paidVisible.includes("مانده ۵٬۰۰۰٬۰۰۰"), "paid budget must not show 5M as open remaining");
+  assert.ok(!paidVisible.includes("صرفه‌جویی"), "paid budget must not show savings tile to avoid confusion");
+  assert.ok(!paidVisible.includes("پرونده بسته شده"), "UI must never show پرونده بسته شده text");
 });

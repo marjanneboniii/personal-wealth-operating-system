@@ -132,7 +132,14 @@ function categoryLookForBudget(name: string) {
   return { icon: "budgets" as const, color: ROTATING_TONES[hash % ROTATING_TONES.length]! };
 }
 
-function statusOf(usage: number, over: boolean) {
+function statusOf(usage: number, over: boolean, itemStatus?: BudgetItemStatus) {
+  if (itemStatus === "paid") {
+    if (over || usage > 100) return { color: "var(--negative)", label: "بیش از سقف", tone: "neg" as const };
+    return { color: "var(--positive)", label: "تکمیل‌شده", tone: "pos" as const };
+  }
+  if (itemStatus === "cancelled") {
+    return { color: "var(--text-3)", label: "لغوشده", tone: "muted" as const };
+  }
   if (over || usage >= 100) return { color: "var(--negative)", label: "خارج از سقف", tone: "neg" as const };
   if (usage >= 80) return { color: "var(--warning)", label: "نزدیک به سقف", tone: "warn" as const };
   return { color: "var(--positive)", label: "در چارچوب", tone: "pos" as const };
@@ -755,19 +762,17 @@ function BudgetFlowHistoryPanel({
                     style={{ ["--step-tone" as string]: "#0f889e" } as CSSProperties}
                   >
                     <span className="bgt-history-step-num">۱</span>
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="bgt-history-step-row">
-                        <span className="bgt-history-step-title">فروش {flowAssetName(f.assetSymbol)}</span>
-                        <b className="num" dir="rtl">
-                          {qtyNum.toLocaleString("fa-IR", { maximumFractionDigits: 4 })}{" "}
-                          {flowAssetName(f.assetSymbol)}
-                          {f.exchangeRateToman ? ` × ${toman(f.exchangeRateToman)}` : ""}
-                        </b>
-                      </div>
+                    <div className="bgt-history-step-inline">
+                      <span className="bgt-history-step-title">فروش {flowAssetName(f.assetSymbol)}</span>
+                      <b className="bgt-history-step-val num" dir="rtl">
+                        {qtyNum.toLocaleString("fa-IR", { maximumFractionDigits: 4 })}{" "}
+                        {flowAssetName(f.assetSymbol)}
+                        {f.exchangeRateToman ? ` × ${toman(f.exchangeRateToman)}` : ""}
+                      </b>
                       <div className="bgt-history-pills">
                         {tradeFee > 0 && (
                           <span className="bgt-hist-pill num" data-tone="neg" dir="rtl">
-                            کارمزد فروش: <b>{toman(tradeFee)}</b>
+                            کارمزد: <b>{toman(tradeFee)}</b>
                           </span>
                         )}
                         {f.netTomanFromFx && (
@@ -786,18 +791,16 @@ function BudgetFlowHistoryPanel({
                     style={{ ["--step-tone" as string]: "#2d64b3" } as CSSProperties}
                   >
                     <span className="bgt-history-step-num">۲</span>
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="bgt-history-step-row">
-                        <span className="bgt-history-step-title">واریز خالص به حساب بانکی</span>
-                        <b className="num" dir="rtl">{toman(netBank)}</b>
-                      </div>
+                    <div className="bgt-history-step-inline">
+                      <span className="bgt-history-step-title">واریز به بانک</span>
+                      <b className="bgt-history-step-val num" dir="rtl">{toman(netBank)}</b>
                       {transferFee > 0 && (
                         <div className="bgt-history-pills">
                           <span className="bgt-hist-pill num" data-tone="info" dir="rtl">
-                            برداشت صرافی: <b>{toman(grossTransfer)}</b>
+                            برداشت: <b>{toman(grossTransfer)}</b>
                           </span>
                           <span className="bgt-hist-pill num" data-tone="neg" dir="rtl">
-                            کارمزد انتقال: <b>{toman(transferFee)}</b>
+                            کارمزد: <b>{toman(transferFee)}</b>
                           </span>
                         </div>
                       )}
@@ -811,22 +814,14 @@ function BudgetFlowHistoryPanel({
                     style={{ ["--step-tone" as string]: "#0f8a7c" } as CSSProperties}
                   >
                     <span className="bgt-history-step-num" data-done="true">۳</span>
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="bgt-history-step-row">
-                        <span className="bgt-history-step-title">قیمت واقعی خرید</span>
-                        <b className="num" dir="rtl">{toman(actualExpense)}</b>
-                      </div>
+                    <div className="bgt-history-step-inline">
+                      <span className="bgt-history-step-title">خرید نهایی</span>
+                      <b className="bgt-history-step-val num" dir="rtl">{toman(actualExpense)}</b>
                       <div className="bgt-history-pills">
-                        {variance < -1000 ? (
-                          <span className="bgt-hist-pill num" data-tone="pos" dir="rtl">
-                            صرفه‌جویی: <b>{toman(-variance)}</b>
-                          </span>
-                        ) : variance > 1000 ? (
+                        {variance > 1000 && (
                           <span className="bgt-hist-pill num" data-tone="neg" dir="rtl">
-                            اضافه‌پرداخت: <b>{toman(variance)}</b>
+                            بیش از سقف: <b>{toman(variance)}</b>
                           </span>
-                        ) : (
-                          <span className="bgt-hist-pill" data-tone="pos">مطابق سقف بودجه</span>
                         )}
                         {totalFees > 0 && (
                           <span className="bgt-hist-pill num" data-tone="warn" dir="rtl">
@@ -906,19 +901,20 @@ function ProjectCard({
   onReturnCase: (caseId: string) => void;
 }) {
   const t = budgetTemplate(b.template) ?? budgetTemplate("custom")!;
-  const status = statusOf(b.usage, b.over);
-  const planned = b.items.reduce((s, i) => s + Number(i.amountToman), 0);
-  const unplanned = Number(b.amountToman) - planned;
-  const left = Number(b.remainingToman);
-  const neededForRemaining = Math.max(0, left);
-  const bankShortfall = Math.max(0, neededForRemaining - bankTotal);
-
   const pKey: BudgetPriority =
     b.priority && b.priority in PRIORITY_META ? (b.priority as BudgetPriority) : "essential";
   const sKey: BudgetItemStatus =
     b.itemStatus && b.itemStatus in STATUS_META ? (b.itemStatus as BudgetItemStatus) : "registered";
   const pMeta = PRIORITY_META[pKey];
   const sMeta = STATUS_META[sKey];
+  const isPaid = sKey === "paid";
+  const isClosed = isPaid || sKey === "cancelled";
+  const status = statusOf(b.usage, b.over, sKey);
+  const planned = b.items.reduce((s, i) => s + Number(i.amountToman), 0);
+  const unplanned = Number(b.amountToman) - planned;
+  const left = Number(b.remainingToman);
+  const neededForRemaining = isClosed ? 0 : Math.max(0, left);
+  const bankShortfall = Math.max(0, neededForRemaining - bankTotal);
 
   return (
     <article className="bgt-project" style={toneVars(t.tone) as CSSProperties} data-cancelled={sKey === "cancelled" || undefined}>
@@ -1006,8 +1002,8 @@ function ProjectCard({
         </div>
       </div>
 
-      {/* Dedicated 3-tile KPI grid — full card width, zero number collision */}
-      <dl className="bgt-kpi-grid">
+      {/* Dedicated KPI grid — hides remaining/savings once budget is closed unless overspent */}
+      <dl className="bgt-kpi-grid" data-cols={isClosed && left >= 0 ? "2" : "3"}>
         <div className="bgt-kpi-tile">
           <dt>خرج شده</dt>
           <dd className="num" dir="rtl">{toman(b.spentToman)}</dd>
@@ -1016,10 +1012,12 @@ function ProjectCard({
           <dt>سقف بودجه</dt>
           <dd className="num" dir="rtl">{toman(b.amountToman)}</dd>
         </div>
-        <div className="bgt-kpi-tile" data-tone={left < 0 ? "neg" : "pos"}>
-          <dt>{left < 0 ? "بیش از سقف" : "مانده"}</dt>
-          <dd className="num" dir="rtl">{toman(Math.abs(left))}</dd>
-        </div>
+        {(!isClosed || left < 0) && (
+          <div className="bgt-kpi-tile" data-tone={left < 0 ? "neg" : "pos"}>
+            <dt>{left < 0 ? "بیش از سقف" : "مانده"}</dt>
+            <dd className="num" dir="rtl">{toman(Math.abs(left))}</dd>
+          </div>
+        )}
       </dl>
 
       {b.items.length > 0 && (
@@ -1083,7 +1081,7 @@ function ProjectCard({
           })}
         </ul>
       )}
-      {b.items.length > 0 && unplanned !== 0 && (
+      {!isClosed && b.items.length > 0 && unplanned !== 0 && (
         <p className="bgt-unplanned">
           {unplanned > 0 ? `${toman(unplanned)} برای اقلام پیش‌بینی‌نشده` : `مجموع اقلام ${toman(-unplanned)} بیشتر از سقف کل است`}
         </p>
@@ -1155,15 +1153,18 @@ function CategoryRow({
   onResumeFlow: (flow: LiquidityFlowItem) => void;
 }) {
   const look = categoryLookForBudget(b.name);
-  const status = statusOf(b.usage, b.over);
-  const left = Number(b.remainingToman);
-  const ringColor = status.tone === "pos" ? look.color : status.color;
-  const needed = Math.max(0, left);
-  const shortfall = Math.max(0, needed - bankTotal);
-
   const pKey: BudgetPriority =
     b.priority && b.priority in PRIORITY_META ? (b.priority as BudgetPriority) : "essential";
+  const sKey: BudgetItemStatus =
+    b.itemStatus && b.itemStatus in STATUS_META ? (b.itemStatus as BudgetItemStatus) : "registered";
   const pMeta = PRIORITY_META[pKey];
+  const isPaid = sKey === "paid";
+  const isClosed = isPaid || sKey === "cancelled";
+  const status = statusOf(b.usage, b.over, sKey);
+  const left = Number(b.remainingToman);
+  const ringColor = status.tone === "pos" ? look.color : status.color;
+  const needed = isClosed ? 0 : Math.max(0, left);
+  const shortfall = Math.max(0, needed - bankTotal);
 
   return (
     <li className="bgt-cat-card" style={toneVars(look.color) as CSSProperties}>
@@ -1216,7 +1217,7 @@ function CategoryRow({
         </div>
       </div>
 
-      <dl className="bgt-kpi-grid">
+      <dl className="bgt-kpi-grid" data-cols={isClosed && left >= 0 ? "2" : "3"}>
         <div className="bgt-kpi-tile">
           <dt>خرج شده</dt>
           <dd className="num" dir="rtl">{toman(b.spentToman)}</dd>
@@ -1225,10 +1226,12 @@ function CategoryRow({
           <dt>سقف</dt>
           <dd className="num" dir="rtl">{toman(b.amountToman)}</dd>
         </div>
-        <div className="bgt-kpi-tile" data-tone={left < 0 ? "neg" : "pos"}>
-          <dt>{left < 0 ? "بیش از سقف" : "مانده"}</dt>
-          <dd className="num" dir="rtl">{toman(Math.abs(left))}</dd>
-        </div>
+        {(!isClosed || left < 0) && (
+          <div className="bgt-kpi-tile" data-tone={left < 0 ? "neg" : "pos"}>
+            <dt>{left < 0 ? "بیش از سقف" : "مانده"}</dt>
+            <dd className="num" dir="rtl">{toman(Math.abs(left))}</dd>
+          </div>
+        )}
       </dl>
 
       <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} />
