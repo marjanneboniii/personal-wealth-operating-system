@@ -40,6 +40,12 @@ export type HumanTx = {
   amountExact: string;
   /** native toman on IRT/IRR legs when present — never recomputed via today's FX */
   nativeIrt: string | null;
+  /** fee leg in Toman when a fee expense posting is present */
+  feeToman: string | null;
+  /** fee leg in USD base currency when a non-Toman fee expense posting is present */
+  feeBase: string | null;
+  /** gross Toman before fee deduction (net + fee) for FX/transfer/sell entries */
+  grossToman: string | null;
   /** sign for colour: +1 income-ish, -1 expense-ish, 0 neutral movement */
   sign: -1 | 0 | 1;
   from: string | null;
@@ -55,28 +61,18 @@ const NEGATIVE_TYPES = new Set(["expense", "buy", "installment", "debt", "debt_r
 export function humanizeEntry(e: LedgerRow): HumanTx {
   const positives = e.lines.filter((l) => D(l.baseValue).gt(0));
   const negatives = e.lines.filter((l) => D(l.baseValue).lt(0));
-  const amountDec = positives.reduce((s, l) => s.add(l.baseValue), Decimal.zero());
+  const isFeeLeg = (l: (typeof e.lines)[number]) =>
+    l.accountType === "expense" &&
+    (l.account.includes("کارمزد") || e.type === "fx" || e.type === "transfer" || e.type === "buy" || e.type === "sell");
+  const feePositives = e.type !== "expense" ? positives.filter(isFeeLeg) : [];
+  const primaryCandidate = e.type !== "expense" ? positives.filter((l) => !isFeeLeg(l)) : positives;
+  const hasFeeSplit = primaryCandidate.length > 0 && feePositives.length > 0;
+  const primaryPositives = hasFeeSplit ? primaryCandidate : positives;
+
+  const amountDec = primaryPositives.reduce((s, l) => s.add(l.baseValue), Decimal.zero());
   const amount = amountDec.gt(0) ? amountDec : D(e.lines[0]?.baseValue ?? 0).abs();
   const amountExact = amount.toString();
-  // Frozen Toman, never recomputed via today's FX. Priority (first wins):
-  //   1. a native Toman SIDE of the entry: every leg on one side (all positive
-  //      legs, or all negative legs) is IRT/IRR-denominated — then that side's
-  //      Toman total IS the full amount that actually moved (a Toman expense,
-  //      a Toman→crypto buy, an IRT→USDT conversion). Several Toman legs on
-  //      the same side are summed.
-  //      A LONE Toman leg inside a multi-asset entry — e.g. the opening entry
-  //      «افتتاحیه — ثبت موجودی اولیه» carrying cash Toman + Tether + Ethereum
-  //      against opening equity — is only ONE COMPONENT of the entry. Treating
-  //      it as the entry's amount hid every other asset behind the cash figure
-  //      (the reported «در اپ فقط عدد ۶٬۰۰۰٬۰۰۰ تومان نوشته شده» bug). Such
-  //      entries fall through to the full base-currency total (converted with
-  //      an «≈» marker by the UI), so all assets are reflected.
-  //   2. the frozen historical purchase Toman of a real-estate opening entry
-  //      (real_estate_properties.purchase_price_toman) — a prior-period
-  //      acquisition is booked in USD, so its contractual Toman purchase price
-  //      is the SINGLE authoritative figure. It wins over any generic snapshot
-  //      so a stale/incorrect entry_fx_snapshots row can never override it,
-  //   3. the entry's frozen FX snapshot (entry_fx_snapshots.irt_amount).
+
   const legToman = (l: (typeof e.lines)[number]) =>
     l.symbol === "IRR" ? D(l.quantity).abs().div(10) : D(l.quantity).abs();
   const sideToman = (legs: typeof e.lines) =>
@@ -84,11 +80,22 @@ export function humanizeEntry(e: LedgerRow): HumanTx {
       ? legs.reduce((s, l) => s.add(legToman(l)), Decimal.zero())
       : null;
   const frozenToman = e.realEstatePurchaseToman ?? e.fxIrtAmount;
-  const nativeSideToman = sideToman(positives) ?? sideToman(negatives);
+  const nativeSideToman = sideToman(primaryPositives) ?? sideToman(negatives);
   const nativeIrt = nativeSideToman?.gt(0)
     ? nativeSideToman.toFixed(0)
     : frozenToman != null && D(frozenToman).gt(0)
       ? D(frozenToman).toFixed(0)
+      : null;
+
+  const feeSideToman = hasFeeSplit ? sideToman(feePositives) : null;
+  const feeToman = feeSideToman?.gt(0) ? feeSideToman.toFixed(0) : null;
+  const feeBaseDec = hasFeeSplit
+    ? feePositives.reduce((s, l) => s.add(D(l.baseValue).abs()), Decimal.zero())
+    : Decimal.zero();
+  const feeBase = feeBaseDec.gt(0) ? feeBaseDec.toString() : null;
+  const grossToman =
+    feeToman && sideToman(primaryPositives)?.gt(0)
+      ? sideToman(primaryPositives)!.add(feeSideToman!).toFixed(0)
       : null;
 
   // Trading result adjustment entry: a perp venue mark realized into the margin account
@@ -119,9 +126,9 @@ export function humanizeEntry(e: LedgerRow): HumanTx {
     : (negatives[0]?.account ?? null);
   const to = tradingMarginLeg
     ? (sign > 0 ? tradingMarginLeg.account : null)
-    : (e.type === "expense" ? e.categoryName?.trim() || "هزینه" : positives[0]?.account ?? null);
+    : (e.type === "expense" ? e.categoryName?.trim() || "هزینه" : (primaryPositives[0] ?? positives[0])?.account ?? null);
 
-  const qtyLeg = tradingMarginLeg ?? (positives[0] ?? e.lines[0]);
+  const qtyLeg = tradingMarginLeg ?? (primaryPositives[0] ?? e.lines[0]);
   let qtyLabel: string | null = null;
   if (tradingMarginLeg && tradingMarginLeg.symbol && tradingMarginLeg.symbol !== "IRT") {
     const absQty = D(tradingMarginLeg.quantity).abs().toString();
@@ -139,6 +146,9 @@ export function humanizeEntry(e: LedgerRow): HumanTx {
     amount: amount.toFixed(2),
     amountExact,
     nativeIrt,
+    feeToman,
+    feeBase,
+    grossToman,
     sign,
     from,
     to,
