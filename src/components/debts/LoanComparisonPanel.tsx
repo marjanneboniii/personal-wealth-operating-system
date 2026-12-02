@@ -60,6 +60,133 @@ export default function LoanComparisonPanel({
   const maxCost = Math.max(1, ...result.items.map((i) => i.economics.trueEconomicCostToman ?? 0));
   const maxInstallment = Math.max(1, ...result.items.map((i) => i.economics.monthlyInstallmentToman ?? 0));
 
+  const comparisonRows = useMemo(
+    () => [
+      {
+        label: "سقف تسهیلات",
+        numeric: true,
+        winnerId: result.winners.highestCeilingId,
+        cell: (i: (typeof result.items)[number]) => fmtToman(i.product.maxAmountToman),
+      },
+      {
+        label: "مبلغ ارزیابی‌شده",
+        numeric: true,
+        winnerId: null as string | null,
+        cell: (i: (typeof result.items)[number]) => fmtToman(i.economics.evaluatedAmountToman),
+      },
+      {
+        label: "نرخ سود سالانه",
+        numeric: false,
+        winnerId: null as string | null,
+        cell: (i: (typeof result.items)[number]) =>
+          `${fmtPct(i.product.annualInterestRatePct)} (${LOAN_INTEREST_TYPE_LABELS[i.product.interestType]})`,
+      },
+      {
+        label: "نرخ تمام‌شده واقعی سالانه",
+        hint: "با احتساب کارمزد و خواب سپرده",
+        numeric: false,
+        winnerId: result.winners.lowestEffectiveCostId,
+        cell: (i: (typeof result.items)[number]) =>
+          i.economics.effectiveAnnualCostPct != null
+            ? `${fmtPct(i.economics.effectiveAnnualCostPct)}${i.economics.eacStatus === "partial_estimate" ? " (برآورد ناقص)" : ""}`
+            : "برآورد ناقص (اطلاعات ناکافی)",
+      },
+      {
+        label: "مبلغ هر قسط",
+        numeric: true,
+        winnerId: result.winners.lowestMonthlyInstallmentId,
+        cell: (i: (typeof result.items)[number]) => fmtToman(i.economics.monthlyInstallmentToman),
+      },
+      {
+        label: "تعداد اقساط / مدت",
+        numeric: true,
+        winnerId: null as string | null,
+        cell: (i: (typeof result.items)[number]) => fmtMonths(i.economics.evaluatedTermMonths),
+      },
+      {
+        label: "مجموع سود / کارمزد",
+        numeric: true,
+        winnerId: null as string | null,
+        cell: (i: (typeof result.items)[number]) => fmtToman(i.economics.totalInterestToman),
+      },
+      {
+        label: "مجموع بازپرداخت",
+        numeric: true,
+        winnerId: null as string | null,
+        cell: (i: (typeof result.items)[number]) => fmtToman(i.economics.totalRepaymentToman),
+      },
+      {
+        label: "کارمزد و هزینه‌های اجباری",
+        numeric: false,
+        winnerId: null as string | null,
+        cell: (i: (typeof result.items)[number]) =>
+          i.economics.totalMandatoryFeesToman > 0
+            ? fmtToman(i.economics.totalMandatoryFeesToman)
+            : i.product.otherCostsNote || "نامشخص / بدون کارمزد ثابت",
+      },
+      {
+        label: "هزینه واقعی اقتصادی",
+        hint: "با احتساب هزینه فرصت سرمایه",
+        numeric: true,
+        winnerId: result.winners.lowestTotalCostId,
+        cell: (i: (typeof result.items)[number]) => fmtToman(i.economics.trueEconomicCostToman),
+      },
+      {
+        label: "شرایط ضمانت",
+        numeric: false,
+        winnerId: result.winners.lowestGuaranteeBurdenId,
+        cell: (i: (typeof result.items)[number]) =>
+          i.product.guaranteeTypes.length
+            ? i.product.guaranteeTypes.map((g) => LOAN_GUARANTEE_LABELS[g]).join("، ")
+            : "نامشخص",
+      },
+      {
+        label: "نیاز به سپرده",
+        numeric: false,
+        winnerId: null as string | null,
+        cell: (i: (typeof result.items)[number]) => fmtBool(i.product.requiresDeposit),
+      },
+      {
+        label: "میزان سپرده مسدودی",
+        numeric: true,
+        winnerId: null as string | null,
+        cell: (i: (typeof result.items)[number]) =>
+          i.product.requiresDepositBlock === false ? "ندارد" : fmtToman(i.economics.blockedDepositToman),
+      },
+      {
+        label: "مدت خواب سپرده",
+        numeric: true,
+        winnerId: null as string | null,
+        cell: (i: (typeof result.items)[number]) => fmtMonths(i.product.depositSleepMonths),
+      },
+      {
+        label: "امکان تسویه زودتر",
+        numeric: false,
+        winnerId: null as string | null,
+        cell: (i: (typeof result.items)[number]) => fmtBool(i.product.earlySettlementAllowed),
+      },
+      {
+        label: "جریمه دیرکرد",
+        numeric: true,
+        winnerId: null as string | null,
+        cell: (i: (typeof result.items)[number]) => fmtPct(i.product.latePenaltyPct),
+      },
+      {
+        label: "محدودیت‌ها و داده‌های ناقص",
+        numeric: false,
+        winnerId: null as string | null,
+        cell: (i: (typeof result.items)[number]) =>
+          [
+            i.product.restrictions,
+            i.economics.missingFields.length ? `ناقص: ${i.economics.missingFields.join("، ")}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || "—",
+      },
+    ],
+    [result],
+  );
+
   if (products.length < 2) {
     return (
       <div className="card p-6 text-center">
@@ -74,10 +201,10 @@ export default function LoanComparisonPanel({
   return (
     <div className="loan-panel-stack">
       {/* ── Controls: target amount + opportunity cost rate ── */}
-      <div className="card p-4">
+      <div className="card min-w-0 max-w-full p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="grid flex-1 gap-3 sm:grid-cols-2">
-            <label className="block">
+          <div className="grid w-full flex-1 gap-3 sm:grid-cols-2">
+            <label className="block min-w-0">
               <span className="muted mb-1 block text-[length:var(--fs-xs)]">مبلغ هدف مقایسه (تومان)</span>
               <AmountInput
                 value={targetAmount}
@@ -88,7 +215,7 @@ export default function LoanComparisonPanel({
                 aria-label="مبلغ هدف مقایسه"
               />
             </label>
-            <label className="block">
+            <label className="block min-w-0">
               <span className="muted mb-1 block text-[length:var(--fs-xs)]">نرخ هزینه فرصت سرمایه مسدودشده (٪ سالانه)</span>
               <input
                 type="number"
@@ -128,7 +255,7 @@ export default function LoanComparisonPanel({
           return (
             <div key={w.label} className="loan-winner-card" data-best={w.highlight ? "true" : undefined}>
               <p className="muted text-[length:var(--fs-xs)] font-medium">{w.label}</p>
-              <div className="mt-1 flex items-center gap-2 min-w-0">
+              <div className="mt-1 flex min-w-0 items-center gap-2">
                 {wp && (
                   <span
                     className="loan-logo-plate loan-logo-plate-sm !h-7 !w-7 !p-1"
@@ -148,8 +275,8 @@ export default function LoanComparisonPanel({
       </div>
 
       {/* ── Visual Comparison Bars (Kashi 2.0) ── */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="card p-4">
+      <div className="grid min-w-0 max-w-full gap-4 md:grid-cols-2">
+        <div className="card min-w-0 max-w-full overflow-hidden p-4">
           <h3 className="mb-3 text-[length:var(--fs-sm)] font-bold">مقایسه هزینه واقعی اقتصادی (تومان)</h3>
           <div className="space-y-3">
             {result.items.map(({ product, economics }) => {
@@ -157,9 +284,9 @@ export default function LoanComparisonPanel({
               const pct = val != null ? Math.max(8, Math.round((val / maxCost) * 100)) : 0;
               const isBest = result.winners.lowestTotalCostId === product.id;
               return (
-                <div key={product.id}>
+                <div key={product.id} className="min-w-0">
                   <div className="mb-1 flex items-center justify-between gap-2 text-[length:var(--fs-xs)]">
-                    <span className="flex items-center gap-1.5 min-w-0 font-semibold">
+                    <span className="flex min-w-0 items-center gap-1.5 font-semibold">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={product.providerLogoPath}
@@ -187,7 +314,7 @@ export default function LoanComparisonPanel({
           </div>
         </div>
 
-        <div className="card p-4">
+        <div className="card min-w-0 max-w-full overflow-hidden p-4">
           <h3 className="mb-3 text-[length:var(--fs-sm)] font-bold">مقایسه قسط ماهانه (تومان)</h3>
           <div className="space-y-3">
             {result.items.map(({ product, economics }) => {
@@ -195,9 +322,9 @@ export default function LoanComparisonPanel({
               const pct = val != null ? Math.max(8, Math.round((val / maxInstallment) * 100)) : 0;
               const isBest = result.winners.lowestMonthlyInstallmentId === product.id;
               return (
-                <div key={product.id}>
+                <div key={product.id} className="min-w-0">
                   <div className="mb-1 flex items-center justify-between gap-2 text-[length:var(--fs-xs)]">
-                    <span className="flex items-center gap-1.5 min-w-0 font-semibold">
+                    <span className="flex min-w-0 items-center gap-1.5 font-semibold">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={product.providerLogoPath}
@@ -226,22 +353,118 @@ export default function LoanComparisonPanel({
         </div>
       </div>
 
-      {/* ── Side-by-side Full Comparison Table (Sticky First Column for PWA) ── */}
-      <div className="min-w-0 max-w-full space-y-1.5">
-        <p className="muted text-[length:var(--fs-xs)] sm:hidden">
-          برای مشاهده همه ستون‌ها، جدول را به صورت افقی بکشید.
-        </p>
+      {/* ── Mobile & PWA: Zero-Overflow Structured Comparison Cards (< 768px) ── */}
+      <div className="loan-cmp-mobile md:hidden">
+        {/* Selected Loans Overview Deck */}
+        <div className="loan-cmp-mobile-loans">
+          {result.items.map(({ product, economics }) => {
+            const isTop = result.winners.bestEconomicValueId === product.id;
+            return (
+              <div
+                key={product.id}
+                className="loan-cmp-mobile-loan"
+                data-top={isTop ? "true" : undefined}
+                style={{ ["--brand" as string]: product.providerBrandColor || "#0f766e" } as CSSProperties}
+              >
+                <div className="loan-cmp-mobile-loan-head">
+                  <span className="loan-logo-plate loan-logo-plate-sm !h-9 !w-9 !p-1">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={product.providerLogoPath} alt={product.providerNameFa} width={24} height={24} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="loan-cmp-mobile-loan-name">{product.nameFa}</p>
+                    <p className="loan-cmp-mobile-loan-sub">
+                      {product.providerShortNameFa} · {LOAN_PROVIDER_TYPE_LABELS[product.providerType]}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onRemove(product.id)}
+                    className="loan-cmp-remove-btn"
+                    aria-label={`حذف ${product.nameFa} از مقایسه`}
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                </div>
+
+                <div className="loan-cmp-mobile-loan-foot">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isTop && <span className="badge badge-pos">پیشنهاد برتر</span>}
+                    {economics.economicValueScore != null && (
+                      <span className="loan-cmp-score-pill num">
+                        امتیاز: <b>{toFaDigits(String(economics.economicValueScore))} از ۱۰۰</b>
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onRegister(product)}
+                    className="btn btn-primary !min-h-9 !px-3 text-[length:var(--fs-xs)]"
+                  >
+                    ثبت این وام
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Metric-by-Metric Comparison Cards (fits 100% inside mobile viewport, zero clipping) */}
+        <div className="loan-cmp-metric-list">
+          {comparisonRows.map((row) => (
+            <section key={row.label} className="loan-cmp-metric-card" aria-label={row.label}>
+              <header className="loan-cmp-metric-head">
+                <h4>{row.label}</h4>
+                {row.hint && <span>{row.hint}</span>}
+              </header>
+              <ul className="loan-cmp-metric-rows">
+                {result.items.map((item) => {
+                  const isRowWinner = row.winnerId != null && row.winnerId === item.product.id;
+                  const valText = row.cell(item);
+                  const isLongText = !row.numeric && valText.length > 26;
+                  return (
+                    <li
+                      key={item.product.id}
+                      className="loan-cmp-metric-row"
+                      data-winner={isRowWinner ? "true" : undefined}
+                      data-stacked={isLongText ? "true" : undefined}
+                    >
+                      <span className="loan-cmp-metric-loan">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.product.providerLogoPath}
+                          alt=""
+                          width={18}
+                          height={18}
+                          className="h-4.5 w-4.5 shrink-0 rounded bg-white p-0.5 object-contain"
+                        />
+                        <span className="loan-cmp-metric-loan-name">{item.product.nameFa}</span>
+                      </span>
+                      <span className={`loan-cmp-metric-val${row.numeric ? " num" : ""}`}>
+                        {valText}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Desktop Web: Clean Non-Overflowing Side-by-Side Table (≥ 768px) ── */}
+      <div className="hidden min-w-0 max-w-full md:block">
         <div className="card max-w-full min-w-0 overflow-x-auto !p-0">
-          <table className="table table-sticky loan-cmp-table min-w-[660px] text-right">
+          <table className="table loan-cmp-table text-right">
             <thead>
               <tr>
-                <th className="font-bold text-[var(--text)]">معیار مقایسه</th>
+                <th className="loan-cmp-col-metric font-bold text-[var(--text)]">معیار مقایسه</th>
                 {result.items.map(({ product, economics }) => {
                   const isTop = result.winners.bestEconomicValueId === product.id;
                   return (
-                    <th key={product.id}>
+                    <th key={product.id} className="loan-cmp-col-item">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex min-w-0 items-center gap-2">
                           <span
                             className="loan-logo-plate loan-logo-plate-sm !h-8 !w-8 !p-1"
                             style={{ ["--brand" as string]: product.providerBrandColor } as CSSProperties}
@@ -250,7 +473,7 @@ export default function LoanComparisonPanel({
                             <img src={product.providerLogoPath} alt={product.providerNameFa} width={22} height={22} />
                           </span>
                           <div className="min-w-0">
-                            <div className="font-bold text-[var(--text)]">{product.nameFa}</div>
+                            <div className="font-bold leading-snug text-[var(--text)]">{product.nameFa}</div>
                             <div className="muted font-normal">
                               {product.providerShortNameFa} · {LOAN_PROVIDER_TYPE_LABELS[product.providerType]}
                             </div>
@@ -259,17 +482,15 @@ export default function LoanComparisonPanel({
                         <button
                           type="button"
                           onClick={() => onRemove(product.id)}
-                          className="muted hover:text-[var(--negative)]"
+                          className="muted shrink-0 hover:text-[var(--negative)]"
                           aria-label={`حذف ${product.nameFa} از مقایسه`}
                         >
                           <Icon name="close" size={14} />
                         </button>
                       </div>
-                      {isTop && (
-                        <span className="badge badge-pos mt-2 inline-flex">پیشنهاد برتر ارزش اقتصادی</span>
-                      )}
+                      {isTop && <span className="badge badge-pos mt-2 inline-flex">پیشنهاد برتر ارزش اقتصادی</span>}
                       {economics.economicValueScore != null && (
-                        <div className="muted mt-1 num">
+                        <div className="muted num mt-1">
                           امتیاز اقتصادی: <b className="text-[var(--text)]">{toFaDigits(String(economics.economicValueScore))} از ۱۰۰</b>
                         </div>
                       )}
@@ -279,78 +500,30 @@ export default function LoanComparisonPanel({
               </tr>
             </thead>
             <tbody>
-              {[
-                { label: "سقف تسهیلات", cell: (i: (typeof result.items)[number]) => fmtToman(i.product.maxAmountToman) },
-                { label: "مبلغ ارزیابی‌شده", cell: (i: (typeof result.items)[number]) => fmtToman(i.economics.evaluatedAmountToman) },
-                {
-                  label: "نرخ سود سالانه",
-                  cell: (i: (typeof result.items)[number]) =>
-                    `${fmtPct(i.product.annualInterestRatePct)} (${LOAN_INTEREST_TYPE_LABELS[i.product.interestType]})`,
-                },
-                {
-                  label: "نرخ تمام‌شده واقعی سالانه (با کارمزد و خواب سپرده)",
-                  cell: (i: (typeof result.items)[number]) =>
-                    i.economics.effectiveAnnualCostPct != null
-                      ? `${fmtPct(i.economics.effectiveAnnualCostPct)}${i.economics.eacStatus === "partial_estimate" ? " (برآورد ناقص)" : ""}`
-                      : "برآورد ناقص (اطلاعات ناکافی)",
-                },
-                { label: "مبلغ هر قسط", cell: (i: (typeof result.items)[number]) => fmtToman(i.economics.monthlyInstallmentToman) },
-                { label: "تعداد اقساط / مدت", cell: (i: (typeof result.items)[number]) => fmtMonths(i.economics.evaluatedTermMonths) },
-                { label: "مجموع سود / کارمزد", cell: (i: (typeof result.items)[number]) => fmtToman(i.economics.totalInterestToman) },
-                { label: "مجموع بازپرداخت", cell: (i: (typeof result.items)[number]) => fmtToman(i.economics.totalRepaymentToman) },
-                {
-                  label: "کارمزد و هزینه‌های اجباری",
-                  cell: (i: (typeof result.items)[number]) =>
-                    i.economics.totalMandatoryFeesToman > 0
-                      ? fmtToman(i.economics.totalMandatoryFeesToman)
-                      : i.product.otherCostsNote || "نامشخص / بدون کارمزد ثابت",
-                },
-                {
-                  label: "هزینه واقعی اقتصادی (با هزینه فرصت)",
-                  cell: (i: (typeof result.items)[number]) => fmtToman(i.economics.trueEconomicCostToman),
-                },
-                {
-                  label: "شرایط ضمانت",
-                  cell: (i: (typeof result.items)[number]) =>
-                    i.product.guaranteeTypes.length
-                      ? i.product.guaranteeTypes.map((g) => LOAN_GUARANTEE_LABELS[g]).join("، ")
-                      : "نامشخص",
-                },
-                { label: "نیاز به سپرده", cell: (i: (typeof result.items)[number]) => fmtBool(i.product.requiresDeposit) },
-                {
-                  label: "میزان سپرده مسدودی",
-                  cell: (i: (typeof result.items)[number]) =>
-                    i.product.requiresDepositBlock === false
-                      ? "ندارد"
-                      : fmtToman(i.economics.blockedDepositToman),
-                },
-                { label: "مدت خواب سپرده", cell: (i: (typeof result.items)[number]) => fmtMonths(i.product.depositSleepMonths) },
-                { label: "امکان تسویه زودتر", cell: (i: (typeof result.items)[number]) => fmtBool(i.product.earlySettlementAllowed) },
-                { label: "جریمه دیرکرد", cell: (i: (typeof result.items)[number]) => fmtPct(i.product.latePenaltyPct) },
-                {
-                  label: "محدودیت‌ها و داده‌های ناقص",
-                  cell: (i: (typeof result.items)[number]) =>
-                    [
-                      i.product.restrictions,
-                      i.economics.missingFields.length ? `ناقص: ${i.economics.missingFields.join("، ")}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || "—",
-                },
-              ].map((row) => (
+              {comparisonRows.map((row) => (
                 <tr key={row.label}>
-                  <td className="font-semibold text-[var(--text-2)]">{row.label}</td>
-                  {result.items.map((item) => (
-                    <td key={item.product.id} className="num">
-                      {row.cell(item)}
-                    </td>
-                  ))}
+                  <td className="loan-cmp-col-metric font-semibold text-[var(--text-2)]">
+                    <div>{row.label}</div>
+                    {row.hint && <div className="muted text-[11px] font-normal">{row.hint}</div>}
+                  </td>
+                  {result.items.map((item) => {
+                    const isRowWinner = row.winnerId != null && row.winnerId === item.product.id;
+                    return (
+                      <td
+                        key={item.product.id}
+                        className={`loan-cmp-col-item${row.numeric ? " num" : ""}`}
+                        data-winner={isRowWinner ? "true" : undefined}
+                      >
+                        {row.cell(item)}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
               <tr>
-                <td className="font-semibold text-[var(--text-2)]">اقدام</td>
+                <td className="loan-cmp-col-metric font-semibold text-[var(--text-2)]">اقدام</td>
                 {result.items.map(({ product }) => (
-                  <td key={product.id}>
+                  <td key={product.id} className="loan-cmp-col-item">
                     <button
                       type="button"
                       onClick={() => onRegister(product)}

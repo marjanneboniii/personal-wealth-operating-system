@@ -18,22 +18,126 @@ function inferSymbolFromName(rawName: string): string {
   return CRYPTO_SYMBOL_BY_NAME.get(key) ?? "";
 }
 
+type SpecialAccountKind = "salary" | "income" | "profit" | "rent" | "cash" | "opening" | "debt";
+
+function detectSpecialAccountKind(name: string, entryType?: string | null): SpecialAccountKind | null {
+  const n = name.trim().toLowerCase();
+  if (/حقوق|دستمزد|فیش|مزایا|عیدی|پاداش|salary|payroll/.test(n)) return "salary";
+  if (/سود|سپرده|سهام|بهره|dividend|profit|interest/.test(n)) return "profit";
+  if (/اجاره|رهن|ملک|rent/.test(n)) return "rent";
+  if (/نقد|کیف\s*پول\s*نقد|صندوق\s*نقد|cash/.test(n)) return "cash";
+  if (/موجودی\s*آغازین|افتتاحیه|سرمایه/.test(n)) return "opening";
+  if (/بدهی|وام|قسط|تسهیلات|چک/.test(n)) return "debt";
+  if (/درآمد|فریلنس|پروژه|کسب|فروش|کارمزد|income|freelance/.test(n) || entryType === "income") return "income";
+  return null;
+}
+
+const SPECIAL_STYLES: Record<SpecialAccountKind, { bg: string; ink: string; label: string }> = {
+  salary: { bg: "#e7f6f0", ink: "#157a5e", label: "حقوق و دستمزد" },
+  income: { bg: "#e6faf4", ink: "#0f7e6c", label: "درآمد" },
+  profit: { bg: "#e5f7fb", ink: "#0e7490", label: "سود و بازده" },
+  rent: { bg: "#eef1f5", ink: "#2b3a4a", label: "اجاره" },
+  cash: { bg: "#f5ebe4", ink: "#8b4c24", label: "نقد و صندوق" },
+  opening: { bg: "#eef1f5", ink: "#334155", label: "موجودی آغازین" },
+  debt: { bg: "#fdeced", ink: "#b4232c", label: "بدهی و تعهد" },
+};
+
+/** Circular pastel minimal Tavazon logo for single-logo non-bank/non-exchange accounts (salary, income, etc.). */
+function SpecialAccountMark({ kind, size, title }: { kind: SpecialAccountKind; size: number; title: string }) {
+  const style = SPECIAL_STYLES[kind];
+  const svgSize = Math.round(size * 0.56);
+  const stroke = {
+    fill: "none",
+    stroke: style.ink,
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+
+  return (
+    <span
+      className="acct-special-mark"
+      style={{
+        width: size,
+        height: size,
+        background: style.bg,
+        color: style.ink,
+      }}
+      role="img"
+      aria-label={title || style.label}
+      title={title || style.label}
+    >
+      <svg width={svgSize} height={svgSize} viewBox="0 0 24 24" aria-hidden="true">
+        {kind === "salary" && (
+          <>
+            <rect x="3" y="7" width="18" height="13" rx="2.5" {...stroke} />
+            <path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7" {...stroke} />
+            <circle cx="12" cy="13.5" r="2.2" {...stroke} />
+          </>
+        )}
+        {kind === "income" && (
+          <>
+            <path d="M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z" {...stroke} />
+            <path d="M12 16V8" {...stroke} />
+            <path d="M8.75 11.25 12 8l3.25 3.25" {...stroke} />
+          </>
+        )}
+        {kind === "profit" && (
+          <>
+            <path d="M4 17l5-5 4 3 7-8" {...stroke} />
+            <path d="M15 7h5v5" {...stroke} />
+          </>
+        )}
+        {kind === "rent" && (
+          <>
+            <path d="M3.5 11 12 4l8.5 7" {...stroke} />
+            <path d="M6 9.5V19h12V9.5" {...stroke} />
+            <path d="M10 19v-5h4v5" {...stroke} />
+          </>
+        )}
+        {kind === "cash" && (
+          <>
+            <rect x="3" y="6" width="18" height="12" rx="2.5" {...stroke} />
+            <circle cx="12" cy="12" r="2.4" {...stroke} />
+            <path d="M6.5 9.5v5M17.5 9.5v5" {...stroke} />
+          </>
+        )}
+        {kind === "opening" && (
+          <>
+            <path d="M12 3 4 7.5 12 12l8-4.5L12 3Z" {...stroke} />
+            <path d="M4 12l8 4.5 8-4.5" {...stroke} />
+            <path d="M4 16.5 12 21l8-4.5" {...stroke} />
+          </>
+        )}
+        {kind === "debt" && (
+          <>
+            <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z" {...stroke} />
+            <path d="M9.5 12h5" {...stroke} />
+          </>
+        )}
+      </svg>
+    </span>
+  );
+}
+
 /**
- * Renders the asset/currency mark + exchange/wallet/bank mark next to an account
- * name on a transaction receipt:
- * - «تتر - بیت‌پین» → Tether logo + Bitpin logo
- * - «تومان — بیت‌پین» → Toman «ت» logo + Bitpin logo
- * - Any other Iranian/global exchange + crypto or Toman → asset logo + place logo
- * - Regular bank account → bank logo
+ * Renders ONE unified account mark (never two logos side-by-side):
+ * - Exchange/wallet + currency (e.g. «یو اس دی سی - بیت‌پین», «تومان - بیت‌پین»):
+ *   Exchange logo as the main plate with the currency logo neatly nested in its corner.
+ * - Single-logo salary / income / profit / cash accounts:
+ *   Dedicated circular pastel Tavazon icon.
+ * - Regular bank account: bank logo.
  */
 export default function ReceiptAccountLogo({
   accountName,
   symbol,
-  size = 18,
+  size = 26,
+  entryType,
 }: {
   accountName: string;
   symbol?: string | null;
   size?: number;
+  entryType?: string | null;
 }) {
   const trimmed = accountName.trim();
   const parts = trimmed.split(/\s+[-—–]\s+/);
@@ -49,36 +153,13 @@ export default function ReceiptAccountLogo({
   const effectiveSymbol = explicitSymbol || inferSymbolFromName(assetPart);
   const isToman = effectiveSymbol === "IRT" || effectiveSymbol === "IRR";
   const isCrypto = Boolean(effectiveSymbol && getCryptoLogo(effectiveSymbol));
+  const subSize = Math.max(13, Math.round(size * 0.54));
 
-  // 1) Cryptocurrency + Exchange/Wallet (e.g. «تتر - بیت‌پین», «بیت‌کوین - نوبیتکس»)
-  if (isCrypto) {
+  // 1) Exchange/Wallet + Cryptocurrency (e.g. «یو اس دی سی - بیت‌پین»):
+  //    Exchange logo as base, currency logo nested inside its corner.
+  if (isCrypto && placeLogo) {
     return (
-      <span className="inline-flex items-center gap-1 shrink-0">
-        <AssetLogo
-          symbol={effectiveSymbol}
-          name={assetPart || trimmed}
-          assetClassName="رمزارز"
-          size={size}
-          title={assetPart || effectiveSymbol}
-        />
-        {placeLogo && (
-          <AssetLogo
-            userLogoUrl={placeLogo}
-            brandName={placeLabel}
-            name={placeLabel}
-            size={size}
-            title={placeLabel}
-          />
-        )}
-      </span>
-    );
-  }
-
-  // 2) Toman at an Iranian exchange or brokerage (e.g. «تومان - بیت‌پین», «تومان - کارگزاری مفید»)
-  if (isToman && placeLogo) {
-    return (
-      <span className="inline-flex items-center gap-1 shrink-0">
-        <AssetLogo symbol="IRT" name="تومان" size={size} title="تومان" />
+      <span className="acct-composed-mark" style={{ width: size, height: size }}>
         <AssetLogo
           userLogoUrl={placeLogo}
           brandName={placeLabel}
@@ -86,11 +167,52 @@ export default function ReceiptAccountLogo({
           size={size}
           title={placeLabel}
         />
+        <span className="acct-composed-sub">
+          <AssetLogo
+            symbol={effectiveSymbol}
+            name={assetPart || trimmed}
+            assetClassName="رمزارز"
+            size={subSize}
+            title={assetPart || effectiveSymbol}
+          />
+        </span>
       </span>
     );
   }
 
-  // 3) Named exchange/wallet without an explicit asset symbol
+  // 2) Exchange/Brokerage + Toman (e.g. «تومان - بیت‌پین», «تومان - کارگزاری مفید»):
+  //    Exchange logo as base, Toman «ت» logo nested inside its corner.
+  if (isToman && placeLogo) {
+    return (
+      <span className="acct-composed-mark" style={{ width: size, height: size }}>
+        <AssetLogo
+          userLogoUrl={placeLogo}
+          brandName={placeLabel}
+          name={placeLabel}
+          size={size}
+          title={placeLabel}
+        />
+        <span className="acct-composed-sub">
+          <AssetLogo symbol="IRT" name="تومان" size={subSize} title="تومان" />
+        </span>
+      </span>
+    );
+  }
+
+  // 3) Standalone Cryptocurrency (no exchange/wallet)
+  if (isCrypto) {
+    return (
+      <AssetLogo
+        symbol={effectiveSymbol}
+        name={assetPart || trimmed}
+        assetClassName="رمزارز"
+        size={size}
+        title={assetPart || effectiveSymbol}
+      />
+    );
+  }
+
+  // 4) Named exchange/wallet without an explicit asset symbol
   if (placeLogo) {
     return (
       <AssetLogo
@@ -103,13 +225,24 @@ export default function ReceiptAccountLogo({
     );
   }
 
-  // 4) Foreign fiat currency (e.g. USD, EUR)
+  // 5) Iranian bank account (check before special/income fallback so real banks always keep their logo)
+  if (getBankLogo(trimmed)) {
+    return <AssetLogo assetType="bank" brandName={trimmed} name={trimmed} size={size} />;
+  }
+
+  // 6) Foreign fiat currency (e.g. USD, EUR)
   if (effectiveSymbol && !isToman) {
     return <AssetLogo symbol={effectiveSymbol} name={assetPart || trimmed} size={size} title={assetPart || effectiveSymbol} />;
   }
 
-  // 5) Iranian bank account (falls back to Toman «ت» if the account is literally «تومان» and not a bank)
-  if (isToman && !getBankLogo(trimmed) && (normalizeBrandKey(assetPart) === "تومان" || normalizeBrandKey(trimmed) === "تومان")) {
+  // 7) Dedicated single circular pastel logo for salary, income, profit, rent, cash, opening, debt
+  const specialKind = detectSpecialAccountKind(trimmed, entryType);
+  if (specialKind) {
+    return <SpecialAccountMark kind={specialKind} size={size} title={trimmed} />;
+  }
+
+  // 8) Literal «تومان» cash account
+  if (isToman && (normalizeBrandKey(assetPart) === "تومان" || normalizeBrandKey(trimmed) === "تومان")) {
     return <AssetLogo symbol="IRT" name="تومان" size={size} title="تومان" />;
   }
 

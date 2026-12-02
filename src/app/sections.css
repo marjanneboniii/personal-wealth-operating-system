@@ -1697,6 +1697,189 @@
 .liq-receipt dt { color: var(--text-3); }
 .liq-receipt dd { margin: 0; font-weight: 700; }
 
+/* Live step math breakdown, step recap & quick-fill pills */
+.liq-math-card {
+  display: grid;
+  gap: 0.42rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+}
+.liq-math-card[data-tone="pos"] {
+  border-color: color-mix(in srgb, var(--positive) 34%, var(--border));
+  background: color-mix(in srgb, var(--positive-soft) 68%, var(--surface));
+}
+.liq-math-card[data-tone="warn"] {
+  border-color: color-mix(in srgb, var(--warning) 36%, var(--border));
+  background: color-mix(in srgb, var(--warning-soft) 68%, var(--surface));
+}
+.liq-math-card[data-tone="neg"] {
+  border-color: color-mix(in srgb, var(--negative) 38%, var(--border));
+  background: color-mix(in srgb, var(--negative-soft) 68%, var(--surface));
+}
+.liq-math-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.liq-math-row b { font-weight: 700; color: var(--text); }
+.liq-math-row[data-sub="neg"] b { color: var(--negative); }
+.liq-math-total {
+  padding-top: 0.45rem;
+  margin-top: 0.15rem;
+  border-top: 1px dashed var(--border-strong);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+.liq-math-total b { font-size: var(--fs-sm); font-weight: 800; }
+
+.liq-step-recap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+}
+.liq-step-recap-grid > div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.48rem 0.6rem;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.liq-step-recap-grid span { font-size: 10.5px; color: var(--text-3); }
+.liq-step-recap-grid b { font-size: var(--fs-xs); font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+
+.liq-quick-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.liq-receipt-links { display: flex; flex-wrap: wrap; gap: 0.45rem; padding-top: 0.25rem; }
+
+/* Redesigned Budget Flow History inside Budget Cards (Web & PWA) */
+.bgt-history {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--sunken) 70%, var(--surface));
+  overflow: hidden;
+}
+.bgt-history-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.65rem;
+  padding: 0.55rem 0.8rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text);
+  touch-action: manipulation;
+}
+.bgt-history-summary::-webkit-details-marker { display: none; }
+.bgt-history-title { display: inline-flex; align-items: center; gap: 0.4rem; }
+.bgt-history-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding-inline: 0.35rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 10.5px;
+  color: var(--text-2);
+}
+.bgt-history-chev { color: var(--text-3); transition: transform 0.16s ease; }
+.bgt-history[open] .bgt-history-chev { transform: rotate(180deg); }
+
+.bgt-history-list {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0 0.75rem 0.75rem;
+}
+.bgt-history-item {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.bgt-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.bgt-history-name { display: block; font-size: var(--fs-xs); font-weight: 800; color: var(--text); }
+.bgt-history-budget { display: block; font-size: 11px; color: var(--text-3); margin-top: 0.1rem; }
+
+.bgt-history-steps { display: grid; gap: 0.45rem; }
+.bgt-history-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.48rem 0.58rem;
+  border-radius: 10px;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+}
+.bgt-history-step-num {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--text-2);
+  margin-top: 0.08rem;
+}
+.bgt-history-step-num[data-done="true"] {
+  background: var(--positive-soft);
+  border-color: var(--positive);
+  color: var(--positive);
+}
+.bgt-history-step-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+  font-size: var(--fs-micro);
+  color: var(--text-2);
+}
+.bgt-history-step-row b { font-weight: 800; color: var(--text); overflow-wrap: anywhere; }
+.bgt-history-step-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.7rem;
+  margin-top: 0.2rem;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.bgt-history-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--border);
+}
+.bgt-history-receipts { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
 /* Unified Purchase & Multi-Source Funding (BNPL, Sayad Cheques, Loans, Hybrid) */
 .pf-priority-note {
   display: flex;
@@ -4432,15 +4615,219 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   border-radius: 999px;
   transition: width var(--duration-normal) var(--ease-standard);
 }
+.loan-cmp-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
 .loan-cmp-table th,
 .loan-cmp-table td {
-  padding: 0.7rem 0.85rem;
+  padding: 0.72rem 0.85rem;
   font-size: var(--fs-xs);
   vertical-align: top;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-height: 1.6;
 }
 .loan-cmp-table thead th {
   background: var(--sunken);
   border-bottom: 1px solid var(--border);
+}
+.loan-cmp-col-metric {
+  width: 12.5rem;
+  background: color-mix(in srgb, var(--sunken) 45%, var(--surface));
+}
+.loan-cmp-col-item {
+  min-width: 11.5rem;
+}
+.loan-cmp-col-item[data-winner="true"] {
+  color: var(--positive);
+  font-weight: 800;
+  background: color-mix(in srgb, var(--positive-soft) 45%, transparent);
+}
+
+/* ── Mobile & PWA Loan Comparison Cards (100% inside viewport, zero horizontal overflow) ── */
+.loan-cmp-mobile {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.loan-cmp-mobile-loans {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.loan-cmp-mobile-loan {
+  position: relative;
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.85rem 0.9rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--brand, var(--border)) 28%, var(--border));
+  background: linear-gradient(165deg, color-mix(in srgb, var(--brand, var(--action)) 8%, var(--surface)), var(--surface) 65%);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.loan-cmp-mobile-loan[data-top="true"] {
+  border-color: var(--positive);
+  box-shadow: inset 0 0 0 1px var(--positive), var(--shadow-sm);
+}
+.loan-cmp-mobile-loan-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.loan-cmp-mobile-loan-name {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+.loan-cmp-mobile-loan-sub {
+  margin: 0.12rem 0 0;
+  font-size: var(--fs-micro);
+  color: var(--text-3);
+}
+.loan-cmp-remove-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-3);
+}
+.loan-cmp-remove-btn:hover {
+  color: var(--negative);
+  border-color: var(--negative);
+}
+.loan-cmp-mobile-loan-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed var(--border);
+}
+.loan-cmp-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+}
+.loan-cmp-score-pill b {
+  color: var(--text);
+}
+
+.loan-cmp-metric-list {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.loan-cmp-metric-card {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.8rem 0.85rem;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--card-lift);
+  overflow: hidden;
+}
+.loan-cmp-metric-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.5rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--border);
+}
+.loan-cmp-metric-head h4 {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--text);
+}
+.loan-cmp-metric-head span {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.loan-cmp-metric-rows {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.loan-cmp-metric-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.42rem 0.55rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sunken) 65%, var(--surface));
+}
+.loan-cmp-metric-row[data-stacked="true"] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.28rem;
+}
+.loan-cmp-metric-row[data-winner="true"] {
+  background: color-mix(in srgb, var(--positive-soft) 75%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--positive) 28%, transparent);
+}
+.loan-cmp-metric-loan {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.loan-cmp-metric-loan-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.loan-cmp-metric-val {
+  flex: none;
+  max-width: 100%;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--text);
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.5;
+}
+.loan-cmp-metric-row[data-stacked="true"] .loan-cmp-metric-val {
+  text-align: start;
+  padding-inline-start: 1.5rem;
+  font-weight: 600;
+}
+.loan-cmp-metric-row[data-winner="true"] .loan-cmp-metric-val {
+  color: var(--positive);
 }
 
 /* ── Extra-Small Mobile & PWA Refinements (< 560px) ── */

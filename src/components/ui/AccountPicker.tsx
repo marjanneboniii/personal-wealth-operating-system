@@ -107,8 +107,21 @@ export function balanceText(a: PickerAccount, raw: string | undefined): ReactNod
 export function AccountMark({ account: a, size = 36 }: { account: PickerAccount; size?: number }) {
   const group = groupOf(a);
   const place = a.walletName ?? a.name;
+  const subSize = Math.max(13, Math.round(size * 0.5));
   if (group === "bank") return <AssetLogo assetType="bank" brandName={place} name={place} size={size} />;
-  if (group === "venue") return <AssetLogo assetType="company" brandName={place} name={place} userLogoUrl={walletLogoFor(place) ?? undefined} size={size} />;
+  if (group === "venue") {
+    const venueLogo = walletLogoFor(place);
+    return (
+      <span className="acct-composed-mark" style={{ width: size, height: size }}>
+        <AssetLogo assetType="company" brandName={place} name={place} userLogoUrl={venueLogo ?? undefined} size={size} />
+        {venueLogo && (
+          <span className="acct-composed-sub">
+            <AssetLogo symbol="IRT" name="تومان" size={subSize} />
+          </span>
+        )}
+      </span>
+    );
+  }
   if (group === "cash" && TOMAN.has(unitOf(a))) {
     return (
       <span className="acct-pick-glyph" style={{ width: size, height: size }} aria-hidden="true">
@@ -117,15 +130,18 @@ export function AccountMark({ account: a, size = 36 }: { account: PickerAccount;
     );
   }
   const placeLogo = walletLogoFor(a.walletName);
-  return (
-    <span className="acct-pick-mark">
-      <AssetLogo symbol={a.symbol} name={a.name} logoUrl={a.logoUrl ?? null} coingeckoId={a.coingeckoId ?? null} assetClassName={a.className} size={size} />
-      {placeLogo && (
-        <span className="acct-pick-badge">
-          <AssetLogo userLogoUrl={placeLogo} name={a.walletName} size={Math.round(size * 0.48)} />
+  if (placeLogo) {
+    return (
+      <span className="acct-composed-mark" style={{ width: size, height: size }}>
+        <AssetLogo userLogoUrl={placeLogo} brandName={a.walletName ?? place} name={a.walletName ?? place} size={size} />
+        <span className="acct-composed-sub">
+          <AssetLogo symbol={a.symbol} name={a.name} logoUrl={a.logoUrl ?? null} coingeckoId={a.coingeckoId ?? null} assetClassName={a.className} size={subSize} />
         </span>
-      )}
-    </span>
+      </span>
+    );
+  }
+  return (
+    <AssetLogo symbol={a.symbol} name={a.name} logoUrl={a.logoUrl ?? null} coingeckoId={a.coingeckoId ?? null} assetClassName={a.className} size={size} />
   );
 }
 

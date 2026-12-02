@@ -12,7 +12,7 @@ import { ReceiptCode, ReceiptPrint } from "@/components/transactions/ReceiptActi
 import { humanizeEntry, plainAccountName } from "@/lib/tx";
 import { amountToWords } from "@/lib/numberToWords";
 import { D } from "@/domain/decimal";
-import { formatJalaliIso, formatMoney, toFaDigits } from "@/lib/format";
+import { formatJalaliIso, formatMoney, jalaliWeekdayName, toFaDigits } from "@/lib/format";
 import { iranHoliday } from "@/lib/iranHolidays";
 import { getLatestUsdIrtRate } from "@/lib/fx";
 
@@ -28,11 +28,15 @@ const TITLE_BY_TYPE: Record<string, string> = {
   expense: "هزینه ثبت شد",
   income: "درآمد ثبت شد",
   transfer: "انتقال ثبت شد",
+  fx: "تبدیل ارز ثبت شد",
   debt_repayment: "بازپرداخت ثبت شد",
   installment: "قسط ثبت شد",
   buy: "خرید ثبت شد",
   sell: "فروش ثبت شد",
 };
+
+/** «پرداخت شد» ONLY applies to expenses and debt/installment repayments — never transfers, income, or FX conversions. */
+const PAID_STAMP_TYPES = new Set(["expense", "debt_repayment", "installment"]);
 
 type Status = "success" | "pending" | "failed";
 const STATUS_ICON: Record<Status, IconName> = { success: "check", pending: "clock", failed: "x" };
@@ -64,10 +68,7 @@ function tehranTime(iso: string | null) {
 }
 
 /**
- * «رسید تراکنش» — one recorded entry as a payment receipt: status, the frozen
- * Toman amount and its words, who paid whom, and a tracking code to copy.
- * The Toman figure is the commit-time freeze (the same rule as the list);
- * only an entry without one shows «≈» at today's rate.
+ * «رسید تراکنش» — Kashi 2.0 payment & movement receipt for Desktop Web, Mobile PWA & Print/PDF.
  */
 export default async function ReceiptPage({ searchParams }: { searchParams: SearchParams }) {
   const user = await ensureAuth();
@@ -113,11 +114,21 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
         ? "این تراکنش از پیامک یا فایل بانک آمده است و هنوز تأیید نشده."
         : entry.description;
 
+  const stampLabel =
+    status === "failed"
+      ? "ابطال شد"
+      : status === "pending"
+        ? "در انتظار تأیید"
+        : PAID_STAMP_TYPES.has(entry.type)
+          ? "پرداخت شد"
+          : null;
+
   const category = entry.categoryName ? `${entry.categoryParentName ? `${entry.categoryParentName} › ` : ""}${entry.categoryName}` : null;
   const numericCode = toNumericTrackingCode(entry.reference, entry.id);
   const faCode = toFaDigits(numericCode);
   const time = tehranTime(entry.createdAt);
   const holiday = iranHoliday(entry.entryDate);
+  const weekday = jalaliWeekdayName(entry.entryDate);
 
   const rows: [string, ReactNode][] = [];
   const add = (label: string, value: ReactNode | null | undefined) => {
@@ -126,14 +137,15 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
   const fromLine = entry.lines.find((l) => D(l.baseValue).lt(0));
   const toLine = entry.lines.find((l) => D(l.baseValue).gt(0));
 
-  add("نوع", h.typeLabel);
+  add("نوع تراکنش", h.typeLabel);
   if (h.from) {
     const fromName = plainAccountName(h.from);
+    const fromLabel = entry.type === "income" ? "منبع درآمد" : "حساب مبدأ";
     add(
-      "حساب مبدأ",
-      <span className="flex items-center justify-end gap-1.5 font-semibold">
-        <ReceiptAccountLogo accountName={fromName} symbol={fromLine?.symbol} size={18} />
-        <span>{fromName}</span>
+      fromLabel,
+      <span className="receipt-account">
+        <ReceiptAccountLogo accountName={fromName} symbol={fromLine?.symbol} size={26} entryType={entry.type} />
+        <span className="receipt-account-name">{fromName}</span>
       </span>,
     );
   }
@@ -145,35 +157,18 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
       const toName = plainAccountName(h.to);
       add(
         "به حساب",
-        <span className="flex items-center justify-end gap-1.5 font-semibold">
-          <ReceiptAccountLogo accountName={toName} symbol={toLine?.symbol} size={18} />
-          <span>{toName}</span>
+        <span className="receipt-account">
+          <ReceiptAccountLogo accountName={toName} symbol={toLine?.symbol} size={26} entryType={entry.type} />
+          <span className="receipt-account-name">{toName}</span>
         </span>,
       );
     }
     add("دسته", category);
   }
   add("مقدار", h.qtyLabel ? <span className="num" dir="rtl">{h.qtyLabel}</span> : null);
-  // «·» is not used as a separator: next to Persian digits it reads as «۰».
-  add(
-    "تاریخ",
-    <span>
-      <bdi className="num" dir="ltr">
-        {formatJalaliIso(entry.entryDate)}
-      </bdi>
-      {time && (
-        <>
-          {"، ساعت "}
-          <bdi className="num" dir="ltr">
-            {time}
-          </bdi>
-        </>
-      )}
-    </span>,
-  );
   add("معادل دلاری", <FormattedMoney value={formatMoney(h.amount)} />);
   add("نرخ زمان ثبت", snap ? <FormattedMoney value={formatMoney(snap.fxRate, "IRT")} /> : null);
-  add("منبع", SOURCE_LABEL[entry.source] ?? entry.source);
+  add("منبع ثبت", SOURCE_LABEL[entry.source] ?? entry.source);
   add("شماره پیگیری", <ReceiptCode value={numericCode} label={faCode} />);
 
   return (
@@ -181,24 +176,21 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
       <div className="receipt-toolbar">
         <Link href="/transactions" className="btn btn-ghost">
           <Icon name="chevronRight" size={16} />
-          تراکنش‌ها
+          بازگشت به تراکنش‌ها
         </Link>
       </div>
 
-      <section className="receipt relative overflow-hidden" data-status={status} aria-labelledby="receipt-title">
-        {/* Kashi 2.0 Status Stamp Watermark */}
-        <div
-          className="receipt-stamp pointer-events-none absolute inset-inline-end-4 top-4 select-none rounded-[var(--r-md)] border-2 border-dashed px-3 py-1 text-[length:var(--fs-xs)] font-extrabold uppercase opacity-85"
-          style={{
-            borderColor: "var(--tone)",
-            color: "var(--tone)",
-            transform: "rotate(-7deg)",
-          }}
-          aria-hidden="true"
-        >
-          {status === "failed" ? "ابطال شد" : status === "pending" ? "در انتظار تأیید" : "پرداخت شد"}
-        </div>
+      <section className="receipt" data-status={status} aria-labelledby="receipt-title">
         <header className="receipt-head">
+          <div className="receipt-topbar">
+            <span className="receipt-type-pill">{h.typeLabel}</span>
+            {stampLabel && (
+              <span className="receipt-stamp" aria-hidden="true">
+                {stampLabel}
+              </span>
+            )}
+          </div>
+
           <span className="receipt-icon" aria-hidden="true">
             <Icon name={STATUS_ICON[status]} size={26} />
           </span>
@@ -206,15 +198,38 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
             {title}
           </h1>
           {description && <p className="receipt-desc">{description}</p>}
-          <p className="receipt-amount money-nowrap">
-            {toman && !frozenToman && <span className="receipt-approx">≈</span>}
-            <FormattedMoney value={toman ? formatMoney(toman, "IRT") : formatMoney(h.amount)} />
-          </p>
-          {words && <p className="receipt-words">{words}</p>}
+
+          <div className="receipt-amount-box">
+            <p className="receipt-amount money-nowrap">
+              {toman && !frozenToman && <span className="receipt-approx">≈</span>}
+              <FormattedMoney value={toman ? formatMoney(toman, "IRT") : formatMoney(h.amount)} />
+            </p>
+            {words && <p className="receipt-words">{words}</p>}
+          </div>
         </header>
 
         <div className="receipt-body">
-          <DateTile iso={entry.entryDate} size="sm" className="receipt-tile" />
+          <div className="receipt-date-strip">
+            <DateTile iso={entry.entryDate} size="sm" className="receipt-tile" />
+            <div className="receipt-date-meta">
+              <span className="receipt-date-label">تاریخ و زمان ثبت</span>
+              <strong className="receipt-date-val">
+                <span>{weekday}، </span>
+                <bdi className="num" dir="ltr">
+                  {formatJalaliIso(entry.entryDate)}
+                </bdi>
+              </strong>
+              {time && (
+                <span className="receipt-date-time">
+                  ساعت{" "}
+                  <bdi className="num" dir="ltr">
+                    {time}
+                  </bdi>
+                </span>
+              )}
+            </div>
+          </div>
+
           <dl className="receipt-rows">
             {rows.map(([label, value]) => (
               <div key={label} className="receipt-row">
@@ -226,7 +241,15 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
         </div>
 
         {holiday && holiday.name !== "جمعه" && <p className="receipt-note">این روز تعطیل رسمی است: {holiday.name}</p>}
-        {entry.tags.length > 0 && <p className="receipt-tags">{entry.tags.map((t) => `#${t}`).join(" ")}</p>}
+        {entry.tags.length > 0 && (
+          <div className="receipt-tags">
+            {entry.tags.map((t) => (
+              <span key={t} className="receipt-tag-chip">
+                #{t}
+              </span>
+            ))}
+          </div>
+        )}
 
         <div className="receipt-actions">
           <ReceiptPrint />

@@ -17,23 +17,21 @@ import {
   type ChequeRow,
 } from "@/features/cheques/service";
 import { EmptyState, Section } from "@/components/ui/Card";
-import DateTile from "@/components/ui/DateTile";
 import StatCard from "@/components/money/StatCard";
 import FormattedMoney from "@/components/ui/FormattedMoney";
-import AssetLogo from "@/components/ui/AssetLogo";
-import { BankLogo, getBankLogo } from "@/components/ui/IranLogo";
 import { DEBT_TABS } from "@/components/ui/ModuleTabs";
 import ModuleHeader from "@/components/money/ModuleHeader";
 import { AddCommitmentButton } from "@/components/planning/AddPlanningSheet";
+import ObligationsTimeline, {
+  type ObligationScheduleItem,
+} from "@/components/debts/ObligationsTimeline";
 import {
-  formatDaysUntil,
-  formatJalaliIso,
   todayIso,
   faCount,
+  formatDaysUntil,
   formatTomanPrimary,
   sumToman,
   daysUntilIso,
-  toFaDigits,
 } from "@/lib/format";
 import { getLatestUsdIrtRate } from "@/lib/fx";
 
@@ -129,6 +127,7 @@ export default async function ObligationsPage() {
     date: string;
     amountToman: string;
     kind: string;
+    categoryKey: "installment" | "cheque" | "other";
     detail: string | null;
     isCheque?: boolean;
     bankName?: string | null;
@@ -144,11 +143,12 @@ export default async function ObligationsPage() {
       const bank = ch ? ch.accountBankName || ch.accountWalletName || ch.bankName || ch.accountName : null;
       return {
         id: `inst-${i.id}`,
-        title: ch ? `چک صیادی — ${i.debtTitle} (فقره ${faCount(i.seq)})` : `قسط ${i.seq} — ${i.debtTitle}`,
+        title: ch ? `چک صیادی — ${i.debtTitle} (فقره ${faCount(i.seq)})` : `قسط ${faCount(i.seq)} — ${i.debtTitle}`,
         date: i.dueDate,
         amountToman:
           i.dueToman ?? (i.amountToman != null ? String(i.amountToman) : "0"),
         kind: ch ? "چک صیادی" : "قسط",
+        categoryKey: (ch ? "cheque" : "installment") as "installment" | "cheque",
         detail: ch ? `${ch.counterparty}${ch.accountName ? ` · ${ch.accountName}` : ""}` : i.creditor,
         isCheque: Boolean(ch),
         bankName: bank,
@@ -167,6 +167,7 @@ export default async function ObligationsPage() {
         date: ch.dueDate,
         amountToman: String(ch.amountToman),
         kind: "چک صیادی",
+        categoryKey: "cheque" as const,
         detail: ch.accountName || ch.note || null,
         isCheque: true,
         bankName: bank,
@@ -184,6 +185,7 @@ export default async function ObligationsPage() {
         date: p.plannedDate,
         amountToman: String(p.amountBase),
         kind: RECURRENCE_LABEL[p.recurrence] ?? "پرداخت",
+        categoryKey: "other" as const,
         detail: p.note ?? null,
       })),
     ...events
@@ -194,6 +196,7 @@ export default async function ObligationsPage() {
         date: e.eventDate,
         amountToman: eventLeft(e.id, e.budgetToman ?? String(e.budgetBase)),
         kind: "رویداد",
+        categoryKey: "other" as const,
         detail: e.note ?? null,
       })),
   ].sort((a, b) => a.date.localeCompare(b.date));
@@ -215,8 +218,36 @@ export default async function ObligationsPage() {
     fx.rate,
   );
 
+  const scheduleItems: ObligationScheduleItem[] = rows.map((r) => {
+    const d = daysUntil(r.date);
+    const late = r.date < today;
+    const soon = !late && d <= 14;
+    const disp = formatTomanPrimary(r.amountToman, fx.rate);
+    return {
+      id: r.id,
+      title: r.title,
+      date: r.date,
+      amountToman: r.amountToman,
+      amountDisplay: disp.primary,
+      kind: r.kind,
+      categoryKey: r.categoryKey,
+      detail: r.detail,
+      daysLeft: d,
+      countdownText: formatDaysUntil(d),
+      late,
+      soon,
+      isCheque: Boolean(r.isCheque),
+      bankName: r.bankName ?? null,
+      fundingStatus: r.fundingStatus ?? null,
+      fundingStatusLabel: r.fundingStatus ? (CHEQUE_FUNDING_STATUS_LABEL[r.fundingStatus] ?? null) : null,
+      fundingAsset: r.fundingAsset ?? null,
+      fundingQty: r.fundingQty ?? null,
+      href: r.href ?? null,
+    };
+  });
+
   return (
-    <div className="mny-page">
+    <div className="mny-page oblt-page">
       <ModuleHeader
         title="تعهدات آینده"
         tabs={DEBT_TABS}
@@ -286,71 +317,7 @@ export default async function ObligationsPage() {
             />
           </div>
         ) : (
-          <ul className="obl-list" aria-label="زمان‌بندی تعهدات">
-            {rows.map((r) => {
-              const d = daysUntil(r.date);
-              const late = r.date < today;
-              const soon = !late && d <= 14;
-              const disp = formatTomanPrimary(r.amountToman, fx.rate);
-              const hasLogo = Boolean(r.bankName && getBankLogo(r.bankName));
-              return (
-                <li key={r.id} className="obl-row" data-cheque={r.isCheque || undefined}>
-                  <DateTile iso={r.date} size="sm" className="shrink-0" />
-                  <div className="obl-main">
-                    <span className="obl-title flex items-center gap-2 flex-wrap">
-                      {hasLogo && <BankLogo name={r.bankName!} size={18} />}
-                      <span>{r.title}</span>
-                      {r.isCheque && r.fundingStatus && (
-                        <span className="chq-funding-badge" data-status={r.fundingStatus}>
-                          {CHEQUE_FUNDING_STATUS_LABEL[r.fundingStatus]}
-                        </span>
-                      )}
-                    </span>
-                    <span className="obl-meta flex items-center gap-2 flex-wrap">
-                      <span>
-                        {r.kind}
-                        {r.detail ? ` · ${r.detail}` : ""}
-                      </span>
-                      {r.fundingAsset && r.fundingQty && (
-                        <span className="inline-flex items-center gap-1 font-medium text-[var(--text-2)]">
-                          <AssetLogo assetType="crypto" symbol={r.fundingAsset} name={r.fundingAsset} size={14} />
-                          <bdi className="num" dir="ltr">
-                            {toFaDigits(r.fundingQty)} {r.fundingAsset}
-                          </bdi>
-                        </span>
-                      )}
-                      {r.isCheque && (
-                        <Link href="/debts/cheques" className="text-[var(--action)] font-semibold hover:underline">
-                          مدیریت تأمین وجه ←
-                        </Link>
-                      )}
-                    </span>
-                  </div>
-                  <div className="obl-side">
-                    <span className="num money-nowrap obl-amount" dir="rtl">
-                      {disp.primary}
-                    </span>
-                    <span className="obl-when">
-                      <span className="num">{formatJalaliIso(r.date)}</span>
-                      <span aria-hidden="true"> · </span>
-                      <span
-                        className="whitespace-nowrap"
-                        style={{
-                          color: late
-                            ? "var(--negative)"
-                            : soon
-                              ? "var(--warning)"
-                              : "var(--text-3)",
-                        }}
-                      >
-                        {formatDaysUntil(d)}
-                      </span>
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <ObligationsTimeline items={scheduleItems} />
         )}
       </Section>
     </div>
