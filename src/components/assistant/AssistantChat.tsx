@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import AmountInput from "@/components/ui/AmountInput";
 import Icon from "@/components/ui/Icon";
 import Markdown from "./Markdown";
 import PurchaseAdvisorCard from "./PurchaseAdvisorCard";
@@ -473,47 +474,75 @@ export default function AssistantChat({
     <div className="ai-chat">
       <div className="ai-chat-bar">
         <button type="button" className="ai-pill is-primary" onClick={newConversation}>
-          <Icon name="plus" size={14} /> گفتگوی تازه
+          <Icon name="plus" size={14} /> <span>گفتگوی تازه</span>
         </button>
-        <button type="button" className="ai-pill" onClick={() => setShowPurchaseForm((v) => !v)} aria-expanded={showPurchaseForm}>
-          <Icon name="gift" size={14} /> مشاوره خرید جدید
+        <button
+          type="button"
+          className="ai-pill is-advisor"
+          onClick={() => {
+            setShowPurchaseForm((v) => !v);
+            setShowHistory(false);
+            setShowMemory(false);
+          }}
+          aria-expanded={showPurchaseForm}
+        >
+          <Icon name="gift" size={14} /> <span>مشاوره خرید جدید</span>
         </button>
-        <button type="button" className="ai-pill" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}>
-          <Icon name="clock" size={14} /> گفتگوهای قبلی{conversations.length ? ` (${fa(conversations.length)})` : ""}
+        <button
+          type="button"
+          className="ai-pill"
+          onClick={() => {
+            setShowHistory((v) => !v);
+            setShowPurchaseForm(false);
+            setShowMemory(false);
+          }}
+          aria-expanded={showHistory}
+        >
+          <Icon name="clock" size={14} /> <span>گفتگوهای قبلی{conversations.length ? ` (${fa(conversations.length)})` : ""}</span>
         </button>
-        <button type="button" className="ai-pill" onClick={() => setShowMemory((v) => !v)} aria-expanded={showMemory}>
-          <Icon name="note" size={14} /> آنچه دستیار به خاطر دارد{memories.length ? ` (${fa(memories.length)})` : ""}
+        <button
+          type="button"
+          className="ai-pill"
+          onClick={() => {
+            setShowMemory((v) => !v);
+            setShowPurchaseForm(false);
+            setShowHistory(false);
+          }}
+          aria-expanded={showMemory}
+        >
+          <Icon name="note" size={14} /> <span>حافظه دستیار{memories.length ? ` (${fa(memories.length)})` : ""}</span>
         </button>
       </div>
 
       {showPurchaseForm && (
         <div className="pa-quick" dir="rtl">
-          <div className="pa-quick-head">
-            <div className="flex items-start gap-3 min-w-0">
+          <div className="pa-quick-banner">
+            <div className="flex items-start gap-3 min-w-0 flex-1">
               <div className="pa-quick-icon" aria-hidden="true">
                 <Icon name="gift" size={20} />
               </div>
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-[length:var(--fs-sm)] font-extrabold text-[var(--text)]">بررسی سریع خرید کالای خارج از بودجه</h3>
+                  <h3 className="pa-quick-title">مشاوره خرید جدید</h3>
                   <span className="pa-quick-badge">محاسبه آنی و قطعی</span>
                 </div>
-                <p className="muted text-[length:var(--fs-xs)] leading-5">
-                  نام کالا، مبلغ تقریبی و میزان فوریت را انتخاب کنید تا بودجه، نقدینگی، تعهدات و بهترین منبع تأمین (از جمله فروش USDT/USDC) فوری محاسبه شود.
+                <p className="pa-quick-sub">
+                  بودجه، نقدینگی، تعهدات ۳۰ روزه و بهترین منبع تأمین (بانک یا استیبل‌کوین) بلافاصله بررسی می‌شود.
                 </p>
               </div>
             </div>
-            <button type="button" className="ai-icon-btn" aria-label="بستن" onClick={() => setShowPurchaseForm(false)}>
+            <button type="button" className="pa-quick-close" aria-label="بستن" onClick={() => setShowPurchaseForm(false)}>
               <Icon name="x" size={16} />
             </button>
           </div>
 
+          <div className="pa-quick-body">
           {/* فیلدهای ورودی به شکل کاشی */}
           <div className="pa-field-grid">
             <div className="pa-field-tile">
               <label className="pa-field-label" htmlFor="pa-title-input">
                 <span>نام کالا یا خرید</span>
-                <span className="text-[10px] font-medium text-[var(--text-3)]">الزامی</span>
+                <span className="pa-req-tag">الزامی</span>
               </label>
               <input
                 id="pa-title-input"
@@ -525,7 +554,12 @@ export default function AssistantChat({
               />
               <div className="pa-presets">
                 {["ماشین لباسشویی", "گوشی موبایل", "لپ‌تاپ", "تعمیر خودرو"].map((preset) => (
-                  <button key={preset} type="button" className="pa-preset-chip" onClick={() => setPTitle(preset)}>
+                  <button
+                    key={preset}
+                    type="button"
+                    className={`pa-preset-chip${pTitle === preset ? " is-on" : ""}`}
+                    onClick={() => setPTitle(preset)}
+                  >
                     {preset}
                   </button>
                 ))}
@@ -535,18 +569,34 @@ export default function AssistantChat({
             <div className="pa-field-tile">
               <label className="pa-field-label" htmlFor="pa-amount-input">
                 <span>مبلغ تقریبی (تومان)</span>
-                <span className="text-[10px] font-medium text-[var(--text-3)]">اختیاری</span>
+                <span className="pa-opt-tag">اختیاری</span>
               </label>
-              <input
+              <AmountInput
                 id="pa-amount-input"
-                type="number"
-                inputMode="numeric"
-                min={0}
                 value={pAmount}
-                onChange={(e) => setPAmount(e.target.value)}
-                placeholder="مثلاً ۳۵۰۰۰۰۰۰"
+                onValueChange={setPAmount}
+                placeholder="مثلاً ۳۵٬۰۰۰٬۰۰۰"
                 className="pa-field-input num"
+                unit="toman"
+                aria-label="مبلغ تقریبی خرید"
               />
+              <div className="pa-presets">
+                {[
+                  ["۱۰ میلیون", "10000000"],
+                  ["۲۵ میلیون", "25000000"],
+                  ["۵۰ میلیون", "50000000"],
+                  ["۱۰۰ میلیون", "100000000"],
+                ].map(([lbl, val]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className={`pa-preset-chip${pAmount === val ? " is-on" : ""}`}
+                    onClick={() => setPAmount(val)}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
               <div className="text-[11px] text-[var(--text-3)] num min-h-4">
                 {Number(pAmount) > 0 ? (
                   <>
@@ -554,7 +604,7 @@ export default function AssistantChat({
                     {s?.usdToToman && s.usdToToman > 0 ? ` (≈ ${fa(Math.round(Number(pAmount) / s.usdToToman))} دلار)` : ""}
                   </>
                 ) : (
-                  "اگر مبلغ را وارد نکنید، مشاور خرید بدون حدس‌زدن راهنمایی‌تان می‌کند."
+                  "اگر مبلغ را ندانید، مشاور خرید بدون حدس‌زدن راهنمایی‌تان می‌کند."
                 )}
               </div>
             </div>
@@ -660,6 +710,7 @@ export default function AssistantChat({
             <button type="button" className="btn btn-ghost !min-h-10 !px-3 text-[length:var(--fs-xs)]" onClick={() => setShowPurchaseForm(false)}>
               بستن
             </button>
+          </div>
           </div>
         </div>
       )}
@@ -788,6 +839,7 @@ export default function AssistantChat({
                   key={c.title}
                   type="button"
                   className="ai-starter-card"
+                  data-cat={c.category}
                   onClick={() => send(c.prompt)}
                   disabled={busy || !configured}
                 >
@@ -969,7 +1021,7 @@ export default function AssistantChat({
           dir="auto"
           rows={1}
           maxLength={MAX_CHARS}
-          placeholder={configured ? "سؤالتان را بنویسید… (Enter ارسال، Shift+Enter خط تازه)" : "گفتگو فعلاً در دسترس نیست."}
+          placeholder={configured ? "سؤالتان را از دستیار بپرسید…" : "گفتگو فعلاً در دسترس نیست."}
           disabled={!configured}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {

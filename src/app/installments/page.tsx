@@ -38,7 +38,7 @@ import { getAccountBalances } from "@/features/ledger/queries";
 import { isTomanBankAccount } from "@/features/accounts/classification";
 import type { InstallmentFxView } from "@/features/planning/installmentFx";
 import { CHEQUE_FUNDING_STATUS_LABEL, listCheques, type ChequeRow } from "@/features/cheques/service";
-import { BankLogo, getBankLogo } from "@/components/ui/IranLogo";
+import { PaymentBrandMark } from "@/components/planning/PaymentBrandMark";
 
 export const dynamic = "force-dynamic";
 
@@ -261,7 +261,6 @@ export default async function InstallmentsPage() {
     const chequeBankLabel = linkedCheque
       ? linkedCheque.accountBankName || linkedCheque.accountWalletName || linkedCheque.bankName || linkedCheque.accountName || ""
       : "";
-    const hasChequeBankLogo = Boolean(chequeBankLabel && getBankLogo(chequeBankLabel));
     const formHref = linkedCheque
       ? `/new?type=debt_repayment&installmentId=${r.id}&chequeId=${linkedCheque.id}&entryDate=${today}&title=${encodeURIComponent(`پاس شدن چک — ${r.title}`)}`
       : `/new?type=debt_repayment&installmentId=${r.id}&entryDate=${today}&title=${encodeURIComponent(`قسط ${r.seq} — ${r.title}`)}`;
@@ -281,8 +280,14 @@ export default async function InstallmentsPage() {
               <DateTile iso={r.dueDate} size="sm" className="inst-tile" />
             )}
             <span className="inst-main">
-              <span className="inst-title flex items-center gap-1.5 flex-wrap" title={r.title}>
-                {hasChequeBankLogo && <BankLogo name={chequeBankLabel} size={17} />}
+              <span className="inst-title flex items-center gap-2 flex-wrap" title={r.title}>
+                <PaymentBrandMark
+                  kind={linkedCheque ? "sayad_cheque" : receivable ? "receivable" : "loan"}
+                  bankName={chequeBankLabel || null}
+                  providerName={r.creditor}
+                  title={r.title}
+                  size={24}
+                />
                 <span>{r.title}</span>
                 {linkedCheque && (
                   <span className="chq-funding-badge" data-status={linkedCheque.fundingStatus}>

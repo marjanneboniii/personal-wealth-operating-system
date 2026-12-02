@@ -5,11 +5,12 @@ import { seedIfEmpty } from "@/db/seed";
 import { listBudgets, listEvents, listFunds, listGoals } from "@/features/planning/service";
 import { eventBudgetLinks } from "@/features/planning/planItems";
 import { listSavingsAccounts } from "@/features/planning/savingsAccounts";
-import PlanRowMenu from "@/components/planning/PlanRowMenu";
-import { EmptyState, PageHeader, Progress, Section } from "@/components/ui/Card";
+import PlanRowMenu, { QuickContributeButton } from "@/components/planning/PlanRowMenu";
+import { EmptyState, PageHeader } from "@/components/ui/Card";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import { AddGoalButton } from "@/components/planning/AddPlanningSheet";
 import {
+  formatDaysUntil,
   formatJalaliIso,
   formatPct,
   faCount,
@@ -30,10 +31,11 @@ const FUND_KIND: Record<string, string> = {
   family_support: "خانواده",
 };
 
+/** Zero purple — pure Kashi 2.0 semantic palette. */
 const FUND_LOOK: Record<string, { color: string; icon: IconName }> = {
-  emergency: { color: "#e5484d", icon: "shield" },
-  reserve: { color: "#00a2c7", icon: "wallet" },
-  family_support: { color: "#12a594", icon: "users" },
+  emergency: { color: "#c94a59", icon: "shield" },
+  reserve: { color: "#0e7490", icon: "wallet" },
+  family_support: { color: "#0f8a7c", icon: "users" },
 };
 
 const EVENT_CATEGORY: Record<string, string> = {
@@ -45,16 +47,33 @@ const EVENT_CATEGORY: Record<string, string> = {
 };
 
 const EVENT_LOOK: Record<string, { color: string; icon: IconName }> = {
-  trip: { color: "#0090ff", icon: "plane" },
-  ceremony: { color: "#e93d82", icon: "sparkle" },
-  gift: { color: "#ca244d", icon: "gift" },
-  purchase: { color: "#f76b15", icon: "bag" },
-  other: { color: "#8e4ec6", icon: "calendar" },
+  trip: { color: "#1e5fa8", icon: "plane" },
+  ceremony: { color: "#c94a59", icon: "sparkle" },
+  gift: { color: "#b8552a", icon: "gift" },
+  purchase: { color: "#c2691b", icon: "bag" },
+  other: { color: "#0f8a7c", icon: "calendar" },
 };
 
-const GOAL_TONES = ["#3e63dd", "#12a594", "#f76b15", "#00a2c7", "#8e4ec6", "#e93d82"];
+const GOAL_TONES = ["#0f8a7c", "#1e5fa8", "#c2691b", "#0e7490", "#c94a59", "#1f8a5b"];
 
-/** اهداف و صندوق‌ها — Kashi coloured tile grids for goals, funds, and events. */
+function goalVisual(name: string, idx: number, done: boolean): { color: string; icon: IconName } {
+  if (done) return { color: "#12a594", icon: "check-circle" };
+  const n = name.replace(/[\u064A\u0649]/g, "\u06CC").replace(/\u0643/g, "\u06A9").toLowerCase();
+  if (/خانه|مسکن|آپارتمان|ملک|زمین|ویلا|رهن/.test(n)) return { color: "#c2691b", icon: "home" };
+  if (/خودرو|ماشین|موتور|پژو|دنا|تویوتا|تارا/.test(n)) return { color: "#1e5fa8", icon: "car" };
+  if (/سفر|مسافرت|تور|نوروز|کیش|اروپا/.test(n)) return { color: "#0e7490", icon: "plane" };
+  if (/ازدواج|عقد|عروسی|جهیزیه|حلقه/.test(n)) return { color: "#c94a59", icon: "sparkle" };
+  if (/طلا|سکه|دلار|تتر|سرمایه|بازنشستگی/.test(n)) return { color: "#b87a1a", icon: "wallet" };
+  if (/بیمه|اضطراری|درمان|سلامت/.test(n)) return { color: "#12917f", icon: "shield" };
+  if (/هدیه|کادو/.test(n)) return { color: "#c94a59", icon: "gift" };
+  return { color: GOAL_TONES[idx % GOAL_TONES.length]!, icon: "goals" };
+}
+
+function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** اهداف و صندوق‌ها — Kashi 2.0 Web & PWA overhaul with monthly pace & direct contributions. */
 export default async function GoalsPage() {
   const user = await ensureAuth();
   const userId = (user as { id?: string } | null)?.id;
@@ -65,7 +84,6 @@ export default async function GoalsPage() {
     listEvents(),
     listBudgets().catch(() => []),
     eventBudgetLinks(userId ?? null),
-    // Bank accounts and stablecoins held in a wallet — nothing else saves a goal.
     listSavingsAccounts(userId),
     getLatestUsdIrtRate(),
     getAccountBalances(userId).catch(() => []),
@@ -76,11 +94,17 @@ export default async function GoalsPage() {
 
   const shown = goals.filter((g) => g.status !== "archived");
   const activeGoals = goals.filter((g) => g.status === "active");
-  // targetBase / targetToman = contractual Toman (never moves with FX).
   const totalTargetToman = sumToman(activeGoals.map((g) => g.targetToman ?? g.targetBase));
   const totalSavedToman = sumToman(activeGoals.map((g) => g.savedToman ?? g.savedBase));
+  const totalRemainingToman = String(Math.max(0, Number(totalTargetToman) - Number(totalSavedToman)));
   const overall = Number(totalTargetToman) ? Math.min(100, (Number(totalSavedToman) / Number(totalTargetToman)) * 100) : 0;
-  const toman = (v: string) => formatTomanPrimary(v, fx.rate).primary;
+
+  const totalFundsSavedToman = sumToman(funds.map((f) => f.savedToman ?? f.savedBase));
+  const totalFundsTargetToman = sumToman(funds.map((f) => f.targetToman ?? f.targetBase));
+  const plannedEvents = events.filter((e) => e.status === "planned");
+  const totalEventsBudgetToman = sumToman(plannedEvents.map((e) => e.budgetToman ?? e.budgetBase));
+
+  const toman = (v: string | number) => formatTomanPrimary(String(Math.round(Number(v) || 0)), fx.rate).primary;
 
   const addProps = {
     accounts: accountRows,
@@ -92,118 +116,286 @@ export default async function GoalsPage() {
   };
 
   return (
-    <div className="space-y-5">
-      <PageHeader title="اهداف و صندوق‌ها" action={<AddGoalButton {...addProps} />} />
+    <div className="gl-page">
+      <PageHeader
+        title="اهداف و صندوق‌ها"
+        action={<AddGoalButton {...addProps} label="افزودن" />}
+      />
 
-      {activeGoals.length > 0 && (
-        <section className="goal-hero">
-          <div className="goal-hero-top">
-            <div>
-              <p className="goal-hero-label">پس‌انداز در مجموع اهداف فعال</p>
-              <p className="num goal-hero-figure" dir="rtl">
-                {toman(totalSavedToman)} <span>از {toman(totalTargetToman)}</span>
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              <span className="bgt-hero-chip">{faCount(activeGoals.length)} هدف فعال</span>
-              {funds.length > 0 && <span className="bgt-hero-chip">{faCount(funds.length)} صندوق</span>}
-              {events.length > 0 && <span className="bgt-hero-chip">{faCount(events.length)} رویداد</span>}
-              <span className="bgt-hero-chip" data-tone="pos">{formatPct(overall, 0)} پیشرفت</span>
-            </div>
+      {/* Kashi 2.0 Dark Emerald-Teal Ink Hero — always visible with 4 live KPIs */}
+      <section className="gl-hero" aria-label="خلاصه اهداف و صندوق‌ها">
+        <div className="gl-hero-top">
+          <div className="gl-hero-copy">
+            <span className="gl-hero-eyebrow">
+              <span className="gl-hero-dot" aria-hidden="true" />
+              نقشه پس‌انداز و اهداف مالی شما
+            </span>
+            <h2 className="gl-hero-title">
+              {activeGoals.length > 0
+                ? `${formatPct(overall, 0)} از مجموع ${faCount(activeGoals.length)} هدف فعال محقق شده است`
+                : "اهداف مالی، صندوق اضطراری و رویدادهای آینده را اینجا بسازید"}
+            </h2>
           </div>
-          <Progress value={overall} color="#31f2bf" aria-label="پیشرفت مجموع اهداف" />
-        </section>
-      )}
+          <div className="gl-hero-actions">
+            <AddGoalButton {...addProps} label="هدف جدید" variant="hero" initialKind="goal" />
+          </div>
+        </div>
 
-      <Section title="اهداف">
+        <dl className="gl-hero-kpis">
+          <div className="gl-hero-kpi" data-tone="mint">
+            <dt>پس‌انداز در اهداف فعال</dt>
+            <dd className="num" dir="rtl">
+              {toman(totalSavedToman)}
+              {Number(totalTargetToman) > 0 && (
+                <small className="gl-hero-kpi-sub">از {toman(totalTargetToman)}</small>
+              )}
+            </dd>
+          </div>
+          <div className="gl-hero-kpi" data-tone="amber">
+            <dt>مانده تا تکمیل اهداف</dt>
+            <dd className="num" dir="rtl">{toman(totalRemainingToman)}</dd>
+          </div>
+          <div className="gl-hero-kpi" data-tone="teal">
+            <dt>موجودی صندوق‌ها ({faCount(funds.length)})</dt>
+            <dd className="num" dir="rtl">
+              {toman(totalFundsSavedToman)}
+              {Number(totalFundsTargetToman) > 0 && (
+                <small className="gl-hero-kpi-sub">سقف {toman(totalFundsTargetToman)}</small>
+              )}
+            </dd>
+          </div>
+          <div className="gl-hero-kpi" data-tone="sky">
+            <dt>رویدادهای پیش‌رو ({faCount(plannedEvents.length)})</dt>
+            <dd className="num" dir="rtl">{toman(totalEventsBudgetToman)}</dd>
+          </div>
+        </dl>
+
+        {activeGoals.length > 0 && (
+          <div className="gl-hero-bar">
+            <span style={{ width: `${overall}%` }} />
+          </div>
+        )}
+      </section>
+
+      {/* Goals Grid */}
+      <section className="gl-section" aria-label="اهداف مالی">
+        <div className="gl-section-head">
+          <h2 className="gl-section-title">
+            <Icon name="goals" size={16} />
+            اهداف مالی
+            {shown.length > 0 && <span className="gl-section-count num">{faCount(shown.length)}</span>}
+          </h2>
+          <AddGoalButton {...addProps} label="هدف جدید" variant="soft" initialKind="goal" />
+        </div>
+
         {shown.length === 0 ? (
           <div className="card">
-            <EmptyState icon="goals" title="هدفی ندارید" action={<AddGoalButton {...addProps} label="هدف جدید" variant="soft" />} />
+            <EmptyState
+              icon="goals"
+              title="هنوز هدف مالی تعریف نکرده‌اید"
+              body="یک هدف (مثل خرید خانه، خودرو، سفر یا طلا) بسازید تا پیشرفت و پس‌انداز ماهانه موردنیاز آن را دقیق پیگیری کنید."
+              action={<AddGoalButton {...addProps} label="ساخت اولین هدف" variant="primary" initialKind="goal" />}
+            />
           </div>
         ) : (
-          <ul className="goal-grid">
+          <ul className="gl-grid" role="list">
             {shown.map((g, idx) => {
               const done = g.status === "reached";
-              const tone = done ? "#12a594" : GOAL_TONES[idx % GOAL_TONES.length]!;
+              const look = goalVisual(g.name, idx, done);
+              const dLeft = g.targetDate ? daysBetween(today, g.targetDate) : null;
+              const overdue = !done && dLeft != null && dLeft < 0;
+              const dueSoon = !done && dLeft != null && dLeft >= 0 && dLeft <= 30;
+              const remainingNum = Math.max(0, Number(g.remainingToman ?? g.remainingBase ?? 0));
+              const monthsLeft = dLeft != null && dLeft > 0 ? Math.max(1, Math.ceil(dLeft / 30)) : null;
+              const monthlyNeeded = !done && remainingNum > 0 && monthsLeft ? Math.ceil(remainingNum / monthsLeft) : null;
+
+              const statusBadge = done
+                ? { label: "تکمیل شد", tone: "pos" as const }
+                : overdue
+                  ? { label: "سررسید گذشته", tone: "neg" as const }
+                  : dueSoon
+                    ? { label: "نزدیک سررسید", tone: "warn" as const }
+                    : { label: "در مسیر", tone: "teal" as const };
+
               return (
-                <li key={g.id} className="goal-tile" style={toneVars(tone) as CSSProperties}>
-                  <div className="goal-tile-head">
-                    <span className="goal-tile-icon" aria-hidden="true">
-                      <Icon name={done ? "check-circle" : "goals"} size={18} />
+                <li
+                  key={g.id}
+                  className="gl-card"
+                  style={toneVars(look.color) as CSSProperties}
+                >
+                  <header className="gl-card-head">
+                    <span className="gl-card-icon" aria-hidden="true">
+                      <Icon name={look.icon} size={20} />
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="goal-tile-name">{g.name}</h3>
-                        {done && <span className="badge badge-pos">تکمیل شد</span>}
+                    <div className="gl-card-id">
+                      <div className="gl-card-title-row">
+                        <h3 className="gl-card-title">{g.name}</h3>
+                        <span className="gl-status-pill" data-tone={statusBadge.tone}>
+                          {statusBadge.label}
+                        </span>
                       </div>
-                      <p className="goal-tile-meta num" dir="rtl">
-                        {formatPct(g.progress, 0)}
-                        {g.targetDate ? ` · سررسید ${formatJalaliIso(g.targetDate)}` : ""}
+                      <p className="gl-card-sub num" dir="rtl">
+                        {g.targetDate ? (
+                          <>
+                            سررسید {formatJalaliIso(g.targetDate)}
+                            {!done && dLeft != null && ` · ${formatDaysUntil(dLeft)}`}
+                          </>
+                        ) : (
+                          "بدون سررسید ثابت"
+                        )}
                       </p>
                     </div>
-                    <PlanRowMenu kind="goal" item={{ id: g.id, name: g.name, amount: g.targetToman, date: g.targetDate, status: g.status }} today={today} />
+                    <PlanRowMenu
+                      kind="goal"
+                      item={{ id: g.id, name: g.name, amount: g.targetToman, date: g.targetDate, status: g.status }}
+                      today={today}
+                    />
+                  </header>
+
+                  {/* Progress Track */}
+                  <div className="gl-prog-wrap">
+                    <div className="gl-prog-head">
+                      <span>پیشرفت پس‌انداز</span>
+                      <b className="num">{formatPct(g.progress, 0)}</b>
+                    </div>
+                    <span className="gl-prog-track" aria-hidden="true">
+                      <span
+                        className="gl-prog-fill"
+                        style={{ width: `${Math.min(100, Math.max(0, g.progress))}%` }}
+                      />
+                    </span>
                   </div>
 
-                  <div className="goal-tile-amount num money-nowrap" dir="rtl">
-                    <b>{toman(g.savedToman ?? g.savedBase)}</b>
-                    <span>از {toman(g.targetToman ?? g.targetBase)}</span>
-                  </div>
+                  {/* Structured Metrics Grid */}
+                  <dl className="gl-metrics">
+                    <div className="gl-metric-tile">
+                      <dt>پس‌انداز شده</dt>
+                      <dd className="num" dir="rtl">{toman(g.savedToman ?? g.savedBase)}</dd>
+                    </div>
+                    <div className="gl-metric-tile">
+                      <dt>مبلغ هدف</dt>
+                      <dd className="num" dir="rtl">{toman(g.targetToman ?? g.targetBase)}</dd>
+                    </div>
+                    {!done && (
+                      <div className="gl-metric-tile" data-tone="warn">
+                        <dt>مانده تا هدف</dt>
+                        <dd className="num" dir="rtl">{toman(remainingNum)}</dd>
+                      </div>
+                    )}
+                    {monthlyNeeded != null && (
+                      <div className="gl-metric-tile" data-tone="teal">
+                        <dt>نیاز ماهانه ({faCount(monthsLeft!)} ماه)</dt>
+                        <dd className="num" dir="rtl">{toman(monthlyNeeded)} / ماه</dd>
+                      </div>
+                    )}
+                  </dl>
 
-                  <Progress value={g.progress} color={tone} aria-label={`پیشرفت ${g.name}`} />
-
-                  <div className="goal-tile-foot">
-                    <span>{done ? "هدف محقق شد" : "مانده تا هدف"}</span>
-                    {!done && <span className="num font-semibold" dir="rtl">{toman(g.remainingToman ?? g.remainingBase)}</span>}
-                  </div>
+                  {/* Direct Action Footer */}
+                  <footer className="gl-card-foot">
+                    {!done ? (
+                      <QuickContributeButton goalId={g.id} goalName={g.name} today={today} />
+                    ) : (
+                      <span className="gl-done-tag">
+                        <Icon name="check-circle" size={14} />
+                        هدف با موفقیت محقق شد
+                      </span>
+                    )}
+                  </footer>
                 </li>
               );
             })}
           </ul>
         )}
-      </Section>
+      </section>
 
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        <Section title="صندوق‌ها">
+      {/* Funds & Events — 2-column on Desktop, stacked on Mobile/PWA */}
+      <div className="gl-split">
+        <section className="gl-section" aria-label="صندوق‌ها">
+          <div className="gl-section-head">
+            <h2 className="gl-section-title">
+              <Icon name="shield" size={16} />
+              صندوق‌ها
+              {funds.length > 0 && <span className="gl-section-count num">{faCount(funds.length)}</span>}
+            </h2>
+            <AddGoalButton {...addProps} label="صندوق جدید" variant="soft" initialKind="fund" />
+          </div>
+
           {funds.length === 0 ? (
-            <p className="card expense-empty">صندوقی ندارید.</p>
+            <div className="card">
+              <EmptyState
+                icon="shield"
+                title="صندوقی ثبت نشده"
+                body="صندوق اضطراری یا ذخیره خانواده بسازید تا سپر امن مالی شما مشخص باشد."
+                action={<AddGoalButton {...addProps} label="ساخت صندوق" variant="soft" initialKind="fund" />}
+              />
+            </div>
           ) : (
-            <ul className="goal-grid goal-grid-single">
+            <ul className="gl-grid gl-grid-single" role="list">
               {funds.map((f) => {
-                const look = FUND_LOOK[f.kind] ?? { color: "#3e63dd", icon: "wallet" as const };
+                const look = FUND_LOOK[f.kind] ?? { color: "#1e5fa8", icon: "wallet" as const };
                 return (
-                  <li key={f.id} className="goal-tile" style={toneVars(look.color) as CSSProperties}>
-                    <div className="goal-tile-head">
-                      <span className="goal-tile-icon" aria-hidden="true">
-                        <Icon name={look.icon} size={18} />
+                  <li key={f.id} className="gl-card" style={toneVars(look.color) as CSSProperties}>
+                    <header className="gl-card-head">
+                      <span className="gl-card-icon" aria-hidden="true">
+                        <Icon name={look.icon} size={20} />
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <h3 className="goal-tile-name">{f.name}</h3>
-                          <span className="badge badge-neutral">{FUND_KIND[f.kind] ?? f.kind}</span>
+                      <div className="gl-card-id">
+                        <div className="gl-card-title-row">
+                          <h3 className="gl-card-title">{f.name}</h3>
+                          <span className="gl-kind-chip">{FUND_KIND[f.kind] ?? f.kind}</span>
                         </div>
-                        <p className="goal-tile-meta num" dir="rtl">{formatPct(f.progress, 0)} تکمیل</p>
+                        <p className="gl-card-sub num" dir="rtl">{formatPct(f.progress, 0)} از سقف صندوق</p>
                       </div>
                       <PlanRowMenu kind="fund" item={{ id: f.id, name: f.name, amount: f.targetToman }} today={today} />
+                    </header>
+
+                    <div className="gl-prog-wrap">
+                      <span className="gl-prog-track" aria-hidden="true">
+                        <span
+                          className="gl-prog-fill"
+                          style={{ width: `${Math.min(100, Math.max(0, f.progress))}%` }}
+                        />
+                      </span>
                     </div>
 
-                    <div className="goal-tile-amount num money-nowrap" dir="rtl">
-                      <b>{toman(f.savedToman ?? f.savedBase)}</b>
-                      <span>از {toman(f.targetToman ?? f.targetBase)}</span>
-                    </div>
-
-                    <Progress value={f.progress} color={look.color} aria-label={`پیشرفت ${f.name}`} />
+                    <dl className="gl-metrics">
+                      <div className="gl-metric-tile">
+                        <dt>موجودی فعلی</dt>
+                        <dd className="num" dir="rtl">{toman(f.savedToman ?? f.savedBase)}</dd>
+                      </div>
+                      <div className="gl-metric-tile">
+                        <dt>سقف هدف</dt>
+                        <dd className="num" dir="rtl">{toman(f.targetToman ?? f.targetBase)}</dd>
+                      </div>
+                    </dl>
                   </li>
                 );
               })}
             </ul>
           )}
-        </Section>
+        </section>
 
-        <Section title="رویدادها">
+        <section className="gl-section" aria-label="رویدادها">
+          <div className="gl-section-head">
+            <h2 className="gl-section-title">
+              <Icon name="calendar" size={16} />
+              رویدادهای آینده
+              {events.length > 0 && <span className="gl-section-count num">{faCount(events.length)}</span>}
+            </h2>
+            <AddGoalButton {...addProps} label="رویداد جدید" variant="soft" initialKind="event" />
+          </div>
+
           {events.length === 0 ? (
-            <p className="card expense-empty">رویدادی ندارید.</p>
+            <div className="card">
+              <EmptyState
+                icon="calendar"
+                title="رویدادی ثبت نشده"
+                body="رویدادهای پیش‌رو (سفر، مراسم، هدیه یا خرید بزرگ) را زمان‌بندی و بودجه‌بندی کنید."
+                action={<AddGoalButton {...addProps} label="ثبت رویداد" variant="soft" initialKind="event" />}
+              />
+            </div>
           ) : (
-            <ul className="goal-grid goal-grid-single">
+            <ul className="gl-grid gl-grid-single" role="list">
               {events.map((e) => {
                 const amount = e.budgetToman ?? e.budgetBase;
                 const link = links.get(e.id);
@@ -211,46 +403,79 @@ export default async function GoalsPage() {
                 const pct = spent && Number(amount) ? Math.min(100, (Number(spent) / Number(amount)) * 100) : 0;
                 const closed = e.status !== "planned";
                 const look = EVENT_LOOK[e.category] ?? EVENT_LOOK.other!;
-                const barColor = pct >= 100 ? "var(--negative)" : look.color;
+                const dLeft = daysBetween(today, e.eventDate);
+
                 return (
-                  <li key={e.id} className="goal-tile" data-muted={closed || undefined} style={toneVars(look.color) as CSSProperties}>
-                    <div className="goal-tile-head">
-                      <span className="goal-tile-icon" aria-hidden="true">
-                        <Icon name={look.icon} size={18} />
+                  <li
+                    key={e.id}
+                    className="gl-card"
+                    data-muted={closed || undefined}
+                    style={toneVars(look.color) as CSSProperties}
+                  >
+                    <header className="gl-card-head">
+                      <span className="gl-card-icon" aria-hidden="true">
+                        <Icon name={look.icon} size={20} />
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <h3 className="goal-tile-name">{e.name}</h3>
-                          <span className="badge badge-neutral">
-                            {e.status === "done" ? "برگزار شد" : e.status === "cancelled" ? "لغو شد" : (EVENT_CATEGORY[e.category] ?? "رویداد")}
+                      <div className="gl-card-id">
+                        <div className="gl-card-title-row">
+                          <h3 className="gl-card-title">{e.name}</h3>
+                          <span className="gl-kind-chip">
+                            {e.status === "done"
+                              ? "برگزار شد"
+                              : e.status === "cancelled"
+                                ? "لغو شد"
+                                : (EVENT_CATEGORY[e.category] ?? "رویداد")}
                           </span>
                         </div>
-                        <p className="goal-tile-meta num">
+                        <p className="gl-card-sub num">
                           {formatJalaliIso(e.eventDate)}
+                          {!closed && ` · ${formatDaysUntil(dLeft)}`}
                           {link?.tag ? ` · #${link.tag}` : ""}
                         </p>
                       </div>
-                      <PlanRowMenu kind="event" item={{ id: e.id, name: e.name, amount, date: e.eventDate, status: e.status }} today={today} />
-                    </div>
+                      <PlanRowMenu
+                        kind="event"
+                        item={{ id: e.id, name: e.name, amount, date: e.eventDate, status: e.status }}
+                        today={today}
+                      />
+                    </header>
 
-                    <div className="goal-tile-amount num money-nowrap" dir="rtl">
-                      {spent != null ? (
-                        <>
-                          <b>{toman(spent)}</b>
-                          <span>از {toman(amount)}</span>
-                        </>
-                      ) : (
-                        <b>{toman(amount)}</b>
+                    {spent != null && (
+                      <div className="gl-prog-wrap">
+                        <div className="gl-prog-head">
+                          <span>مصرف از بودجه رویداد</span>
+                          <b className="num">{formatPct(pct, 0)}</b>
+                        </div>
+                        <span className="gl-prog-track" aria-hidden="true">
+                          <span
+                            className="gl-prog-fill"
+                            style={{
+                              width: `${pct}%`,
+                              background: pct >= 100 ? "var(--negative)" : undefined,
+                            }}
+                          />
+                        </span>
+                      </div>
+                    )}
+
+                    <dl className="gl-metrics">
+                      {spent != null && (
+                        <div className="gl-metric-tile">
+                          <dt>خرج شده</dt>
+                          <dd className="num" dir="rtl">{toman(spent)}</dd>
+                        </div>
                       )}
-                    </div>
-
-                    {spent != null && <Progress value={pct} color={barColor} aria-label={`خرج ${e.name}`} />}
+                      <div className="gl-metric-tile">
+                        <dt>بودجه رویداد</dt>
+                        <dd className="num" dir="rtl">{toman(amount)}</dd>
+                      </div>
+                    </dl>
                   </li>
                 );
               })}
             </ul>
           )}
-        </Section>
+        </section>
       </div>
     </div>
   );

@@ -1,8 +1,7 @@
 "use client";
 
 /**
- * «⋯» on a goal, fund, event or debt row — one sheet with everything the user
- * can do to it: set money aside (goals), edit, change state, delete.
+ * «⋯» and direct «+ پس‌انداز / برداشت» action on a goal, fund, event or debt row.
  */
 import { useActionState, useState, useTransition } from "react";
 import type { ActionResult } from "@/app/actions";
@@ -41,6 +40,14 @@ type Item = {
 
 const EDIT = { goal: updateGoalAction, fund: updateFundAction, event: updateEventAction, debt: updateDebtAction } as const;
 
+const CONTRIB_PRESETS: Array<[string, string]> = [
+  ["۵۰۰ هزار", "500000"],
+  ["۱ میلیون", "1000000"],
+  ["۲ میلیون", "2000000"],
+  ["۵ میلیون", "5000000"],
+  ["۱۰ میلیون", "10000000"],
+];
+
 function EditForm({ kind, item, today }: { kind: Kind; item: Item; today: string }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(EDIT[kind], null);
   const [amount, setAmount] = useState(item.amount ?? "");
@@ -65,7 +72,7 @@ function EditForm({ kind, item, today }: { kind: Kind; item: Item; today: string
   );
 }
 
-function SetAsideForm({ goalId, today }: { goalId: string; today: string }) {
+function SetAsideForm({ goalId, today, onSuccess }: { goalId: string; today: string; onSuccess?: () => void }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(addContributionAction, null);
   const [mode, setMode] = useState<"in" | "out">("in");
   const [amount, setAmount] = useState("");
@@ -73,31 +80,117 @@ function SetAsideForm({ goalId, today }: { goalId: string; today: string }) {
   const [handled, setHandled] = useState(state);
   if (state !== handled) {
     setHandled(state);
-    if (state?.ok) setAmount("");
+    if (state?.ok) {
+      setAmount("");
+      onSuccess?.();
+    }
   }
   return (
-    <form action={action} className="plan-menu-form">
+    <form action={action} className="gl-contrib-form">
       <input type="hidden" name="goalId" value={goalId} />
       <input type="hidden" name="mode" value={mode} />
-      <div className="expense-seg" role="group" aria-label="نوع">
-        {(
-          [
-            ["in", "کنار گذاشتم"],
-            ["out", "برداشتم"],
-          ] as const
-        ).map(([k, t]) => (
-          <button key={k} type="button" data-on={mode === k || undefined} aria-pressed={mode === k} onClick={() => setMode(k)}>
-            {t}
-          </button>
-        ))}
+
+      <div className="gl-contrib-modes" role="radiogroup" aria-label="نوع عملیات پس‌انداز">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={mode === "in"}
+          className="gl-contrib-mode"
+          data-tone="in"
+          data-on={mode === "in" || undefined}
+          onClick={() => setMode("in")}
+        >
+          <span className="gl-contrib-mode-icon" aria-hidden="true">
+            <Icon name="plus" size={16} strokeWidth={2.4} />
+          </span>
+          <span>
+            <b>کنار گذاشتم</b>
+            <small>افزایش پس‌انداز هدف</small>
+          </span>
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={mode === "out"}
+          className="gl-contrib-mode"
+          data-tone="out"
+          data-on={mode === "out" || undefined}
+          onClick={() => setMode("out")}
+        >
+          <span className="gl-contrib-mode-icon" aria-hidden="true">
+            <Icon name="swap" size={16} />
+          </span>
+          <span>
+            <b>برداشتم</b>
+            <small>کاهش از موجودی هدف</small>
+          </span>
+        </button>
       </div>
-      <AmountInput name="amount" value={amount} onValueChange={setAmount} className="field num" unit="toman" placeholder="مبلغ" aria-label="مبلغ" />
-      <DualDateInput name="date" value={date} onChange={setDate} label="تاریخ" showGregorian={false} />
+
+      <div className="space-y-2">
+        <AmountInput
+          name="amount"
+          value={amount}
+          onValueChange={setAmount}
+          className="field num"
+          unit="toman"
+          placeholder="مبلغ به تومان"
+          aria-label="مبلغ"
+        />
+        <div className="expense-presets" role="group" aria-label="مبالغ آماده">
+          {CONTRIB_PRESETS.map(([label, val]) => (
+            <button
+              key={val}
+              type="button"
+              className="expense-preset"
+              data-on={amount === val || undefined}
+              onClick={() => setAmount(val)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <DualDateInput name="date" value={date} onChange={setDate} label="تاریخ ثبت" showGregorian={false} />
       <FormStatus state={state} />
       <button type="submit" className="btn btn-primary w-full" disabled={pending || !(Number(amount) > 0)}>
-        ثبت
+        {pending ? "در حال ثبت…" : mode === "in" ? "ثبت افزایش پس‌انداز" : "ثبت برداشت از هدف"}
       </button>
     </form>
+  );
+}
+
+/** Direct 1-tap button on active goal cards so contributing is never hidden inside «⋯». */
+export function QuickContributeButton({
+  goalId,
+  goalName,
+  today,
+}: {
+  goalId: string;
+  goalName: string;
+  today: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="gl-quick-add-btn"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+      >
+        <Icon name="plus" size={14} strokeWidth={2.5} />
+        افزودن / برداشت
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={`پس‌انداز هدف — ${goalName}`}>
+        {open && (
+          <div className="p-4">
+            <SetAsideForm goalId={goalId} today={today} onSuccess={() => setOpen(false)} />
+          </div>
+        )}
+      </Sheet>
+    </>
   );
 }
 
@@ -111,7 +204,6 @@ export default function PlanRowMenu({ kind, item, today }: { kind: Kind; item: I
     start(async () => {
       const r = await fn();
       setMsg(r);
-      // The action revalidates the page; the sheet just closes.
       if (r.ok) setOpen(false);
     });
   };
@@ -154,7 +246,9 @@ export default function PlanRowMenu({ kind, item, today }: { kind: Kind; item: I
       <Sheet open={open} onClose={() => setOpen(false)} title={item.name}>
         {open && (
           <div className="plan-menu">
-            {kind === "goal" && item.status === "active" && <SetAsideForm goalId={item.id} today={today} />}
+            {kind === "goal" && item.status === "active" && (
+              <SetAsideForm goalId={item.id} today={today} onSuccess={() => setOpen(false)} />
+            )}
             <details className="plan-menu-edit">
               <summary>
                 <Icon name="note" size={15} />

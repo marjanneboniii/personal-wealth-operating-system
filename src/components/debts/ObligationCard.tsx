@@ -2,7 +2,8 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { OBLIGATION_STATE_LABELS, isReceivable, type ObligationState } from "@/features/planning/obligations";
 import { Progress } from "@/components/ui/Card";
-import Icon, { type IconName } from "@/components/ui/Icon";
+import { type IconName } from "@/components/ui/Icon";
+import { PaymentBrandMark } from "@/components/planning/PaymentBrandMark";
 import PlanRowMenu from "@/components/planning/PlanRowMenu";
 import DateTile from "@/components/ui/DateTile";
 import { faCount, formatDaysUntil, formatJalaliIso, formatMoney, formatPct, formatTomanPrimary, daysUntilIso } from "@/lib/format";
@@ -84,9 +85,12 @@ export default function ObligationCard({ d, today, rate }: { d: ObligationCardDa
   return (
     <li className={`obl-card${settled ? " is-settled" : ""}`} style={toneVars(look.color) as CSSProperties}>
       <div className="obl-card-head">
-        <span className="obl-card-icon" aria-hidden="true">
-          <Icon name={look.icon} size={18} />
-        </span>
+        <PaymentBrandMark
+          kind={receivable ? "receivable" : scheduled ? "loan" : "other"}
+          providerName={d.creditor}
+          title={d.title}
+          size={38}
+        />
         <div className="obl-card-id">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="obl-card-title">{d.title}</h3>

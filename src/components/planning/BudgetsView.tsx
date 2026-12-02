@@ -617,7 +617,8 @@ function PurchaseCaseSummaryPanel({
                           kind={markKind}
                           bankName={s.accountName}
                           providerName={s.providerName}
-                          size={24}
+                          title={s.label}
+                          size={26}
                         />
                         <span className="truncate">{s.label}</span>
                         <small className="pf-method-tag">{PAYMENT_METHOD_LABELS[s.paymentMethod]}</small>
@@ -1245,7 +1246,8 @@ export default function BudgetsView({
                     }
                     bankName={item.bankName}
                     providerName={item.creditor}
-                    size={32}
+                    title={item.title}
+                    size={38}
                   />
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">

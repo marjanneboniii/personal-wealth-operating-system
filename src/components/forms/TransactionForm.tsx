@@ -180,6 +180,7 @@ type Props = {
   initialRateDate?: string;
   initialRateSource?: string;
   initialIrtAmount?: string;
+  initialQuantity?: string;
   initialTitle?: string;
   initialDescription?: string;
   initialEntryDate?: string;
@@ -223,6 +224,7 @@ export default function TransactionForm({
   initialRateDate,
   initialRateSource,
   initialIrtAmount,
+  initialQuantity,
   initialTitle,
   initialDescription,
   initialEntryDate,
@@ -234,7 +236,7 @@ export default function TransactionForm({
 }: Props) {
   const [type, setType] = useState<TxType>(defaultType);
   const [irtAmount, setIrtAmount] = useState(() => normalizeNumericInput(initialIrtAmount ?? ""));
-  const [quantity, setQuantity] = useState("");
+  const [quantity, setQuantity] = useState(() => normalizeNumericInput(initialQuantity ?? "", { decimal: true }));
   // Buy / sell: the market price, or a limit price the user types.
   const [priceMode, setPriceMode] = useState<"market" | "limit">("market");
   const [limitPrice, setLimitPrice] = useState("");

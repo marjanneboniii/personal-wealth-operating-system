@@ -21,6 +21,7 @@ import type {
   LiquidityFlowItem,
   LiquidityOverview,
 } from "@/features/liquidity/service";
+import { isIranianExchange, walletKeyOf } from "@/features/setup/holdingWallets";
 import { displayAccountName } from "@/lib/assetDisplay";
 import { currencyLabel, formatMoney } from "@/lib/format";
 
@@ -92,6 +93,17 @@ function accountPlaceLabel(a: LiquidityAccountSummary, tone: "crypto" | "exchang
     return place ? `تومان · ${place}` : "تومان صرافی";
   }
   return place ? `حساب بانکی · ${place}` : "حساب بانکی";
+}
+
+function isDomesticExchangeAccount(
+  a: LiquidityAccountSummary,
+  domesticExchangeKeys: Set<string>,
+): boolean {
+  if (isIranianExchange(a.walletName)) return true;
+  const kind = (a.walletKind ?? "").toLowerCase();
+  if (kind !== "exchange") return false;
+  const key = walletKeyOf(a.walletName);
+  return Boolean(key && domesticExchangeKeys.has(key));
 }
 
 const STEP_LABELS = [
@@ -170,48 +182,109 @@ export default function LiquidityFlowSheet({
   const [pending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const defaultStable = liquidity.stablecoinAccounts[0]?.id ?? "";
-  const defaultExchange = liquidity.exchangeTomanAccounts[0]?.id ?? "";
+  // Separate domestic Iranian exchanges from external self-custody wallets / foreign venues
+  const domesticExchangeKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const acc of liquidity.exchangeTomanAccounts) {
+      if ((acc.walletKind ?? "").toLowerCase() === "exchange" || isIranianExchange(acc.walletName)) {
+        const key = walletKeyOf(acc.walletName);
+        if (key) set.add(key);
+      }
+    }
+    return set;
+  }, [liquidity.exchangeTomanAccounts]);
+
+  const domesticExchangeStablesAll = useMemo(
+    () => liquidity.stablecoinAccounts.filter((a) => isDomesticExchangeAccount(a, domesticExchangeKeys)),
+    [liquidity.stablecoinAccounts, domesticExchangeKeys],
+  );
+
+  const domesticExchangeStablesWithBalance = useMemo(
+    () => domesticExchangeStablesAll.filter((a) => Number(a.quantity) > 0),
+    [domesticExchangeStablesAll],
+  );
+
+  const domesticExchangeTomansAll = useMemo(
+    () => liquidity.exchangeTomanAccounts.filter((a) => isDomesticExchangeAccount(a, domesticExchangeKeys)),
+    [liquidity.exchangeTomanAccounts, domesticExchangeKeys],
+  );
+
+  const domesticExchangeTomansWithBalance = useMemo(
+    () => domesticExchangeTomansAll.filter((a) => Number(a.valueToman) > 0),
+    [domesticExchangeTomansAll],
+  );
+
+  const externalWalletStablesWithBalance = useMemo(
+    () =>
+      liquidity.stablecoinAccounts.filter(
+        (a) => !isDomesticExchangeAccount(a, domesticExchangeKeys) && Number(a.quantity) > 0,
+      ),
+    [liquidity.stablecoinAccounts, domesticExchangeKeys],
+  );
+
+  const defaultDomesticSource =
+    domesticExchangeStablesWithBalance[0]?.id ??
+    domesticExchangeTomansWithBalance[0]?.id ??
+    domesticExchangeStablesAll[0]?.id ??
+    domesticExchangeTomansAll[0]?.id ??
+    "";
+  const defaultWalletSource = externalWalletStablesWithBalance[0]?.id ?? "";
+  const defaultExchangeToman = domesticExchangeTomansAll[0]?.id ?? liquidity.exchangeTomanAccounts[0]?.id ?? "";
   const defaultBank = liquidity.bankAccounts[0]?.id ?? "";
 
   const targetNum = Math.max(0, Number(flow?.targetToman ?? seed?.targetToman ?? 0));
   const bankTotal = Math.max(0, Number(liquidity.totalBankToman || 0));
   const autoShortfall = Math.max(0, targetNum - bankTotal);
 
-  // Step 0 (Plan) state
+  // Step 0 (Plan) state — default is «به صرافی منتقل شده (در انتظار فروش)» so only domestic exchanges are shown
   const [planShortfall, setPlanShortfall] = useState(
     String(Math.round(autoShortfall > 0 ? autoShortfall : targetNum)),
   );
+  const [alreadyTransferred, setAlreadyTransferred] = useState(true);
   const [sourceAccountId, setSourceAccountId] = useState(
-    flow?.sourceAccountId ?? defaultStable ?? defaultExchange ?? defaultBank,
+    flow?.sourceAccountId ?? defaultDomesticSource,
   );
+  // Used when user explicitly picks «هنوز به صرافی منتقل نشده» (Wallet -> Domestic Exchange Stablecoin)
+  const [walletSourceId, setWalletSourceId] = useState(defaultWalletSource);
+  const [exchangeDestStableId, setExchangeDestStableId] = useState(() => {
+    const firstWallet = externalWalletStablesWithBalance[0];
+    if (firstWallet) {
+      const sameCoin = domesticExchangeStablesAll.find((a) => a.symbol === firstWallet.symbol);
+      if (sameCoin) return sameCoin.id;
+    }
+    return domesticExchangeStablesAll[0]?.id ?? "";
+  });
   const [exchangeTomanAccountId, setExchangeTomanAccountId] = useState(
-    flow?.exchangeTomanAccountId ?? defaultExchange,
+    flow?.exchangeTomanAccountId ?? defaultExchangeToman,
   );
   const [destBankAccountId, setDestBankAccountId] = useState(
     flow?.destBankAccountId ?? defaultBank,
   );
-  const [alreadyTransferred, setAlreadyTransferred] = useState(false);
   const [transferredQty, setTransferredQty] = useState("");
 
   // Step 1 (FX) state
   const [fxRate, setFxRate] = useState(
     flow?.exchangeRateToman || liquidity.rateIrtPerUsd || "100000",
   );
+  const flowPlannedSellQty = flow?.plannedSellQty ?? null;
+  const flowBankShortfallToman = flow?.bankShortfallToman ?? null;
+
   const initialPlannedQty = useMemo(() => {
-    if (flow?.plannedSellQty && Number(flow.plannedSellQty) > 0) return flow.plannedSellQty;
+    if (flowPlannedSellQty && Number(flowPlannedSellQty) > 0) return flowPlannedSellQty;
     const r = Number(fxRate || liquidity.rateIrtPerUsd || 0);
-    const s = Number(flow?.bankShortfallToman ?? planShortfall ?? 0);
+    const s = Number(flowBankShortfallToman ?? planShortfall ?? 0);
     return r > 0 && s > 0 ? (s / r).toFixed(2) : "";
-  }, [flow, fxRate, liquidity.rateIrtPerUsd, planShortfall]);
+  }, [flowPlannedSellQty, flowBankShortfallToman, fxRate, liquidity.rateIrtPerUsd, planShortfall]);
 
   const [sellQty, setSellQty] = useState(initialPlannedQty);
   const [tradeFee, setTradeFee] = useState("0");
   const [fxDate, setFxDate] = useState(today);
   const [showSupplementaryFx, setShowSupplementaryFx] = useState(false);
   const [showCryptoTransfer, setShowCryptoTransfer] = useState(false);
-  const [fromCryptoId, setFromCryptoId] = useState(flow?.sourceAccountId ?? defaultStable);
-  const [toCryptoId, setToCryptoId] = useState("");
+  const [fromCryptoId, setFromCryptoId] = useState(
+    defaultWalletSource || flow?.sourceAccountId || domesticExchangeStablesAll[0]?.id || "",
+  );
+  const [toCryptoId, setToCryptoId] = useState(domesticExchangeStablesAll[0]?.id ?? "");
   const [cryptoTransferQty, setCryptoTransferQty] = useState(initialPlannedQty);
   const [cryptoTransferDate, setCryptoTransferDate] = useState(today);
 
@@ -260,15 +333,92 @@ export default function LiquidityFlowSheet({
   const selectedPayBankBal = Number(selectedPayBank?.valueToman ?? 0);
   const expenseExceedsBank = expenseNum > 0 && selectedPayBank && expenseNum > selectedPayBankBal;
 
-  const selectedSourceStable = liquidity.stablecoinAccounts.find((a) => a.id === sourceAccountId);
+  // Selected accounts depending on mode
+  const selectedDomesticStable = domesticExchangeStablesAll.find((a) => a.id === sourceAccountId);
+  const selectedWalletStable = externalWalletStablesWithBalance.find((a) => a.id === walletSourceId);
+  const matchingDomesticStablesForWallet = selectedWalletStable
+    ? domesticExchangeStablesAll.filter((a) => a.symbol === selectedWalletStable.symbol)
+    : domesticExchangeStablesAll;
+  const selectedExchangeDestStable =
+    matchingDomesticStablesForWallet.find((a) => a.id === exchangeDestStableId) ??
+    domesticExchangeStablesAll.find((a) => a.id === exchangeDestStableId);
+
   const selectedExchangeAcc =
+    domesticExchangeTomansAll.find((a) => a.id === exchangeTomanAccountId) ??
     liquidity.exchangeTomanAccounts.find((a) => a.id === exchangeTomanAccountId) ??
     liquidity.bankAccounts.find((a) => a.id === exchangeTomanAccountId);
   const selectedDestBank = liquidity.bankAccounts.find((a) => a.id === destBankAccountId);
 
+  const syncExchangeTomanForWallet = (exchangeWalletName: string | null | undefined) => {
+    const key = walletKeyOf(exchangeWalletName);
+    if (!key) return;
+    const match = domesticExchangeTomansAll.find((t) => walletKeyOf(t.walletName) === key);
+    if (match) setExchangeTomanAccountId(match.id);
+  };
+
+  const handleSelectDomesticSource = (id: string) => {
+    setSourceAccountId(id);
+    const chosen = domesticExchangeStablesAll.find((a) => a.id === id);
+    if (chosen) {
+      syncExchangeTomanForWallet(chosen.walletName);
+    }
+  };
+
+  const handleSelectWalletSource = (id: string) => {
+    setWalletSourceId(id);
+    const chosen = externalWalletStablesWithBalance.find((a) => a.id === id);
+    if (chosen) {
+      const sameCoin = domesticExchangeStablesAll.find((a) => a.symbol === chosen.symbol);
+      if (sameCoin) {
+        setExchangeDestStableId(sameCoin.id);
+        syncExchangeTomanForWallet(sameCoin.walletName);
+      } else {
+        setExchangeDestStableId("");
+      }
+    }
+  };
+
+  const handleSelectExchangeDestStable = (id: string) => {
+    setExchangeDestStableId(id);
+    const chosen = domesticExchangeStablesAll.find((a) => a.id === id);
+    if (chosen) {
+      syncExchangeTomanForWallet(chosen.walletName);
+    }
+  };
+
+  const estimatedQtyToMove =
+    Number(fxRate) > 0 && Number(planShortfall) > 0
+      ? (Number(planShortfall) / Number(fxRate)).toFixed(2)
+      : "";
+
+  const handleGoToRealTransfer = () => {
+    if (!selectedWalletStable) return;
+    const qty = (transferredQty && Number(transferredQty) > 0 ? transferredQty : estimatedQtyToMove) || "";
+    const params = new URLSearchParams({
+      type: "transfer",
+      accountId: selectedWalletStable.id,
+    });
+    if (selectedExchangeDestStable) {
+      params.set("toAccountId", selectedExchangeDestStable.id);
+    }
+    if (qty) {
+      params.set("quantity", qty);
+    }
+    const targetTitle = seed?.title || "تأمین نقدینگی بودجه";
+    params.set(
+      "title",
+      `انتقال ${faAssetUnit(selectedWalletStable.symbol)} به صرافی برای «${targetTitle}»`,
+    );
+    onClose();
+    router.push(`/new?${params.toString()}`);
+  };
+
   const handleCreateFlow = () => {
     setFeedback(null);
     startTransition(async () => {
+      const activeSourceId = alreadyTransferred
+        ? sourceAccountId
+        : selectedExchangeDestStable?.id || walletSourceId || sourceAccountId;
       const res = await createFundingFlowAction({
         title: seed?.title || "تأمین نقدینگی بودجه",
         targetToman: String(Math.round(targetNum)),
@@ -276,7 +426,7 @@ export default function LiquidityFlowSheet({
         budgetId: seed?.budgetId ?? null,
         budgetItemId: seed?.budgetItemId ?? null,
         budgetTag: seed?.budgetTag ?? null,
-        sourceAccountId: sourceAccountId || null,
+        sourceAccountId: activeSourceId || null,
         exchangeTomanAccountId: exchangeTomanAccountId || null,
         destBankAccountId: destBankAccountId || null,
         exchangeRateToman: fxRate || null,
@@ -412,6 +562,8 @@ export default function LiquidityFlowSheet({
   };
 
   const title = flow?.title || seed?.title || "تأمین نقدینگی بودجه";
+  const hasDomesticReadySources =
+    domesticExchangeStablesWithBalance.length > 0 || domesticExchangeTomansWithBalance.length > 0;
 
   return (
     <Sheet open={open} onClose={onClose} title={`تأمین نقدینگی — ${title}`} wide>
@@ -477,7 +629,7 @@ export default function LiquidityFlowSheet({
               <span className="liq-tag">تأیید مرحله‌به‌مرحله</span>
             </div>
             <p className="liq-hint">
-              هیچ معامله یا برداشتی خودکار انجام نمی‌شود؛ هر مرحله را پس از انجام واقعی در صرافی یا بانک با مبلغ دقیق خودتان تأیید می‌کنید.
+              هیچ معامله یا برداشتی خودکار انجام نمی‌شود؛ فروش استیبل‌کوین فقط در صرافی‌های داخلی انجام می‌شود و هر مرحله با مبلغ دقیق خودتان تأیید می‌شود.
             </p>
 
             <label className="block">
@@ -491,164 +643,292 @@ export default function LiquidityFlowSheet({
               />
             </label>
 
+            {/* Stablecoin transfer status switch (controls Domestic Exchange vs Wallet -> Exchange flow) */}
             <div className="liq-section">
-              <span className="label">۱. حساب مبدأ (استیبل‌کوین یا تومان صرافی)</span>
-              {liquidity.stablecoinAccounts.length > 0 && (
-                <AccountTiles
-                  accounts={liquidity.stablecoinAccounts}
-                  selectedId={sourceAccountId}
-                  onSelect={setSourceAccountId}
-                  tone="crypto"
-                  emptyText=""
-                />
-              )}
-              {liquidity.exchangeTomanAccounts.length > 0 && (
-                <AccountTiles
-                  accounts={liquidity.exchangeTomanAccounts}
-                  selectedId={sourceAccountId}
-                  onSelect={setSourceAccountId}
-                  tone="exchange"
-                  emptyText=""
-                />
-              )}
-              {liquidity.stablecoinAccounts.length === 0 && liquidity.exchangeTomanAccounts.length === 0 && (
-                <AccountTiles
-                  accounts={liquidity.bankAccounts}
-                  selectedId={sourceAccountId}
-                  onSelect={setSourceAccountId}
-                  tone="bank"
-                  emptyText="هیچ حساب استیبل‌کوین یا بانکی ثبت نشده است."
-                />
-              )}
-            </div>
-
-            {selectedSourceStable && (
-              <div className="liq-section">
-                <span className="label">۲. حساب تومان صرافی (مقصد فروش {faAssetUnit(selectedSourceStable.symbol)})</span>
-                <AccountTiles
-                  accounts={
-                    liquidity.exchangeTomanAccounts.length > 0
-                      ? liquidity.exchangeTomanAccounts
-                      : liquidity.bankAccounts
-                  }
-                  selectedId={exchangeTomanAccountId}
-                  onSelect={setExchangeTomanAccountId}
-                  tone={liquidity.exchangeTomanAccounts.length > 0 ? "exchange" : "bank"}
-                  emptyText="حساب تومان صرافی یافت نشد."
-                />
+              <span className="label">وضعیت فعلی استیبل‌کوین</span>
+              <div className="liq-choice-row">
+                <button
+                  type="button"
+                  className="liq-choice-btn"
+                  data-on={alreadyTransferred || undefined}
+                  onClick={() => {
+                    setAlreadyTransferred(true);
+                    if (!sourceAccountId && defaultDomesticSource) {
+                      setSourceAccountId(defaultDomesticSource);
+                    }
+                  }}
+                >
+                  به صرافی منتقل شده (در انتظار فروش)
+                </button>
+                <button
+                  type="button"
+                  className="liq-choice-btn"
+                  data-on={!alreadyTransferred || undefined}
+                  onClick={() => {
+                    setAlreadyTransferred(false);
+                    if (!walletSourceId && defaultWalletSource) {
+                      handleSelectWalletSource(defaultWalletSource);
+                    }
+                  }}
+                >
+                  هنوز به صرافی منتقل نشده
+                </button>
               </div>
-            )}
-
-            <div className="liq-section">
-              <span className="label">
-                {selectedSourceStable ? "۳. حساب بانکی مقصد (برای پرداخت هزینه)" : "۲. حساب بانکی مقصد"}
-              </span>
-              <AccountTiles
-                accounts={liquidity.bankAccounts}
-                selectedId={destBankAccountId}
-                onSelect={setDestBankAccountId}
-                tone="bank"
-                emptyText="حساب بانکی یافت نشد."
-              />
             </div>
 
-            {selectedSourceStable && (
-              <div className="liq-section">
-                <span className="label">وضعیت فعلی استیبل‌کوین</span>
-                <div className="liq-choice-row">
-                  <button
-                    type="button"
-                    className="liq-choice-btn"
-                    data-on={!alreadyTransferred || undefined}
-                    onClick={() => setAlreadyTransferred(false)}
-                  >
-                    هنوز به صرافی منتقل نشده
-                  </button>
-                  <button
-                    type="button"
-                    className="liq-choice-btn"
-                    data-on={alreadyTransferred || undefined}
-                    onClick={() => {
-                      setAlreadyTransferred(true);
-                      if (!transferredQty && Number(fxRate) > 0 && Number(planShortfall) > 0) {
-                        setTransferredQty((Number(planShortfall) / Number(fxRate)).toFixed(2));
-                      }
-                    }}
-                  >
-                    به صرافی منتقل شده (در انتظار فروش)
-                  </button>
-                </div>
-                {alreadyTransferred && (
-                  <label className="block mt-1">
-                    <span className="label">
-                      مقدار انتقال‌داده‌شده به صرافی ({faAssetUnit(selectedSourceStable.symbol)})
-                    </span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      className="field num"
-                      value={transferredQty}
-                      onChange={(e) => setTransferredQty(e.target.value)}
-                      placeholder="مثلاً ۲۰۰"
+            {alreadyTransferred ? (
+              /* ── MODE A: Ready on Domestic Iranian Exchange (default) ── */
+              <>
+                <div className="liq-section">
+                  <span className="label">۱. حساب مبدأ در صرافی داخلی (استیبل‌کوین یا تومان دارای موجودی)</span>
+                  {domesticExchangeStablesWithBalance.length > 0 && (
+                    <AccountTiles
+                      accounts={domesticExchangeStablesWithBalance}
+                      selectedId={sourceAccountId}
+                      onSelect={handleSelectDomesticSource}
+                      tone="crypto"
+                      emptyText=""
                     />
-                  </label>
-                )}
-              </div>
-            )}
+                  )}
+                  {domesticExchangeTomansWithBalance.length > 0 && (
+                    <AccountTiles
+                      accounts={domesticExchangeTomansWithBalance}
+                      selectedId={sourceAccountId}
+                      onSelect={handleSelectDomesticSource}
+                      tone="exchange"
+                      emptyText=""
+                    />
+                  )}
+                  {!hasDomesticReadySources && (
+                    <p className="liq-empty-hint">
+                      در حال حاضر موجودی استیبل‌کوین یا تومانی در صرافی‌های داخلی ندارید. اگر استیبل‌کوین شما در کیف پول (مثلاً ربی والت) است، گزینه «هنوز به صرافی منتقل نشده» را انتخاب کنید.
+                    </p>
+                  )}
+                </div>
 
-            {/* Visual Route + Estimate Card */}
-            {selectedSourceStable && Number(fxRate) > 0 && Number(planShortfall) > 0 && (
-              <div className="liq-route-box">
-                <div className="liq-route-chain">
-                  <span className="liq-route-node">
-                    <AccountMark account={toPickerAccount(selectedSourceStable, "crypto")} size={20} />
-                    <span>{displayAccountName(selectedSourceStable.name)}</span>
-                  </span>
-                  <span aria-hidden="true">←</span>
-                  <span className="liq-route-node">
-                    {selectedExchangeAcc && (
-                      <AccountMark
-                        account={toPickerAccount(
-                          selectedExchangeAcc,
-                          liquidity.exchangeTomanAccounts.length > 0 ? "exchange" : "bank",
-                        )}
-                        size={20}
+                {selectedDomesticStable && (
+                  <>
+                    <div className="liq-section">
+                      <span className="label">
+                        ۲. حساب تومان صرافی (مقصد فروش {faAssetUnit(selectedDomesticStable.symbol)})
+                      </span>
+                      <AccountTiles
+                        accounts={
+                          domesticExchangeTomansAll.length > 0
+                            ? domesticExchangeTomansAll
+                            : liquidity.bankAccounts
+                        }
+                        selectedId={exchangeTomanAccountId}
+                        onSelect={setExchangeTomanAccountId}
+                        tone={domesticExchangeTomansAll.length > 0 ? "exchange" : "bank"}
+                        emptyText="حساب تومان صرافی یافت نشد."
                       />
-                    )}
-                    <span>{selectedExchangeAcc ? displayAccountName(selectedExchangeAcc.name) : "تومان صرافی"}</span>
-                  </span>
-                  <span aria-hidden="true">←</span>
-                  <span className="liq-route-node">
-                    {selectedDestBank && <AccountMark account={toPickerAccount(selectedDestBank, "bank")} size={20} />}
-                    <span>{selectedDestBank ? displayAccountName(selectedDestBank.name) : "حساب بانکی"}</span>
-                  </span>
-                </div>
-                <div className="liq-route-figure">
-                  <span>
-                    {alreadyTransferred && Number(transferredQty) > 0
-                      ? `مقدار آماده فروش در صرافی (نرخ ${toman(fxRate)})`
-                      : `برآورد فروش با نرخ ${toman(fxRate)}`}
-                  </span>
-                  <b className="num" dir="rtl">
-                    {formatAssetAmount(
-                      alreadyTransferred && Number(transferredQty) > 0
-                        ? Number(transferredQty)
-                        : Number(planShortfall) / Number(fxRate),
-                      selectedSourceStable.symbol,
-                    )}
-                  </b>
-                </div>
-              </div>
-            )}
+                    </div>
 
-            <button
-              type="button"
-              className="btn btn-primary w-full"
-              disabled={pending || !sourceAccountId}
-              onClick={handleCreateFlow}
-            >
-              {pending ? "در حال ایجاد…" : "شروع مسیر تأمین نقدینگی"}
-            </button>
+                    <label className="block">
+                      <span className="label">
+                        مقدار آماده فروش در صرافی ({faAssetUnit(selectedDomesticStable.symbol)}) — اختیاری
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className="field num"
+                        value={transferredQty}
+                        onChange={(e) => setTransferredQty(e.target.value)}
+                        placeholder={estimatedQtyToMove ? `مثلاً ${estimatedQtyToMove}` : "مثلاً ۲۰۰"}
+                      />
+                    </label>
+                  </>
+                )}
+
+                <div className="liq-section">
+                  <span className="label">
+                    {selectedDomesticStable ? "۳. حساب بانکی مقصد (برای پرداخت هزینه)" : "۲. حساب بانکی مقصد"}
+                  </span>
+                  <AccountTiles
+                    accounts={liquidity.bankAccounts}
+                    selectedId={destBankAccountId}
+                    onSelect={setDestBankAccountId}
+                    tone="bank"
+                    emptyText="حساب بانکی یافت نشد."
+                  />
+                </div>
+
+                {/* 3-Node Visual Route: Domestic Exchange Stable -> Exchange Toman -> Bank */}
+                {selectedDomesticStable && Number(fxRate) > 0 && Number(planShortfall) > 0 && (
+                  <div className="liq-route-box">
+                    <div className="liq-route-chain">
+                      <span className="liq-route-node">
+                        <AccountMark account={toPickerAccount(selectedDomesticStable, "crypto")} size={20} />
+                        <span>{displayAccountName(selectedDomesticStable.name)}</span>
+                      </span>
+                      <span aria-hidden="true">←</span>
+                      <span className="liq-route-node">
+                        {selectedExchangeAcc && (
+                          <AccountMark
+                            account={toPickerAccount(
+                              selectedExchangeAcc,
+                              domesticExchangeTomansAll.length > 0 ? "exchange" : "bank",
+                            )}
+                            size={20}
+                          />
+                        )}
+                        <span>{selectedExchangeAcc ? displayAccountName(selectedExchangeAcc.name) : "تومان صرافی"}</span>
+                      </span>
+                      <span aria-hidden="true">←</span>
+                      <span className="liq-route-node">
+                        {selectedDestBank && <AccountMark account={toPickerAccount(selectedDestBank, "bank")} size={20} />}
+                        <span>{selectedDestBank ? displayAccountName(selectedDestBank.name) : "حساب بانکی"}</span>
+                      </span>
+                    </div>
+                    <div className="liq-route-figure">
+                      <span>
+                        {Number(transferredQty) > 0
+                          ? `مقدار آماده فروش در صرافی (نرخ ${toman(fxRate)})`
+                          : `برآورد فروش با نرخ ${toman(fxRate)}`}
+                      </span>
+                      <b className="num" dir="rtl">
+                        {formatAssetAmount(
+                          Number(transferredQty) > 0
+                            ? Number(transferredQty)
+                            : Number(planShortfall) / Number(fxRate),
+                          selectedDomesticStable.symbol,
+                        )}
+                      </b>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-primary w-full"
+                  disabled={pending || !sourceAccountId || !hasDomesticReadySources}
+                  onClick={handleCreateFlow}
+                >
+                  {pending ? "در حال ایجاد…" : "شروع مسیر تأمین نقدینگی"}
+                </button>
+              </>
+            ) : (
+              /* ── MODE B: Not Yet Transferred to Domestic Exchange (Wallet -> Exchange -> Toman -> Bank) ── */
+              <>
+                <div className="liq-section">
+                  <span className="label">۱. کیف پول مبدأ (استیبل‌کوین خارج از صرافی داخلی)</span>
+                  <AccountTiles
+                    accounts={externalWalletStablesWithBalance}
+                    selectedId={walletSourceId}
+                    onSelect={handleSelectWalletSource}
+                    tone="crypto"
+                    emptyText="هیچ کیف پول استیبل‌کوینی با موجودی مثبت (خارج از صرافی داخلی) یافت نشد."
+                  />
+                </div>
+
+                {selectedWalletStable && (
+                  <>
+                    <div className="liq-section">
+                      <span className="label">
+                        ۲. حساب {faAssetUnit(selectedWalletStable.symbol)} مقصد در صرافی داخلی
+                      </span>
+                      <AccountTiles
+                        accounts={matchingDomesticStablesForWallet}
+                        selectedId={selectedExchangeDestStable?.id ?? ""}
+                        onSelect={handleSelectExchangeDestStable}
+                        tone="crypto"
+                        emptyText={`حساب «${faAssetUnit(selectedWalletStable.symbol)}» در صرافی‌های داخلی ثبت نشده است؛ در صفحه ثبت تراکنش می‌توانید مستقیم مقصد صرافی را بسازید.`}
+                      />
+                    </div>
+
+                    <div className="liq-section">
+                      <span className="label">۳. حساب تومان صرافی (پس از فروش در صرافی)</span>
+                      <AccountTiles
+                        accounts={
+                          domesticExchangeTomansAll.length > 0
+                            ? domesticExchangeTomansAll
+                            : liquidity.bankAccounts
+                        }
+                        selectedId={exchangeTomanAccountId}
+                        onSelect={setExchangeTomanAccountId}
+                        tone={domesticExchangeTomansAll.length > 0 ? "exchange" : "bank"}
+                        emptyText="حساب تومان صرافی یافت نشد."
+                      />
+                    </div>
+
+                    <div className="liq-section">
+                      <span className="label">۴. حساب بانکی مقصد (برای پرداخت هزینه)</span>
+                      <AccountTiles
+                        accounts={liquidity.bankAccounts}
+                        selectedId={destBankAccountId}
+                        onSelect={setDestBankAccountId}
+                        tone="bank"
+                        emptyText="حساب بانکی یافت نشد."
+                      />
+                    </div>
+
+                    {/* Full 4-Node Visual Route: Wallet -> Domestic Exchange Stable -> Exchange Toman -> Bank */}
+                    <div className="liq-route-box">
+                      <div className="liq-route-chain">
+                        <span className="liq-route-node">
+                          <AccountMark account={toPickerAccount(selectedWalletStable, "crypto")} size={20} />
+                          <span>{displayAccountName(selectedWalletStable.name)}</span>
+                        </span>
+                        <span aria-hidden="true">←</span>
+                        <span className="liq-route-node">
+                          {selectedExchangeDestStable && (
+                            <AccountMark account={toPickerAccount(selectedExchangeDestStable, "crypto")} size={20} />
+                          )}
+                          <span>
+                            {selectedExchangeDestStable
+                              ? displayAccountName(selectedExchangeDestStable.name)
+                              : `${faAssetUnit(selectedWalletStable.symbol)} صرافی داخلی`}
+                          </span>
+                        </span>
+                        <span aria-hidden="true">←</span>
+                        <span className="liq-route-node">
+                          {selectedExchangeAcc && (
+                            <AccountMark
+                              account={toPickerAccount(
+                                selectedExchangeAcc,
+                                domesticExchangeTomansAll.length > 0 ? "exchange" : "bank",
+                              )}
+                              size={20}
+                            />
+                          )}
+                          <span>{selectedExchangeAcc ? displayAccountName(selectedExchangeAcc.name) : "تومان صرافی"}</span>
+                        </span>
+                        <span aria-hidden="true">←</span>
+                        <span className="liq-route-node">
+                          {selectedDestBank && <AccountMark account={toPickerAccount(selectedDestBank, "bank")} size={20} />}
+                          <span>{selectedDestBank ? displayAccountName(selectedDestBank.name) : "حساب بانکی"}</span>
+                        </span>
+                      </div>
+                      {Number(fxRate) > 0 && Number(planShortfall) > 0 && (
+                        <div className="liq-route-figure">
+                          <span>برآورد انتقال به صرافی (نرخ {toman(fxRate)})</span>
+                          <b className="num" dir="rtl">
+                            {formatAssetAmount(
+                              Number(planShortfall) / Number(fxRate),
+                              selectedWalletStable.symbol,
+                            )}
+                          </b>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid gap-2">
+                      <button
+                        type="button"
+                        className="btn btn-primary w-full"
+                        onClick={handleGoToRealTransfer}
+                      >
+                        رفتن به ثبت تراکنش و انتقال واقعی به صرافی
+                      </button>
+                      <p className="liq-hint text-center">
+                        پس از ثبت انتقال واقعی در «ثبت تراکنش»، موجودی در صرافی داخلی شما می‌نشیند و می‌توانید فروش و برداشت بانکی را ادامه دهید.
+                      </p>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
           </div>
         )}
 
@@ -669,10 +949,10 @@ export default function LiquidityFlowSheet({
               پس از فروش در صرافی، مقدار دقیق فروخته‌شده و نرخ واقعی معامله را وارد کنید. این تراکنش فقط تبدیل دارایی است و درآمد ثبت نمی‌شود.
             </p>
 
-            {!showSupplementaryFx && liquidity.stablecoinAccounts.length > 1 && (
+            {!showSupplementaryFx && externalWalletStablesWithBalance.length > 0 && domesticExchangeStablesAll.length > 0 && (
               <div className="liq-done-box">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span>هنوز نفروخته‌اید و فقط استیبل‌کوین را به صرافی منتقل کرده‌اید؟</span>
+                  <span>هنوز نفروخته‌اید و می‌خواهید استیبل‌کوین را از کیف پول به صرافی منتقل کنید؟</span>
                   <button
                     type="button"
                     className="liq-mini-btn"
@@ -680,13 +960,13 @@ export default function LiquidityFlowSheet({
                       const next = !showCryptoTransfer;
                       setShowCryptoTransfer(next);
                       if (next) {
-                        const src = liquidity.stablecoinAccounts.find((a) => a.id === (flow.sourceAccountId || fromCryptoId)) ?? liquidity.stablecoinAccounts[0];
+                        const src = externalWalletStablesWithBalance[0];
                         if (src) {
                           setFromCryptoId(src.id);
-                          const sameCoinOther = liquidity.stablecoinAccounts.find(
-                            (a) => a.id !== src.id && a.symbol === src.symbol,
+                          const sameCoinExchange = domesticExchangeStablesAll.find(
+                            (a) => a.symbol === src.symbol,
                           );
-                          if (sameCoinOther) setToCryptoId(sameCoinOther.id);
+                          setToCryptoId(sameCoinExchange?.id ?? "");
                         }
                       }
                     }}
@@ -698,38 +978,38 @@ export default function LiquidityFlowSheet({
                 {showCryptoTransfer && (
                   <div className="grid gap-3 pt-2 mt-2 border-t border-[var(--border)]">
                     <div className="liq-section">
-                      <span className="label">از حساب استیبل‌کوین (مبدأ)</span>
+                      <span className="label">از کیف پول استیبل‌کوین (مبدأ)</span>
                       <AccountTiles
-                        accounts={liquidity.stablecoinAccounts}
+                        accounts={externalWalletStablesWithBalance}
                         selectedId={fromCryptoId}
                         onSelect={(id) => {
                           setFromCryptoId(id);
-                          const picked = liquidity.stablecoinAccounts.find((a) => a.id === id);
-                          const other = picked
-                            ? liquidity.stablecoinAccounts.find((a) => a.id !== id && a.symbol === picked.symbol)
+                          const picked = externalWalletStablesWithBalance.find((a) => a.id === id);
+                          const match = picked
+                            ? domesticExchangeStablesAll.find((a) => a.symbol === picked.symbol)
                             : undefined;
-                          setToCryptoId(other?.id ?? "");
+                          setToCryptoId(match?.id ?? "");
                         }}
                         tone="crypto"
                         emptyText=""
                       />
                     </div>
                     <div className="liq-section">
-                      <span className="label">به حساب استیبل‌کوین در صرافی (مقصد هم‌ارز)</span>
+                      <span className="label">به حساب استیبل‌کوین در صرافی داخلی (مقصد هم‌ارز)</span>
                       <AccountTiles
-                        accounts={liquidity.stablecoinAccounts.filter((a) => {
-                          const src = liquidity.stablecoinAccounts.find((s) => s.id === fromCryptoId);
-                          return a.id !== fromCryptoId && (!src || a.symbol === src.symbol);
+                        accounts={domesticExchangeStablesAll.filter((a) => {
+                          const src = externalWalletStablesWithBalance.find((s) => s.id === fromCryptoId);
+                          return !src || a.symbol === src.symbol;
                         })}
                         selectedId={toCryptoId}
                         onSelect={setToCryptoId}
                         tone="crypto"
-                        emptyText="حساب هم‌ارز دیگری در صرافی یافت نشد."
+                        emptyText="حساب هم‌ارز در صرافی داخلی یافت نشد."
                       />
                     </div>
                     <div className="liq-grid-2">
                       <label className="block">
-                        <span className="label">مقدار انتقال ({faAssetUnit(liquidity.stablecoinAccounts.find((a) => a.id === fromCryptoId)?.symbol)})</span>
+                        <span className="label">مقدار انتقال ({faAssetUnit(externalWalletStablesWithBalance.find((a) => a.id === fromCryptoId)?.symbol)})</span>
                         <input
                           type="text"
                           inputMode="decimal"
