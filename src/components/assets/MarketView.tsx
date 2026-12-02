@@ -178,11 +178,18 @@ export default function MarketView({
             </span>
           </div>
         </div>
-        {section !== "all" && (
-          <button type="button" className="mkt-reset-btn" onClick={() => pick("all")}>
-            نمایش همه بازارها
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {(section === "ir_fund" || section === "ir_stock") && (
+            <Link href="/funds" className="mkt-reset-btn">
+              ثبت در دارایی‌ها
+            </Link>
+          )}
+          {section !== "all" && (
+            <button type="button" className="mkt-reset-btn" onClick={() => pick("all")}>
+              نمایش همه بازارها
+            </button>
+          )}
+        </div>
       </div>
 
       {catalog.freshness === "stale" && (

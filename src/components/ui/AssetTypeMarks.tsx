@@ -188,6 +188,91 @@ export function CommodityFundMark({ size = 48, plate = "var(--paper-000)", ink =
   );
 }
 
+/** صندوق بازنشستگی تکمیلی — سپر حفاظتی با قوس رشد بلندمدت. */
+export function RetirementFundMark({ size = 48, plate = "var(--paper-000)", ink = "#0f8a7c", className = "" }: MarkProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true" focusable="false">
+      <Plate fill={plate} />
+      <path d="M24 11.4l10.6 4.2v8.2c0 6.8-4.5 11.5-10.6 13.6-6.1-2.1-10.6-6.8-10.6-13.6v-8.2z" fill={ink} opacity="0.16" stroke={ink} strokeWidth="2.6" strokeLinejoin="round" />
+      <path d="M18.2 26.8c2-4 5.2-6.6 11.4-7.4" stroke={ink} strokeWidth="3.4" strokeLinecap="round" />
+      <circle cx="29.6" cy="19.4" r="2.3" fill="#0f889e" />
+    </svg>
+  );
+}
+
+/** آتیه مفید — دو بال صعودی سبز-فیروزه‌ای روی سپر آینده‌نگری. */
+export function AtiehMofidMark({ size = 48, plate = "var(--paper-000)", ink = "#0f8a7c", className = "" }: MarkProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true" focusable="false">
+      <Plate fill={plate} />
+      <path d="M13.2 29.8L24 17.6l10.8 12.2" stroke={ink} strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M17.2 33.4L24 25.8l6.8 7.6" stroke="#15803d" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="24" cy="13.4" r="2.4" fill="#b87a1a" />
+    </svg>
+  );
+}
+
+/** اندوخته آگاه — کمان پیش‌بینی و گنجینه فیروزه‌ای-سرمه‌ای. */
+export function AndookhtehAgahMark({ size = 48, plate = "var(--paper-000)", ink = "#0f889e", className = "" }: MarkProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true" focusable="false">
+      <Plate fill={plate} />
+      <path d="M12.4 24c2.8-5.4 7-8.2 11.6-8.2s8.8 2.8 11.6 8.2c-2.8 5.4-7 8.2-11.6 8.2S15.2 29.4 12.4 24z" fill={ink} opacity="0.16" stroke={ink} strokeWidth="2.8" strokeLinejoin="round" />
+      <circle cx="24" cy="24" r="4.6" fill="#2d64b3" />
+      <circle cx="24" cy="24" r="1.9" fill={plate} />
+    </svg>
+  );
+}
+
+/** کاریز (کاریزما) — دو قوس روان قنات و جریان پیوسته سرمایه. */
+export function KarizMark({ size = 48, plate = "var(--paper-000)", ink = "#2d64b3", className = "" }: MarkProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true" focusable="false">
+      <Plate fill={plate} />
+      <path d="M13 28.4c2.8-6.4 6.2-9.6 11-9.6s8.2 3.2 11 9.6" stroke={ink} strokeWidth="4" strokeLinecap="round" />
+      <path d="M15.8 33.2c2.2-4.2 4.9-6.2 8.2-6.2s6 2 8.2 6.2" stroke="#0f889e" strokeWidth="3.6" strokeLinecap="round" />
+      <circle cx="24" cy="13.8" r="2.4" fill={ink} />
+    </svg>
+  );
+}
+
+/** آینده‌ساز فارابی — خورشید طلایی در حال طلوع بر فراز افق رشد. */
+export function AyandehSazFarabiMark({ size = 48, plate = "var(--paper-000)", ink = "#b87a1a", className = "" }: MarkProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true" focusable="false">
+      <Plate fill={plate} />
+      <path d="M15.6 28.2a8.4 8.4 0 0 1 16.8 0" fill={ink} />
+      <path d="M24 13v3.4M15.2 16.8l2.4 2.4M32.8 16.8l-2.4 2.4" stroke={ink} strokeWidth="3" strokeLinecap="round" />
+      <rect x="12" y="31.4" width="24" height="3.6" rx="1.8" fill="#0f8a7c" />
+    </svg>
+  );
+}
+
+/** آتیه حافظ — گنبد حفاظتی لاجوردی-یاقوتی برای پوشش بازنشستگی. */
+export function AtiehHafezMark({ size = 48, plate = "var(--paper-000)", ink = "#c94a59", className = "" }: MarkProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true" focusable="false">
+      <Plate fill={plate} />
+      <path d="M24 11.8l10.2 4.2v7.8c0 6.4-4.2 10.8-10.2 12.8-6-2-10.2-6.4-10.2-12.8V16z" fill={ink} />
+      <path d="M19.4 24l3.2 3.4 6.2-6.6" stroke={plate} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** مدیریت ثروت (کشوری) — سه ستون خزانه و سقف یکپارچه ثروت. */
+export function ModiriatServatMark({ size = 48, plate = "var(--paper-000)", ink = "#15803d", className = "" }: MarkProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true" focusable="false">
+      <Plate fill={plate} />
+      <path d="M12.8 19.8L24 12.6l11.2 7.2H12.8z" fill="#2d64b3" />
+      <rect x="14.6" y="22.2" width="4.2" height="10.2" rx="1.4" fill={ink} />
+      <rect x="21.9" y="22.2" width="4.2" height="10.2" rx="1.4" fill={ink} />
+      <rect x="29.2" y="22.2" width="4.2" height="10.2" rx="1.4" fill={ink} />
+      <rect x="12.6" y="34" width="22.8" height="3.2" rx="1.6" fill="#2d64b3" />
+    </svg>
+  );
+}
+
 /**
  * سهام — a single certificate with a corner fold. A share is a document, not a
  * chart: every fund kind above already uses chart language, so reusing it here
@@ -315,7 +400,18 @@ export const FUND_KIND_MARKS = {
   fixed_income: FixedIncomeFundMark,
   etf: EquityFundMark,
   commodity: CommodityFundMark,
+  retirement: RetirementFundMark,
 } as const;
+
+/** اختصاصی‌ترین نشان‌های صندوق‌ها بر پایه نماد کوتاه فارسی */
+export const FUND_SYMBOL_MARKS: Record<string, (props: MarkProps) => React.JSX.Element> = {
+  "آتیه مفید": AtiehMofidMark,
+  "اندوخته آگاه": AndookhtehAgahMark,
+  "کاریز": KarizMark,
+  "آینده‌ساز": AyandehSazFarabiMark,
+  "آتیه حافظ": AtiehHafezMark,
+  "مدیریت ثروت": ModiriatServatMark,
+};
 
 /* ══════════════════════════════════════════════════════════════════════
    سکه و ارز — the Iranian market's everyday holdings, listed on «نمای بازار».
