@@ -1,6 +1,6 @@
+import { type CSSProperties } from "react";
 import { displayAccountName } from "@/lib/assetDisplay";
 import { isTomanBankAccount } from "@/features/accounts/classification";
-import Link from "next/link";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { ensureAuth } from "@/lib/authGuard";
 import { db } from "@/db";
@@ -14,6 +14,7 @@ import FormattedMoney from "@/components/ui/FormattedMoney";
 import DepositComposer from "@/components/deposits/DepositComposer";
 import Icon from "@/components/ui/Icon";
 import DepositRowActions from "@/components/deposits/DepositRowActions";
+import { PaymentBrandMark } from "@/components/planning/PaymentBrandMark";
 import { D, Decimal } from "@/domain/decimal";
 import { faCount, formatDaysUntil, formatJalaliIso, formatMoney, formatPct, todayIso } from "@/lib/format";
 
@@ -25,48 +26,88 @@ function daysBetween(from: string, to: string) {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
+const DEPOSIT_TONES = ["#0f8a7c", "#2d64b3", "#b87a1a", "#0f889e", "#2c6b4f", "#c94a59"];
+
+function depositTone(d: DepositRow, idx: number): string {
+  if (d.status !== "active") return "#64748b";
+  if (d.kind === "fund") return "#2d64b3";
+  return DEPOSIT_TONES[idx % DEPOSIT_TONES.length]!;
+}
+
 function DepositList({ rows, today }: { rows: DepositRow[]; today: string }) {
   return (
     <ul className="mny-deposits">
-      {rows.map((d) => {
+      {rows.map((d, idx) => {
         const active = d.status === "active";
         const toMaturity = d.maturityDate ? daysBetween(today, d.maturityDate) : null;
         // How far along the term is — from the start date to maturity.
         const term = d.maturityDate ? daysBetween(d.startDate, d.maturityDate) : null;
         const elapsed = term && term > 0 ? Math.max(0, Math.min(100, (daysBetween(d.startDate, today) / term) * 100)) : null;
+        const tone = depositTone(d, idx);
+        const bankLabel = displayAccountName(d.institution || d.accountName || "—");
+
         return (
-          <li key={d.id} className="card mny-deposit" data-status={d.status}>
+          <li
+            key={d.id}
+            className="card mny-deposit"
+            data-status={d.status}
+            style={{ ["--dep-tone" as string]: tone } as CSSProperties}
+          >
             <div className="mny-deposit-head">
-              <span className="mny-stat-icon" aria-hidden="true">
-                <Icon name="coins" size={15} />
-              </span>
+              <PaymentBrandMark
+                kind={d.kind === "fund" ? "asset" : "bank"}
+                bankName={d.institution || d.accountName}
+                title={d.title}
+                size={42}
+              />
               <div className="min-w-0 flex-1">
                 <p className="mny-deposit-title">
                   <span className="min-w-0 break-words">{d.title}</span>
-                  <span className={`badge ${active ? "badge-brand" : "badge-neutral"} shrink-0`}>
-                    {active ? (d.kind === "fund" ? "صندوق" : "سپرده") : "بسته‌شده"}
+                  <span
+                    className="mny-deposit-kind-pill shrink-0"
+                    data-kind={active ? d.kind : "closed"}
+                  >
+                    {active ? (d.kind === "fund" ? "صندوق درآمد ثابت" : "سپرده بانکی") : "بسته‌شده"}
                   </span>
                 </p>
-                <p className="mny-deposit-sub">{displayAccountName(d.institution || d.accountName || "—")}</p>
+                <p className="mny-deposit-sub">{bankLabel}</p>
               </div>
+              <span className="mny-deposit-rate-pill num shrink-0" dir="ltr">
+                {formatPct(D(d.annualRate).toFixed(2), 2)}
+              </span>
             </div>
+
             <div className="mny-deposit-figures">
-              <p className="mny-deposit-principal" dir="rtl">
-                <FormattedMoney value={formatMoney(D(d.principalToman).toFixed(0), "IRT")} />
-              </p>
+              <div className="min-w-0">
+                <span className="mny-deposit-fig-label">اصل سرمایه</span>
+                <p className="mny-deposit-principal" dir="rtl">
+                  <FormattedMoney value={formatMoney(D(d.principalToman).toFixed(0), "IRT")} />
+                </p>
+              </div>
               <span className="mny-delta" data-tone="up">
                 + <span className="num money-nowrap" dir="rtl">{formatMoney(d.monthlyInterestToman, "IRT")}</span> در ماه
               </span>
             </div>
+
             {active && elapsed != null && toMaturity != null && (
               <div className="mny-deposit-term">
-                <Progress value={elapsed} color={toMaturity < 0 ? "var(--negative)" : "var(--positive)"} aria-label="گذشت مدت سپرده تا سررسید" />
+                <Progress
+                  value={elapsed}
+                  color={toMaturity < 0 ? "var(--negative)" : tone}
+                  aria-label="گذشت مدت سپرده تا سررسید"
+                />
                 <p>
                   <span>سررسید {formatJalaliIso(d.maturityDate!)}</span>
-                  <span style={toMaturity < 0 ? { color: "var(--negative)" } : undefined}>{formatDaysUntil(toMaturity)}</span>
+                  <span
+                    className="mny-deposit-days-pill"
+                    data-late={toMaturity < 0 || undefined}
+                  >
+                    {formatDaysUntil(toMaturity)}
+                  </span>
                 </p>
               </div>
             )}
+
             <dl className="mny-deposit-facts">
               <div>
                 <dt>نرخ سالانه</dt>

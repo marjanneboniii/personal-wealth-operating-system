@@ -273,7 +273,7 @@ export function BudgetCardForm({
   useCloseOnSuccess(state, onDone);
 
   // What the budget is for: a monthly expense category, or an event / project
-  // (عقد، عروسی، تعویض ماشین…) — a budget on a #tag, split into lines.
+  // (خرید کالا، لوازم خانه، عقد، عروسی…) — a budget on a #tag, split into lines.
   const [mode, setMode] = useState<BudgetMode>("category");
   const template = mode === "category" ? null : budgetTemplate(mode);
   const [priority, setPriority] = useState<BudgetPriorityOpt>("essential");
@@ -347,8 +347,17 @@ export function BudgetCardForm({
   const ready =
     (template ? cleanTag.length > 0 : !!accountId) && name.trim().length >= 2 && Number(effectiveAmount) > 0 && range.start <= range.end;
 
+  const activeTone = template?.tone ?? (selected ? lookForExpenseAccount(selected.name).color : "#0f8a7c");
+  const activeIcon: IconName = template?.icon ?? (selected ? lookForExpenseAccount(selected.name).icon : "budgets");
+  const activePriority = PRIORITY_OPTIONS.find((p) => p.key === priority) ?? PRIORITY_OPTIONS[1]!;
+  const effectiveNum = Number(effectiveAmount) || 0;
+  const durationDays =
+    range.start && range.end && range.start <= range.end
+      ? Math.max(1, Math.round((Date.parse(`${range.end}T00:00:00Z`) - Date.parse(`${range.start}T00:00:00Z`)) / 86_400_000) + 1)
+      : null;
+
   return (
-    <form action={action} className="expense-form p-3 sm:p-4">
+    <form action={action} className="expense-form bgt-form p-3 sm:p-4">
       <input type="hidden" name="accountId" value={template ? "" : accountId} />
       <input type="hidden" name="tag" value={template ? cleanTag : ""} />
       <input type="hidden" name="template" value={template?.key ?? ""} />
@@ -363,7 +372,39 @@ export function BudgetCardForm({
         </>
       )}
 
-      <Card title="نوع بودجه">
+      {/* Live Kashi 2.0 Budget Preview Hero */}
+      <div className="bgt-form-hero" style={{ ["--bgt-brand" as string]: activeTone } as CSSProperties}>
+        <span className="bgt-form-hero-icon" aria-hidden="true">
+          <Icon name={activeIcon} size={22} />
+        </span>
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="bgt-form-hero-eyebrow">
+              {template ? template.title : "بودجه دسته‌بندی ماهانه"}
+            </span>
+            <span className="bgt-form-hero-prio">{activePriority.label}</span>
+          </div>
+          <b className="bgt-form-hero-title">
+            {name.trim() || (template ? "نام بودجه را مشخص کنید" : "دسته هزینه و نام بودجه را انتخاب کنید")}
+          </b>
+          {range.start && range.end && range.start <= range.end && (
+            <span className="bgt-form-hero-dates num">
+              {formatJalaliIso(range.start)} تا {formatJalaliIso(range.end)}
+              {durationDays ? ` (${faNum(durationDays)} روز)` : ""}
+            </span>
+          )}
+        </div>
+        {effectiveNum > 0 && (
+          <span className="bgt-form-hero-amt num" dir="rtl">
+            {faNum(effectiveNum)} تومان
+          </span>
+        )}
+      </div>
+
+      <Card
+        title="نوع و دسته‌بندی بودجه"
+        aside={<span className="expense-sub num">{faNum(BUDGET_TEMPLATES.length + 1)} الگو</span>}
+      >
         <div className="bgt-tpl-grid" role="radiogroup" aria-label="نوع بودجه">
           <button
             type="button"
@@ -413,12 +454,14 @@ export function BudgetCardForm({
                 type="button"
                 role="radio"
                 aria-checked={on}
-                className="bgt-priority-tile"
+                className="bgt-priority-tile bgt-priority-colorful"
                 data-on={on || undefined}
                 style={toneVars(p.tone) as CSSProperties}
                 onClick={() => setPriority(p.key)}
               >
-                <Icon name={p.icon} size={15} />
+                <span className="bgt-priority-badge" aria-hidden="true">
+                  <Icon name={p.icon} size={14} />
+                </span>
                 <span>{p.label}</span>
               </button>
             );
@@ -442,39 +485,67 @@ export function BudgetCardForm({
       {template && (
         <Card
           title="ریز اقلام"
-          aside={items.length > 0 ? <span className="expense-sub num">{faNum(items.length)} قلم</span> : undefined}
+          aside={
+            items.length > 0 ? (
+              <span className="bgt-items-count-pill num">{faNum(items.length)} قلم انتخاب‌شده</span>
+            ) : (
+              <span className="expense-sub">کاشی‌های قابل انتخاب</span>
+            )
+          }
         >
           {template.items.length > 0 && (
-            <div className="bgt-chips" role="group" aria-label="اقلام پیشنهادی">
-              {template.items.map((title) => {
+            <div className="bgt-item-tiles" role="group" aria-label="اقلام پیشنهادی">
+              {template.items.map((title, idx) => {
                 const on = hasItem(title);
+                const tileTone = CAT_FALLBACK_TONES[idx % CAT_FALLBACK_TONES.length]!;
                 return (
-                  <button key={title} type="button" className="bgt-chip" data-on={on || undefined} aria-pressed={on} onClick={() => toggleItem(title)}>
-                    <Icon name={on ? "check" : "plus"} size={12} strokeWidth={2.4} />
-                    {title}
+                  <button
+                    key={title}
+                    type="button"
+                    className="bgt-item-tile"
+                    data-on={on || undefined}
+                    aria-pressed={on}
+                    style={toneVars(tileTone) as CSSProperties}
+                    onClick={() => toggleItem(title)}
+                  >
+                    <span className="bgt-item-tile-icon" aria-hidden="true">
+                      <Icon name={on ? "check" : "plus"} size={13} strokeWidth={2.5} />
+                    </span>
+                    <span className="bgt-item-tile-title">{title}</span>
                   </button>
                 );
               })}
             </div>
           )}
           {items.length > 0 && (
-            <ul className="bgt-draft-list">
-              {items.map((i) => (
-                <li key={i.key} className="bgt-draft">
-                  <span className="bgt-draft-title">{i.title}</span>
-                  <AmountInput
-                    value={i.amount}
-                    onValueChange={(v) => setItems((cur) => cur.map((x) => (x.key === i.key ? { ...x, amount: v } : x)))}
-                    placeholder="سقف (اختیاری)"
-                    className="field num"
-                    unit="toman"
-                    aria-label={`سقف ${i.title}`}
-                  />
-                  <button type="button" className="icon-btn" aria-label={`حذف ${i.title}`} onClick={() => setItems((cur) => cur.filter((x) => x.key !== i.key))}>
-                    <Icon name="x" size={15} />
-                  </button>
-                </li>
-              ))}
+            <ul className="bgt-draft-tiles">
+              {items.map((i, idx) => {
+                const itemTone = CAT_FALLBACK_TONES[idx % CAT_FALLBACK_TONES.length]!;
+                return (
+                  <li key={i.key} className="bgt-draft-tile" style={toneVars(itemTone) as CSSProperties}>
+                    <div className="bgt-draft-tile-head">
+                      <span className="bgt-draft-dot" aria-hidden="true" />
+                      <span className="bgt-draft-title">{i.title}</span>
+                      <button
+                        type="button"
+                        className="icon-btn bgt-draft-del"
+                        aria-label={`حذف ${i.title}`}
+                        onClick={() => setItems((cur) => cur.filter((x) => x.key !== i.key))}
+                      >
+                        <Icon name="x" size={14} />
+                      </button>
+                    </div>
+                    <AmountInput
+                      value={i.amount}
+                      onValueChange={(v) => setItems((cur) => cur.map((x) => (x.key === i.key ? { ...x, amount: v } : x)))}
+                      placeholder="برآورد مبلغ (اختیاری)"
+                      className="field num"
+                      unit="toman"
+                      aria-label={`سقف ${i.title}`}
+                    />
+                  </li>
+                );
+              })}
             </ul>
           )}
           <div className="bgt-add-line">
@@ -488,7 +559,7 @@ export function BudgetCardForm({
                   addCustomItem();
                 }
               }}
-              placeholder="قلم دیگر، مثلاً کیک"
+              placeholder="قلم دلخواه، مثلاً جاروبرقی یا لوستر"
               maxLength={60}
               aria-label="قلم دلخواه"
             />
@@ -497,11 +568,12 @@ export function BudgetCardForm({
             </button>
           </div>
           {itemsTotal > 0 && (
-            <p className="expense-sub num">
-              مجموع اقلام: <b>{faNum(itemsTotal)}</b> تومان
-            </p>
+            <div className="bgt-items-total-bar num">
+              <span>مجموع برآورد اقلام:</span>
+              <b>{faNum(itemsTotal)} تومان</b>
+            </div>
           )}
-          <p className="expense-sub">هر قلم برچسب خودش را می‌گیرد؛ هزینه‌ای که با آن ثبت شود هم در آن قلم و هم در کل بودجه حساب می‌شود. بعداً هم می‌توانید قلم اضافه یا ویرایش کنید.</p>
+          <p className="expense-sub">هر قلم برچسب خودش را می‌گیرد؛ هزینه‌ای که با آن ثبت شود هم در آن قلم و هم در کل بودجه حساب می‌شود.</p>
         </Card>
       )}
 
@@ -583,19 +655,55 @@ export function BudgetCardForm({
         </Card>
       )}
 
-      <AmountCard
-        title={template ? "سقف کل بودجه" : "سقف بودجه"}
-        name="amountDisplay"
-        value={effectiveAmount}
-        onChange={(v) => {
-          setAmount(v);
-          setTouchedAmount(true);
-        }}
-        presets={template ? GOAL_PRESETS.slice(0, 4) : BUDGET_PRESETS}
-        rate={rate}
-        rateDate={rateDate}
-        rateSource={rateSource}
-      />
+      {/* Redesigned Colourful Total Budget Cap Card */}
+      <section className="card expense-card bgt-amount-card" style={toneVars("#0f8a7c") as CSSProperties}>
+        <header className="expense-head">
+          <div className="flex items-center gap-2">
+            <span className="bgt-field-icon" style={{ ["--field-tone" as string]: "#0f8a7c" } as CSSProperties} aria-hidden="true">
+              <Icon name="wallet" size={16} />
+            </span>
+            <h2>{template ? "سقف کل بودجه" : "سقف بودجه"}</h2>
+          </div>
+          <span className="bgt-unit-pill">تومان</span>
+        </header>
+        <AmountInput
+          name="amountDisplay"
+          value={effectiveAmount}
+          onValueChange={(v) => {
+            setAmount(v);
+            setTouchedAmount(true);
+          }}
+          placeholder="۰"
+          className="field num bgt-amount-field"
+          unit="toman"
+          aria-label={template ? "سقف کل بودجه" : "سقف بودجه"}
+        />
+        <div className="expense-presets" role="group" aria-label="مبلغ‌های آماده">
+          {(template ? GOAL_PRESETS.slice(0, 4) : BUDGET_PRESETS).map(([label, presetVal]) => {
+            const on = effectiveAmount === String(presetVal);
+            return (
+              <button
+                key={presetVal}
+                type="button"
+                className="expense-preset bgt-preset-pill"
+                data-on={on || undefined}
+                aria-pressed={on}
+                onClick={() => {
+                  setAmount(String(presetVal));
+                  setTouchedAmount(true);
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {effectiveAmount && (
+          <SmartAmountPreview irtAmount={effectiveAmount} rate={rate ?? null} rateDate={rateDate} rateSource={rateSource} />
+        )}
+        <p className="expense-sub">مبلغ تومان ثابت می‌ماند؛ معادل دلاری فقط نمایشی است.</p>
+      </section>
+
       {template && touchedAmount && itemsTotal > 0 && Number(amount) !== itemsTotal && (
         <p className="expense-sub -mt-2 px-1">
           {Number(amount) < itemsTotal ? "سقف کل از مجموع اقلام کمتر است. " : `${faNum(Number(amount) - itemsTotal)} تومان برای اقلام پیش‌بینی‌نشده می‌ماند. `}
@@ -612,8 +720,19 @@ export function BudgetCardForm({
         </p>
       )}
 
-      <section className="card expense-card expense-details">
-        <Row label={template ? "تا کی؟" : "دوره"}>
+      {/* Redesigned Colourful Timeline, Start/End Dates, Budget Name & Tag */}
+      <section className="card expense-card bgt-details-card">
+        <div className="bgt-detail-tile" style={{ ["--field-tone" as string]: "#2d64b3" } as CSSProperties}>
+          <div className="bgt-detail-head">
+            <span className="bgt-field-icon" aria-hidden="true">
+              <Icon name="calendar" size={15} />
+            </span>
+            <span className="bgt-detail-label">{template ? "تا کی؟" : "دوره بودجه"}</span>
+            {durationDays && (
+              <span className="bgt-duration-pill num">{faNum(durationDays)} روز</span>
+            )}
+          </div>
+
           {!template && (
             <Seg
               value={period}
@@ -627,18 +746,41 @@ export function BudgetCardForm({
               ]}
             />
           )}
+
           {period === "custom" ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <DualDateInput name="periodStart" value={start} onChange={setStart} label="شروع" required showGregorian={false} />
-              <DualDateInput name="periodEnd" value={end} onChange={setEnd} label={template ? "تاریخ رویداد / پایان" : "پایان دوره"} required showGregorian={false} />
+            <div className="bgt-date-pair">
+              <div className="bgt-date-subtile" style={{ ["--date-tone" as string]: "#2d64b3" } as CSSProperties}>
+                <DualDateInput name="periodStart" value={start} onChange={setStart} label="شروع" required showGregorian={false} />
+              </div>
+              <div className="bgt-date-subtile" style={{ ["--date-tone" as string]: "#0f8a7c" } as CSSProperties}>
+                <DualDateInput
+                  name="periodEnd"
+                  value={end}
+                  onChange={setEnd}
+                  label={template ? "تاریخ رویداد / پایان" : "پایان دوره"}
+                  required
+                  showGregorian={false}
+                />
+              </div>
             </div>
           ) : (
-            <p className="expense-sub num">
-              {formatJalaliIso(range.start)} ← {formatJalaliIso(range.end)}
+            <p className="bgt-date-summary num">
+              <span>{formatJalaliIso(range.start)}</span>
+              <span>←</span>
+              <span>{formatJalaliIso(range.end)}</span>
             </p>
           )}
-        </Row>
-        <Row label="نام بودجه" htmlFor="budget-name">
+        </div>
+
+        <div className="bgt-detail-tile" style={{ ["--field-tone" as string]: activeTone } as CSSProperties}>
+          <div className="bgt-detail-head">
+            <span className="bgt-field-icon" aria-hidden="true">
+              <Icon name="edit" size={15} />
+            </span>
+            <label htmlFor="budget-name" className="bgt-detail-label">
+              نام بودجه
+            </label>
+          </div>
           <input
             id="budget-name"
             className="field"
@@ -647,23 +789,32 @@ export function BudgetCardForm({
               setName(e.target.value);
               setTouchedName(true);
             }}
-            placeholder={template ? "مثلاً عروسی سارا و علی" : "مثلاً خوراک ماهانه"}
+            placeholder={template ? "مثلاً خرید لوازم خانه یا عروسی" : "مثلاً خوراک ماهانه"}
             maxLength={120}
           />
-        </Row>
+        </div>
+
         {template && (
-          <Row label="برچسب" htmlFor="budget-tag">
+          <div className="bgt-detail-tile" style={{ ["--field-tone" as string]: "#b87a1a" } as CSSProperties}>
+            <div className="bgt-detail-head">
+              <span className="bgt-field-icon" aria-hidden="true">
+                <Icon name="sparkle" size={15} />
+              </span>
+              <label htmlFor="budget-tag" className="bgt-detail-label">
+                برچسب پیگیری
+              </label>
+            </div>
             <input
               id="budget-tag"
               className="field"
               dir="auto"
               value={tag}
               onChange={(e) => setTag(e.target.value)}
-              placeholder="مثلاً عروسی"
+              placeholder="مثلاً لوازم_خانه"
               maxLength={32}
             />
             {tags.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-1 flex flex-wrap gap-1.5">
                 {tags.slice(0, 10).map((t) => (
                   <button key={t} type="button" className="shortcut-chip" aria-pressed={cleanTag === t} onClick={() => setTag(t)}>
                     #{t}
@@ -671,7 +822,7 @@ export function BudgetCardForm({
                 ))}
               </div>
             )}
-          </Row>
+          </div>
         )}
       </section>
 

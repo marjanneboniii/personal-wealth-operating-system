@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { AccountMark } from "@/components/ui/AccountPicker";
 import AmountInput from "@/components/ui/AmountInput";
-import Icon from "@/components/ui/Icon";
+import Icon, { type IconName } from "@/components/ui/Icon";
 import { BankLogo } from "@/components/ui/IranLogo";
 import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import Sheet from "@/components/ui/Sheet";
@@ -78,15 +78,29 @@ const SOURCE_TYPES: Array<{
   label: string;
   hint: string;
   tone: string;
-  icon: "wallet" | "credit-card" | "receipt" | "landmark" | "sparkles" | "swap" | "layers";
+  icon: IconName;
 }> = [
   { type: "bank_cash", label: "نقدی بانکی", hint: "موجودی آزاد بانک", tone: "#0f8a7c", icon: "wallet" },
-  { type: "bnpl_installment", label: "خرید اقساطی", hint: "اسنپ‌پی، دیجی‌پی، ترب‌پی…", tone: "#2d64b3", icon: "credit-card" },
+  { type: "bnpl_installment", label: "خرید اقساطی", hint: "اسنپ‌پی، دیجی‌پی، ترب‌پی…", tone: "#2d64b3", icon: "card" },
   { type: "sayad_cheque", label: "چک صیادی", hint: "دسته چک خودتان", tone: "#b87a1a", icon: "receipt" },
-  { type: "existing_loan", label: "وام موجود", hint: "واریزشده به بانک", tone: "#0f889e", icon: "landmark" },
-  { type: "new_loan", label: "وام جدید", hint: "درخواست یا دریافت", tone: "#3b8f5c", icon: "sparkles" },
+  { type: "existing_loan", label: "وام موجود", hint: "واریزشده به بانک", tone: "#0f889e", icon: "accounts" },
+  { type: "new_loan", label: "وام جدید", hint: "درخواست یا دریافت", tone: "#3b8f5c", icon: "sparkle" },
   { type: "asset_sale", label: "فروش دارایی", hint: "تتر، یو اس دی سی…", tone: "#12a594", icon: "swap" },
   { type: "manual_other", label: "سایر منابع", hint: "تعریف دستی", tone: "#5b6b82", icon: "layers" },
+];
+
+const HYBRID_ADD_OPTIONS: Array<{
+  type: FundingSourceType;
+  label: string;
+  hint: string;
+  tone: string;
+  icon: IconName;
+}> = [
+  { type: "bank_cash", label: "حساب بانکی دیگر", hint: "برداشت از کارت دوم", tone: "#0f8a7c", icon: "wallet" },
+  { type: "bnpl_installment", label: "اقساط اعتباری", hint: "اسنپ‌پی / دیجی‌پی / ترب‌پی", tone: "#2d64b3", icon: "card" },
+  { type: "sayad_cheque", label: "چک صیادی", hint: "صدور چک با سررسید", tone: "#b87a1a", icon: "receipt" },
+  { type: "existing_loan", label: "وام موجود", hint: "تسهیلات واریزشده", tone: "#0f889e", icon: "accounts" },
+  { type: "asset_sale", label: "فروش دارایی", hint: "تتر / یو اس دی سی", tone: "#12a594", icon: "swap" },
 ];
 
 function BankAccountTiles({
@@ -374,10 +388,15 @@ export default function PurchaseFundingSheet({
           </div>
         )}
 
-        {/* Purchase Header Fields */}
-        <div className="liq-card">
+        {/* Purchase Header Fields — Kashi 2.0 Colourful Sub-Tiles */}
+        <div className="liq-card pf-details-card">
           <div className="liq-card-head">
-            <h4 className="liq-card-title">مشخصات خرید واقعی</h4>
+            <div className="flex items-center gap-2">
+              <span className="pf-head-badge" style={{ ["--badge-tone" as string]: "#0f8a7c" } as CSSProperties} aria-hidden="true">
+                <Icon name="bag" size={16} />
+              </span>
+              <h4 className="liq-card-title">مشخصات خرید واقعی</h4>
+            </div>
             {actualNum > 0 && varianceNum !== 0 && (
               <span className="liq-tag" data-tone={varianceNum < 0 ? "pos" : undefined}>
                 {varianceNum < 0
@@ -388,8 +407,13 @@ export default function PurchaseFundingSheet({
           </div>
 
           <div className="liq-grid-2">
-            <label className="block">
-              <span className="label">مبلغ واقعی خرید (تومان)</span>
+            <label className="pf-detail-tile" style={{ ["--field-tone" as string]: "#0f8a7c" } as CSSProperties}>
+              <span className="pf-detail-label-row">
+                <span className="pf-detail-icon" aria-hidden="true">
+                  <Icon name="wallet" size={14} />
+                </span>
+                <span className="pf-detail-label">مبلغ واقعی خرید (تومان)</span>
+              </span>
               <AmountInput
                 value={actualPurchaseToman}
                 onValueChange={setActualPurchaseToman}
@@ -398,15 +422,25 @@ export default function PurchaseFundingSheet({
                 aria-label="مبلغ واقعی خرید"
               />
             </label>
-            <div className="block">
-              <span className="label">تاریخ خرید</span>
+            <div className="pf-detail-tile" style={{ ["--field-tone" as string]: "#2d64b3" } as CSSProperties}>
+              <span className="pf-detail-label-row">
+                <span className="pf-detail-icon" aria-hidden="true">
+                  <Icon name="calendar" size={14} />
+                </span>
+                <span className="pf-detail-label">تاریخ خرید</span>
+              </span>
               <JalaliDatePicker value={purchaseDate} onChange={setPurchaseDate} />
             </div>
           </div>
 
           <div className="liq-grid-2">
-            <label className="block">
-              <span className="label">فروشنده / فروشگاه (اختیاری)</span>
+            <label className="pf-detail-tile" style={{ ["--field-tone" as string]: "#b87a1a" } as CSSProperties}>
+              <span className="pf-detail-label-row">
+                <span className="pf-detail-icon" aria-hidden="true">
+                  <Icon name="bag" size={14} />
+                </span>
+                <span className="pf-detail-label">فروشنده / فروشگاه (اختیاری)</span>
+              </span>
               <input
                 className="field"
                 value={merchantName}
@@ -414,8 +448,13 @@ export default function PurchaseFundingSheet({
                 placeholder="مثلاً دیجی‌کالا، نمایندگی بوش…"
               />
             </label>
-            <label className="block">
-              <span className="label">توضیحات (اختیاری)</span>
+            <label className="pf-detail-tile" style={{ ["--field-tone" as string]: "#0f889e" } as CSSProperties}>
+              <span className="pf-detail-label-row">
+                <span className="pf-detail-icon" aria-hidden="true">
+                  <Icon name="note" size={14} />
+                </span>
+                <span className="pf-detail-label">توضیحات (اختیاری)</span>
+              </span>
               <input
                 className="field"
                 value={notes}
@@ -1055,27 +1094,46 @@ export default function PurchaseFundingSheet({
           })}
         </div>
 
-        {/* Add Another Source (Hybrid / Multi-Source) */}
-        <div className="pf-add-row">
-          <span className="text-[length:var(--fs-xs)] font-semibold text-[var(--text-2)]">
-            خرید ترکیبی است؟ منبع دیگری اضافه کنید:
-          </span>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="liq-mini-btn" onClick={() => addLeg("bank_cash")}>
-              + حساب بانکی دیگر
-            </button>
-            <button type="button" className="liq-mini-btn" onClick={() => addLeg("bnpl_installment")}>
-              + اقساط (اسنپ‌پی/دیجی‌پی/ترب‌پی)
-            </button>
-            <button type="button" className="liq-mini-btn" onClick={() => addLeg("sayad_cheque")}>
-              + چک صیادی
-            </button>
-            <button type="button" className="liq-mini-btn" onClick={() => addLeg("existing_loan")}>
-              + وام موجود
-            </button>
-            <button type="button" className="liq-mini-btn" onClick={() => addLeg("asset_sale")}>
-              + فروش دارایی
-            </button>
+        {/* Add Another Source (Hybrid / Multi-Source) — Kashi 2.0 Colourful Tiles */}
+        <div className="pf-hybrid-card">
+          <div className="pf-hybrid-head">
+            <div className="flex items-center gap-2">
+              <span className="pf-head-badge" style={{ ["--badge-tone" as string]: "#2d64b3" } as CSSProperties} aria-hidden="true">
+                <Icon name="plus" size={15} strokeWidth={2.4} />
+              </span>
+              <div>
+                <b className="block text-[length:var(--fs-xs)] text-[var(--text)]">خرید ترکیبی است؟ منبع دیگری اضافه کنید</b>
+                <span className="block text-[11px] text-[var(--text-3)]">می‌توانید چند روش پرداخت را هم‌زمان ترکیب کنید</span>
+              </div>
+            </div>
+            {totals.remaining > 0 ? (
+              <span className="bgt-shortfall-pill num" data-tone="warn" dir="rtl">
+                باقی‌مانده: {toman(totals.remaining)}
+              </span>
+            ) : (
+              <span className="bgt-status-pill" data-tone="pos">
+                تأمین کامل
+              </span>
+            )}
+          </div>
+          <div className="pf-hybrid-grid">
+            {HYBRID_ADD_OPTIONS.map((opt) => (
+              <button
+                key={opt.type}
+                type="button"
+                className="pf-hybrid-tile"
+                style={{ ["--tile-tone" as string]: opt.tone } as CSSProperties}
+                onClick={() => addLeg(opt.type)}
+              >
+                <span className="pf-hybrid-icon" aria-hidden="true">
+                  <Icon name={opt.icon} size={15} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <b className="block text-[length:var(--fs-xs)] text-[var(--text)] truncate">+ {opt.label}</b>
+                  <small className="block text-[10.5px] text-[var(--text-3)] truncate">{opt.hint}</small>
+                </span>
+              </button>
+            ))}
           </div>
         </div>
 
