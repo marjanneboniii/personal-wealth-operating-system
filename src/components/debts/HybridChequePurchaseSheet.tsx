@@ -9,6 +9,7 @@ import Icon from "@/components/ui/Icon";
 import { AccountMark } from "@/components/ui/AccountPicker";
 import { BankLogo } from "@/components/ui/IranLogo";
 import SayadStagePicker from "@/components/debts/SayadStagePicker";
+import ChequeCountPicker from "@/components/debts/ChequeCountPicker";
 import { recordUnifiedPurchaseAction } from "@/app/actions/purchaseCase";
 import {
   type SayadChequeDraft,
@@ -291,21 +292,15 @@ export default function HybridChequePurchaseSheet({ open, onClose, today, liquid
             </div>
           )}
 
-          <div className="liq-grid-2">
-            <label className="block">
-              <span className="label">تعداد فقره چک صیادی</span>
-              <input
-                type="number"
-                min={1}
-                max={24}
-                className="field num"
-                value={chequeCount}
-                onChange={(e) => {
-                  setChequeCount(e.target.value);
-                  resync(totalNum, downNum, Number(e.target.value) || 1, firstDueDate);
-                }}
-              />
-            </label>
+          <div className="ccp-pair">
+            <ChequeCountPicker
+              value={Number(chequeCount) || 1}
+              totalChequeToman={chequesTargetNum}
+              onChange={(nextCount) => {
+                setChequeCount(String(nextCount));
+                resync(totalNum, downNum, nextCount, firstDueDate);
+              }}
+            />
             <div className="block">
               <span className="label">سررسید چک اول</span>
               <JalaliDatePicker

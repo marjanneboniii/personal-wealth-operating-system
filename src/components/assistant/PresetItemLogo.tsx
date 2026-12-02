@@ -2,66 +2,24 @@
 
 import React from "react";
 
-export type LogoTone = "mint" | "cobalt" | "amber" | "terracotta" | "rose" | "cyan" | "emerald";
+export type LogoTone = "mint" | "cyan" | "slate" | "sand" | "rose";
 
 interface TonePalette {
   bg: string;
-  border: string;
-  stroke: string;
-  fill: string;
-  accent: string;
+  ink: string;
 }
 
+/**
+ * Tavazon Assistant Dashboard Circular Pastel Line-Icon Palette:
+ * Matches the exact calm colors of the Assistant Dashboard (Signal Mint, Ice Cyan,
+ * Cool Slate, Warm Clay, Soft Blush) — ZERO yellow/gold, ZERO purple, ZERO dark green.
+ */
 const TONES: Record<LogoTone, TonePalette> = {
-  mint: {
-    bg: "#f0fdfa",
-    border: "#5eead4",
-    stroke: "#0f766e",
-    fill: "#ccfbf1",
-    accent: "#14b8a6",
-  },
-  cobalt: {
-    bg: "#eff6ff",
-    border: "#93c5fd",
-    stroke: "#1d4ed8",
-    fill: "#dbeafe",
-    accent: "#3b82f6",
-  },
-  amber: {
-    bg: "#fffbeb",
-    border: "#fcd34d",
-    stroke: "#b45309",
-    fill: "#fef3c7",
-    accent: "#f59e0b",
-  },
-  terracotta: {
-    bg: "#fff7ed",
-    border: "#fdba74",
-    stroke: "#c2410c",
-    fill: "#ffedd5",
-    accent: "#f97316",
-  },
-  rose: {
-    bg: "#fff1f2",
-    border: "#fda4af",
-    stroke: "#be123c",
-    fill: "#ffe4e6",
-    accent: "#f43f5e",
-  },
-  cyan: {
-    bg: "#ecfeff",
-    border: "#67e8f9",
-    stroke: "#0e7490",
-    fill: "#cffafe",
-    accent: "#06b6d4",
-  },
-  emerald: {
-    bg: "#f0fdf4",
-    border: "#86efac",
-    stroke: "#15803d",
-    fill: "#dcfce7",
-    accent: "#22c55e",
-  },
+  mint: { bg: "#e6faf4", ink: "#0f7e6c" },
+  cyan: { bg: "#e5f7fb", ink: "#0e7490" },
+  slate: { bg: "#eef1f5", ink: "#2b3a4a" },
+  sand: { bg: "#f5ebe4", ink: "#8b4c24" },
+  rose: { bg: "#fdeced", ink: "#b4232c" },
 };
 
 type GlyphKey =
@@ -84,237 +42,240 @@ type GlyphKey =
   | "dining"
   | "makeup"
   | "car"
+  | "travel"
   | "home"
+  | "bag"
   | "gift";
 
 export function resolvePresetVisual(title: string, category?: string): { glyph: GlyphKey; tone: LogoTone } {
   const t = (title || "").trim();
 
-  if (t.includes("لوستر") || t.includes("چراغ") || t.includes("نور")) return { glyph: "chandelier", tone: "amber" };
+  if (t.includes("لوستر") || t.includes("چراغ") || t.includes("نور")) return { glyph: "chandelier", tone: "sand" };
   if (t.includes("اتو")) return { glyph: "iron", tone: "cyan" };
-  if (t.includes("بخاری") || t.includes("گرمایشی") || t.includes("شوفاژ")) return { glyph: "heater", tone: "terracotta" };
-  if (t.includes("جارو")) return { glyph: "vacuum", tone: "cobalt" };
+  if (t.includes("بخاری") || t.includes("گرمایشی") || t.includes("شوفاژ")) return { glyph: "heater", tone: "sand" };
+  if (t.includes("جارو")) return { glyph: "vacuum", tone: "cyan" };
   if (t.includes("پرده")) return { glyph: "curtain", tone: "mint" };
-  if (t.includes("کنسول") || t.includes("آینه")) return { glyph: "console", tone: "emerald" };
-  if (t.includes("کافه") || t.includes("قهوه") || t.includes("اسپرسو")) return { glyph: "coffee", tone: "terracotta" };
-  if (t.includes("خواب") || t.includes("تخت")) return { glyph: "bed", tone: "cyan" };
-  if (t.includes("جاکفشی") || t.includes("کفش")) return { glyph: "shoe", tone: "amber" };
-  if (t.includes("حلقه") || t.includes("نشان")) return { glyph: "ring", tone: "rose" };
-  if (t.includes("طلا") || t.includes("سکه") || t.includes("سرویس طلا")) return { glyph: "gold_set", tone: "amber" };
-  if (t.includes("کت") || t.includes("لباس") || t.includes("رگال") || t.includes("چمدان")) return { glyph: "suit", tone: "cobalt" };
+  if (t.includes("کنسول") || t.includes("آینه")) return { glyph: "console", tone: "slate" };
+  if (t.includes("کافه") || t.includes("قهوه") || t.includes("اسپرسو")) return { glyph: "coffee", tone: "sand" };
+  if (t.includes("خواب") || t.includes("تخت")) return { glyph: "bed", tone: "slate" };
+  if (t.includes("جاکفشی") || t.includes("کفش")) return { glyph: "shoe", tone: "slate" };
+  if (t.includes("حلقه") || t.includes("نشان") || t.includes("عقد") || t.includes("ازدواج")) return { glyph: "ring", tone: "rose" };
+  if (t.includes("طلا") || t.includes("سکه") || t.includes("سرویس طلا")) return { glyph: "gold_set", tone: "mint" };
+  if (t.includes("کت") || t.includes("لباس") || t.includes("رگال") || t.includes("چمدان")) return { glyph: "suit", tone: "slate" };
   if (t.includes("گوشی") || t.includes("لپ‌تاپ") || t.includes("لپ تاپ") || t.includes("موبایل") || t.includes("تبلت")) {
     return { glyph: "digital", tone: "cyan" };
   }
-  if (t.includes("عکاسی") || t.includes("آتلیه") || t.includes("فیلم") || t.includes("محضر")) return { glyph: "camera", tone: "cobalt" };
+  if (t.includes("عکاسی") || t.includes("آتلیه") || t.includes("فیلم") || t.includes("محضر")) return { glyph: "camera", tone: "slate" };
   if (t.includes("گل")) return { glyph: "flower", tone: "rose" };
   if (t.includes("تالار") || t.includes("سالن")) return { glyph: "hall", tone: "mint" };
-  if (t.includes("شام") || t.includes("شیرینی") || t.includes("پذیرایی")) return { glyph: "dining", tone: "terracotta" };
+  if (t.includes("شام") || t.includes("شیرینی") || t.includes("پذیرایی")) return { glyph: "dining", tone: "sand" };
   if (t.includes("آرایش") || t.includes("گریم")) return { glyph: "makeup", tone: "rose" };
-  if (t.includes("خودرو") || t.includes("ماشین") || t.includes("موتور")) return { glyph: "car", tone: "cobalt" };
+  if (t.includes("خودرو") || t.includes("ماشین") || t.includes("موتور")) return { glyph: "car", tone: "slate" };
+  if (t.includes("سفر") || t.includes("مسافرت") || t.includes("بلیت") || t.includes("هتل")) return { glyph: "travel", tone: "cyan" };
+  if (t.includes("خرید")) return { glyph: "bag", tone: "sand" };
 
   switch (category) {
     case "home":
-      return { glyph: "home", tone: "mint" };
+      return { glyph: "home", tone: "cyan" };
     case "ceremony":
       return { glyph: "ring", tone: "rose" };
     case "wedding":
-      return { glyph: "gold_set", tone: "amber" };
+      return { glyph: "gold_set", tone: "mint" };
     case "gold":
-      return { glyph: "gold_set", tone: "amber" };
+      return { glyph: "gold_set", tone: "mint" };
     case "apparel":
-      return { glyph: "suit", tone: "cobalt" };
+      return { glyph: "suit", tone: "slate" };
     case "digital":
       return { glyph: "digital", tone: "cyan" };
     case "transport":
-      return { glyph: "car", tone: "cobalt" };
+      return { glyph: "car", tone: "slate" };
     default:
-      return { glyph: "gift", tone: "emerald" };
+      return { glyph: "bag", tone: "slate" };
   }
 }
 
-function renderGlyph(glyph: GlyphKey, p: TonePalette) {
+/** Clean 24×24 geometric outline icons (1.75px stroke, Lucide/Tavazon style) */
+function renderGlyph(glyph: GlyphKey) {
   switch (glyph) {
     case "chandelier":
       return (
         <>
-          <line x1="16" y1="5" x2="16" y2="12" stroke={p.stroke} strokeWidth="2" strokeLinecap="round" />
-          <path d="M9 17c0-3 3-5 7-5s7 2 7 5" fill="none" stroke={p.stroke} strokeWidth="2" strokeLinecap="round" />
-          <path d="M16 12v7" stroke={p.stroke} strokeWidth="1.8" strokeLinecap="round" />
-          <circle cx="9" cy="19.5" r="2.6" fill={p.fill} stroke={p.stroke} strokeWidth="1.8" />
-          <circle cx="16" cy="21.5" r="2.8" fill={p.accent} fillOpacity="0.35" stroke={p.stroke} strokeWidth="1.8" />
-          <circle cx="23" cy="19.5" r="2.6" fill={p.fill} stroke={p.stroke} strokeWidth="1.8" />
-          <path d="M13.5 7.5h5" stroke={p.accent} strokeWidth="2" strokeLinecap="round" />
+          <path d="M12 3v5" />
+          <path d="M6 14a6 6 0 0 1 12 0" />
+          <path d="M12 8v7" />
+          <circle cx="6" cy="16.5" r="2" />
+          <circle cx="12" cy="17.5" r="2" />
+          <circle cx="18" cy="16.5" r="2" />
         </>
       );
     case "iron":
       return (
         <>
-          <path d="M9 12h9a4 4 0 0 1 4 4v5H7.5c0-4 2.5-6.5 6.5-6.5h7.5" fill={p.fill} stroke={p.stroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-          <line x1="7.5" y1="21" x2="23" y2="21" stroke={p.stroke} strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M11 24.5h1.5M15 24.5h1.5M19 24.5h1.5" stroke={p.accent} strokeWidth="2" strokeLinecap="round" />
-          <path d="M11 9.5c.8-1 2-.5 2.5-1.5" stroke={p.accent} strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M7 9h8a4 4 0 0 1 4 4v4H5c0-3.2 2.2-5 5.5-5H19" />
+          <path d="M8 20h1M12 20h1M16 20h1" />
         </>
       );
     case "heater":
       return (
         <>
-          <rect x="6" y="10" width="20" height="14" rx="3.5" fill={p.fill} stroke={p.stroke} strokeWidth="1.9" />
-          <path d="M16 13.2c1.8 1.9 2.4 3.4 2.4 4.6a2.4 2.4 0 1 1-4.8 0c0-1.2.6-2.7 2.4-4.6Z" fill={p.accent} fillOpacity="0.45" stroke={p.stroke} strokeWidth="1.6" strokeLinejoin="round" />
-          <line x1="10" y1="14" x2="10" y2="20" stroke={p.stroke} strokeWidth="1.7" strokeLinecap="round" />
-          <line x1="22" y1="14" x2="22" y2="20" stroke={p.stroke} strokeWidth="1.7" strokeLinecap="round" />
-          <path d="M10 24v2M22 24v2" stroke={p.stroke} strokeWidth="2" strokeLinecap="round" />
+          <rect x="4" y="7" width="16" height="11" rx="2.5" />
+          <path d="M12 10.2c1.2 1.3 1.7 2.3 1.7 3.2a1.7 1.7 0 1 1-3.4 0c0-.9.5-1.9 1.7-3.2Z" />
+          <path d="M7.5 18v2M16.5 18v2" />
         </>
       );
     case "vacuum":
       return (
         <>
-          <rect x="7" y="14" width="11" height="8" rx="4" fill={p.fill} stroke={p.stroke} strokeWidth="1.9" />
-          <circle cx="10.5" cy="22.5" r="2" fill="#fff" stroke={p.stroke} strokeWidth="1.7" />
-          <path d="M18 17c3 0 4.5-2.5 4.5-6.5V8.5h2.5" fill="none" stroke={p.stroke} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M22.5 23h4.5" stroke={p.accent} strokeWidth="2.4" strokeLinecap="round" />
-          <line x1="24.7" y1="13" x2="24.7" y2="23" stroke={p.stroke} strokeWidth="1.8" strokeLinecap="round" />
+          <rect x="4" y="12" width="9" height="6" rx="3" />
+          <circle cx="7" cy="18.5" r="1.5" />
+          <path d="M13 14.5c2.5 0 3.5-2 3.5-5V6.5h2" />
+          <path d="M18.5 10v8.5M16.5 18.5h4" />
         </>
       );
     case "curtain":
       return (
         <>
-          <line x1="6" y1="8" x2="26" y2="8" stroke={p.stroke} strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M8 8v16c2.8-2 4.5-5.5 4.5-10V8" fill={p.fill} stroke={p.stroke} strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M24 8v16c-2.8-2-4.5-5.5-4.5-10V8" fill={p.fill} stroke={p.stroke} strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M8 16.5h3.8M20.2 16.5H24" stroke={p.accent} strokeWidth="2" strokeLinecap="round" />
+          <path d="M4 5h16" />
+          <path d="M6 5v14c2.2-1.5 3.5-4.2 3.5-8V5" />
+          <path d="M18 5v14c-2.2-1.5-3.5-4.2-3.5-8V5" />
         </>
       );
     case "console":
       return (
         <>
-          <ellipse cx="16" cy="11.5" rx="4.5" ry="5.5" fill={p.fill} stroke={p.stroke} strokeWidth="1.8" />
-          <path d="M14.2 9.5l2.8 2.8" stroke={p.accent} strokeWidth="1.5" strokeLinecap="round" />
-          <rect x="7" y="19" width="18" height="4.5" rx="1.5" fill={p.fill} stroke={p.stroke} strokeWidth="1.8" />
-          <path d="M9.5 23.5v3M22.5 23.5v3" stroke={p.stroke} strokeWidth="2" strokeLinecap="round" />
+          <ellipse cx="12" cy="8.5" rx="3.5" ry="4.5" />
+          <rect x="5" y="15" width="14" height="3.5" rx="1" />
+          <path d="M7 18.5V21M17 18.5V21" />
         </>
       );
     case "coffee":
       return (
         <>
-          <path d="M8 13h12v7a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5v-7Z" fill={p.fill} stroke={p.stroke} strokeWidth="1.9" strokeLinejoin="round" />
-          <path d="M20 14.5h2.2a2.5 2.5 0 0 1 0 5H20" fill="none" stroke={p.stroke} strokeWidth="1.9" strokeLinecap="round" />
-          <path d="M11.5 9.5c0-1 .8-1.5.8-2.5M15.5 9.5c0-1 .8-1.5.8-2.5" stroke={p.accent} strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M5 10h10v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-5Z" />
+          <path d="M15 11.5h2a2 2 0 0 1 0 4h-2" />
+          <path d="M8.5 7V5.5M11.5 7V5.5" />
         </>
       );
     case "bed":
       return (
         <>
-          <path d="M6 16h20v6H6z" fill={p.fill} stroke={p.stroke} strokeWidth="1.9" strokeLinejoin="round" />
-          <path d="M7 16v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5" fill="none" stroke={p.stroke} strokeWidth="1.8" />
-          <rect x="9.5" y="12.5" width="5" height="3.5" rx="1.2" fill={p.accent} fillOpacity="0.35" stroke={p.stroke} strokeWidth="1.5" />
-          <rect x="17.5" y="12.5" width="5" height="3.5" rx="1.2" fill={p.accent} fillOpacity="0.35" stroke={p.stroke} strokeWidth="1.5" />
-          <path d="M7 22v3M25 22v3" stroke={p.stroke} strokeWidth="2" strokeLinecap="round" />
+          <path d="M4 13h16v5H4z" />
+          <path d="M5 13V9a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4" />
+          <path d="M5 18v2.5M19 18v2.5" />
         </>
       );
     case "shoe":
       return (
         <>
-          <rect x="7" y="8" width="18" height="16" rx="2.5" fill={p.fill} stroke={p.stroke} strokeWidth="1.9" />
-          <line x1="7" y1="16" x2="25" y2="16" stroke={p.stroke} strokeWidth="1.7" />
-          <line x1="13.5" y1="12" x2="18.5" y2="12" stroke={p.accent} strokeWidth="2.2" strokeLinecap="round" />
-          <line x1="13.5" y1="20" x2="18.5" y2="20" stroke={p.accent} strokeWidth="2.2" strokeLinecap="round" />
+          <rect x="5" y="5" width="14" height="14" rx="2" />
+          <path d="M5 12h14M10 8.5h4M10 15.5h4" />
         </>
       );
     case "ring":
       return (
         <>
-          <circle cx="16" cy="18.5" r="6.5" fill={p.fill} stroke={p.stroke} strokeWidth="2.1" />
-          <polygon points="16,6 19.5,9.8 16,12.5 12.5,9.8" fill={p.accent} fillOpacity="0.4" stroke={p.stroke} strokeWidth="1.7" strokeLinejoin="round" />
+          <circle cx="12" cy="14.5" r="5" />
+          <path d="M9.5 6.5 12 4l2.5 2.5L12 9.5 9.5 6.5Z" />
         </>
       );
     case "gold_set":
       return (
         <>
-          <path d="M8.5 9c0 5.5 3.4 9.5 7.5 9.5s7.5-4 7.5-9.5" fill="none" stroke={p.stroke} strokeWidth="2" strokeLinecap="round" />
-          <polygon points="16,18 19.5,22 16,26 12.5,22" fill={p.accent} fillOpacity="0.45" stroke={p.stroke} strokeWidth="1.8" strokeLinejoin="round" />
-          <circle cx="11" cy="15.5" r="1.4" fill={p.accent} />
-          <circle cx="21" cy="15.5" r="1.4" fill={p.accent} />
+          <path d="M6 6.5c0 4.5 2.7 7.5 6 7.5s6-3 6-7.5" />
+          <path d="M12 14l2.8 3-2.8 3-2.8-3 2.8-3Z" />
         </>
       );
     case "suit":
       return (
         <>
-          <path d="M11 8l5 3.5L21 8l4 3.5-2.5 3.5-1.5-1V24H11V14l-1.5 1L7 11.5 11 8Z" fill={p.fill} stroke={p.stroke} strokeWidth="1.8" strokeLinejoin="round" />
-          <path d="M16 11.5v12.5" stroke={p.accent} strokeWidth="1.7" strokeLinecap="round" />
+          <path d="M8.5 5 12 7.5 15.5 5 19 8l-2 3-1.5-1v9h-7v-9L7 11 5 8l3.5-3Z" />
+          <path d="M12 7.5V19" />
         </>
       );
     case "digital":
       return (
         <>
-          <rect x="6.5" y="9" width="13.5" height="10" rx="2" fill={p.fill} stroke={p.stroke} strokeWidth="1.8" />
-          <line x1="5" y1="21.5" x2="18.5" y2="21.5" stroke={p.stroke} strokeWidth="2" strokeLinecap="round" />
-          <rect x="18.5" y="12.5" width="7" height="12" rx="1.8" fill="#fff" stroke={p.stroke} strokeWidth="1.8" />
-          <circle cx="22" cy="22" r="0.9" fill={p.accent} />
+          <rect x="4" y="6" width="11" height="8" rx="1.5" />
+          <path d="M3 16.5h11" />
+          <rect x="15" y="9" width="5.5" height="9.5" rx="1.3" />
         </>
       );
     case "camera":
       return (
         <>
-          <path d="M7 12.5h3l1.5-2.5h9l1.5 2.5h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill={p.fill} stroke={p.stroke} strokeWidth="1.8" strokeLinejoin="round" />
-          <circle cx="16" cy="18.2" r="3.4" fill={p.accent} fillOpacity="0.35" stroke={p.stroke} strokeWidth="1.8" />
+          <path d="M5 8.5h2.5L9 6.5h6l1.5 2H19a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2Z" />
+          <circle cx="12" cy="13.5" r="2.8" />
         </>
       );
     case "flower":
       return (
         <>
-          <circle cx="16" cy="13" r="2.6" fill={p.accent} fillOpacity="0.5" stroke={p.stroke} strokeWidth="1.6" />
-          <circle cx="16" cy="8.5" r="2.2" fill={p.fill} stroke={p.stroke} strokeWidth="1.5" />
-          <circle cx="20.2" cy="11.5" r="2.2" fill={p.fill} stroke={p.stroke} strokeWidth="1.5" />
-          <circle cx="11.8" cy="11.5" r="2.2" fill={p.fill} stroke={p.stroke} strokeWidth="1.5" />
-          <path d="M16 15.8v9.2M16 21c2.5 0 4-1.2 4.5-2.8" stroke={p.stroke} strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="12" cy="9.5" r="2" />
+          <path d="M12 7.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" />
+          <path d="M14 9.5a2 2 0 1 0 3.5-1.2" />
+          <path d="M10 9.5a2 2 0 1 1-3.5-1.2" />
+          <path d="M12 11.5V20M12 16c2 0 3-1 3.5-2.2" />
         </>
       );
     case "hall":
       return (
         <>
-          <path d="M7 24V14a9 9 0 0 1 18 0v10" fill={p.fill} stroke={p.stroke} strokeWidth="1.9" strokeLinejoin="round" />
-          <path d="M12.5 24v-6a3.5 3.5 0 0 1 7 0v6" fill={p.accent} fillOpacity="0.3" stroke={p.stroke} strokeWidth="1.7" />
-          <line x1="5.5" y1="24" x2="26.5" y2="24" stroke={p.stroke} strokeWidth="2" strokeLinecap="round" />
+          <path d="M5 19v-7a7 7 0 0 1 14 0v7" />
+          <path d="M9.5 19v-4.5a2.5 2.5 0 0 1 5 0V19" />
+          <path d="M3.5 19h17" />
         </>
       );
     case "dining":
       return (
         <>
-          <path d="M7 20h18a9 9 0 0 0-18 0Z" fill={p.fill} stroke={p.stroke} strokeWidth="1.9" strokeLinejoin="round" />
-          <circle cx="16" cy="9.5" r="1.6" fill={p.accent} stroke={p.stroke} strokeWidth="1.5" />
-          <line x1="6" y1="23" x2="26" y2="23" stroke={p.stroke} strokeWidth="2.1" strokeLinecap="round" />
+          <path d="M5 16h14a7 7 0 0 0-14 0Z" />
+          <path d="M12 7v2M4 19h16" />
         </>
       );
     case "makeup":
       return (
         <>
-          <ellipse cx="16" cy="13.5" rx="5.5" ry="6.5" fill={p.fill} stroke={p.stroke} strokeWidth="1.9" />
-          <path d="M16 20v5.5M12.5 25.5h7" stroke={p.stroke} strokeWidth="2" strokeLinecap="round" />
-          <path d="M22.5 8.5l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" fill={p.accent} />
+          <ellipse cx="12" cy="10" rx="4.2" ry="5" />
+          <path d="M12 15v5M9.5 20h5" />
         </>
       );
     case "car":
       return (
         <>
-          <path d="M7 18l2-5.5A2 2 0 0 1 10.9 11h10.2a2 2 0 0 1 1.9 1.5L25 18v4H7v-4Z" fill={p.fill} stroke={p.stroke} strokeWidth="1.9" strokeLinejoin="round" />
-          <circle cx="11" cy="22" r="2" fill="#fff" stroke={p.stroke} strokeWidth="1.8" />
-          <circle cx="21" cy="22" r="2" fill="#fff" stroke={p.stroke} strokeWidth="1.8" />
+          <path d="M5 14l1.5-4.5A2 2 0 0 1 8.4 8h7.2a2 2 0 0 1 1.9 1.5L19 14v3.5H5V14Z" />
+          <circle cx="8" cy="17.5" r="1.5" />
+          <circle cx="16" cy="17.5" r="1.5" />
+        </>
+      );
+    case "travel":
+      return (
+        <>
+          <rect x="5" y="8" width="14" height="11" rx="2" />
+          <path d="M9 8V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2" />
+          <path d="M9 8v11M15 8v11" />
         </>
       );
     case "home":
       return (
         <>
-          <path d="M7 15.5 16 8l9 7.5V24a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 7 24v-8.5Z" fill={p.fill} stroke={p.stroke} strokeWidth="1.9" strokeLinejoin="round" />
-          <rect x="13.5" y="18.5" width="5" height="7" rx="1" fill={p.accent} fillOpacity="0.35" stroke={p.stroke} strokeWidth="1.6" />
+          <path d="M4.5 11.5 12 5l7.5 6.5" />
+          <path d="M6.5 10.5V19h11v-8.5" />
+          <path d="M10 19v-4.5h4V19" />
+        </>
+      );
+    case "bag":
+      return (
+        <>
+          <path d="M6.5 9h11l-1 10.5h-9L6.5 9Z" />
+          <path d="M9.5 9V7.5a2.5 2.5 0 0 1 5 0V9" />
         </>
       );
     default:
       return (
         <>
-          <rect x="7" y="13" width="18" height="12" rx="2" fill={p.fill} stroke={p.stroke} strokeWidth="1.9" />
-          <line x1="16" y1="13" x2="16" y2="25" stroke={p.accent} strokeWidth="2" />
-          <line x1="7" y1="17.5" x2="25" y2="17.5" stroke={p.stroke} strokeWidth="1.7" />
-          <path d="M16 13c-1-3-4-3.5-4.5-1.5S13.5 13 16 13Zm0 0c1-3 4-3.5 4.5-1.5S18.5 13 16 13Z" fill={p.accent} fillOpacity="0.35" stroke={p.stroke} strokeWidth="1.6" />
+          <rect x="5" y="9.5" width="14" height="10" rx="1.8" />
+          <path d="M12 9.5v10M5 13.5h14" />
+          <path d="M12 9.5c-.8-2.3-3-2.5-3.4-1S10 9.5 12 9.5Zm0 0c.8-2.3 3-2.5 3.4-1S14 9.5 12 9.5Z" />
         </>
       );
   }
@@ -323,7 +284,7 @@ function renderGlyph(glyph: GlyphKey, p: TonePalette) {
 export function PresetItemLogo({
   title,
   category,
-  size = 40,
+  size = 42,
   className = "",
 }: {
   title: string;
@@ -333,6 +294,8 @@ export function PresetItemLogo({
 }) {
   const { glyph, tone } = resolvePresetVisual(title, category);
   const p = TONES[tone];
+  const iconPx = Math.round(size * 0.48);
+
   return (
     <span
       className={`cl-item-logo cl-tone-${tone} ${className}`}
@@ -340,12 +303,21 @@ export function PresetItemLogo({
         width: size,
         height: size,
         backgroundColor: p.bg,
-        borderColor: p.border,
+        color: p.ink,
       }}
       aria-hidden="true"
     >
-      <svg width={Math.round(size * 0.72)} height={Math.round(size * 0.72)} viewBox="0 0 32 32" fill="none">
-        {renderGlyph(glyph, p)}
+      <svg
+        width={iconPx}
+        height={iconPx}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {renderGlyph(glyph)}
       </svg>
     </span>
   );
@@ -353,18 +325,19 @@ export function PresetItemLogo({
 
 export function PlannerTabLogo({
   tab,
-  size = 34,
+  size = 38,
 }: {
   tab: "coverage" | "installments" | "purchases" | "scenarios";
   size?: number;
 }) {
   const toneMap: Record<typeof tab, LogoTone> = {
     coverage: "mint",
-    installments: "rose",
-    purchases: "amber",
-    scenarios: "cobalt",
+    installments: "slate",
+    purchases: "cyan",
+    scenarios: "sand",
   };
   const p = TONES[toneMap[tab]];
+  const iconPx = Math.round(size * 0.48);
 
   return (
     <span
@@ -373,38 +346,43 @@ export function PlannerTabLogo({
         width: size,
         height: size,
         backgroundColor: p.bg,
-        borderColor: p.border,
+        color: p.ink,
       }}
       aria-hidden="true"
     >
-      <svg width={Math.round(size * 0.68)} height={Math.round(size * 0.68)} viewBox="0 0 32 32" fill="none">
+      <svg
+        width={iconPx}
+        height={iconPx}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         {tab === "coverage" && (
           <>
-            <path d="M16 5.5 25 9.5v6.8c0 5.3-3.7 9.4-9 10.7-5.3-1.3-9-5.4-9-10.7V9.5L16 5.5Z" fill={p.fill} stroke={p.stroke} strokeWidth="2" strokeLinejoin="round" />
-            <path d="M12.2 16.5l2.6 2.6 5.2-5.4" stroke={p.accent} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M12 4 19 7v5c0 4.2-2.9 7.5-7 8.8-4.1-1.3-7-4.6-7-8.8V7l7-3Z" />
+            <path d="m9.2 12.2 2 2 3.8-4" />
           </>
         )}
         {tab === "installments" && (
           <>
-            <rect x="6" y="8" width="20" height="17" rx="3" fill={p.fill} stroke={p.stroke} strokeWidth="2" />
-            <line x1="6" y1="13.5" x2="26" y2="13.5" stroke={p.stroke} strokeWidth="1.8" />
-            <path d="M11 6v4M21 6v4" stroke={p.stroke} strokeWidth="2.2" strokeLinecap="round" />
-            <rect x="10.5" y="17" width="4.5" height="4" rx="1" fill={p.accent} />
-            <line x1="17.5" y1="19" x2="22" y2="19" stroke={p.stroke} strokeWidth="2" strokeLinecap="round" />
+            <rect x="4" y="6" width="16" height="14" rx="2.5" />
+            <path d="M4 10.5h16M8.5 4v3M15.5 4v3" />
+            <path d="M8.5 14.5h3M14 14.5h1.5" />
           </>
         )}
         {tab === "purchases" && (
           <>
-            <path d="M8 12h16l-1.4 13H9.4L8 12Z" fill={p.fill} stroke={p.stroke} strokeWidth="2" strokeLinejoin="round" />
-            <path d="M12 12v-1.5a4 4 0 0 1 8 0V12" stroke={p.stroke} strokeWidth="2" strokeLinecap="round" />
-            <circle cx="16" cy="18.5" r="2.2" fill={p.accent} />
+            <path d="M6.5 9h11l-1 10.5h-9L6.5 9Z" />
+            <path d="M9.5 9V7.5a2.5 2.5 0 0 1 5 0V9" />
           </>
         )}
         {tab === "scenarios" && (
           <>
-            <path d="M7 23V11M7 23h18" stroke={p.stroke} strokeWidth="2" strokeLinecap="round" />
-            <path d="M10.5 19l4.5-4.5 3.5 2.8 5.5-6.3" fill="none" stroke={p.accent} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="24" cy="11" r="2.2" fill={p.fill} stroke={p.stroke} strokeWidth="1.8" />
+            <path d="M4.5 18.5V6.5M4.5 18.5h15" />
+            <path d="m7.5 15 3.5-3.5 2.8 2.2 4.7-5.2" />
           </>
         )}
       </svg>
