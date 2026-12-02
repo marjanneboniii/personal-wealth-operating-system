@@ -32,7 +32,32 @@ function fmtToman(v: number | null | undefined): string {
   return formatMoney(String(Math.round(v)), "IRT");
 }
 
+function parseFaIntInput(raw: string, max: number): string {
+  const ascii = raw
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[^0-9]/g, "");
+  if (!ascii) return "";
+  const n = Math.min(max, Number(ascii));
+  return Number.isFinite(n) ? String(n) : "";
+}
+
+function parseFaDecimalInput(raw: string, max: number): string {
+  const ascii = raw
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[٫،,]/g, ".")
+    .replace(/[^0-9.]/g, "");
+  if (!ascii) return "";
+  const [head, ...rest] = ascii.split(".");
+  const clean = rest.length > 0 ? `${head}.${rest.join("").slice(0, 2)}` : head;
+  const n = Number(clean);
+  if (Number.isFinite(n) && n > max) return String(max);
+  return clean;
+}
+
 const MULTIPLIER_PRESETS = [100, 150, 200, 300] as const;
+const TERM_PRESETS = [12, 24, 36, 48, 60, 120] as const;
 
 export default function LoanRegisterSheet({
   product,
@@ -273,7 +298,7 @@ export default function LoanRegisterSheet({
               className="lrs-close-btn"
               aria-label="بستن"
             >
-              <Icon name="close" size={18} />
+              <Icon name="x" size={18} />
             </button>
           </div>
 
@@ -397,7 +422,7 @@ export default function LoanRegisterSheet({
                         className="lrs-search-clear"
                         aria-label="پاک‌کردن جست‌وجو"
                       >
-                        <Icon name="close" size={14} />
+                        <Icon name="x" size={14} />
                       </button>
                     )}
                   </div>
@@ -574,12 +599,13 @@ export default function LoanRegisterSheet({
                     <label className="block">
                       <span className="muted mb-1 block text-[length:var(--fs-micro)]">مدت خواب سپرده (ماه)</span>
                       <input
-                        type="number"
-                        min={1}
-                        max={36}
-                        value={sleepMonths}
-                        onChange={(e) => setSleepMonths(e.target.value)}
-                        className="field num"
+                        type="text"
+                        inputMode="numeric"
+                        dir="rtl"
+                        value={toFaDigits(sleepMonths)}
+                        onChange={(e) => setSleepMonths(parseFaIntInput(e.target.value, 36))}
+                        placeholder="مثلاً ۳"
+                        className="field"
                       />
                     </label>
                   </div>
@@ -592,19 +618,19 @@ export default function LoanRegisterSheet({
                           type="button"
                           onClick={() => setMultiplierPct(String(pct))}
                           data-on={multiplierPct === String(pct) ? "" : undefined}
-                          className="lrs-mult-chip num"
+                          className="lrs-mult-chip"
                         >
                           {toFaDigits(String(pct))}٪
                         </button>
                       ))}
                       <input
-                        type="number"
-                        min={20}
-                        max={500}
-                        step={10}
-                        value={multiplierPct}
-                        onChange={(e) => setMultiplierPct(e.target.value)}
-                        className="field num !w-20 !min-h-9 !py-1 text-center text-[length:var(--fs-xs)]"
+                        type="text"
+                        inputMode="numeric"
+                        dir="rtl"
+                        value={toFaDigits(multiplierPct)}
+                        onChange={(e) => setMultiplierPct(parseFaIntInput(e.target.value, 500))}
+                        placeholder="۱۰۰"
+                        className="field !w-20 !min-h-9 !py-1 text-center text-[length:var(--fs-xs)]"
                         aria-label="ضریب دلخواه"
                       />
                     </div>
@@ -649,29 +675,45 @@ export default function LoanRegisterSheet({
                 <label className="block">
                   <span className="muted mb-1 block text-[length:var(--fs-xs)]">نرخ سود / کارمزد سالانه (٪)</span>
                   <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={0.1}
-                    value={interestRatePct}
-                    onChange={(e) => setInterestRatePct(e.target.value)}
-                    className="field num"
+                    type="text"
+                    inputMode="decimal"
+                    dir="rtl"
+                    value={toFaDigits(interestRatePct)}
+                    onChange={(e) => setInterestRatePct(parseFaDecimalInput(e.target.value, 100))}
+                    placeholder="مثلاً ۲۳"
+                    className="field"
                   />
                 </label>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block">
-                  <span className="muted mb-1 block text-[length:var(--fs-xs)]">تعداد اقساط (ماه)</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={240}
-                    value={installmentCount}
-                    onChange={(e) => setInstallmentCount(e.target.value)}
-                    className="field num"
-                  />
-                </label>
+                <div className="block">
+                  <label className="block">
+                    <span className="muted mb-1 block text-[length:var(--fs-xs)]">تعداد اقساط (ماه)</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      dir="rtl"
+                      value={toFaDigits(installmentCount)}
+                      onChange={(e) => setInstallmentCount(parseFaIntInput(e.target.value, 240))}
+                      placeholder="مثلاً ۶۰"
+                      className="field"
+                    />
+                  </label>
+                  <div className="lrs-term-presets" aria-label="انتخاب سریع تعداد اقساط">
+                    {TERM_PRESETS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setInstallmentCount(String(m))}
+                        data-on={installmentCount === String(m) ? "" : undefined}
+                        className="lrs-term-chip"
+                      >
+                        {toFaDigits(String(m))} ماه
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <label className="block">
                   <span className="muted mb-1 block text-[length:var(--fs-xs)]">
                     مبلغ واقعی هر قسط (محاسبه‌شده: {autoInstallment > 0 ? formatMoney(String(autoInstallment), "IRT") : "—"})
