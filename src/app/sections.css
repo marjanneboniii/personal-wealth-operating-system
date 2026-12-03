@@ -9192,3 +9192,114 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 .dark .ccp-preset[data-on] span {
   color: #5eead4;
 }
+
+/* ═════════════ Budget Scope Tabs & History Enhancements ═════════════ */
+
+.bgt-scope-tabs {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+  width: 100%;
+  max-width: 26rem;
+  padding: 0.3rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.bgt-scope-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.78rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: all 0.16s ease;
+}
+
+.bgt-scope-tab:hover:not([data-on]) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.bgt-scope-tab[data-on] {
+  border-color: #0f8a7c;
+  background: #e6faf4;
+  color: #0b6b60;
+  box-shadow: 0 2px 8px -4px rgba(15, 138, 124, 0.35);
+}
+
+.dark .bgt-scope-tab[data-on] {
+  border-color: #2dd4bf;
+  background: rgba(45, 212, 191, 0.16);
+  color: #5eead4;
+}
+
+.bgt-scope-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.35rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--surface-2, rgba(15, 23, 42, 0.06));
+  font-size: var(--fs-micro);
+  font-weight: 800;
+}
+
+.bgt-scope-tab[data-on] .bgt-scope-count {
+  background: rgba(15, 138, 124, 0.16);
+  color: #0b6b60;
+}
+
+.dark .bgt-scope-tab[data-on] .bgt-scope-count {
+  background: rgba(45, 212, 191, 0.22);
+  color: #99f6e4;
+}
+
+.bgt-history-hero {
+  border-color: rgba(15, 138, 124, 0.28);
+}
+
+.bgt-frozen-usd-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: -0.15rem;
+}
+
+.bgt-step-date {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.bgt-purchase-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.65rem 0.75rem 0.75rem;
+  margin: 0;
+  list-style: none;
+}
+
+.bgt-purchase-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+

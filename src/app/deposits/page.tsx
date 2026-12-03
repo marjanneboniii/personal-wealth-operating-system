@@ -26,7 +26,7 @@ function daysBetween(from: string, to: string) {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-const DEPOSIT_TONES = ["#0f8a7c", "#2d64b3", "#b87a1a", "#0f889e", "#2c6b4f", "#c94a59"];
+const DEPOSIT_TONES = ["#0f8a7c", "#0f889e", "#b87a1a", "#2c6b4f", "#0284c7", "#c94a59"];
 
 function depositTone(d: DepositRow, idx: number): string {
   if (d.status !== "active") return "#64748b";
@@ -170,8 +170,16 @@ export default async function DepositsPage() {
   const closed = rows.filter((r) => r.status === "closed");
   const principal = Decimal.sum(active.map((r) => r.principalToman));
   const monthly = Decimal.sum(active.map((r) => r.monthlyInterestToman));
+  const annualProjected = monthly.mul(12);
   const weightedRate = principal.gt(0) ? Decimal.sum(active.map((r) => D(r.principalToman).mul(r.annualRate))).div(principal) : null;
   const soon = active.filter((r) => r.maturityDate && daysBetween(today, r.maturityDate) <= 30);
+
+  const bankActive = active.filter((r) => r.kind === "bank");
+  const fundActive = active.filter((r) => r.kind === "fund");
+  const bankPrincipal = Decimal.sum(bankActive.map((r) => r.principalToman));
+  const fundPrincipal = Decimal.sum(fundActive.map((r) => r.principalToman));
+  const bankShare = principal.gt(0) ? Number(bankPrincipal.div(principal).mul(100).toFixed(1)) : 0;
+  const fundShare = principal.gt(0) ? Number(fundPrincipal.div(principal).mul(100).toFixed(1)) : 0;
 
   return (
     <div className="finance-page deposits-page mny-page">
@@ -214,6 +222,46 @@ export default async function DepositsPage() {
             />
           </section>
 
+          <section className="dep-mix-card" aria-label="ترکیب سپرده‌ها و صندوق‌ها">
+            <div className="dep-mix-head">
+              <div className="dep-mix-title">
+                <span className="dep-mix-icon" aria-hidden="true">
+                  <Icon name="layers" size={16} />
+                </span>
+                <div>
+                  <b>ترکیب سبد درآمد ثابت</b>
+                  <small>توزیع اصل سرمایه بین سپرده بانکی و صندوق درآمد ثابت</small>
+                </div>
+              </div>
+              <div className="dep-mix-annual">
+                <small>سود سالانهٔ پیش‌بینی‌شده</small>
+                <b className="num">
+                  <FormattedMoney value={formatMoney(annualProjected.toFixed(0), "IRT")} />
+                </b>
+              </div>
+            </div>
+
+            <div className="dep-mix-bar" aria-hidden="true">
+              {bankShare > 0 && <i className="dep-mix-seg-bank" style={{ inlineSize: `${bankShare}%` }} />}
+              {fundShare > 0 && <i className="dep-mix-seg-fund" style={{ inlineSize: `${fundShare}%` }} />}
+            </div>
+
+            <div className="dep-mix-legend">
+              <div className="dep-mix-pill" data-kind="bank">
+                <i className="dep-mix-dot" aria-hidden="true" />
+                <span>سپرده بانکی ({faCount(bankActive.length)})</span>
+                <b className="num">{formatPct(bankShare, 0)}</b>
+                <small className="num">{formatMoney(bankPrincipal.toFixed(0), "IRT")}</small>
+              </div>
+              <div className="dep-mix-pill" data-kind="fund">
+                <i className="dep-mix-dot" aria-hidden="true" />
+                <span>صندوق درآمد ثابت ({faCount(fundActive.length)})</span>
+                <b className="num">{formatPct(fundShare, 0)}</b>
+                <small className="num">{formatMoney(fundPrincipal.toFixed(0), "IRT")}</small>
+              </div>
+            </div>
+          </section>
+
           <Section title="سپرده‌های فعال" hint={`${faCount(active.length)} مورد`}>
             <DepositList rows={active} today={today} />
           </Section>
@@ -224,7 +272,7 @@ export default async function DepositsPage() {
           <EmptyState
             icon="coins"
             title="سپرده‌ی فعالی ندارید"
-            body="سپرده‌ی بانکی یا صندوقی که سود ماهانه می‌دهد را ثبت کنید تا سودش هر ماه یادآوری و در پیش‌بینی نقدینگی لحاظ شود."
+            body="سپرده‌ی بانکی یا صندوق درآمد ثابت بورسی که سود ماهانه می‌دهد را ثبت کنید تا سودش هر ماه یادآوری و در پیش‌بینی نقدینگی لحاظ شود."
             action={<DepositComposer accounts={accountOptions} balances={balances} today={today} className="btn btn-soft" />}
           />
         </div>

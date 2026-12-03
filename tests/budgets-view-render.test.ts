@@ -106,12 +106,14 @@ test("the budgets board renders both kinds", async () => {
       items: [],
     },
   ];
-  const paidHtml = renderToStaticMarkup(React.createElement(BudgetsView, { budgets: paidBudgets as any, today: "2026-09-28" }));
+  const paidHtml = renderToStaticMarkup(
+    React.createElement(BudgetsView, { budgets: paidBudgets as any, today: "2026-09-28", initialScopeTab: "history" }),
+  );
   const paidVisible = paidHtml.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
   assert.ok(paidVisible.includes("تکمیل‌شده"), "paid budget shows completed status");
   assert.ok(paidVisible.includes("۵۵٬۰۰۰٬۰۰۰") && paidVisible.includes("۶۰٬۰۰۰٬۰۰۰"), "paid budget shows spent and ceiling");
   assert.ok(!paidVisible.includes("نزدیک به سقف"), "paid budget must not warn near ceiling");
   assert.ok(!paidVisible.includes("مانده ۵٬۰۰۰٬۰۰۰"), "paid budget must not show 5M as open remaining");
-  assert.ok(!paidVisible.includes("صرفه‌جویی"), "paid budget must not show savings tile to avoid confusion");
+  assert.ok(paidVisible.includes("صرفه‌جویی"), "paid budget shows savings label in history");
   assert.ok(!paidVisible.includes("پرونده بسته شده"), "UI must never show پرونده بسته شده text");
 });

@@ -32,6 +32,19 @@ export function isInvestmentResultLeg(acct: string, entryType: string) {
   return sql`(${a}.code = ${REALIZED_PNL_CODE} or (${a}.code = ${FEE_EXPENSE_CODE} and ${t} in ('buy', 'sell', 'fx')))`;
 }
 
+/**
+ * Planned / capital budget purchases (linked to a purchase case or liquidity
+ * funding flow) are real expenses in the ledger (reducing Net Worth), but in
+ * Cash Flow & Monthly Reports they are shown separately from recurring living
+ * expenses so one-off asset-funded purchases do not distort monthly savings.
+ */
+export function isBudgetPlannedPurchaseEntry(entryIdExpr: ReturnType<typeof sql>) {
+  return sql`(
+    exists (select 1 from budget_funding_sources bfs where bfs.entry_id = ${entryIdExpr} and bfs.status not in ('cancelled', 'reversed'))
+    or exists (select 1 from liquidity_funding_flows lff where lff.expense_entry_id = ${entryIdExpr} and lff.status <> 'cancelled')
+  )`;
+}
+
 async function rows<T>(query: ReturnType<typeof sql>): Promise<T[]> {
   const res = await db.execute(query);
   // Normalize display labels only, including nested ledger lines. Quantities,
@@ -243,7 +256,7 @@ export async function getAccountBalances(userId?: string): Promise<AccountBalanc
 export async function getExpenseIncomeTotals(
   userId?: string,
 ): Promise<{
-  /** USD base value — household expenses, repayments excluded. */
+  /** USD base value — household operating expenses, repayments & planned budget purchases excluded. */
   expense: string;
   /** USD base value — income. */
   income: string;
@@ -251,11 +264,15 @@ export async function getExpenseIncomeTotals(
   repayments: string;
   /** How many `debt_repayment` entries were excluded. */
   repaymentEntries: number;
-  /** FROZEN contractual Toman of the installment those entries settled, when
-   *  every excluded entry is linked to one (`installments.paid_toman`). */
+  /** FROZEN contractual Toman of the installment those entries settled. */
   repaymentsToman: string;
   /** How many excluded entries carry that frozen Toman. */
   repaymentsTomanEntries: number;
+  /** USD base value — planned/capital budget purchases separated from operating expenses. */
+  plannedPurchases: string;
+  plannedPurchaseEntries: number;
+  plannedPurchasesToman: string;
+  plannedPurchasesTomanEntries: number;
 }> {
   const zero = {
     expense: "0",
@@ -264,6 +281,10 @@ export async function getExpenseIncomeTotals(
     repaymentEntries: 0,
     repaymentsToman: "0",
     repaymentsTomanEntries: 0,
+    plannedPurchases: "0",
+    plannedPurchaseEntries: 0,
+    plannedPurchasesToman: "0",
+    plannedPurchasesTomanEntries: 0,
   };
   const u = await resolveQueryUserId(userId);
   // Fail-closed: an unresolved identity in a multi-tenant database reads nothing.
@@ -273,6 +294,7 @@ export async function getExpenseIncomeTotals(
       select je.id as entry_id,
              a.type as acc_type,
              je.type as entry_type,
+             ${isBudgetPlannedPurchaseEntry(sql`je.id`)} as is_planned_purchase,
              p.base_value as val
       from postings p
         join journal_entries je on je.id = p.entry_id
@@ -281,8 +303,6 @@ export async function getExpenseIncomeTotals(
         and a.deleted_at is null
         and a.type in ('expense','income')
         and not ${isInvestmentResultLeg("a", "je.type")}
-        -- same presentation-only omissions as getAccountBalances, so the two
-        -- views of one chart can never disagree about a total
         and not ${entryReferencesInactiveRwa(sql`p.entry_id`)}
         and not exists (
           select 1 from assets ast
@@ -291,14 +311,10 @@ export async function getExpenseIncomeTotals(
         ${u ? sql`and (je.user_id = ${u} or je.user_id is null)` : sql``}
     ),
     flow as (
-      select coalesce(sum(case when acc_type = 'expense' and entry_type not in ('debt_repayment') then val else 0 end), 0)::text as "expense",
+      select coalesce(sum(case when acc_type = 'expense' and entry_type not in ('debt_repayment') and not is_planned_purchase then val else 0 end), 0)::text as "expense",
              coalesce(sum(case when acc_type = 'income'  and entry_type not in ('debt_repayment') then -val else 0 end), 0)::text as "income"
       from legs
     ),
-    -- One row per EXCLUDED entry (a repayment hits the expense bucket once, but
-    -- the SUM is taken per entry so a multi-leg entry can never be counted
-    -- twice). installments.paid_entry_id is the traceability link: the
-    -- contractual Toman frozen at payment time, never a ÷-rate reconstruction.
     repay as (
       select coalesce(sum(l.total), 0)::text as "repayments",
              count(*)::int as "repaymentEntries",
@@ -311,10 +327,25 @@ export async function getExpenseIncomeTotals(
         group by entry_id
       ) l
       left join installments i on i.paid_entry_id = l.entry_id
+    ),
+    planned as (
+      select coalesce(sum(l.total), 0)::text as "plannedPurchases",
+             count(*)::int as "plannedPurchaseEntries",
+             coalesce(sum(case when s.usd_amount::numeric > 0 then round(s.irt_amount::numeric * l.total / s.usd_amount::numeric) end), 0)::text as "plannedPurchasesToman",
+             count(*) filter (where s.usd_amount::numeric > 0 and s.irt_amount is not null)::int as "plannedPurchasesTomanEntries"
+      from (
+        select entry_id, sum(val) as total
+        from legs
+        where acc_type = 'expense' and entry_type not in ('debt_repayment') and is_planned_purchase
+        group by entry_id
+      ) l
+      left join entry_fx_snapshots s on s.entry_id = l.entry_id
     )
     select flow."expense", flow."income", repay."repayments", repay."repaymentEntries",
-           repay."repaymentsToman", repay."repaymentsTomanEntries"
-    from flow, repay
+           repay."repaymentsToman", repay."repaymentsTomanEntries",
+           planned."plannedPurchases", planned."plannedPurchaseEntries",
+           planned."plannedPurchasesToman", planned."plannedPurchasesTomanEntries"
+    from flow, repay, planned
   `);
   if (!row) return zero;
   return {
@@ -324,6 +355,10 @@ export async function getExpenseIncomeTotals(
     repaymentEntries: Number(row.repaymentEntries ?? 0),
     repaymentsToman: String(row.repaymentsToman ?? "0"),
     repaymentsTomanEntries: Number(row.repaymentsTomanEntries ?? 0),
+    plannedPurchases: String(row.plannedPurchases ?? "0"),
+    plannedPurchaseEntries: Number(row.plannedPurchaseEntries ?? 0),
+    plannedPurchasesToman: String(row.plannedPurchasesToman ?? "0"),
+    plannedPurchasesTomanEntries: Number(row.plannedPurchasesTomanEntries ?? 0),
   };
 }
 
@@ -722,6 +757,11 @@ export async function getCashflow(months = 6, userId?: string) {
     /** How many of those carry a frozen commit-time FX snapshot. */
     inflowEntriesSnap: number;
     outflowEntriesSnap: number;
+    /** Planned/capital budget purchases separated from operating living expenses. */
+    plannedPurchaseOutflow: string;
+    plannedPurchaseOutflowToman: string | null;
+    plannedPurchaseEntries: number;
+    plannedPurchaseEntriesSnap: number;
   }>(sql`
     with buckets(month_start, month_end) as (values ${bucketValues}),
     per_entry as (
@@ -731,7 +771,13 @@ export async function getCashflow(months = 6, userId?: string) {
              coalesce(sum(case when a.type = 'expense'
                                 and je.type not in ('debt_repayment')
                                 and coalesce(ec.nature, 'cash') = 'cash'
+                                and not ${isBudgetPlannedPurchaseEntry(sql`je.id`)}
                                then p.base_value else 0 end), 0) as outflow_usd,
+             coalesce(sum(case when a.type = 'expense'
+                                and je.type not in ('debt_repayment')
+                                and coalesce(ec.nature, 'cash') = 'cash'
+                                and ${isBudgetPlannedPurchaseEntry(sql`je.id`)}
+                               then p.base_value else 0 end), 0) as planned_usd,
              s.irt_amount::numeric as irt_amount,
              s.usd_amount::numeric as snap_usd
       from journal_entries je
@@ -745,32 +791,26 @@ export async function getCashflow(months = 6, userId?: string) {
         ${u ? sql`and je.user_id = ${u}` : sql``}
       group by je.id, b.month_start, s.irt_amount, s.usd_amount, je.type
     ),
-    -- The snapshot freezes the Toman of the WHOLE entry (e.g. a 25M-Toman crypto
-    -- buy), but only its expense/income legs are cash flow (e.g. the buy's
-    -- commission). Attribute the frozen Toman pro rata to those legs at the
-    -- entry's own commit-time ratio (irt / usd); a pure expense or income entry
-    -- keeps its exact frozen Toman (ratio = 1). A snapshot without a USD value
-    -- cannot be attributed and counts as uncovered.
     attributed as (
-      select month_trunc, inflow_usd, outflow_usd,
+      select month_trunc, inflow_usd, outflow_usd, planned_usd,
              case when snap_usd > 0 then irt_amount * inflow_usd / snap_usd end as inflow_irt,
-             case when snap_usd > 0 then irt_amount * outflow_usd / snap_usd end as outflow_irt
+             case when snap_usd > 0 then irt_amount * outflow_usd / snap_usd end as outflow_irt,
+             case when snap_usd > 0 then irt_amount * planned_usd / snap_usd end as planned_irt
       from per_entry
     )
     select to_char(month_trunc, 'YYYY-MM-DD') as month,
            coalesce(sum(inflow_usd), 0)::text as inflow,
            coalesce(sum(outflow_usd), 0)::text as outflow,
-           -- Toman is canonical from snapshot, only when that entry contributed to inflow/outflow
            coalesce(sum(case when inflow_usd > 0 then round(inflow_irt) else 0 end), 0)::text as \"inflowToman\",
            coalesce(sum(case when outflow_usd > 0 then round(outflow_irt) else 0 end), 0)::text as \"outflowToman\",
-           -- Snapshot coverage: the caller may render the Toman aggregates as
-           -- FROZEN only when every cash-flow entry of the month is covered
-           -- (entries == entries_snap); a partial cover would understate the
-           -- total, so the UI falls back to the dynamic current-rate view.
            count(*) filter (where inflow_usd > 0)::int as \"inflowEntries\",
            count(*) filter (where outflow_usd > 0)::int as \"outflowEntries\",
            count(*) filter (where inflow_usd > 0 and inflow_irt is not null)::int as \"inflowEntriesSnap\",
-           count(*) filter (where outflow_usd > 0 and outflow_irt is not null)::int as \"outflowEntriesSnap\"
+           count(*) filter (where outflow_usd > 0 and outflow_irt is not null)::int as \"outflowEntriesSnap\",
+           coalesce(sum(planned_usd), 0)::text as \"plannedPurchaseOutflow\",
+           coalesce(sum(case when planned_usd > 0 then round(planned_irt) else 0 end), 0)::text as \"plannedPurchaseOutflowToman\",
+           count(*) filter (where planned_usd > 0)::int as \"plannedPurchaseEntries\",
+           count(*) filter (where planned_usd > 0 and planned_irt is not null)::int as \"plannedPurchaseEntriesSnap\"
     from attributed
     group by month_trunc
     order by month_trunc
@@ -803,6 +843,7 @@ export async function getDailyOutflow(from: string, to: string, userId?: string)
         left join entry_fx_snapshots s on s.entry_id = je.id
       where je.status = 'posted'
         and not ${isInvestmentResultLeg("a", "je.type")}
+        and not ${isBudgetPlannedPurchaseEntry(sql`je.id`)}
         ${u ? sql`and je.user_id = ${u}` : sql``}
         and je.entry_date >= ${from}::date and je.entry_date < ${to}::date
       group by je.id, je.entry_date, s.irt_amount, s.usd_amount
@@ -863,6 +904,10 @@ export type TxRow = LedgerRow & {
   reviewed: boolean;
   /** hashtags, alphabetical — reporting only, editable after posting */
   tags: string[];
+  /** true when this expense belongs to a budget purchase case or liquidity funding flow */
+  isPlannedPurchase?: boolean;
+  /** Human-readable funding source label for planned purchases (e.g. «تأمین از فروش دارایی») */
+  plannedPurchaseFundingLabel?: string | null;
 };
 
 /** Recent activity — same repository as the Transactions module (SSOT). */
@@ -904,7 +949,38 @@ export async function getTransactions(filter: TxFilter = {}): Promise<TxRow[]> {
            -- Frozen Toman (commit-time snapshot) — display only, never accounting.
            (select s.irt_amount::text from entry_fx_snapshots s where s.entry_id = je.id limit 1) as "fxIrtAmount",
            -- Frozen historical purchase Toman for a real-estate opening entry.
-           (select rep.purchase_price_toman::text from real_estate_properties rep where rep.ledger_entry_id = je.id limit 1) as "realEstatePurchaseToman"
+           (select rep.purchase_price_toman::text from real_estate_properties rep where rep.ledger_entry_id = je.id limit 1) as "realEstatePurchaseToman",
+           ${isBudgetPlannedPurchaseEntry(sql`je.id`)} as "isPlannedPurchase",
+           coalesce(
+             (
+               select case
+                 when exists (
+                   select 1 from budget_funding_sources bfs2
+                   where bfs2.case_id = bfs.case_id
+                     and bfs2.status not in ('cancelled', 'reversed')
+                     and bfs2.source_type in ('asset_sale', 'gold_asset_sale')
+                 ) then 'تأمین از فروش دارایی'
+                 when bfs.source_type in ('existing_loan', 'new_loan') then 'تأمین از تسهیلات و وام'
+                 when bfs.source_type in ('bnpl_installment', 'wallet_credit') then 'خرید اعتباری / اقساطی'
+                 when bfs.source_type = 'sayad_cheque' then 'پرداخت با چک صیادی'
+                 else 'تأمین از موجودی نقد'
+               end
+               from budget_funding_sources bfs
+               where bfs.entry_id = je.id
+                 and bfs.status not in ('cancelled', 'reversed')
+               limit 1
+             ),
+             (
+               select case
+                 when lff.fx_entry_id is not null or lff.asset_symbol is not null then 'تأمین از فروش دارایی'
+                 else 'تأمین از موجودی نقد'
+               end
+               from liquidity_funding_flows lff
+               where lff.expense_entry_id = je.id
+                 and lff.status <> 'cancelled'
+               limit 1
+             )
+           ) as "plannedPurchaseFundingLabel"
     from journal_entries je
       left join postings p on p.entry_id = je.id
       left join accounts a on a.id = p.account_id

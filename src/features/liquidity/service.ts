@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   accounts,
@@ -7,6 +7,7 @@ import {
   budgets,
   entryFxSnapshots,
   entryTags,
+  journalEntries,
   liquidityFundingFlows,
   wallets,
 } from "@/db/schema";
@@ -86,6 +87,11 @@ export type LiquidityFlowItem = {
   fxEntryId: string | null;
   transferEntryId: string | null;
   expenseEntryId: string | null;
+  fxDate: string | null;
+  transferDate: string | null;
+  expenseDate: string | null;
+  expenseUsd: string | null;
+  expenseFxRate: string | null;
   fxEntries: FxExecutionRecord[];
   notes: string | null;
   createdAt: string;
@@ -288,7 +294,16 @@ export async function getLiquidityOverview(
   };
 }
 
-function serializeFlow(r: typeof liquidityFundingFlows.$inferSelect): LiquidityFlowItem {
+type FlowEntryMeta = {
+  entryDate: string;
+  usdAmount: string | null;
+  fxRate: string | null;
+};
+
+function serializeFlow(
+  r: typeof liquidityFundingFlows.$inferSelect,
+  entryMeta?: Map<string, FlowEntryMeta>,
+): LiquidityFlowItem {
   const fxEntries = Array.isArray(r.fxEntriesJson) ? (r.fxEntriesJson as FxExecutionRecord[]) : [];
   const sellVarianceQty =
     r.actualSellQty && r.plannedSellQty ? D(r.actualSellQty).sub(r.plannedSellQty).toFixed(4) : null;
@@ -296,6 +311,11 @@ function serializeFlow(r: typeof liquidityFundingFlows.$inferSelect): LiquidityF
     r.netTomanFromFx != null ? D(r.netTomanFromFx).sub(r.bankShortfallToman || "0").toFixed(0) : null;
   const expenseVarianceToman =
     r.actualExpenseToman != null ? D(r.actualExpenseToman).sub(r.targetToman).toFixed(0) : null;
+
+  const fxMeta = r.fxEntryId ? entryMeta?.get(r.fxEntryId) : undefined;
+  const transferMeta = r.transferEntryId ? entryMeta?.get(r.transferEntryId) : undefined;
+  const expenseMeta = r.expenseEntryId ? entryMeta?.get(r.expenseEntryId) : undefined;
+  const fallbackFxDate = fxEntries.length > 0 ? fxEntries[fxEntries.length - 1]?.date ?? null : null;
 
   return {
     id: r.id,
@@ -321,6 +341,11 @@ function serializeFlow(r: typeof liquidityFundingFlows.$inferSelect): LiquidityF
     fxEntryId: r.fxEntryId ?? null,
     transferEntryId: r.transferEntryId ?? null,
     expenseEntryId: r.expenseEntryId ?? null,
+    fxDate: fxMeta?.entryDate ?? fallbackFxDate,
+    transferDate: transferMeta?.entryDate ?? null,
+    expenseDate: expenseMeta?.entryDate ?? null,
+    expenseUsd: expenseMeta?.usdAmount ?? null,
+    expenseFxRate: expenseMeta?.fxRate ?? (r.exchangeRateToman ? D(r.exchangeRateToman).toFixed(0) : null),
     fxEntries,
     notes: r.notes ?? null,
     createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
@@ -340,7 +365,37 @@ export async function listFundingFlows(userId: string | null | undefined): Promi
       .where(and(eq(liquidityFundingFlows.userId, userId), isNull(liquidityFundingFlows.deletedAt)))
       .orderBy(desc(liquidityFundingFlows.createdAt))
       .limit(50);
-    return rows.map(serializeFlow);
+
+    const entryIds = Array.from(
+      new Set(
+        rows
+          .flatMap((r) => [r.fxEntryId, r.transferEntryId, r.expenseEntryId])
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+
+    const entryMeta = new Map<string, FlowEntryMeta>();
+    if (entryIds.length > 0) {
+      const metaRows = await db
+        .select({
+          id: journalEntries.id,
+          entryDate: journalEntries.entryDate,
+          usdAmount: entryFxSnapshots.usdAmount,
+          fxRate: entryFxSnapshots.fxRate,
+        })
+        .from(journalEntries)
+        .leftJoin(entryFxSnapshots, eq(entryFxSnapshots.entryId, journalEntries.id))
+        .where(inArray(journalEntries.id, entryIds));
+      for (const m of metaRows) {
+        entryMeta.set(m.id, {
+          entryDate: m.entryDate,
+          usdAmount: m.usdAmount ?? null,
+          fxRate: m.fxRate ?? null,
+        });
+      }
+    }
+
+    return rows.map((r) => serializeFlow(r, entryMeta));
   } catch (e) {
     if (isMissingSchema(e)) return [];
     throw e;

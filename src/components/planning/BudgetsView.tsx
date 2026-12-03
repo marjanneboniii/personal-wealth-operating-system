@@ -62,7 +62,13 @@ type Line = Budget["items"][number];
 const DAY = 86_400_000;
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
 const toman = (v: string | number) => formatMoney(String(Math.round(Number(v) || 0)), "IRT");
+const usd = (v: string | number) => formatMoney(String(v || 0), "USD");
 const pct = (n: number) => `${Math.round(n).toLocaleString("fa-IR")}٪`;
+
+function isHistoryBudget(b: Budget, today: string): boolean {
+  const s = (b.itemStatus || "registered") as BudgetItemStatus;
+  return s === "paid" || s === "cancelled" || b.periodEnd < today;
+}
 
 // Kashi 2.0 semantic palette — zero purple
 const ROTATING_TONES = ["#0f8a7c", "#2d64b3", "#b87a1a", "#c94a59", "#0f889e", "#3b8f5c"];
@@ -558,6 +564,9 @@ function PurchaseCaseSummaryPanel({
     <div className="pf-case-list">
       {cases.map((c) => {
         const pBadge = PURCHASE_STATUS_FA[c.purchaseStatus] ?? PURCHASE_STATUS_FA.not_purchased;
+        const actualNum = Number(c.actualPurchaseToman || 0);
+        const snapRate = Number(c.snapshot?.fxRateIrtPerUsd || 0);
+        const historicalUsd = actualNum > 0 && snapRate > 0 ? actualNum / snapRate : 0;
         return (
           <div key={c.id} className="pf-case-panel">
             <div className="pf-case-head">
@@ -565,6 +574,11 @@ function PurchaseCaseSummaryPanel({
                 <b className="text-[length:var(--fs-xs)]">تأمین مالی و تعهدات</b>
                 {c.merchantName && (
                   <span className="muted text-[length:var(--fs-micro)] mr-1.5">· {c.merchantName}</span>
+                )}
+                {c.purchaseDate && (
+                  <span className="muted num text-[length:var(--fs-micro)] mr-1.5">
+                    · {formatJalaliIso(c.purchaseDate)}
+                  </span>
                 )}
               </div>
               <div className="flex flex-wrap gap-1">
@@ -578,6 +592,11 @@ function PurchaseCaseSummaryPanel({
               <div>
                 <span>خرید واقعی</span>
                 <b className="num" dir="rtl">{toman(c.actualPurchaseToman || c.estimatedToman)}</b>
+                {historicalUsd > 0 && (
+                  <small className="muted num text-[length:var(--fs-micro)] block" dir="rtl">
+                    {usd(historicalUsd)} (نرخ {toman(snapRate)})
+                  </small>
+                )}
               </div>
               <div>
                 <span>پرداخت نقدی</span>
@@ -732,6 +751,9 @@ function BudgetFlowHistoryPanel({
           const variance = Number(f.expenseVarianceToman || 0);
           const isPaid = f.status === "paid";
           const qtyNum = Number(f.actualSellQty || 0);
+          const step1Date = f.fxEntries?.[f.fxEntries.length - 1]?.date || f.fxDate;
+          const step3Usd = Number(f.expenseUsd || 0);
+          const step3Rate = Number(f.expenseFxRate || f.exchangeRateToman || 0);
 
           return (
             <div key={f.id} className="bgt-history-item" data-status={f.status}>
@@ -763,7 +785,12 @@ function BudgetFlowHistoryPanel({
                   >
                     <span className="bgt-history-step-num">۱</span>
                     <div className="bgt-history-step-inline">
-                      <span className="bgt-history-step-title">فروش {flowAssetName(f.assetSymbol)}</span>
+                      <span className="bgt-history-step-title">
+                        فروش {flowAssetName(f.assetSymbol)}
+                        {step1Date ? (
+                          <span className="bgt-step-date num"> · {formatJalaliIso(step1Date)}</span>
+                        ) : null}
+                      </span>
                       <b className="bgt-history-step-val num" dir="rtl">
                         {qtyNum.toLocaleString("fa-IR", { maximumFractionDigits: 4 })}{" "}
                         {flowAssetName(f.assetSymbol)}
@@ -792,7 +819,12 @@ function BudgetFlowHistoryPanel({
                   >
                     <span className="bgt-history-step-num">۲</span>
                     <div className="bgt-history-step-inline">
-                      <span className="bgt-history-step-title">واریز به بانک</span>
+                      <span className="bgt-history-step-title">
+                        واریز به بانک
+                        {f.transferDate ? (
+                          <span className="bgt-step-date num"> · {formatJalaliIso(f.transferDate)}</span>
+                        ) : null}
+                      </span>
                       <b className="bgt-history-step-val num" dir="rtl">{toman(netBank)}</b>
                       {transferFee > 0 && (
                         <div className="bgt-history-pills">
@@ -815,9 +847,25 @@ function BudgetFlowHistoryPanel({
                   >
                     <span className="bgt-history-step-num" data-done="true">۳</span>
                     <div className="bgt-history-step-inline">
-                      <span className="bgt-history-step-title">خرید نهایی</span>
+                      <span className="bgt-history-step-title">
+                        خرید نهایی
+                        {f.expenseDate ? (
+                          <span className="bgt-step-date num"> · {formatJalaliIso(f.expenseDate)}</span>
+                        ) : null}
+                      </span>
                       <b className="bgt-history-step-val num" dir="rtl">{toman(actualExpense)}</b>
                       <div className="bgt-history-pills">
+                        {step3Usd > 0 && (
+                          <span className="bgt-hist-pill num" data-tone="info" dir="rtl">
+                            معادل تاریخی: <b>{usd(step3Usd)}</b>
+                            {step3Rate > 0 ? ` (نرخ ${toman(step3Rate)})` : ""}
+                          </span>
+                        )}
+                        {variance < -1000 && (
+                          <span className="bgt-hist-pill num" data-tone="pos" dir="rtl">
+                            صرفه‌جویی: <b>{toman(Math.abs(variance))}</b>
+                          </span>
+                        )}
                         {variance > 1000 && (
                           <span className="bgt-hist-pill num" data-tone="neg" dir="rtl">
                             بیش از سقف: <b>{toman(variance)}</b>
@@ -867,6 +915,74 @@ function BudgetFlowHistoryPanel({
           );
         })}
       </div>
+    </details>
+  );
+}
+
+function BudgetPurchasesPanel({
+  purchases,
+  flows,
+  cases,
+}: {
+  purchases: Budget["purchases"];
+  flows: LiquidityFlowItem[];
+  cases: PurchaseCaseView[];
+}) {
+  const linkedIds = new Set<string>();
+  for (const f of flows) {
+    if (f.expenseEntryId) linkedIds.add(f.expenseEntryId);
+  }
+  for (const c of cases) {
+    for (const s of c.sources) {
+      if (s.entryId) linkedIds.add(s.entryId);
+    }
+  }
+  const direct = (purchases ?? []).filter((p) => !linkedIds.has(p.id));
+  if (direct.length === 0) return null;
+
+  return (
+    <details className="bgt-history">
+      <summary className="bgt-history-summary">
+        <span className="bgt-history-title">
+          <span className="bgt-history-icon">
+            <Icon name="receipt" size={14} />
+          </span>
+          سابقه خریدها و اسناد مستقیم
+          <span className="bgt-history-count num">{faCount(direct.length)}</span>
+        </span>
+        <Icon name="chevronDown" size={14} className="bgt-history-chev" />
+      </summary>
+      <ul className="bgt-purchase-list">
+        {direct.map((p) => {
+          const usdNum = Number(p.usdAmount || 0);
+          const rateNum = Number(p.fxRate || 0);
+          return (
+            <li key={p.id} className="bgt-purchase-row">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <b className="text-[length:var(--fs-xs)] truncate">{p.description}</b>
+                  <span className="bgt-step-date num">{formatJalaliIso(p.entryDate)}</span>
+                </div>
+                <div className="bgt-history-pills">
+                  <span className="bgt-hist-pill num" data-tone="pos" dir="rtl">
+                    مبلغ قطعی: <b>{toman(p.irtAmount)}</b>
+                  </span>
+                  {usdNum > 0 && (
+                    <span className="bgt-hist-pill num" data-tone="info" dir="rtl">
+                      معادل تاریخی: <b>{usd(usdNum)}</b>
+                      {rateNum > 0 ? ` (نرخ ${toman(rateNum)})` : ""}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <Link href={`/transactions/receipt?id=${p.id}`} className="bgt-hist-action" data-tone="teal">
+                <Icon name="receipt" size={12} />
+                رسید
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </details>
   );
 }
@@ -1002,8 +1118,8 @@ function ProjectCard({
         </div>
       </div>
 
-      {/* Dedicated KPI grid — hides remaining/savings once budget is closed unless overspent */}
-      <dl className="bgt-kpi-grid" data-cols={isClosed && left >= 0 ? "2" : "3"}>
+      {/* Dedicated KPI grid — shows صرفه‌جویی when closed with positive remainder */}
+      <dl className="bgt-kpi-grid" data-cols="3">
         <div className="bgt-kpi-tile">
           <dt>خرج شده</dt>
           <dd className="num" dir="rtl">{toman(b.spentToman)}</dd>
@@ -1012,13 +1128,20 @@ function ProjectCard({
           <dt>سقف بودجه</dt>
           <dd className="num" dir="rtl">{toman(b.amountToman)}</dd>
         </div>
-        {(!isClosed || left < 0) && (
-          <div className="bgt-kpi-tile" data-tone={left < 0 ? "neg" : "pos"}>
-            <dt>{left < 0 ? "بیش از سقف" : "مانده"}</dt>
-            <dd className="num" dir="rtl">{toman(Math.abs(left))}</dd>
-          </div>
-        )}
+        <div className="bgt-kpi-tile" data-tone={left < 0 ? "neg" : "pos"}>
+          <dt>{left < 0 ? "بیش از سقف" : isClosed ? "صرفه‌جویی" : "مانده"}</dt>
+          <dd className="num" dir="rtl">{toman(Math.abs(left))}</dd>
+        </div>
       </dl>
+
+      {Number(b.spentToman) > 0 && Number(b.spentUsd) > 0 && (
+        <div className="bgt-frozen-usd-row">
+          <span className="bgt-hist-pill num" data-tone="info" dir="rtl">
+            معادل دلاری فریز شده: <b>{usd(b.spentUsd)}</b>
+            {b.spentFxRate ? ` (نرخ ${toman(b.spentFxRate)})` : ""}
+          </span>
+        </div>
+      )}
 
       {b.items.length > 0 && (
         <ul className="bgt-lines">
@@ -1088,6 +1211,7 @@ function ProjectCard({
       )}
 
       <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} />
+      <BudgetPurchasesPanel purchases={b.purchases ?? []} flows={budgetFlows} cases={cases} />
       <PurchaseCaseSummaryPanel cases={cases} onReturnCase={onReturnCase} />
 
       <footer className="bgt-project-foot">
@@ -1217,7 +1341,7 @@ function CategoryRow({
         </div>
       </div>
 
-      <dl className="bgt-kpi-grid" data-cols={isClosed && left >= 0 ? "2" : "3"}>
+      <dl className="bgt-kpi-grid" data-cols="3">
         <div className="bgt-kpi-tile">
           <dt>خرج شده</dt>
           <dd className="num" dir="rtl">{toman(b.spentToman)}</dd>
@@ -1226,15 +1350,23 @@ function CategoryRow({
           <dt>سقف</dt>
           <dd className="num" dir="rtl">{toman(b.amountToman)}</dd>
         </div>
-        {(!isClosed || left < 0) && (
-          <div className="bgt-kpi-tile" data-tone={left < 0 ? "neg" : "pos"}>
-            <dt>{left < 0 ? "بیش از سقف" : "مانده"}</dt>
-            <dd className="num" dir="rtl">{toman(Math.abs(left))}</dd>
-          </div>
-        )}
+        <div className="bgt-kpi-tile" data-tone={left < 0 ? "neg" : "pos"}>
+          <dt>{left < 0 ? "بیش از سقف" : isClosed ? "صرفه‌جویی" : "مانده"}</dt>
+          <dd className="num" dir="rtl">{toman(Math.abs(left))}</dd>
+        </div>
       </dl>
 
+      {Number(b.spentToman) > 0 && Number(b.spentUsd) > 0 && (
+        <div className="bgt-frozen-usd-row">
+          <span className="bgt-hist-pill num" data-tone="info" dir="rtl">
+            معادل دلاری فریز شده: <b>{usd(b.spentUsd)}</b>
+            {b.spentFxRate ? ` (نرخ ${toman(b.spentFxRate)})` : ""}
+          </span>
+        </div>
+      )}
+
       <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} />
+      <BudgetPurchasesPanel purchases={b.purchases ?? []} flows={budgetFlows} cases={[]} />
 
       <footer className="bgt-cat-actions">
         <button
@@ -1280,6 +1412,7 @@ export default function BudgetsView({
   purchaseCases = [],
   existingLoans = [],
   obligations,
+  initialScopeTab = "active",
 }: {
   budgets: Budget[];
   today: string;
@@ -1288,6 +1421,7 @@ export default function BudgetsView({
   purchaseCases?: PurchaseCaseView[];
   existingLoans?: ExistingLoanOption[];
   obligations?: BudgetObligationsOverview;
+  initialScopeTab?: "active" | "history";
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState<Editing>(null);
@@ -1320,6 +1454,7 @@ export default function BudgetsView({
     });
   };
 
+  const [scopeTab, setScopeTab] = useState<"active" | "history">(initialScopeTab);
   const [priorityFilter, setPriorityFilter] = useState<"all" | BudgetPriority>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | BudgetItemStatus>("all");
 
@@ -1348,109 +1483,193 @@ export default function BudgetsView({
     return m;
   }, [flows]);
 
+  const activeBudgets = useMemo(
+    () => budgets.filter((b) => !isHistoryBudget(b, today)),
+    [budgets, today],
+  );
+  const historyBudgets = useMemo(
+    () => budgets.filter((b) => isHistoryBudget(b, today)),
+    [budgets, today],
+  );
+
+  const scopedBudgets = scopeTab === "active" ? activeBudgets : historyBudgets;
+
   const filteredBudgets = useMemo(
     () =>
-      budgets.filter((b) => {
+      scopedBudgets.filter((b) => {
         if (priorityFilter !== "all" && (b.priority || "essential") !== priorityFilter) return false;
         if (statusFilter !== "all" && (b.itemStatus || "registered") !== statusFilter) return false;
         return true;
       }),
-    [budgets, priorityFilter, statusFilter],
+    [scopedBudgets, priorityFilter, statusFilter],
   );
 
   const projects = filteredBudgets.filter((b) => b.tag);
   const categories = filteredBudgets.filter((b) => !b.tag);
 
-  const limit = budgets.reduce((s, b) => s + Number(b.amountToman), 0);
-  const spent = budgets.reduce((s, b) => s + Number(b.spentToman), 0);
-  const remaining = limit - spent;
+  // Active Hero totals strictly from activeBudgets
+  const limit = activeBudgets.reduce((s, b) => s + Number(b.amountToman), 0);
+  const spent = activeBudgets.reduce((s, b) => s + Number(b.spentToman), 0);
   const usage = limit > 0 ? (spent / limit) * 100 : 0;
-  const overCount = budgets.filter((b) => b.over).length;
+  const overCount = activeBudgets.filter((b) => b.over).length;
+
+  // History Hero totals from historyBudgets
+  const historyLimit = historyBudgets.reduce((s, b) => s + Number(b.amountToman), 0);
+  const historySpent = historyBudgets.reduce((s, b) => s + Number(b.spentToman), 0);
+  const historyNet = historyLimit - historySpent;
+  const historySpentUsd = historyBudgets.reduce((s, b) => s + Number(b.spentUsd || 0), 0);
+  const historyUsage = historyLimit > 0 ? (historySpent / historyLimit) * 100 : 0;
 
   return (
     <div className="space-y-5">
-      {/* Kashi 2.0 Hero with Live Liquidity Tiles */}
-      <section className="bgt-hero">
-        <div className="bgt-hero-top">
-          <Ring value={usage} color="var(--bgt-hero-accent)" size={86} stroke={9}>
-            <b className="num">{pct(usage)}</b>
-            <small>مصرف کل</small>
-          </Ring>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <p className="bgt-hero-label">خرج شده از مجموع سقف‌های بودجه</p>
-            <p className="num bgt-hero-figure" dir="rtl">
-              {toman(spent)} <span>از {toman(limit)}</span>
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              <span className="bgt-hero-chip">{faCount(budgets.length)} بودجه فعال</span>
-              {overCount > 0 && (
-                <span className="bgt-hero-chip" data-tone="neg">
-                  {faCount(overCount)} خارج از سقف
-                </span>
-              )}
-              {activeFlows.length > 0 && (
-                <span className="bgt-hero-chip" data-tone="warn">
-                  {faCount(activeFlows.length)} تأمین وجه در جریان
-                </span>
-              )}
+      {/* Scope Switcher: Active Budgets vs. Budget History */}
+      <div className="bgt-scope-tabs" role="tablist" aria-label="بخش بودجه‌ها">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={scopeTab === "active"}
+          className="bgt-scope-tab"
+          data-on={scopeTab === "active" || undefined}
+          onClick={() => setScopeTab("active")}
+        >
+          <span>بودجه‌های فعال</span>
+          <span className="bgt-scope-count num">{faCount(activeBudgets.length)}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={scopeTab === "history"}
+          className="bgt-scope-tab"
+          data-on={scopeTab === "history" || undefined}
+          onClick={() => setScopeTab("history")}
+        >
+          <span>تاریخچه بودجه‌ها</span>
+          <span className="bgt-scope-count num">{faCount(historyBudgets.length)}</span>
+        </button>
+      </div>
+
+      {/* Kashi 2.0 Hero */}
+      {scopeTab === "active" ? (
+        <section className="bgt-hero">
+          <div className="bgt-hero-top">
+            <Ring value={usage} color="var(--bgt-hero-accent)" size={86} stroke={9}>
+              <b className="num">{pct(usage)}</b>
+              <small>مصرف کل</small>
+            </Ring>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <p className="bgt-hero-label">خرج شده از مجموع سقف‌های بودجه فعال</p>
+              <p className="num bgt-hero-figure" dir="rtl">
+                {toman(spent)} <span>از {toman(limit)}</span>
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <span className="bgt-hero-chip">{faCount(activeBudgets.length)} بودجه فعال</span>
+                {overCount > 0 && (
+                  <span className="bgt-hero-chip" data-tone="neg">
+                    {faCount(overCount)} خارج از سقف
+                  </span>
+                )}
+                {activeFlows.length > 0 && (
+                  <span className="bgt-hero-chip" data-tone="warn">
+                    {faCount(activeFlows.length)} تأمین وجه در جریان
+                  </span>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="bgt-hero-cta"
+              onClick={() => setQuickOpen(true)}
+            >
+              <Icon name="plus" size={16} strokeWidth={2.4} />
+              خرید فوری / ازقلم‌افتاده
+            </button>
+          </div>
+
+          <dl className="bgt-hero-kpis">
+            <div className="bgt-hero-kpi">
+              <dt>موجودی واقعی بانکی</dt>
+              <dd className="num" dir="rtl">{toman(bankTotal)}</dd>
+            </div>
+            <div
+              className="bgt-hero-kpi"
+              data-tone={obligations && Number(obligations.freeBankBalanceToman) < 0 ? "neg" : "pos"}
+            >
+              <dt>
+                موجودی آزاد
+                {obligations && obligations.pendingIssuedChequesCount > 0
+                  ? ` (پس از ${faCount(obligations.pendingIssuedChequesCount)} چک)`
+                  : ""}
+              </dt>
+              <dd className="num" dir="rtl">
+                {toman(obligations ? obligations.freeBankBalanceToman : bankTotal)}
+              </dd>
+            </div>
+            <div className="bgt-hero-kpi">
+              <dt>
+                {obligations && Number(obligations.next30DaysObligationsToman) > 0
+                  ? `تعهدات ۳۰ روز آینده (${faCount(obligations.next30DaysCount)})`
+                  : "استیبل‌کوین قابل تبدیل"}
+              </dt>
+              <dd className="num" dir="rtl">
+                {obligations && Number(obligations.next30DaysObligationsToman) > 0
+                  ? toman(obligations.next30DaysObligationsToman)
+                  : toman(stableTotal)}
+              </dd>
+            </div>
+          </dl>
+
+          {obligations?.hasFreeBalanceWarning && (
+            <div className="bgt-free-warn">
+              <Icon name="info" size={15} />
+              <span>
+                هشدار نقدینگی: موجودی آزاد بانکی شما ({toman(obligations.freeBankBalanceToman)}) برای پوشش چک‌ها و اقساط ۳۰ روز آینده ({toman(obligations.next30DaysObligationsToman)}) به میزان{" "}
+                <b className="num" dir="rtl">{toman(obligations.freeBalanceShortfallToman)}</b> کمبود دارد.
+              </span>
+            </div>
+          )}
+        </section>
+      ) : (
+        <section className="bgt-hero bgt-history-hero">
+          <div className="bgt-hero-top">
+            <Ring value={historyUsage} color="#0f8a7c" size={86} stroke={9}>
+              <b className="num">{pct(historyUsage)}</b>
+              <small>تحقق کل</small>
+            </Ring>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <p className="bgt-hero-label">کارنامه تاریخچه بودجه‌های تکمیل‌شده و منقضی</p>
+              <p className="num bgt-hero-figure" dir="rtl">
+                {toman(historySpent)} <span>از {toman(historyLimit)}</span>
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <span className="bgt-hero-chip">{faCount(historyBudgets.length)} بودجه در تاریخچه</span>
+                {historySpentUsd > 0 && (
+                  <span className="bgt-hero-chip" data-tone="info">
+                    دلار تاریخی فریز شده: {usd(historySpentUsd)}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
-          <button
-            type="button"
-            className="bgt-hero-cta"
-            onClick={() => setQuickOpen(true)}
-          >
-            <Icon name="plus" size={16} strokeWidth={2.4} />
-            خرید فوری / ازقلم‌افتاده
-          </button>
-        </div>
 
-        <dl className="bgt-hero-kpis">
-          <div className="bgt-hero-kpi">
-            <dt>موجودی واقعی بانکی</dt>
-            <dd className="num" dir="rtl">{toman(bankTotal)}</dd>
-          </div>
-          <div
-            className="bgt-hero-kpi"
-            data-tone={obligations && Number(obligations.freeBankBalanceToman) < 0 ? "neg" : "pos"}
-          >
-            <dt>
-              موجودی آزاد
-              {obligations && obligations.pendingIssuedChequesCount > 0
-                ? ` (پس از ${faCount(obligations.pendingIssuedChequesCount)} چک)`
-                : ""}
-            </dt>
-            <dd className="num" dir="rtl">
-              {toman(obligations ? obligations.freeBankBalanceToman : bankTotal)}
-            </dd>
-          </div>
-          <div className="bgt-hero-kpi">
-            <dt>
-              {obligations && Number(obligations.next30DaysObligationsToman) > 0
-                ? `تعهدات ۳۰ روز آینده (${faCount(obligations.next30DaysCount)})`
-                : "استیبل‌کوین قابل تبدیل"}
-            </dt>
-            <dd className="num" dir="rtl">
-              {obligations && Number(obligations.next30DaysObligationsToman) > 0
-                ? toman(obligations.next30DaysObligationsToman)
-                : toman(stableTotal)}
-            </dd>
-          </div>
-        </dl>
+          <dl className="bgt-hero-kpis">
+            <div className="bgt-hero-kpi">
+              <dt>مجموع سقف‌های مصوب</dt>
+              <dd className="num" dir="rtl">{toman(historyLimit)}</dd>
+            </div>
+            <div className="bgt-hero-kpi">
+              <dt>مجموع هزینه قطعی</dt>
+              <dd className="num" dir="rtl">{toman(historySpent)}</dd>
+            </div>
+            <div className="bgt-hero-kpi" data-tone={historyNet >= 0 ? "pos" : "neg"}>
+              <dt>{historyNet >= 0 ? "صرفه‌جویی خالص" : "اضافه‌پرداخت خالص"}</dt>
+              <dd className="num" dir="rtl">{toman(Math.abs(historyNet))}</dd>
+            </div>
+          </dl>
+        </section>
+      )}
 
-        {obligations?.hasFreeBalanceWarning && (
-          <div className="bgt-free-warn">
-            <Icon name="info" size={15} />
-            <span>
-              هشدار نقدینگی: موجودی آزاد بانکی شما ({toman(obligations.freeBankBalanceToman)}) برای پوشش چک‌ها و اقساط ۳۰ روز آینده ({toman(obligations.next30DaysObligationsToman)}) به میزان{" "}
-              <b className="num" dir="rtl">{toman(obligations.freeBalanceShortfallToman)}</b> کمبود دارد.
-            </span>
-          </div>
-        )}
-      </section>
-
-      {/* Unified Financial Calendar: Sayad Cheques + BNPL + Loans */}
-      {obligations && obligations.calendarItems.length > 0 && (
+      {/* Unified Financial Calendar: Sayad Cheques + BNPL + Loans (Active tab only) */}
+      {scopeTab === "active" && obligations && obligations.calendarItems.length > 0 && (
         <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="bgt-section-title">
@@ -1519,8 +1738,8 @@ export default function BudgetsView({
         </section>
       )}
 
-      {/* Active Liquidity Funding Flows Strip */}
-      {activeFlows.length > 0 && (
+      {/* Active Liquidity Funding Flows Strip (Active tab only) */}
+      {scopeTab === "active" && activeFlows.length > 0 && (
         <section className="space-y-2.5">
           <h2 className="bgt-section-title">
             <Icon name="wallet" size={15} />
@@ -1555,7 +1774,7 @@ export default function BudgetsView({
       )}
 
       {/* Priority & Lifecycle Status Filter Strip */}
-      {budgets.length > 0 && (
+      {scopedBudgets.length > 0 && (
         <div className="bgt-filters-wrap">
           <div className="bgt-filter-strip" role="group" aria-label="فیلتر بر اساس اولویت">
             <button
@@ -1613,6 +1832,21 @@ export default function BudgetsView({
           <button type="button" className="btn btn-primary" onClick={() => setQuickOpen(true)}>
             <Icon name="plus" size={15} />
             ثبت سریع خرید فوری یا ازقلم‌افتاده
+          </button>
+        </div>
+      ) : scopedBudgets.length === 0 ? (
+        <div className="card p-6 text-center space-y-2">
+          <p className="font-semibold text-[length:var(--fs-sm)]">
+            {scopeTab === "history"
+              ? "هنوز بودجه تکمیل‌شده یا منقضی‌شده‌ای در تاریخچه ثبت نشده است"
+              : "همه بودجه‌های شما تکمیل شده و به تاریخچه منتقل شده‌اند"}
+          </p>
+          <button
+            type="button"
+            className="btn btn-soft"
+            onClick={() => setScopeTab(scopeTab === "history" ? "active" : "history")}
+          >
+            {scopeTab === "history" ? "مشاهده بودجه‌های فعال" : "مشاهده تاریخچه بودجه‌ها"}
           </button>
         </div>
       ) : filteredBudgets.length === 0 ? (

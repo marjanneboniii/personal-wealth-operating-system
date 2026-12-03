@@ -16,7 +16,7 @@ import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, expenseCategories, journalEntries } from "@/db/schema";
 import { D } from "@/domain/decimal";
-import { hasMultipleUsers, resolveQueryUserId } from "@/features/ledger/queries";
+import { hasMultipleUsers, isBudgetPlannedPurchaseEntry, resolveQueryUserId } from "@/features/ledger/queries";
 import {
   EXPENSE_CATEGORY_CATALOG,
   INCOME_CATEGORY_CATALOG,
@@ -483,6 +483,7 @@ export async function getFlowByCategory(
   kind: CategoryKind = "expense",
   /** An exact half-open window [from, to) instead of the last `months` — one Jalali month of the reports page. */
   range?: { from: string; to: string },
+  excludePlannedPurchases = false,
 ): Promise<CategoryFlowRow[]> {
   await ensureCategoryCatalog();
   const u = await resolveQueryUserId(userId);
@@ -507,6 +508,7 @@ export async function getFlowByCategory(
         and c.kind = ${kind}
         and je.status = 'posted'
         and je.type = ${kind}
+        ${excludePlannedPurchases && kind === "expense" ? sql`and not ${isBudgetPlannedPurchaseEntry(sql`je.id`)}` : sql``}
         ${
           range
             ? sql`and je.entry_date >= ${range.from}::date and je.entry_date < ${range.to}::date`
