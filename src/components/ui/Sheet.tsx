@@ -83,27 +83,24 @@ export default function Sheet({
       }
     };
     document.addEventListener("keydown", onKey);
-    // Lock scroll: use fixed + overflow hidden with overscroll containment
+    // Lock scroll without mutating touch-action on <body> (which causes iOS/PWA viewport jump/flicker)
     const prevOverflow = document.body.style.overflow;
-    const prevTouchAction = document.body.style.touchAction;
     const prevOverscroll = (document.body.style as any).overscrollBehavior;
     document.body.style.overflow = "hidden";
     (document.body.style as any).overscrollBehavior = "contain";
-    document.body.style.touchAction = "none";
-    // Move focus inside
+    // Move focus inside without scrolling the underlying page
     requestAnimationFrame(() => {
       const panel = ref.current;
       if (!panel) return;
-      (panel.querySelector<HTMLElement>("a, button, input, [tabindex]") ?? panel).focus();
+      (panel.querySelector<HTMLElement>("a, button, input, [tabindex]") ?? panel).focus({ preventScroll: true });
     });
     return () => {
       document.removeEventListener("keydown", onKey);
       openSheets.splice(openSheets.indexOf(token), 1);
       document.body.style.overflow = prevOverflow;
-      document.body.style.touchAction = prevTouchAction;
       (document.body.style as any).overscrollBehavior = prevOverscroll;
-      // Return focus to the control that opened the sheet.
-      restoreRef.current?.focus?.();
+      // Return focus to the control that opened the sheet without jumping scroll.
+      restoreRef.current?.focus?.({ preventScroll: true });
     };
   }, [open]);
 

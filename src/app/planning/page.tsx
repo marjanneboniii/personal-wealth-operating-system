@@ -134,7 +134,7 @@ export default async function PlanningPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="plan-page space-y-5">
       <PageHeader
         title="پیش‌بینی مالی"
         subtitle="از موجودی قابل خرج شروع می‌شود؛ مبالغ به تومان ثابت‌اند."
@@ -149,7 +149,7 @@ export default async function PlanningPage() {
 
       <SpendSources sources={spendSources} open={!!deficit} />
 
-      <section className="metric-strip">
+      <section className="metric-strip plan-kpi-strip">
         <Metric label="پول قابل خرج فعلی" value={liqDisp.primary} hint={liqDisp.usdHint ? `معادل ${liqDisp.usdHint}` : undefined} />
         <Metric
           label="خروجی برنامه‌ریزی‌شده"
@@ -183,7 +183,7 @@ export default async function PlanningPage() {
               const dual = getDualDate(q.date);
               const disp = formatTomanPrimary(q.amountToman, fx.rate);
               return (
-                <li key={q.kind + q.id} className="plan-queue-row">
+                <li key={q.kind + q.id} className="plan-queue-row" data-kind={q.kind}>
                   <span className="plan-icon" aria-hidden="true">
                     <Icon name={kindIcon[q.kind]} size={16} />
                   </span>
@@ -223,9 +223,16 @@ export default async function PlanningPage() {
       </Section>
 
       <Section title="جریان نقدی ۱۲ ماه آینده" hint="برنامه‌ها + اقساط + تعهدات + رویدادها — مبالغ به تومان">
-        <div className="card p-3 sm:p-4">
+        <div className="card plan-chart-card">
+          <div className="plan-chart-head">
+            <span className="expense-sub">توازن ورودی و خروجی ماهانه</span>
+            <div className="plan-chart-legend" aria-hidden="true">
+              <span><i className="plan-dot-in" />ورودی</span>
+              <span><i className="plan-dot-out" />خروجی</span>
+            </div>
+          </div>
           <BarsChart
-            height={150}
+            height={160}
             data={projection.points.map((p) => ({
               label: FA_MONTHS[toJalali(p.month).m],
               positive: Number(p.inflow),
@@ -236,19 +243,24 @@ export default async function PlanningPage() {
       </Section>
 
       <Section title="ابزارهای برنامه‌ریزی">
-        <div className="plan-tools">
+        <div className="card plan-tools-list">
           {[
-            { href: "/budgets", label: "بودجه‌ها", q: "آیا در چارچوب هستم؟", icon: "budgets" as const },
-            { href: "/goals", label: "اهداف و صندوق‌ها", q: "چقدر نزدیکم؟", icon: "goals" as const },
-            { href: "/debts", label: "بدهی‌ها", q: `مانده ${debtsDisp.primary}`, icon: "debts" as const },
-            { href: "/installments", label: "اقساط", q: "چه زمانی سر می‌رسد؟", icon: "installments" as const },
+            { key: "budgets", href: "/budgets", label: "بودجه‌ها", q: "آیا در چارچوب هستم؟", icon: "budgets" as const },
+            { key: "goals", href: "/goals", label: "اهداف و صندوق‌ها", q: "چقدر نزدیکم؟", icon: "goals" as const },
+            { key: "debts", href: "/debts", label: "بدهی‌ها", q: `مانده ${debtsDisp.primary}`, icon: "debts" as const },
+            { key: "installments", href: "/installments", label: "اقساط", q: "چه زمانی سر می‌رسد؟", icon: "installments" as const },
           ].map((l) => (
-            <Link key={l.href} href={l.href} className="plan-tool">
+            <Link key={l.href} href={l.href} className="plan-tool-row" data-tool={l.key}>
               <span className="plan-icon" aria-hidden="true">
                 <Icon name={l.icon} size={16} />
               </span>
-              <b className="text-[length:var(--fs-sm)]">{l.label}</b>
-              <span className="expense-sub truncate">{l.q}</span>
+              <span className="min-w-0 flex-1">
+                <b className="block text-[length:var(--fs-sm)]">{l.label}</b>
+                <span className="expense-sub block truncate">{l.q}</span>
+              </span>
+              <span className="plan-tool-chevron" aria-hidden="true">
+                <Icon name="chevron-left" size={16} />
+              </span>
             </Link>
           ))}
         </div>
