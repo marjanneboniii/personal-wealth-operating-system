@@ -33,7 +33,8 @@ const toman = (v: string) => formatMoney(v, "IRT");
  * airy hairline design without heavy tiles.
  */
 export default function CommitmentMonths({ months }: { months: CommitmentMonth[] }) {
-  const [active, setActive] = useState(0);
+  const firstNonEmpty = months.findIndex((m) => Number(m.totalToman) > 0);
+  const [active, setActive] = useState(firstNonEmpty >= 0 ? firstNonEmpty : 0);
   const max = Math.max(...months.map((m) => Number(m.totalToman)), 1);
   const cur = months[active] ?? months[0];
   const used = KINDS.filter((k) => months.some((m) => m.parts && Number(m.parts[k.key]) > 0));
@@ -41,8 +42,8 @@ export default function CommitmentMonths({ months }: { months: CommitmentMonth[]
   if (!cur) return null;
 
   return (
-    <div className="commit-chart rec-chart">
-      <div className="commit-bars rec-bars" role="tablist" aria-label="ماه‌های پیش رو">
+    <div className="rec-chart">
+      <div className="rec-bars" role="tablist" aria-label="ماه‌های پیش رو">
         {months.map((m, i) => {
           const totalNum = Number(m.totalToman);
           const h = (totalNum / max) * 100;
@@ -62,7 +63,7 @@ export default function CommitmentMonths({ months }: { months: CommitmentMonth[]
               <span className="commit-bar-track rec-bar-track">
                 <span
                   className="commit-bar-fill mny-stack"
-                  style={{ height: `${Math.max(h, totalNum > 0 ? 5 : 0)}%` }}
+                  style={{ height: `${Math.max(h, totalNum > 0 ? 6 : 0)}%` }}
                 >
                   {m.parts && totalNum > 0
                     ? KINDS.filter((k) => Number(m.parts![k.key]) > 0).map((k) => (
@@ -72,7 +73,7 @@ export default function CommitmentMonths({ months }: { months: CommitmentMonth[]
                 </span>
               </span>
               <span className="commit-bar-label rec-bar-label">
-                {m.label}
+                <span>{m.label}</span>
                 {showYear && (
                   <small className="rec-bar-year num">
                     {m.year.toLocaleString("fa-IR", { useGrouping: false })}

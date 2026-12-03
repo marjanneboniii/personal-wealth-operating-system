@@ -754,58 +754,63 @@
   gap: 0.75rem;
   min-width: 0;
 }
-.mny-page .rec-bars {
+.mny-page .rec-chart .rec-bars {
   display: grid;
   grid-auto-flow: row;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.65rem 0.35rem;
+  gap: 0.55rem 0.3rem;
   height: auto;
+  min-height: 0;
   min-width: 0;
 }
 @media (min-width: 720px) {
-  .mny-page .rec-bars {
+  .mny-page .rec-chart .rec-bars {
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 0.4rem;
+    gap: 0.35rem;
   }
 }
-.rec-bar {
+.mny-page .rec-chart .rec-bar {
   display: grid;
-  grid-template-rows: 92px auto;
-  gap: 0.32rem;
+  grid-template-rows: 74px auto;
+  align-content: start;
+  gap: 0.3rem;
   min-width: 0;
-  padding: 0.3rem 0.15rem 0.28rem;
-  border-radius: 11px;
+  padding: 0.25rem 0.15rem 0.3rem;
+  border-radius: 10px;
   border: 1px solid transparent;
   transition: border-color var(--motion-micro) var(--ease), background var(--motion-micro) var(--ease);
 }
 @media (min-width: 720px) {
-  .rec-bar {
-    grid-template-rows: 118px auto;
+  .mny-page .rec-chart .rec-bar {
+    grid-template-rows: 98px auto;
   }
 }
-.rec-bar:hover {
+.mny-page .rec-chart .rec-bar:hover {
   background: var(--hover);
 }
-.rec-bar.is-on {
-  border-color: color-mix(in srgb, var(--action) 42%, var(--border));
+.mny-page .rec-chart .rec-bar.is-on {
+  border-color: color-mix(in srgb, var(--action) 34%, var(--border));
   background: color-mix(in srgb, var(--action) 7%, var(--surface));
 }
-.rec-bar-track {
+.mny-page .rec-chart .rec-bar-track {
   width: 100%;
+  height: 100%;
   min-height: 0;
 }
 .mny-page .rec-bar .commit-bar-fill.mny-stack {
-  width: min(58%, 22px);
+  width: min(56%, 20px);
   opacity: 0.42;
 }
 .mny-page .rec-bar.is-on .commit-bar-fill.mny-stack {
   opacity: 1;
 }
-.rec-bar-label {
+.mny-page .rec-chart .rec-bar-label {
   display: grid;
+  align-content: start;
   gap: 0.08rem;
   font-size: 11px;
   line-height: 1.3;
+  white-space: normal;
 }
 .rec-bar-year {
   font-size: 9.5px;
