@@ -4,14 +4,13 @@ import { listRecurringPayments } from "@/features/recurring/service";
 import { getCashflow } from "@/features/ledger/queries";
 import { EmptyState, PageHeader, Progress, Section } from "@/components/ui/Card";
 import MoneyHeader from "@/components/money/MoneyHeader";
-import StatCard from "@/components/money/StatCard";
 import FormattedMoney from "@/components/ui/FormattedMoney";
 import CommitmentMonths from "@/components/recurring/CommitmentMonths";
 import Icon from "@/components/ui/Icon";
 import DateTile from "@/components/ui/DateTile";
 import { PREMIUM_FREQUENCY_LABEL } from "@/features/insurance/service";
 import { D } from "@/domain/decimal";
-import { faCount, formatJalaliIso, formatMoney, formatPct, JALALI_MONTHS, todayIso, toJalali } from "@/lib/format";
+import { faCount, formatMoney, formatPct, JALALI_MONTHS, todayIso, toJalali } from "@/lib/format";
 import { monthToman } from "@/lib/cashflowToman";
 import { getLatestUsdIrtRateForUser } from "@/lib/fx";
 
@@ -100,7 +99,11 @@ export default async function RecurringPage() {
       </div>
     );
   }
-  const [data, flow, fx] = await Promise.all([listRecurringPayments(userId, today), getCashflow(3, userId), getLatestUsdIrtRateForUser(userId)]);
+  const [data, flow, fx] = await Promise.all([
+    listRecurringPayments(userId, today),
+    getCashflow(3, userId),
+    getLatestUsdIrtRateForUser(userId),
+  ]);
   const [thisMonth, nextMonth] = data.months;
   // Share of an average month's income that THIS month's payments already take.
   const incomes = flow.map((f) => monthToman(f, fx.rate)?.inflow).filter((v): v is string => !!v && D(v).gt(0));
@@ -110,54 +113,90 @@ export default async function RecurringPage() {
   const empty = !data.detected.length && !data.premiums.length && !data.installments.length;
   const why = [
     data.endingThisMonth.length ? `${data.endingThisMonth.map((t) => `«${t}»`).join("، ")} این ماه تمام می‌شود` : null,
-    data.startingNextMonth.length ? `${data.startingNextMonth.map((t) => `«${t}»`).join("، ")} شروع می‌شود` : null,
+    data.startingNextMonth.length ? `${data.startingNextMonth.map((t) => `«${t}»`).join("، ")} در ${nextMonth.label} شروع می‌شود` : null,
+  ].filter(Boolean);
+
+  const countParts = [
+    data.installments.length > 0 ? `${faCount(data.installments.length)} قسط` : null,
+    data.premiums.length > 0 ? `${faCount(data.premiums.length)} بیمه` : null,
+    data.detected.length > 0 ? `${faCount(data.detected.length)} اشتراک` : null,
   ].filter(Boolean);
 
   return (
-    <div className="mny-page">
+    <div className="mny-page rec-page">
       <MoneyHeader title="پرداخت‌های تکراری" active="/recurring" />
 
       {empty ? (
         <div className="card">
-          <EmptyState icon="receipt" title="پرداخت تکراری‌ای پیدا نشد" body="اقساط، حق بیمه‌ها و هزینه‌ای که در سه ماه جدا تکرار شده باشد، اینجا خودکار می‌آید." />
+          <EmptyState
+            icon="receipt"
+            title="پرداخت تکراری‌ای پیدا نشد"
+            body="اقساط، حق بیمه‌ها و هزینه‌ای که در سه ماه جدا تکرار شده باشد، اینجا خودکار می‌آید."
+          />
         </div>
       ) : (
         <>
-          <StatCard
-            tone="ink"
-            icon="receipt"
-            label={`مانده‌ی پرداخت‌های ${thisMonth.label}`}
-            period="اقساط، حق بیمه و اشتراک‌ها"
-            value={<FormattedMoney value={formatMoney(thisMonth.totalToman, "IRT")} />}
-            delta={share ? { text: `${formatPct(share.toFixed(0), 0)} درآمد ماهانه`, tone: share.gt(50) ? "down" : "flat" } : null}
-            hint={why.length > 0 ? why.join(" · ") : undefined}
-            footer={
-              <span className="mny-foot-line">
-                <span>{nextMonth.label}</span>
-                <span className="flex items-center gap-2">
+          {/* Airy Light Kashi 2.0 Hairline Summary (zero dark tile) */}
+          <section className="rec-summary-card" aria-label="خلاصه پرداخت‌های تکراری">
+            <div className="rec-summary-top">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rec-summary-label">
+                    مانده‌ی پرداخت‌های {thisMonth.label} {thisMonth.year.toLocaleString("fa-IR", { useGrouping: false })}
+                  </span>
+                  {share && (
+                    <span className="rec-share-pill num" data-tone={share.gt(50) ? "warn" : "neutral"}>
+                      {formatPct(share.toFixed(0), 0)} درآمد ماهانه
+                    </span>
+                  )}
+                </div>
+                <p className="rec-summary-value num" dir="rtl">
+                  <FormattedMoney value={formatMoney(thisMonth.totalToman, "IRT")} />
+                </p>
+                {why.length > 0 && <p className="rec-summary-hint">{why.join(" · ")}</p>}
+              </div>
+              <span className="rec-summary-emblem" aria-hidden="true">
+                <Icon name="receipt" size={18} />
+              </span>
+            </div>
+
+            <dl className="rec-kpi-strip">
+              <div className="rec-kpi-cell">
+                <dt>{nextMonth.label} (ماه بعد)</dt>
+                <dd className="flex flex-wrap items-center gap-1.5">
                   <b className="num money-nowrap" dir="rtl">
                     <FormattedMoney value={formatMoney(nextMonth.totalToman, "IRT")} />
                   </b>
                   {!delta.isZero() && (
-                    <span className="mny-delta" data-tone={delta.isNegative() ? "up" : "down"}>
-                      {delta.isNegative() ? "↓" : "↑"} <span className="num money-nowrap">{formatMoney(delta.abs().toFixed(0), "IRT")}</span>
+                    <span className="rec-delta-pill num" data-tone={delta.isNegative() ? "pos" : "warn"} dir="rtl">
+                      {delta.isNegative() ? "↓" : "↑"} {formatMoney(delta.abs().toFixed(0), "IRT")}
                     </span>
                   )}
-                </span>
-              </span>
-            }
-          />
+                </dd>
+              </div>
 
-          <Section title="ماه‌های پیش رو">
-            <div className="card p-3">
-              <CommitmentMonths months={data.months.slice(0, 6)} />
+              <div className="rec-kpi-cell">
+                <dt>۱۲ ماه آینده (طبق سررسیدها)</dt>
+                <dd>
+                  <b className="num money-nowrap" dir="rtl">
+                    <FormattedMoney value={formatMoney(data.next12Toman, "IRT")} />
+                  </b>
+                </dd>
+              </div>
+
+              <div className="rec-kpi-cell">
+                <dt>تعهدات فعال</dt>
+                <dd className="text-[var(--text-2)] font-semibold">
+                  {countParts.length > 0 ? countParts.join(" · ") : "بدون مورد"}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <Section title="ماه‌های پیش رو (۱۲ ماه آینده)">
+            <div className="rec-timeline-surface">
+              <CommitmentMonths months={data.months} />
             </div>
-            <p className="muted mt-2 text-[length:var(--fs-xs)]">
-              ۱۲ ماه آینده، طبق سررسیدها:{" "}
-              <b className="num money-nowrap" dir="rtl">
-                {formatMoney(data.next12Toman, "IRT")}
-              </b>
-            </p>
           </Section>
 
           {data.installments.length > 0 && (

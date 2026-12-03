@@ -786,30 +786,34 @@ function BudgetFlowHistoryPanel({
                     style={{ ["--step-tone" as string]: "#0f889e" } as CSSProperties}
                   >
                     <span className="bgt-history-step-num">۱</span>
-                    <div className="bgt-history-step-inline">
-                      <span className="bgt-history-step-title">
-                        فروش {flowAssetName(f.assetSymbol)}
-                        {step1Date ? (
-                          <span className="bgt-step-date num"> · {formatJalaliIso(step1Date)}</span>
-                        ) : null}
-                      </span>
-                      <b className="bgt-history-step-val num" dir="rtl">
-                        {qtyNum.toLocaleString("fa-IR", { maximumFractionDigits: 4 })}{" "}
-                        {flowAssetName(f.assetSymbol)}
-                        {f.exchangeRateToman ? ` × ${toman(f.exchangeRateToman)}` : ""}
-                      </b>
-                      <div className="bgt-history-pills">
-                        {tradeFee > 0 && (
-                          <span className="bgt-hist-pill num" data-tone="neg" dir="rtl">
-                            کارمزد: <b>{toman(tradeFee)}</b>
-                          </span>
-                        )}
-                        {f.netTomanFromFx && (
-                          <span className="bgt-hist-pill num" data-tone="pos" dir="rtl">
-                            خالص صرافی: <b>{toman(f.netTomanFromFx)}</b>
-                          </span>
-                        )}
+                    <div className="bgt-history-step-body">
+                      <div className="bgt-history-step-top">
+                        <span className="bgt-history-step-title">
+                          فروش {flowAssetName(f.assetSymbol)}
+                          {step1Date ? (
+                            <span className="bgt-step-date num"> · {formatJalaliIso(step1Date)}</span>
+                          ) : null}
+                        </span>
+                        <b className="bgt-history-step-val num" dir="rtl">
+                          {qtyNum.toLocaleString("fa-IR", { maximumFractionDigits: 4 })}{" "}
+                          {flowAssetName(f.assetSymbol)}
+                          {f.exchangeRateToman ? ` × ${toman(f.exchangeRateToman)}` : ""}
+                        </b>
                       </div>
+                      {(tradeFee > 0 || f.netTomanFromFx) && (
+                        <div className="bgt-history-pills">
+                          {tradeFee > 0 && (
+                            <span className="bgt-hist-pill num" data-tone="neg" dir="rtl">
+                              کارمزد: <b>{toman(tradeFee)}</b>
+                            </span>
+                          )}
+                          {f.netTomanFromFx && (
+                            <span className="bgt-hist-pill num" data-tone="pos" dir="rtl">
+                              خالص صرافی: <b>{toman(f.netTomanFromFx)}</b>
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -820,14 +824,16 @@ function BudgetFlowHistoryPanel({
                     style={{ ["--step-tone" as string]: "#2d64b3" } as CSSProperties}
                   >
                     <span className="bgt-history-step-num">۲</span>
-                    <div className="bgt-history-step-inline">
-                      <span className="bgt-history-step-title">
-                        واریز به بانک
-                        {f.transferDate ? (
-                          <span className="bgt-step-date num"> · {formatJalaliIso(f.transferDate)}</span>
-                        ) : null}
-                      </span>
-                      <b className="bgt-history-step-val num" dir="rtl">{toman(netBank)}</b>
+                    <div className="bgt-history-step-body">
+                      <div className="bgt-history-step-top">
+                        <span className="bgt-history-step-title">
+                          واریز به بانک
+                          {f.transferDate ? (
+                            <span className="bgt-step-date num"> · {formatJalaliIso(f.transferDate)}</span>
+                          ) : null}
+                        </span>
+                        <b className="bgt-history-step-val num" dir="rtl">{toman(netBank)}</b>
+                      </div>
                       {transferFee > 0 && (
                         <div className="bgt-history-pills">
                           <span className="bgt-hist-pill num" data-tone="info" dir="rtl">
@@ -848,37 +854,41 @@ function BudgetFlowHistoryPanel({
                     style={{ ["--step-tone" as string]: "#0f8a7c" } as CSSProperties}
                   >
                     <span className="bgt-history-step-num" data-done="true">۳</span>
-                    <div className="bgt-history-step-inline">
-                      <span className="bgt-history-step-title">
-                        خرید نهایی
-                        {f.expenseDate ? (
-                          <span className="bgt-step-date num"> · {formatJalaliIso(f.expenseDate)}</span>
-                        ) : null}
-                      </span>
-                      <b className="bgt-history-step-val num" dir="rtl">{toman(actualExpense)}</b>
-                      <div className="bgt-history-pills">
-                        {step3Usd > 0 && (
-                          <span className="bgt-hist-pill num" data-tone="info" dir="rtl">
-                            معادل تاریخی: <b>{usd(step3Usd)}</b>
-                            {step3Rate > 0 ? ` (نرخ ${toman(step3Rate)})` : ""}
-                          </span>
-                        )}
-                        {variance < -1000 && (
-                          <span className="bgt-hist-pill num" data-tone="pos" dir="rtl">
-                            صرفه‌جویی: <b>{toman(Math.abs(variance))}</b>
-                          </span>
-                        )}
-                        {variance > 1000 && (
-                          <span className="bgt-hist-pill num" data-tone="neg" dir="rtl">
-                            بیش از سقف: <b>{toman(variance)}</b>
-                          </span>
-                        )}
-                        {totalFees > 0 && (
-                          <span className="bgt-hist-pill num" data-tone="warn" dir="rtl">
-                            کل کارمزدها: <b>{toman(totalFees)}</b>
-                          </span>
-                        )}
+                    <div className="bgt-history-step-body">
+                      <div className="bgt-history-step-top">
+                        <span className="bgt-history-step-title">
+                          خرید نهایی
+                          {f.expenseDate ? (
+                            <span className="bgt-step-date num"> · {formatJalaliIso(f.expenseDate)}</span>
+                          ) : null}
+                        </span>
+                        <b className="bgt-history-step-val num" dir="rtl">{toman(actualExpense)}</b>
                       </div>
+                      {(step3Usd > 0 || variance < -1000 || variance > 1000 || totalFees > 0) && (
+                        <div className="bgt-history-pills">
+                          {step3Usd > 0 && (
+                            <span className="bgt-hist-pill num" data-tone="info" dir="rtl">
+                              معادل تاریخی: <b>{usd(step3Usd)}</b>
+                              {step3Rate > 0 ? ` (نرخ ${toman(step3Rate)})` : ""}
+                            </span>
+                          )}
+                          {variance < -1000 && (
+                            <span className="bgt-hist-pill num" data-tone="pos" dir="rtl">
+                              صرفه‌جویی: <b>{toman(Math.abs(variance))}</b>
+                            </span>
+                          )}
+                          {variance > 1000 && (
+                            <span className="bgt-hist-pill num" data-tone="neg" dir="rtl">
+                              بیش از سقف: <b>{toman(variance)}</b>
+                            </span>
+                          )}
+                          {totalFees > 0 && (
+                            <span className="bgt-hist-pill num" data-tone="warn" dir="rtl">
+                              کل کارمزدها: <b>{toman(totalFees)}</b>
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
