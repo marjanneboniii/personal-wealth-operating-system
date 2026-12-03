@@ -277,7 +277,8 @@ export async function cancelDebt(userId: Owner, id: string) {
 }
 
 /* ── Undated debt / receivable ── */
-export const UNDATED_UNITS = ["toman", "EMAMI", "BAHAR", "NIM", "ROB"] as const;
+export const UNDATED_COIN_UNITS = ["EMAMI", "BAHAR", "NIM", "ROB"] as const;
+export const UNDATED_UNITS = ["toman", "EMAMI", "BAHAR", "NIM", "ROB", "QURAN", "FLOWER", "HAJJ_TRIP", "ITEM"] as const;
 export type UndatedUnit = (typeof UNDATED_UNITS)[number];
 
 export async function createUndated(
@@ -286,7 +287,7 @@ export async function createUndated(
 ) {
   if (!(UNDATED_UNITS as readonly string[]).includes(input.unit)) throw new Error("واحد معتبر نیست.");
   const quantity = positive(input.quantity, "مقدار معتبر نیست.");
-  if (input.unit !== "toman" && !/^\d+(\.\d+)?$/.test(quantity)) throw new Error("تعداد سکه معتبر نیست.");
+  if (input.unit !== "toman" && !/^\d+(\.\d+)?$/.test(quantity)) throw new Error("تعداد معتبر نیست.");
   // Inflation applies to a Toman amount only, and needs the date it runs from.
   const toman = input.unit === "toman";
   const startDate = toman ? date(input.startDate) : null;
@@ -328,8 +329,7 @@ export async function deleteUndated(userId: Owner, id: string) {
 async function coinPrices(): Promise<Record<string, string | null>> {
   const quotes = await readReferenceQuotes();
   const out: Record<string, string | null> = {};
-  for (const unit of UNDATED_UNITS) {
-    if (unit === "toman") continue;
+  for (const unit of UNDATED_COIN_UNITS) {
     out[unit] = null;
     for (const ref of REFERENCE_QUOTE_REFS[unit] ?? []) {
       const q = quotes.get(`${ref.source}|${ref.ref}`);

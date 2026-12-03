@@ -1,6 +1,7 @@
 import { ensureAuth } from "@/lib/authGuard";
 import { ensureSchemaOnce } from "@/db/init-schema";
 import { todayIso } from "@/lib/format";
+import { resolveUsdRateForDate } from "@/features/rwa/vehicle/fx";
 import {
   ensureInflationModuleReady,
   getInflationDashboard,
@@ -40,11 +41,13 @@ export default async function InflationPage() {
     console.error("[inflation] module bootstrap failed:", err);
   }
 
+  const today = todayIso();
+
   // FAIL-SOFT READ MODEL. Previously a single rejected query (typically a
   // database still missing migration 0012's `user_id`/`region` columns) took
   // the whole route down and the user saw an empty screen. Now every source
   // degrades independently and the page always renders.
-  const [items, dashboard, categoryRows] = await Promise.all([
+  const [items, dashboard, categoryRows, fxSnap] = await Promise.all([
     listInflationItems(userId).catch((err) => {
       console.error("[inflation] listInflationItems failed:", err);
       return [] as Awaited<ReturnType<typeof listInflationItems>>;
@@ -57,7 +60,10 @@ export default async function InflationPage() {
       console.error("[inflation] listCategories failed:", err);
       return [] as Awaited<ReturnType<typeof commodityAnalyticsService.listCategories>>;
     }),
+    resolveUsdRateForDate(today, userId).catch(() => null),
   ]);
+
+  const usdRate = fxSnap && Number(fxSnap.rate) > 0 ? Number(fxSnap.rate) : null;
 
   // `createdAt` is a Date — not serialisable across the server→client
   // boundary, so the form receives plain {id, name} pairs only.
@@ -79,5 +85,5 @@ export default async function InflationPage() {
 
   // The header (with its «+ ثبت قیمت جدید» button) lives in the tracker, which
   // owns the add-price sheet.
-  return <InflationTracker items={items} histories={histories} dashboard={safeDashboard} categories={categories} today={todayIso()} />;
+  return <InflationTracker items={items} histories={histories} dashboard={safeDashboard} categories={categories} today={today} usdRate={usdRate} />;
 }

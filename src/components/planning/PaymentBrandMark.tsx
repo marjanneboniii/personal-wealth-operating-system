@@ -385,14 +385,9 @@ function BespokeVectorLogo({
 
           {emblem === "home" && (
             <>
-              <path d="M5 11.5h14v8H5z" fill="#0ea5e9" stroke="none" />
-              <path d="M12 11.5h7v8h-7z" fill="#14b8a6" stroke="none" opacity="0.88" />
-              <path d="M3.2 12 12 4.5 20.8 12H3.2Z" fill="#ea580c" stroke="none" />
-              <path d="M10.2 19.5V14.5a1.8 1.8 0 0 1 3.6 0v5h-3.6Z" fill="#f59e0b" stroke="none" />
-              <rect x="6.6" y="13.5" width="2.5" height="2.5" rx="0.6" fill="#fef08a" stroke="none" />
-              <rect x="14.9" y="13.5" width="2.5" height="2.5" rx="0.6" fill="#fef08a" stroke="none" />
-              <rect x="15.8" y="5.6" width="2.2" height="3.2" rx="0.5" fill="#0f766e" stroke="none" />
-              <path d="M3.5 19.5h17" stroke="#0e7490" strokeWidth="1.6" />
+              <path d="M4.5 11.5 12 5l7.5 6.5" />
+              <path d="M6.5 10.5V19h11v-8.5" />
+              <path d="M10 19v-4.5h4V19" />
             </>
           )}
 

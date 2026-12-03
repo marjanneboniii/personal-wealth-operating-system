@@ -1,24 +1,20 @@
 "use client";
 
 /**
- * ردیاب تورم شخصی — the same plain cards as «ثبت هزینه»:
+ * ردیاب تورم شخصی — Kashi 2.0 colorful tracker & searchable price-entry sheet:
  *
  *   header      title and one «+ ثبت قیمت جدید» button
- *   strip       basket inflation (6m / 1m / 12m) and the item count
- *   کالاهای من  one row per item: latest price and its 6-month growth; a tap
- *               opens its growth windows and «تاریخچه قیمت»
+ *   hero        basket inflation (6m / 1m / 12m) and the item count
+ *   کالاهای من  one row per item with dedicated minimal pastel logo, latest price,
+ *               and 6-month growth; tap opens growth windows & price history
  *   تحلیل       fastest / slowest risers · full growth comparison
  *
- * Adding a price happens in a sheet, card by card:
- *
- *   کالا        search, then square tiles of the user's items, or «+ کالای جدید»
- *               (name, category tiles, unit tiles)
- *   قیمت        amount field; the change against the last recorded price
- *   تاریخ       today / yesterday / another date
- *   جزئیات      store, region, note
- *
- * A price is an observation, not a purchase: no quantity, no purchase date, no
- * account. The sheet posts the same fields to `saveInflationPriceAction`.
+ * Adding a price happens in a searchable, colorful Kashi 2.0 sheet:
+ *   کالا        always-on search across user items + rich catalog presets
+ *               (auto oils, tires, groceries, saffron, pistachios, iPhone, brands…)
+ *   قیمت        Toman or USD entry with live two-way conversion & % change
+ *   تاریخ       today / yesterday / custom date
+ *   جزئیات      store, region, brand/quality note
  */
 import { useActionState, useCallback, useEffect, useId, useMemo, useState } from "react";
 import {
@@ -33,6 +29,13 @@ import DualDateInput from "@/components/ui/DualDateInput";
 import Icon from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
 import { EmptyState, PageHeader } from "@/components/ui/Card";
+import InflationItemMark, {
+  INFLATION_CATALOG_GROUPS,
+  INFLATION_CATALOG_PRESETS,
+  type InflationCatalogGroup,
+  type InflationCatalogPreset,
+  type InflationEmblemKind,
+} from "@/components/inflation/InflationItemMark";
 import { faCount, formatJalaliIso, formatMoney, formatPct, formatPercent, getDualDate } from "@/lib/format";
 import {
   INFLATION_COMPARISON_WINDOWS,
@@ -53,6 +56,7 @@ type Props = {
   dashboard: InflationDashboard;
   categories: { id: string; name: string }[];
   today: string;
+  usdRate?: number | null;
 };
 
 type View = "items" | "analysis" | "compare";
@@ -63,8 +67,10 @@ const VIEWS: { key: View; label: string }[] = [
   { key: "compare", label: "مقایسه رشد کالاها" },
 ];
 
-/** Item tiles shown before the user searches. */
-const TILE_LIMIT = 11;
+/** Extra units frequently used for tires, saffron, and packaged goods. */
+const QUICK_UNITS: readonly string[] = Array.from(
+  new Set([...INFLATION_UNIT_SUGGESTIONS, "جفت", "مثقال"]),
+);
 
 /** Persian search: Arabic ي/ك, half-spaces and case never block a match. */
 const norm = (s: string) =>
@@ -76,14 +82,18 @@ function shiftIso(iso: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+function formatUsdCompact(usd: number): string {
+  if (!Number.isFinite(usd) || usd <= 0) return "$0";
+  const decimals = usd >= 100 ? 0 : usd >= 10 ? 1 : 2;
+  return `$${usd.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: decimals })}`;
+}
+
 /** «+۴۰٪» / «−۸٪» / «—» — inflation growth in Persian digits. */
 function faGrowth(g: string | null): string {
   if (g === null || g === undefined) return "—";
   const n = Number(g);
   if (!Number.isFinite(n)) return "—";
   if (n === 0) return formatPct(0, 1);
-  // formatPercent forces the sign and keeps it (and the ٪) inside the numeric
-  // isolate, so «−۸٪» can never render as «۸٪−» in an RTL row.
   return formatPercent(n.toFixed(1));
 }
 
@@ -135,6 +145,7 @@ function NewPriceSheet({
   categories,
   today,
   initialItemId,
+  usdRate,
 }: {
   open: boolean;
   onClose: () => void;
@@ -142,44 +153,69 @@ function NewPriceSheet({
   categories: { id: string; name: string }[];
   today: string;
   initialItemId: string;
+  usdRate: number | null;
 }) {
   return (
     <Sheet open={open} onClose={onClose} title="ثبت قیمت جدید" wide>
-      {/* Mounted per open: every visit starts from a clean form. */}
-      {open && <NewPriceForm items={items} categories={categories} today={today} initialItemId={initialItemId} onDone={onClose} />}
+      {open && (
+        <NewPriceForm
+          items={items}
+          categories={categories}
+          today={today}
+          initialItemId={initialItemId}
+          usdRate={usdRate}
+          onDone={onClose}
+        />
+      )}
     </Sheet>
   );
 }
+
+type GroupFilter = "all" | "mine" | InflationCatalogGroup;
 
 function NewPriceForm({
   items,
   categories,
   today,
   initialItemId,
+  usdRate,
   onDone,
 }: {
   items: InflationItemRow[];
   categories: { id: string; name: string }[];
   today: string;
   initialItemId: string;
+  usdRate: number | null;
   onDone: () => void;
 }) {
   const [state, action, pending] = useActionState(saveInflationPriceAction, null);
 
   const [itemId, setItemId] = useState(initialItemId);
-  const [creating, setCreating] = useState(!initialItemId && items.length === 0);
+  const [creating, setCreating] = useState(false);
   const [browsing, setBrowsing] = useState(!initialItemId);
   const [query, setQuery] = useState("");
+  const [groupFilter, setGroupFilter] = useState<GroupFilter>("all");
 
   const [itemName, setItemName] = useState("");
+  const [selectedEmblem, setSelectedEmblem] = useState<InflationEmblemKind | undefined>(undefined);
+  const [brandHint, setBrandHint] = useState<string>("");
   const [categoryId, setCategoryId] = useState("");
   const [newCategory, setNewCategory] = useState("");
   const [categoryQuery, setCategoryQuery] = useState("");
   const [addingCategory, setAddingCategory] = useState(false);
-  const [unit, setUnit] = useState<string>(INFLATION_DEFAULT_UNIT);
+  const [unit, setUnit] = useState<string>(() => {
+    const found = items.find((x) => x.id === initialItemId);
+    return found ? found.latestUnit || found.unit : INFLATION_DEFAULT_UNIT;
+  });
   const [customUnit, setCustomUnit] = useState(false);
 
-  const [price, setPrice] = useState("");
+  // Toman <-> USD dual price entry
+  const [currencyMode, setCurrencyMode] = useState<"IRT" | "USD">("IRT");
+  const [priceToman, setPriceToman] = useState("");
+  const [priceUsd, setPriceUsd] = useState("");
+  const [activeUsdRate, setActiveUsdRate] = useState<string>(usdRate && usdRate > 0 ? String(Math.round(usdRate)) : "");
+  const [editingRate, setEditingRate] = useState(false);
+
   const [recordedAt, setRecordedAt] = useState(today);
   const [pickingDate, setPickingDate] = useState(false);
 
@@ -189,41 +225,133 @@ function NewPriceForm({
 
   const selected = items.find((x) => x.id === itemId) ?? null;
   const q = norm(query);
-  const matches = useMemo(
-    () => (q ? items.filter((x) => norm(x.name).includes(q) || norm(x.categoryName ?? "").includes(q)) : items.slice(0, TILE_LIMIT)),
-    [items, q],
-  );
 
-  const pickItem = (id: string) => {
+  const userItemNames = useMemo(() => new Set(items.map((x) => norm(x.name))), [items]);
+
+  const matchedMyItems = useMemo(() => {
+    if (groupFilter !== "all" && groupFilter !== "mine") return [];
+    if (!q) return items;
+    return items.filter((x) => norm(`${x.name} ${x.categoryName ?? ""} ${x.unit}`).includes(q));
+  }, [items, q, groupFilter]);
+
+  const matchedPresets = useMemo(() => {
+    if (groupFilter === "mine") return [];
+    return INFLATION_CATALOG_PRESETS.filter((preset) => {
+      if (userItemNames.has(norm(preset.name))) return false;
+      if (groupFilter !== "all" && preset.group !== groupFilter) return false;
+      if (!q) return true;
+      return norm(`${preset.name} ${preset.categoryName} ${preset.keywords} ${preset.unit}`).includes(q);
+    });
+  }, [q, groupFilter, userItemNames]);
+
+  const pickExistingItem = (id: string) => {
     const item = items.find((x) => x.id === id);
     setItemId(id);
     setCreating(false);
     setBrowsing(false);
+    setSelectedEmblem(undefined);
+    setBrandHint("");
     setQuery("");
     if (item) setUnit(item.latestUnit || item.unit);
   };
 
-  const startCreating = () => {
+  const pickPreset = (preset: InflationCatalogPreset) => {
+    // If user already tracks an item with this exact name, select it directly.
+    const existing = items.find((x) => norm(x.name) === norm(preset.name));
+    if (existing) {
+      pickExistingItem(existing.id);
+      return;
+    }
     setItemId("");
     setCreating(true);
     setBrowsing(false);
+    setItemName(preset.name);
+    setSelectedEmblem(preset.emblem);
+    setBrandHint(preset.brandHint ?? "");
+    setUnit(preset.unit);
+    setCustomUnit(!(QUICK_UNITS as readonly string[]).includes(preset.unit));
+    setQuery("");
+
+    const matchedCat = categories.find((c) => norm(c.name) === norm(preset.categoryName));
+    if (matchedCat) {
+      setCategoryId(matchedCat.id);
+      setAddingCategory(false);
+      setNewCategory("");
+    } else {
+      setCategoryId("");
+      setAddingCategory(true);
+      setNewCategory(preset.categoryName);
+    }
+  };
+
+  const startCreatingCustom = () => {
+    setItemId("");
+    setCreating(true);
+    setBrowsing(false);
+    setSelectedEmblem(undefined);
+    setBrandHint("");
     setItemName(query.trim());
     setQuery("");
     setUnit(INFLATION_DEFAULT_UNIT);
+    setCustomUnit(false);
+  };
+
+  const rateNum = Number(activeUsdRate);
+  const hasValidRate = Number.isFinite(rateNum) && rateNum > 0;
+
+  // Canonical Toman price submitted to saveInflationPriceAction
+  const canonicalTomanNum = useMemo(() => {
+    if (currencyMode === "IRT") {
+      const n = Number(priceToman);
+      return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    }
+    const usdNum = Number(priceUsd);
+    if (!hasValidRate || !Number.isFinite(usdNum) || usdNum <= 0) return 0;
+    return Math.round(usdNum * rateNum);
+  }, [currencyMode, priceToman, priceUsd, hasValidRate, rateNum]);
+
+  const computedUsdEquiv = useMemo(() => {
+    if (currencyMode === "USD") {
+      const n = Number(priceUsd);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+    if (!hasValidRate || canonicalTomanNum <= 0) return 0;
+    return canonicalTomanNum / rateNum;
+  }, [currencyMode, priceUsd, hasValidRate, canonicalTomanNum, rateNum]);
+
+  const switchCurrencyMode = (next: "IRT" | "USD") => {
+    if (next === currencyMode) return;
+    if (next === "USD") {
+      if (hasValidRate && canonicalTomanNum > 0) {
+        const eq = canonicalTomanNum / rateNum;
+        setPriceUsd(eq >= 100 ? String(Math.round(eq)) : eq.toFixed(2));
+      }
+    } else if (canonicalTomanNum > 0) {
+      setPriceToman(String(canonicalTomanNum));
+    }
+    setCurrencyMode(next);
   };
 
   const lastPrice = selected?.latestPrice ? Number(selected.latestPrice) : null;
-  const entered = Number(price);
-  const change = lastPrice && lastPrice > 0 && entered > 0 ? (((entered - lastPrice) / lastPrice) * 100).toFixed(2) : null;
+  const change =
+    lastPrice && lastPrice > 0 && canonicalTomanNum > 0
+      ? (((canonicalTomanNum - lastPrice) / lastPrice) * 100).toFixed(2)
+      : null;
 
   const yesterday = shiftIso(today, -1);
   const dateChoice = recordedAt === today ? "today" : recordedAt === yesterday ? "yesterday" : "other";
 
-  const ready = (selected || (creating && itemName.trim())) && entered > 0 && !!recordedAt;
-  const knownUnit = (INFLATION_UNIT_SUGGESTIONS as readonly string[]).includes(unit);
+  const ready = (selected || (creating && itemName.trim())) && canonicalTomanNum > 0 && !!recordedAt;
+  const knownUnit = QUICK_UNITS.includes(unit);
+
+  const selectedCatName = selected
+    ? selected.categoryName || INFLATION_NO_CATEGORY_LABEL
+    : addingCategory
+      ? newCategory || INFLATION_NO_CATEGORY_LABEL
+      : categories.find((c) => c.id === categoryId)?.name || INFLATION_NO_CATEGORY_LABEL;
 
   return (
-    <form action={action} className="expense-form p-3 sm:p-4">
+    <form action={action} className="expense-form infl-form p-3 sm:p-4" dir="rtl">
       <input type="hidden" name="commodityId" value={selected ? selected.id : ""} />
       {creating && (
         <>
@@ -234,66 +362,173 @@ function NewPriceForm({
       )}
       <input type="hidden" name="unit" value={unit} />
       <input type="hidden" name="recordedAt" value={recordedAt} />
+      <input type="hidden" name="unitPrice" value={canonicalTomanNum > 0 ? String(canonicalTomanNum) : ""} />
 
-      {/* ── Item ── */}
-      <section className="card expense-card" aria-labelledby="infl-item-title">
+      {/* ── Item Picker / Searcher Card ── */}
+      <section className="card expense-card infl-form-card" aria-labelledby="infl-item-title">
         <header className="expense-head">
-          <h2 id="infl-item-title">کالا</h2>
-          {!browsing && items.length > 0 && (
-            <button type="button" className="expense-link" onClick={() => setBrowsing(true)}>
-              تغییر
+          <div className="flex items-center gap-2">
+            <span className="infl-card-step" aria-hidden="true">۱</span>
+            <h2 id="infl-item-title">کالا یا خدمت</h2>
+          </div>
+          {!browsing && (
+            <button type="button" className="infl-change-pill" onClick={() => setBrowsing(true)}>
+              <Icon name="search" size={13} />
+              جست‌وجو و تغییر کالا
             </button>
           )}
           {browsing && (selected || creating) && (
             <button type="button" className="expense-link" onClick={() => setBrowsing(false)}>
-              انصراف
+              بستن فهرست
             </button>
           )}
         </header>
 
         {browsing ? (
-          <>
-            {items.length > TILE_LIMIT && (
-              <div className="expense-search">
-                <Icon name="search" size={16} />
-                <input
-                  type="search"
-                  className="field"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="جست‌وجو: برنج، شیر، روغن…"
-                  aria-label="جست‌وجوی کالا"
-                />
+          <div className="space-y-3">
+            {/* Always-active search bar */}
+            <div className="infl-search-box">
+              <Icon name="search" size={17} />
+              <input
+                type="search"
+                className="infl-search-input"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="جست‌وجو: روغن موتور، لاستیک، آیفون ۱۷، برنج، زعفران، پسته…"
+                aria-label="جست‌وجوی کالا"
+                autoFocus
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="infl-search-clear"
+                  onClick={() => setQuery("")}
+                  aria-label="پاک کردن جست‌وجو"
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              )}
+            </div>
+
+            {/* Category/Group filter pills */}
+            <div className="infl-group-pills" role="tablist" aria-label="گروه‌های کالا">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={groupFilter === "all"}
+                className="infl-group-pill"
+                data-on={groupFilter === "all" || undefined}
+                onClick={() => setGroupFilter("all")}
+              >
+                همه کالاها
+              </button>
+              {items.length > 0 && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={groupFilter === "mine"}
+                  className="infl-group-pill"
+                  data-on={groupFilter === "mine" || undefined}
+                  onClick={() => setGroupFilter("mine")}
+                >
+                  کالاهای من ({faCount(items.length)})
+                </button>
+              )}
+              {INFLATION_CATALOG_GROUPS.map((g) => (
+                <button
+                  key={g.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={groupFilter === g.key}
+                  className="infl-group-pill"
+                  data-on={groupFilter === g.key || undefined}
+                  onClick={() => setGroupFilter(g.key)}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+
+            {/* User's own tracked items */}
+            {matchedMyItems.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="infl-picker-subhead">کالاهای ثبت‌شده من</p>
+                <div className="infl-preset-grid" role="radiogroup" aria-label="کالاهای من">
+                  {matchedMyItems.map((x) => {
+                    const on = x.id === itemId;
+                    return (
+                      <button
+                        key={x.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        className="infl-item-tile"
+                        data-on={on || undefined}
+                        onClick={() => pickExistingItem(x.id)}
+                      >
+                        <InflationItemMark name={x.name} categoryName={x.categoryName} size={36} />
+                        <span className="min-w-0 flex-1 text-right">
+                          <b className="block truncate text-[length:var(--fs-xs)]">{x.name}</b>
+                          <span className="expense-sub block truncate">
+                            {x.latestPrice ? formatMoney(x.latestPrice, "IRT") : x.categoryName || INFLATION_NO_CATEGORY_LABEL}
+                          </span>
+                        </span>
+                        {on && <Check />}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
-            <div className="expense-squares" role="radiogroup" aria-label="کالاهای من">
-              {matches.map((x) => {
-                const on = x.id === itemId;
-                return (
-                  <button
-                    key={x.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    className="expense-square"
-                    data-on={on || undefined}
-                    onClick={() => pickItem(x.id)}
-                  >
-                    {on && <Check />}
-                    <span className="expense-square-label">{x.name}</span>
-                    <span className="expense-square-meta">{x.categoryName || INFLATION_NO_CATEGORY_LABEL}</span>
-                  </button>
-                );
-              })}
-              <button type="button" className="expense-square expense-square-add" onClick={startCreating}>
-                <span className="expense-square-label">{q ? `+ «${query.trim()}»` : "+ کالای جدید"}</span>
-              </button>
-            </div>
-            {q && matches.length === 0 && <p className="expense-empty">کالایی با «{query}» پیدا نشد.</p>}
-          </>
+
+            {/* Curated searchable presets */}
+            {matchedPresets.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="infl-picker-subhead">فهرست پیشنهادی سریع</p>
+                <div className="infl-preset-grid">
+                  {matchedPresets.map((preset) => (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      className="infl-item-tile"
+                      onClick={() => pickPreset(preset)}
+                    >
+                      <InflationItemMark emblem={preset.emblem} name={preset.name} size={36} />
+                      <span className="min-w-0 flex-1 text-right">
+                        <b className="block truncate text-[length:var(--fs-xs)]">{preset.name}</b>
+                        <span className="expense-sub block truncate">
+                          {preset.categoryName} · {preset.unit}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Create custom item / brand button */}
+            <button type="button" className="infl-custom-add-btn" onClick={startCreatingCustom}>
+              <span className="infl-custom-add-icon" aria-hidden="true">
+                <Icon name="plus" size={16} />
+              </span>
+              <span className="min-w-0 flex-1 text-right">
+                <b className="block text-[length:var(--fs-xs)]">
+                  {q ? `ثبت «${query.trim()}» به عنوان کالای جدید` : "افزودن کالا یا برند دلخواه"}
+                </b>
+                <span className="expense-sub block">هر کالا، برند، مدل یا خدمتی را می‌توانید دستی وارد کنید</span>
+              </span>
+            </button>
+
+            {q && matchedMyItems.length === 0 && matchedPresets.length === 0 && (
+              <p className="expense-empty">
+                در فهرست آماده پیدا نشد؛ روی دکمه بالا بزنید تا «{query.trim()}» را بسازید.
+              </p>
+            )}
+          </div>
         ) : selected ? (
-          <div className="infl-picked">
-            <span className="min-w-0">
+          <div className="infl-picked-hero">
+            <InflationItemMark name={selected.name} categoryName={selected.categoryName} size={44} />
+            <span className="min-w-0 flex-1">
               <b className="block truncate text-[length:var(--fs-sm)]">{selected.name}</b>
               <span className="expense-sub block truncate">
                 {selected.categoryName || INFLATION_NO_CATEGORY_LABEL} · {faCount(selected.recordCount)} ثبت
@@ -302,93 +537,120 @@ function NewPriceForm({
             {selected.latestPrice && (
               <span className="shrink-0 text-left">
                 <span className="expense-sub block">آخرین قیمت</span>
-                <b className="num block text-[length:var(--fs-sm)] money-nowrap" dir="rtl">
+                <b className="num block text-[length:var(--fs-xs)] money-nowrap" dir="rtl">
                   {formatMoney(selected.latestPrice, "IRT")}
                 </b>
+                {hasValidRate && (
+                  <span className="expense-sub num block" dir="ltr">
+                    ≈ {formatUsdCompact(Number(selected.latestPrice) / rateNum)}
+                  </span>
+                )}
               </span>
             )}
           </div>
         ) : (
-          <>
-            <div>
-              <label htmlFor="infl-item-name" className="label">
-                نام کالا
-              </label>
-              <input
-                id="infl-item-name"
-                className="field"
-                value={itemName}
-                autoFocus
-                onChange={(e) => setItemName(e.target.value)}
-                placeholder="مثلاً برنج ایرانی"
-                maxLength={200}
+          <div className="space-y-3">
+            <div className="infl-picked-hero is-new">
+              <InflationItemMark
+                emblem={selectedEmblem}
+                name={itemName || "کالای جدید"}
+                categoryName={selectedCatName}
+                size={44}
               />
+              <div className="min-w-0 flex-1">
+                <label htmlFor="infl-item-name" className="label !mb-1">
+                  نام کالا یا برند و مدل
+                </label>
+                <input
+                  id="infl-item-name"
+                  className="field"
+                  value={itemName}
+                  autoFocus
+                  onChange={(e) => setItemName(e.target.value)}
+                  placeholder={brandHint || "مثلاً روغن موتور بهران، برنج هاشمی، آیفون ۱۷"}
+                  maxLength={200}
+                />
+              </div>
             </div>
 
-            <p className="expense-sub">دسته هزینه</p>
-            <input className="field infl-category-search" type="search" value={categoryQuery} onChange={(e) => setCategoryQuery(e.target.value)} placeholder="جستجوی دسته هزینه…" aria-label="جستجوی دسته هزینه" />
-            <div className="expense-squares infl-category-picker" role="radiogroup" aria-label="دسته‌بندی کالا">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!categoryId && !addingCategory}
-                className="expense-square"
-                data-on={(!categoryId && !addingCategory) || undefined}
-                onClick={() => {
-                  setCategoryId("");
-                  setAddingCategory(false);
-                }}
-              >
-                <span className="expense-square-label">{INFLATION_NO_CATEGORY_LABEL}</span>
-              </button>
-              {categories.filter((c) => norm(c.name).includes(norm(categoryQuery))).map((c) => {
-                const on = !addingCategory && c.id === categoryId;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    className="expense-square"
-                    data-on={on || undefined}
-                    onClick={() => {
-                      setCategoryId(c.id);
-                      setAddingCategory(false);
-                    }}
-                  >
-                    {on && <Check />}
-                    <span className="expense-square-label">{c.name}</span>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                className="expense-square expense-square-add"
-                data-on={addingCategory || undefined}
-                aria-expanded={addingCategory}
-                onClick={() => setAddingCategory((v) => !v)}
-              >
-                <span className="expense-square-label">+ دسته جدید</span>
-              </button>
-            </div>
-            {addingCategory && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="expense-sub !m-0">دسته‌بندی کالا</p>
+                <span className="infl-cat-selected-badge">{selectedCatName}</span>
+              </div>
               <input
-                className="field"
-                value={newCategory}
-                autoFocus
-                onChange={(e) => setNewCategory(e.target.value)}
-                placeholder="نام دسته جدید، مثلاً میوه"
-                maxLength={100}
+                className="field infl-category-search"
+                type="search"
+                value={categoryQuery}
+                onChange={(e) => setCategoryQuery(e.target.value)}
+                placeholder="جستجوی دسته هزینه…"
+                aria-label="جستجوی دسته هزینه"
               />
-            )}
-          </>
+              <div className="expense-squares infl-category-picker" role="radiogroup" aria-label="دسته‌بندی کالا">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!categoryId && !addingCategory}
+                  className="expense-square"
+                  data-on={(!categoryId && !addingCategory) || undefined}
+                  onClick={() => {
+                    setCategoryId("");
+                    setAddingCategory(false);
+                  }}
+                >
+                  <span className="expense-square-label">{INFLATION_NO_CATEGORY_LABEL}</span>
+                </button>
+                {categories
+                  .filter((c) => norm(c.name).includes(norm(categoryQuery)))
+                  .map((c) => {
+                    const on = !addingCategory && c.id === categoryId;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        className="expense-square"
+                        data-on={on || undefined}
+                        onClick={() => {
+                          setCategoryId(c.id);
+                          setAddingCategory(false);
+                        }}
+                      >
+                        {on && <Check />}
+                        <span className="expense-square-label">{c.name}</span>
+                      </button>
+                    );
+                  })}
+                <button
+                  type="button"
+                  className="expense-square expense-square-add"
+                  data-on={addingCategory || undefined}
+                  aria-expanded={addingCategory}
+                  onClick={() => setAddingCategory((v) => !v)}
+                >
+                  <span className="expense-square-label">+ دسته جدید</span>
+                </button>
+              </div>
+              {addingCategory && (
+                <input
+                  className="field"
+                  value={newCategory}
+                  autoFocus
+                  onChange={(e) => setNewCategory(e.target.value)}
+                  placeholder="نام دسته جدید، مثلاً لوازم دیجیتال"
+                  maxLength={100}
+                />
+              )}
+            </div>
+          </div>
         )}
 
         {(selected || creating) && !browsing && (
           <div className="expense-row !p-0">
-            <span className="expense-row-label">واحد</span>
+            <span className="expense-row-label">واحد اندازه‌گیری</span>
             <div className="infl-units" role="radiogroup" aria-label="واحد اندازه‌گیری">
-              {INFLATION_UNIT_SUGGESTIONS.map((u) => {
+              {QUICK_UNITS.map((u) => {
                 const on = !customUnit && unit === u;
                 return (
                   <button
@@ -426,7 +688,7 @@ function NewPriceForm({
                 value={unit}
                 autoFocus
                 onChange={(e) => setUnit(e.target.value)}
-                placeholder="مثلاً شانه، بطری، متر"
+                placeholder="مثلاً شانه، بطری، کارتن"
                 maxLength={50}
               />
             )}
@@ -434,22 +696,120 @@ function NewPriceForm({
         )}
       </section>
 
-      {/* ── Price ── */}
-      <section className="card expense-card" aria-labelledby="infl-price-title">
+      {/* ── Price Card: Toman + Live USD Equivalent ── */}
+      <section className="card expense-card infl-price-card" aria-labelledby="infl-price-title">
         <header className="expense-head">
-          <h2 id="infl-price-title">قیمت هر {unit || "واحد"}</h2>
-          <span className="expense-sub">تومان</span>
+          <div className="flex items-center gap-2">
+            <span className="infl-card-step" aria-hidden="true">۲</span>
+            <h2 id="infl-price-title">قیمت هر {unit || "واحد"}</h2>
+          </div>
+
+          <div className="infl-currency-seg" role="group" aria-label="ارز ورودی قیمت">
+            <button
+              type="button"
+              data-on={currencyMode === "IRT" || undefined}
+              aria-pressed={currencyMode === "IRT"}
+              onClick={() => switchCurrencyMode("IRT")}
+            >
+              تومان
+            </button>
+            <button
+              type="button"
+              data-on={currencyMode === "USD" || undefined}
+              aria-pressed={currencyMode === "USD"}
+              onClick={() => switchCurrencyMode("USD")}
+            >
+              دلار ($)
+            </button>
+          </div>
         </header>
-        <AmountInput
-          id="infl-price"
-          name="unitPrice"
-          value={price}
-          onValueChange={setPrice}
-          placeholder="۰"
-          className="field num"
-          unit="toman"
-          aria-labelledby="infl-price-title"
-        />
+
+        {currencyMode === "IRT" ? (
+          <AmountInput
+            id="infl-price"
+            name="unitPricePreview"
+            value={priceToman}
+            onValueChange={setPriceToman}
+            placeholder="۰"
+            className="field num infl-price-input"
+            unit="toman"
+            aria-labelledby="infl-price-title"
+          />
+        ) : (
+          <div className="infl-usd-input-wrap">
+            <span className="infl-usd-prefix" aria-hidden="true">$</span>
+            <input
+              id="infl-price-usd"
+              type="text"
+              inputMode="decimal"
+              dir="ltr"
+              className="field num infl-price-input"
+              value={priceUsd}
+              onChange={(e) => setPriceUsd(e.target.value.replace(/[^0-9.]/g, ""))}
+              placeholder="0.00"
+              aria-label="قیمت به دلار"
+            />
+          </div>
+        )}
+
+        {/* Live Toman <-> USD Equivalent Strip */}
+        <div className="infl-fx-strip">
+          <div className="infl-fx-equiv">
+            {currencyMode === "IRT" ? (
+              <>
+                <span>معادل دلاری</span>
+                <b className="num" dir="ltr">
+                  {hasValidRate
+                    ? computedUsdEquiv > 0
+                      ? `≈ ${formatUsdCompact(computedUsdEquiv)}`
+                      : "$0"
+                    : "نرخ دلار ثبت نشده"}
+                </b>
+              </>
+            ) : (
+              <>
+                <span>معادل تومانی</span>
+                <b className="num money-nowrap" dir="rtl">
+                  {hasValidRate
+                    ? canonicalTomanNum > 0
+                      ? formatMoney(String(canonicalTomanNum), "IRT")
+                      : "۰ تومان"
+                    : "نرخ دلار را وارد کنید"}
+                </b>
+              </>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="infl-fx-rate-btn"
+            onClick={() => setEditingRate((v) => !v)}
+            aria-expanded={editingRate}
+          >
+            <span className="num">
+              {hasValidRate ? `نرخ دلار: ${rateNum.toLocaleString("fa-IR")} تومان` : "تنظیم نرخ دلار"}
+            </span>
+          </button>
+        </div>
+
+        {editingRate && (
+          <div className="infl-fx-rate-edit">
+            <label htmlFor="infl-fx-rate-input" className="expense-sub">
+              نرخ مبنای هر دلار (تومان)
+            </label>
+            <AmountInput
+              id="infl-fx-rate-input"
+              name="fxRatePreview"
+              value={activeUsdRate}
+              onValueChange={setActiveUsdRate}
+              placeholder="مثلاً ۸۵۰۰۰"
+              className="field num"
+              unit="toman"
+              aria-label="نرخ مبنای هر دلار به تومان"
+            />
+          </div>
+        )}
+
         {change !== null && (
           <p className="expense-note" role="status">
             نسبت به آخرین قیمت ({formatJalaliIso(selected!.latestDate ?? today)}): <GrowthBadge value={change} />
@@ -458,7 +818,7 @@ function NewPriceForm({
       </section>
 
       {/* ── Date & details ── */}
-      <section className="card expense-card expense-details">
+      <section className="card expense-card expense-details infl-details-card">
         <div className="expense-row">
           <span className="expense-row-label">تاریخ ثبت قیمت</span>
           <div className="expense-seg" role="group" aria-label="تاریخ ثبت قیمت">
@@ -500,9 +860,15 @@ function NewPriceForm({
         </div>
         <div className="expense-row">
           <label htmlFor="infl-merchant" className="expense-row-label">
-            فروشگاه
+            فروشگاه / برند
           </label>
-          <input id="infl-merchant" name="merchant" className="field" placeholder="اختیاری — مثلاً فروشگاه مرکزی" maxLength={200} />
+          <input
+            id="infl-merchant"
+            name="merchant"
+            className="field"
+            placeholder="اختیاری — مثلاً دیجی‌کالا، تعویض‌روغنی، هایپرمارکت"
+            maxLength={200}
+          />
         </div>
         <div className="expense-row">
           <label htmlFor="infl-region" className="expense-row-label">
@@ -514,7 +880,13 @@ function NewPriceForm({
           <label htmlFor="infl-notes" className="expense-row-label">
             یادداشت
           </label>
-          <input id="infl-notes" name="notes" className="field" placeholder="اختیاری — برند، کیفیت یا توضیحات" maxLength={1000} />
+          <input
+            id="infl-notes"
+            name="notes"
+            className="field"
+            placeholder={brandHint || "اختیاری — برند، مدل، کیفیت یا گارانتی"}
+            maxLength={1000}
+          />
         </div>
       </section>
 
@@ -522,7 +894,11 @@ function NewPriceForm({
 
       <div className="sheet-submit">
         <button type="submit" className="btn btn-primary w-full disabled:opacity-40" disabled={pending || !ready}>
-          {pending ? "در حال ثبت…" : entered > 0 ? `ثبت قیمت ${formatMoney(price, "IRT")}` : "ثبت قیمت"}
+          {pending
+            ? "در حال ثبت…"
+            : canonicalTomanNum > 0
+              ? `ثبت قیمت ${formatMoney(String(canonicalTomanNum), "IRT")}${hasValidRate && computedUsdEquiv > 0 ? ` (${formatUsdCompact(computedUsdEquiv)})` : ""}`
+              : "ثبت قیمت"}
         </button>
         <p className="expense-sub mt-2 text-center">ثبت قیمت، مشاهده بازار است — نه خرید؛ هیچ سندی در سوابق مالی ایجاد نمی‌شود.</p>
       </div>
@@ -614,6 +990,7 @@ function ItemRow({
   return (
     <li className={`infl-row ${open ? "is-open" : ""}`} data-intensity={intensity}>
       <button type="button" className="infl-row-head" aria-expanded={open} onClick={onToggle}>
+        <InflationItemMark name={item.name} categoryName={item.categoryName} size={36} />
         <span className="min-w-0 flex-1">
           <b className="block truncate text-[length:var(--fs-sm)]">{item.name}</b>
           <span className="expense-sub block truncate">
@@ -712,7 +1089,8 @@ function RiserList({ rows }: { rows: InflationItemComparison[] }) {
   return (
     <ul className="infl-history">
       {rows.map((r) => (
-        <li key={r.itemId}>
+        <li key={r.itemId} className="flex items-center gap-2.5">
+          <InflationItemMark name={r.name} categoryName={r.categoryName} size={32} />
           <span className="min-w-0 flex-1">
             <b className="block truncate text-[length:var(--fs-sm)]">{r.name}</b>
             <span className="expense-sub block truncate">
@@ -726,7 +1104,7 @@ function RiserList({ rows }: { rows: InflationItemComparison[] }) {
   );
 }
 
-export default function InflationTracker({ items, histories, dashboard, categories, today }: Props) {
+export default function InflationTracker({ items, histories, dashboard, categories, today, usdRate = null }: Props) {
   const [view, setView] = useState<View>("items");
   const tabId = useId();
   const [query, setQuery] = useState("");
@@ -897,7 +1275,13 @@ export default function InflationTracker({ items, histories, dashboard, categori
             <div className="infl-compare-mobile">
               {dashboard.items.map((r) => (
                 <article key={r.itemId} className="infl-compare-item">
-                  <h3>{r.name}</h3><p className="expense-sub">{r.categoryName || INFLATION_NO_CATEGORY_LABEL}</p>
+                  <div className="flex items-center gap-2.5">
+                    <InflationItemMark name={r.name} categoryName={r.categoryName} size={32} />
+                    <div>
+                      <h3>{r.name}</h3>
+                      <p className="expense-sub">{r.categoryName || INFLATION_NO_CATEGORY_LABEL}</p>
+                    </div>
+                  </div>
                   <p className="num infl-compare-price" dir="rtl">{r.latestPrice ? formatMoney(r.latestPrice, "IRT") : "—"}<small className="muted"> · هر {r.unit}</small></p>
                   <dl className="infl-windows">{INFLATION_COMPARISON_WINDOWS.map((w) => (
                     <div key={w.key}><dt>{w.label}</dt><dd><GrowthBadge value={r.growth[w.key]} /></dd></div>
@@ -922,8 +1306,13 @@ export default function InflationTracker({ items, histories, dashboard, categori
                 {dashboard.items.map((r) => (
                   <tr key={r.itemId} className="border-t" style={{ borderColor: "var(--border)" }}>
                     <td className="py-2 pl-2">
-                      <b>{r.name}</b>
-                      <small className="muted block">{r.categoryName || INFLATION_NO_CATEGORY_LABEL}</small>
+                      <div className="flex items-center gap-2">
+                        <InflationItemMark name={r.name} categoryName={r.categoryName} size={28} />
+                        <div>
+                          <b>{r.name}</b>
+                          <small className="muted block">{r.categoryName || INFLATION_NO_CATEGORY_LABEL}</small>
+                        </div>
+                      </div>
                     </td>
                     <td className="num py-2 pl-2" dir="rtl">
                       {r.latestPrice ? formatMoney(r.latestPrice, "IRT") : "—"}
@@ -946,7 +1335,7 @@ export default function InflationTracker({ items, histories, dashboard, categori
 
       </div>
       <datalist id="inflation-unit-suggestions">
-        {INFLATION_UNIT_SUGGESTIONS.map((u) => (
+        {QUICK_UNITS.map((u) => (
           <option key={u} value={u} />
         ))}
       </datalist>
@@ -959,6 +1348,7 @@ export default function InflationTracker({ items, histories, dashboard, categori
         categories={categories}
         today={today}
         initialItemId={sheet.itemId}
+        usdRate={usdRate}
       />
     </div>
   );

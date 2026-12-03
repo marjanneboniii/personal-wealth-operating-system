@@ -245,6 +245,7 @@ export default async function AccountsPage() {
               // would not say it holds USDC rather than USDT.
               rows.length === 1 && rows[0]?.assetName && !isIrt(rows[0]) ? persianAssetName(rows[0].symbol, rows[0].assetName) : null,
               walletSubtitleOf({ name, kind: meta.kind, institution: meta.institution ?? null, network: meta.network ?? null }),
+              rows.length > 1 ? `${faCount(rows.length)} حساب` : null,
             ]
               .filter(Boolean)
               .join(" · ") || null
@@ -497,12 +498,6 @@ export default async function AccountsPage() {
                   <div className="mny-acct-id">
                     <div className="acct-name-row">
                       <p className="mny-acct-name">{w.name}</p>
-                      <span className="acct-kind-pill" data-kind={kindKey}>
-                        {kindBadge}
-                      </span>
-                      {!single && (
-                        <span className="acct-count-pill num">{faCount(w.rows.length)} حساب</span>
-                      )}
                     </div>
                     {subtitle && <p className="mny-acct-sub">{subtitle}</p>}
                   </div>

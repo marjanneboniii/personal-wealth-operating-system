@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Icon from "@/components/ui/Icon";
 
@@ -32,6 +32,10 @@ export default function Sheet({
   const ref = useRef<HTMLDivElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
   const nested = useContext(InSheet);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   // Callers pass an inline onClose. Reading it through a ref keeps the effect
   // below tied to `open` only — otherwise every parent render re-ran it, which
   // yanked focus back to the first control and swallowed taps inside the sheet.
@@ -181,8 +185,7 @@ export default function Sheet({
     </div>
   );
 
-  // A sheet opened from inside another («انتخاب حساب» in «ثبت پرداخت») goes to
-  // <body>: the parent panel animates with a transform and clips its overflow,
-  // so a `fixed` overlay left inside it is sized and cut to the parent's box.
-  return nested ? createPortal(sheet, document.body) : sheet;
+  // Always portal to <body> once mounted so fixed overlays never get clipped or
+  // flicker inside a parent card/transform/backdrop-filter container (Web & PWA).
+  return mounted ? createPortal(sheet, document.body) : null;
 }
