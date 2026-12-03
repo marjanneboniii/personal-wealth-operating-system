@@ -83,9 +83,9 @@ function shiftIso(iso: string, days: number): string {
 }
 
 function formatUsdCompact(usd: number): string {
-  if (!Number.isFinite(usd) || usd <= 0) return "$0";
+  if (!Number.isFinite(usd) || usd <= 0) return "۰";
   const decimals = usd >= 100 ? 0 : usd >= 10 ? 1 : 2;
-  return `$${usd.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: decimals })}`;
+  return usd.toLocaleString("fa-IR", { minimumFractionDigits: 0, maximumFractionDigits: decimals });
 }
 
 /** «+۴۰٪» / «−۸٪» / «—» — inflation growth in Persian digits. */
@@ -236,10 +236,8 @@ function NewPriceForm({
   });
   const [customUnit, setCustomUnit] = useState(false);
 
-  // Toman <-> USD dual price entry
-  const [currencyMode, setCurrencyMode] = useState<"IRT" | "USD">("IRT");
+  // Toman price entry with live USD equivalent
   const [priceToman, setPriceToman] = useState("");
-  const [priceUsd, setPriceUsd] = useState("");
   const [activeUsdRate, setActiveUsdRate] = useState<string>(usdRate && usdRate > 0 ? String(Math.round(usdRate)) : "");
   const [editingRate, setEditingRate] = useState(false);
 
@@ -328,36 +326,14 @@ function NewPriceForm({
 
   // Canonical Toman price submitted to saveInflationPriceAction
   const canonicalTomanNum = useMemo(() => {
-    if (currencyMode === "IRT") {
-      const n = Number(priceToman);
-      return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
-    }
-    const usdNum = Number(priceUsd);
-    if (!hasValidRate || !Number.isFinite(usdNum) || usdNum <= 0) return 0;
-    return Math.round(usdNum * rateNum);
-  }, [currencyMode, priceToman, priceUsd, hasValidRate, rateNum]);
+    const n = Number(priceToman);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+  }, [priceToman]);
 
   const computedUsdEquiv = useMemo(() => {
-    if (currencyMode === "USD") {
-      const n = Number(priceUsd);
-      return Number.isFinite(n) && n > 0 ? n : 0;
-    }
     if (!hasValidRate || canonicalTomanNum <= 0) return 0;
     return canonicalTomanNum / rateNum;
-  }, [currencyMode, priceUsd, hasValidRate, canonicalTomanNum, rateNum]);
-
-  const switchCurrencyMode = (next: "IRT" | "USD") => {
-    if (next === currencyMode) return;
-    if (next === "USD") {
-      if (hasValidRate && canonicalTomanNum > 0) {
-        const eq = canonicalTomanNum / rateNum;
-        setPriceUsd(eq >= 100 ? String(Math.round(eq)) : eq.toFixed(2));
-      }
-    } else if (canonicalTomanNum > 0) {
-      setPriceToman(String(canonicalTomanNum));
-    }
-    setCurrencyMode(next);
-  };
+  }, [hasValidRate, canonicalTomanNum, rateNum]);
 
   const lastPrice = selected?.latestPrice ? Number(selected.latestPrice) : null;
   const change =
@@ -568,8 +544,8 @@ function NewPriceForm({
                   {formatMoney(selected.latestPrice, "IRT")}
                 </b>
                 {hasValidRate && (
-                  <span className="expense-sub num block" dir="ltr">
-                    ≈ {formatUsdCompact(Number(selected.latestPrice) / rateNum)}
+                  <span className="expense-sub num block" dir="rtl">
+                    ≈ {formatUsdCompact(Number(selected.latestPrice) / rateNum)} <small>دلار</small>
                   </span>
                 )}
               </span>
@@ -749,82 +725,37 @@ function NewPriceForm({
             <span className="infl-card-step" aria-hidden="true">۲</span>
             <h2 id="infl-price-title">قیمت هر {unit || "واحد"}</h2>
           </div>
-
-          <div className="infl-currency-seg" role="group" aria-label="ارز ورودی قیمت">
-            <button
-              type="button"
-              data-on={currencyMode === "IRT" || undefined}
-              aria-pressed={currencyMode === "IRT"}
-              onClick={() => switchCurrencyMode("IRT")}
-            >
-              تومان
-            </button>
-            <button
-              type="button"
-              data-on={currencyMode === "USD" || undefined}
-              aria-pressed={currencyMode === "USD"}
-              onClick={() => switchCurrencyMode("USD")}
-            >
-              دلار ($)
-            </button>
-          </div>
+          <span className="infl-optional-badge">تومان</span>
         </header>
 
-        {currencyMode === "IRT" ? (
-          <AmountInput
-            id="infl-price"
-            name="unitPricePreview"
-            value={priceToman}
-            onValueChange={setPriceToman}
-            placeholder="۰"
-            className="field num infl-price-input"
-            unit="toman"
-            aria-labelledby="infl-price-title"
-          />
-        ) : (
-          <div className="infl-usd-input-wrap">
-            <span className="infl-usd-prefix" aria-hidden="true">$</span>
-            <input
-              id="infl-price-usd"
-              type="text"
-              inputMode="decimal"
-              dir="ltr"
-              className="field num infl-price-input"
-              value={priceUsd}
-              onChange={(e) => setPriceUsd(e.target.value.replace(/[^0-9.]/g, ""))}
-              placeholder="0.00"
-              aria-label="قیمت به دلار"
-            />
-          </div>
-        )}
+        <AmountInput
+          id="infl-price"
+          name="unitPricePreview"
+          value={priceToman}
+          onValueChange={setPriceToman}
+          placeholder="۰"
+          className="field num infl-price-input"
+          unit="toman"
+          aria-labelledby="infl-price-title"
+        />
 
-        {/* Live Toman <-> USD Equivalent Strip */}
+        {/* Live Toman -> USD Equivalent Strip (no $ symbol) */}
         <div className="infl-fx-strip">
           <div className="infl-fx-equiv">
-            <span className="infl-fx-badge" aria-hidden="true">$</span>
-            {currencyMode === "IRT" ? (
-              <>
-                <span>معادل دلاری</span>
-                <b className="num" dir="ltr">
-                  {hasValidRate
-                    ? computedUsdEquiv > 0
-                      ? `≈ ${formatUsdCompact(computedUsdEquiv)}`
-                      : "$0"
-                    : "نرخ دلار ثبت نشده"}
-                </b>
-              </>
-            ) : (
-              <>
-                <span>معادل تومانی</span>
-                <b className="num money-nowrap" dir="rtl">
-                  {hasValidRate
-                    ? canonicalTomanNum > 0
-                      ? formatMoney(String(canonicalTomanNum), "IRT")
-                      : "۰ تومان"
-                    : "نرخ دلار را وارد کنید"}
-                </b>
-              </>
-            )}
+            <span className="infl-fx-badge" aria-hidden="true">
+              <Icon name="wallet" size={13} />
+            </span>
+            <span>معادل دلاری</span>
+            <b className="num" dir="rtl">
+              {hasValidRate ? (
+                <>
+                  {formatUsdCompact(computedUsdEquiv)}{" "}
+                  <small className="text-[11px] font-semibold text-[var(--text-3)]">دلار</small>
+                </>
+              ) : (
+                "نرخ دلار ثبت نشده"
+              )}
+            </b>
           </div>
 
           <button
@@ -954,11 +885,7 @@ function NewPriceForm({
 
       <div className="sheet-submit">
         <button type="submit" className="btn btn-primary w-full disabled:opacity-40" disabled={pending || !ready}>
-          {pending
-            ? "در حال ثبت…"
-            : canonicalTomanNum > 0
-              ? `ثبت قیمت ${formatMoney(String(canonicalTomanNum), "IRT")}${hasValidRate && computedUsdEquiv > 0 ? ` (${formatUsdCompact(computedUsdEquiv)})` : ""}`
-              : "ثبت قیمت"}
+          {pending ? "در حال ثبت…" : "ثبت قیمت"}
         </button>
         <p className="expense-sub mt-2 text-center">ثبت قیمت، مشاهده بازار است — نه خرید؛ هیچ سندی در سوابق مالی ایجاد نمی‌شود.</p>
       </div>
