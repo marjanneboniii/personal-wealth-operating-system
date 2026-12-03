@@ -111,12 +111,39 @@ function growthTone(g: string | null): "neutral" | "up" | "down" {
   return n > 0 ? "down" : "up";
 }
 
-function GrowthBadge({ value }: { value: string | null }) {
+function GrowthBadge({ value, pill = false }: { value: string | null; pill?: boolean }) {
+  const tone = growthTone(value);
+  if (pill) {
+    return (
+      <span className="infl-delta-pill num" data-tone={tone} dir="rtl">
+        {faGrowth(value)}
+      </span>
+    );
+  }
   return (
     <b className="num" style={{ color: growthColor(value) }} dir="rtl">
       {faGrowth(value)}
     </b>
   );
+}
+
+const CAT_TILE_TONES = [
+  "#0f8a7c",
+  "#0284c7",
+  "#d97706",
+  "#059669",
+  "#e11d48",
+  "#0e7490",
+  "#b45309",
+  "#2563eb",
+] as const;
+
+function categoryTone(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return CAT_TILE_TONES[hash % CAT_TILE_TONES.length];
 }
 
 function Check() {
@@ -573,63 +600,82 @@ function NewPriceForm({
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <p className="expense-sub !m-0">دسته‌بندی کالا</p>
                 <span className="infl-cat-selected-badge">{selectedCatName}</span>
               </div>
-              <input
-                className="field infl-category-search"
-                type="search"
-                value={categoryQuery}
-                onChange={(e) => setCategoryQuery(e.target.value)}
-                placeholder="جستجوی دسته هزینه…"
-                aria-label="جستجوی دسته هزینه"
-              />
-              <div className="expense-squares infl-category-picker" role="radiogroup" aria-label="دسته‌بندی کالا">
+              <div className="infl-search-box infl-category-search">
+                <Icon name="search" size={16} />
+                <input
+                  className="infl-search-input"
+                  type="search"
+                  value={categoryQuery}
+                  onChange={(e) => setCategoryQuery(e.target.value)}
+                  placeholder="جستجوی دسته هزینه…"
+                  aria-label="جستجوی دسته هزینه"
+                />
+                {categoryQuery && (
+                  <button
+                    type="button"
+                    className="infl-search-clear"
+                    onClick={() => setCategoryQuery("")}
+                    aria-label="پاک کردن جستجوی دسته"
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                )}
+              </div>
+              <div className="infl-category-picker" role="radiogroup" aria-label="دسته‌بندی کالا">
                 <button
                   type="button"
                   role="radio"
                   aria-checked={!categoryId && !addingCategory}
-                  className="expense-square"
+                  className="infl-cat-tile"
+                  style={{ "--cat-tone": "#64748b" } as React.CSSProperties}
                   data-on={(!categoryId && !addingCategory) || undefined}
                   onClick={() => {
                     setCategoryId("");
                     setAddingCategory(false);
                   }}
                 >
-                  <span className="expense-square-label">{INFLATION_NO_CATEGORY_LABEL}</span>
+                  <span className="infl-cat-dot" aria-hidden="true" />
+                  <span className="infl-cat-label">{INFLATION_NO_CATEGORY_LABEL}</span>
                 </button>
                 {categories
                   .filter((c) => norm(c.name).includes(norm(categoryQuery)))
                   .map((c) => {
                     const on = !addingCategory && c.id === categoryId;
+                    const tone = categoryTone(c.name);
                     return (
                       <button
                         key={c.id}
                         type="button"
                         role="radio"
                         aria-checked={on}
-                        className="expense-square"
+                        className="infl-cat-tile"
+                        style={{ "--cat-tone": tone } as React.CSSProperties}
                         data-on={on || undefined}
                         onClick={() => {
                           setCategoryId(c.id);
                           setAddingCategory(false);
                         }}
                       >
+                        <span className="infl-cat-dot" aria-hidden="true" />
+                        <span className="infl-cat-label">{c.name}</span>
                         {on && <Check />}
-                        <span className="expense-square-label">{c.name}</span>
                       </button>
                     );
                   })}
                 <button
                   type="button"
-                  className="expense-square expense-square-add"
+                  className="infl-cat-tile is-add"
                   data-on={addingCategory || undefined}
                   aria-expanded={addingCategory}
                   onClick={() => setAddingCategory((v) => !v)}
                 >
-                  <span className="expense-square-label">+ دسته جدید</span>
+                  <Icon name="plus" size={14} />
+                  <span className="infl-cat-label">دسته جدید</span>
                 </button>
               </div>
               {addingCategory && (
@@ -658,7 +704,7 @@ function NewPriceForm({
                     type="button"
                     role="radio"
                     aria-checked={on}
-                    className="expense-preset"
+                    className="infl-unit-pill"
                     data-on={on || undefined}
                     onClick={() => {
                       setUnit(u);
@@ -671,7 +717,7 @@ function NewPriceForm({
               })}
               <button
                 type="button"
-                className="expense-preset"
+                className="infl-unit-pill is-other"
                 data-on={customUnit || !knownUnit || undefined}
                 aria-expanded={customUnit}
                 onClick={() => {
@@ -755,6 +801,7 @@ function NewPriceForm({
         {/* Live Toman <-> USD Equivalent Strip */}
         <div className="infl-fx-strip">
           <div className="infl-fx-equiv">
+            <span className="infl-fx-badge" aria-hidden="true">$</span>
             {currencyMode === "IRT" ? (
               <>
                 <span>معادل دلاری</span>
@@ -786,6 +833,7 @@ function NewPriceForm({
             onClick={() => setEditingRate((v) => !v)}
             aria-expanded={editingRate}
           >
+            <Icon name="edit" size={12} />
             <span className="num">
               {hasValidRate ? `نرخ دلار: ${rateNum.toLocaleString("fa-IR")} تومان` : "تنظیم نرخ دلار"}
             </span>
@@ -812,81 +860,93 @@ function NewPriceForm({
 
         {change !== null && (
           <p className="expense-note" role="status">
-            نسبت به آخرین قیمت ({formatJalaliIso(selected!.latestDate ?? today)}): <GrowthBadge value={change} />
+            نسبت به آخرین قیمت ({formatJalaliIso(selected!.latestDate ?? today)}): <GrowthBadge value={change} pill />
           </p>
         )}
       </section>
 
       {/* ── Date & details ── */}
-      <section className="card expense-card expense-details infl-details-card">
-        <div className="expense-row">
-          <span className="expense-row-label">تاریخ ثبت قیمت</span>
-          <div className="expense-seg" role="group" aria-label="تاریخ ثبت قیمت">
-            {(
-              [
-                ["today", "امروز", today],
-                ["yesterday", "دیروز", yesterday],
-              ] as const
-            ).map(([key, label, iso]) => {
-              const on = dateChoice === key && !pickingDate;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  data-on={on || undefined}
-                  aria-pressed={on}
-                  onClick={() => {
-                    setRecordedAt(iso);
-                    setPickingDate(false);
-                  }}
-                >
-                  {label}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              data-on={dateChoice === "other" || pickingDate || undefined}
-              aria-expanded={pickingDate}
-              onClick={() => setPickingDate((v) => !v)}
-            >
-              <Icon name="calendar" size={14} />
-              {dateChoice === "other" && recordedAt ? getDualDate(recordedAt).jalali : "تاریخ دیگر"}
-            </button>
+      <section className="card expense-card infl-details-card" aria-labelledby="infl-details-title">
+        <header className="expense-head">
+          <div className="flex items-center gap-2">
+            <span className="infl-card-step" aria-hidden="true">۳</span>
+            <h2 id="infl-details-title">تاریخ و جزئیات</h2>
+          </div>
+          <span className="infl-optional-badge">اختیاری</span>
+        </header>
+
+        <div className="infl-details-list">
+          <div className="infl-detail-row">
+            <span className="infl-detail-label">تاریخ ثبت</span>
+            <div className="infl-date-seg" role="group" aria-label="تاریخ ثبت قیمت">
+              {(
+                [
+                  ["today", "امروز", today],
+                  ["yesterday", "دیروز", yesterday],
+                ] as const
+              ).map(([key, label, iso]) => {
+                const on = dateChoice === key && !pickingDate;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    data-on={on || undefined}
+                    aria-pressed={on}
+                    onClick={() => {
+                      setRecordedAt(iso);
+                      setPickingDate(false);
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                data-on={dateChoice === "other" || pickingDate || undefined}
+                aria-expanded={pickingDate}
+                onClick={() => setPickingDate((v) => !v)}
+              >
+                <Icon name="calendar" size={14} />
+                {dateChoice === "other" && recordedAt ? getDualDate(recordedAt).jalali : "تاریخ دیگر"}
+              </button>
+            </div>
           </div>
           {pickingDate && (
-            <DualDateInput name="recordedAtPicker" value={recordedAt} onChange={setRecordedAt} label="تاریخ ثبت قیمت" required showGregorian={false} />
+            <div className="infl-detail-picker">
+              <DualDateInput name="recordedAtPicker" value={recordedAt} onChange={setRecordedAt} label="تاریخ ثبت قیمت" required showGregorian={false} />
+            </div>
           )}
-        </div>
-        <div className="expense-row">
-          <label htmlFor="infl-merchant" className="expense-row-label">
-            فروشگاه / برند
-          </label>
-          <input
-            id="infl-merchant"
-            name="merchant"
-            className="field"
-            placeholder="اختیاری — مثلاً دیجی‌کالا، تعویض‌روغنی، هایپرمارکت"
-            maxLength={200}
-          />
-        </div>
-        <div className="expense-row">
-          <label htmlFor="infl-region" className="expense-row-label">
-            منطقه یا شهر
-          </label>
-          <input id="infl-region" name="region" className="field" placeholder="اختیاری — مثلاً تهران، سعادت‌آباد" maxLength={200} />
-        </div>
-        <div className="expense-row">
-          <label htmlFor="infl-notes" className="expense-row-label">
-            یادداشت
-          </label>
-          <input
-            id="infl-notes"
-            name="notes"
-            className="field"
-            placeholder={brandHint || "اختیاری — برند، مدل، کیفیت یا گارانتی"}
-            maxLength={1000}
-          />
+          <div className="infl-detail-row">
+            <label htmlFor="infl-merchant" className="infl-detail-label">
+              فروشگاه / برند
+            </label>
+            <input
+              id="infl-merchant"
+              name="merchant"
+              className="infl-detail-input"
+              placeholder="مثلاً دیجی‌کالا، تعویض‌روغنی، هایپرمارکت"
+              maxLength={200}
+            />
+          </div>
+          <div className="infl-detail-row">
+            <label htmlFor="infl-region" className="infl-detail-label">
+              منطقه یا شهر
+            </label>
+            <input id="infl-region" name="region" className="infl-detail-input" placeholder="مثلاً تهران، سعادت‌آباد" maxLength={200} />
+          </div>
+          <div className="infl-detail-row">
+            <label htmlFor="infl-notes" className="infl-detail-label">
+              یادداشت
+            </label>
+            <input
+              id="infl-notes"
+              name="notes"
+              className="infl-detail-input"
+              placeholder={brandHint || "برند، مدل، کیفیت یا گارانتی"}
+              maxLength={1000}
+            />
+          </div>
         </div>
       </section>
 
@@ -913,7 +973,8 @@ function ItemEdit({ item }: { item: InflationItemRow }) {
   const [state, action, pending] = useActionState(updateInflationItemAction, null);
   if (!mode)
     return (
-      <button type="button" className="expense-link" onClick={() => setMode(true)}>
+      <button type="button" className="infl-action-pill" onClick={() => setMode(true)}>
+        <Icon name="edit" size={13} />
         ویرایش کالا
       </button>
     );
@@ -938,7 +999,7 @@ function PriceEdit({ price }: { price: InflationHistoryPoint }) {
   const [state, action, pending] = useActionState(updateInflationPriceAction, null);
   if (!mode)
     return (
-      <button type="button" className="expense-link" onClick={() => setMode(true)} aria-label="ویرایش این قیمت">
+      <button type="button" className="infl-action-pill is-subtle" onClick={() => setMode(true)} aria-label="ویرایش این قیمت">
         ویرایش
       </button>
     );
@@ -1021,21 +1082,21 @@ function ItemRow({
         <div className="infl-row-body">
           <dl className="infl-windows">
             {INFLATION_COMPARISON_WINDOWS.map((w) => (
-              <div key={w.key}>
+              <div key={w.key} data-tone={growthTone(comparison?.growth[w.key] ?? null)}>
                 <dt>نسبت به {w.label}</dt>
                 <dd>
-                  <GrowthBadge value={comparison?.growth[w.key] ?? null} />
+                  <GrowthBadge value={comparison?.growth[w.key] ?? null} pill />
                 </dd>
               </div>
             ))}
           </dl>
 
-          <div className="expense-head">
-            <h3 className="text-[length:var(--fs-xs)] font-bold">تاریخچه قیمت</h3>
-            <div className="flex items-center gap-1">
+          <div className="infl-history-head">
+            <h3>تاریخچه قیمت</h3>
+            <div className="infl-history-actions">
               <ItemEdit item={item} />
-              <button type="button" className="expense-link" onClick={onAddPrice}>
-                <Icon name="plus" size={14} />
+              <button type="button" className="infl-action-pill is-primary" onClick={onAddPrice}>
+                <Icon name="plus" size={13} />
                 قیمت تازه
               </button>
             </div>
@@ -1054,18 +1115,14 @@ function ItemRow({
                 const meta = [h.merchantName, h.region, h.notes].filter(Boolean).join(" · ");
                 return (
                   <li key={h.id}>
+                    <span className="infl-history-dot" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[length:var(--fs-xs)]">
+                      <span className="flex flex-wrap items-center gap-1.5 text-[length:var(--fs-xs)]">
                         <b className="num money-nowrap" dir="rtl">
                           {formatMoney(h.unitPrice, "IRT")}
                         </b>
-                        <span className="muted"> · هر {h.unit}</span>
-                        {step !== null && (
-                          <>
-                            {" · "}
-                            <GrowthBadge value={step} />
-                          </>
-                        )}
+                        <span className="infl-unit-tag">هر {h.unit}</span>
+                        {step !== null && <GrowthBadge value={step} pill />}
                       </span>
                       <span className="expense-sub block truncate">
                         {formatJalaliIso(h.recordedAt)}
@@ -1084,20 +1141,21 @@ function ItemRow({
   );
 }
 
-function RiserList({ rows }: { rows: InflationItemComparison[] }) {
+function RiserList({ rows, variant }: { rows: InflationItemComparison[]; variant: "hot" | "cool" }) {
   if (rows.length === 0) return <p className="expense-empty">هنوز برای این بازه داده کافی ثبت نشده است.</p>;
   return (
     <ul className="infl-history">
-      {rows.map((r) => (
+      {rows.map((r, idx) => (
         <li key={r.itemId} className="flex items-center gap-2.5">
-          <InflationItemMark name={r.name} categoryName={r.categoryName} size={32} />
+          <span className={`infl-rank-badge ${variant === "hot" ? "is-hot" : "is-cool"}`}>{faCount(idx + 1)}</span>
+          <InflationItemMark name={r.name} categoryName={r.categoryName} size={34} />
           <span className="min-w-0 flex-1">
             <b className="block truncate text-[length:var(--fs-sm)]">{r.name}</b>
             <span className="expense-sub block truncate">
               {r.categoryName || INFLATION_NO_CATEGORY_LABEL} · هر {r.unit} {r.latestPrice ? formatMoney(r.latestPrice, "IRT") : "—"}
             </span>
           </span>
-          <GrowthBadge value={r.growth["6m"]} />
+          <GrowthBadge value={r.growth["6m"]} pill />
         </li>
       ))}
     </ul>
@@ -1250,14 +1308,14 @@ export default function InflationTracker({ items, histories, dashboard, categori
               <h2>بیشترین افزایش قیمت</h2>
               <span className="infl-riser-tag is-hot">۶ ماه اخیر</span>
             </header>
-            <RiserList rows={dashboard.topRisers} />
+            <RiserList rows={dashboard.topRisers} variant="hot" />
           </section>
           <section className="card expense-card infl-risers-cool">
             <header className="expense-head">
               <h2>کمترین افزایش قیمت</h2>
               <span className="infl-riser-tag is-cool">۶ ماه اخیر</span>
             </header>
-            <RiserList rows={dashboard.leastRisers} />
+            <RiserList rows={dashboard.leastRisers} variant="cool" />
           </section>
         </div>
       )}
@@ -1265,69 +1323,88 @@ export default function InflationTracker({ items, histories, dashboard, categori
       {view === "compare" && (
         <section className="card expense-card infl-comparison">
           <header className="expense-head">
-            <h2>مقایسه رشد کالاها</h2>
+            <div>
+              <h2>مقایسه رشد کالاها</h2>
+              <p className="expense-sub mt-0.5">قیمت امروز هر کالا در برابر یک ماه، سه ماه، شش ماه و یک سال قبل.</p>
+            </div>
+            {dashboard.items.length > 0 && (
+              <span className="infl-compare-count num">{faCount(dashboard.items.length)} کالا · ۴ بازه</span>
+            )}
           </header>
-          <p className="expense-sub">قیمت امروز هر کالا در برابر یک ماه، سه ماه، شش ماه و یک سال قبل.</p>
           {dashboard.items.length === 0 ? (
             <p className="expense-empty">هنوز کالایی ثبت نشده است.</p>
           ) : (
             <>
-            <div className="infl-compare-mobile">
-              {dashboard.items.map((r) => (
-                <article key={r.itemId} className="infl-compare-item">
-                  <div className="flex items-center gap-2.5">
-                    <InflationItemMark name={r.name} categoryName={r.categoryName} size={32} />
-                    <div>
-                      <h3>{r.name}</h3>
-                      <p className="expense-sub">{r.categoryName || INFLATION_NO_CATEGORY_LABEL}</p>
-                    </div>
-                  </div>
-                  <p className="num infl-compare-price" dir="rtl">{r.latestPrice ? formatMoney(r.latestPrice, "IRT") : "—"}<small className="muted"> · هر {r.unit}</small></p>
-                  <dl className="infl-windows">{INFLATION_COMPARISON_WINDOWS.map((w) => (
-                    <div key={w.key}><dt>{w.label}</dt><dd><GrowthBadge value={r.growth[w.key]} /></dd></div>
-                  ))}</dl>
-                </article>
-              ))}
-            </div>
-            <div className="infl-compare-desktop">
-            <table className="w-full min-w-[640px] text-[length:var(--fs-xs)]">
-              <thead>
-                <tr className="muted text-right">
-                  <th scope="col" className="py-2 pl-2 font-medium">کالا</th>
-                  <th scope="col" className="py-2 pl-2 font-medium">قیمت امروز</th>
-                  {INFLATION_COMPARISON_WINDOWS.map((w) => (
-                    <th key={w.key} scope="col" className="py-2 pl-2 font-medium">
-                      {w.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
+              <div className="infl-compare-mobile">
                 {dashboard.items.map((r) => (
-                  <tr key={r.itemId} className="border-t" style={{ borderColor: "var(--border)" }}>
-                    <td className="py-2 pl-2">
-                      <div className="flex items-center gap-2">
-                        <InflationItemMark name={r.name} categoryName={r.categoryName} size={28} />
-                        <div>
-                          <b>{r.name}</b>
-                          <small className="muted block">{r.categoryName || INFLATION_NO_CATEGORY_LABEL}</small>
+                  <article key={r.itemId} className="infl-compare-item">
+                    <div className="flex items-center justify-between gap-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <InflationItemMark name={r.name} categoryName={r.categoryName} size={36} />
+                        <div className="min-w-0">
+                          <h3 className="truncate">{r.name}</h3>
+                          <p className="expense-sub truncate">{r.categoryName || INFLATION_NO_CATEGORY_LABEL}</p>
                         </div>
                       </div>
-                    </td>
-                    <td className="num py-2 pl-2" dir="rtl">
-                      {r.latestPrice ? formatMoney(r.latestPrice, "IRT") : "—"}
-                      <small className="muted block">هر {r.unit}</small>
-                    </td>
-                    {INFLATION_COMPARISON_WINDOWS.map((w) => (
-                      <td key={w.key} className="py-2 pl-2">
-                        <GrowthBadge value={r.growth[w.key]} />
-                      </td>
-                    ))}
-                  </tr>
+                      <div className="shrink-0 text-left">
+                        <b className="num block text-[length:var(--fs-xs)] money-nowrap" dir="rtl">
+                          {r.latestPrice ? formatMoney(r.latestPrice, "IRT") : "—"}
+                        </b>
+                        <span className="infl-unit-tag">هر {r.unit}</span>
+                      </div>
+                    </div>
+                    <dl className="infl-windows mt-3">
+                      {INFLATION_COMPARISON_WINDOWS.map((w) => (
+                        <div key={w.key} data-tone={growthTone(r.growth[w.key])}>
+                          <dt>{w.label}</dt>
+                          <dd>
+                            <GrowthBadge value={r.growth[w.key]} pill />
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </article>
                 ))}
-              </tbody>
-            </table>
-            </div>
+              </div>
+              <div className="infl-compare-desktop">
+                <table className="infl-compare-table w-full min-w-[640px] text-[length:var(--fs-xs)]">
+                  <thead>
+                    <tr className="text-right">
+                      <th scope="col">کالا</th>
+                      <th scope="col">قیمت امروز</th>
+                      {INFLATION_COMPARISON_WINDOWS.map((w) => (
+                        <th key={w.key} scope="col">
+                          {w.label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dashboard.items.map((r) => (
+                      <tr key={r.itemId}>
+                        <td>
+                          <div className="flex items-center gap-2.5">
+                            <InflationItemMark name={r.name} categoryName={r.categoryName} size={32} />
+                            <div className="min-w-0">
+                              <b className="block truncate text-[length:var(--fs-sm)]">{r.name}</b>
+                              <small className="muted block truncate">{r.categoryName || INFLATION_NO_CATEGORY_LABEL}</small>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="num" dir="rtl">
+                          <b className="money-nowrap">{r.latestPrice ? formatMoney(r.latestPrice, "IRT") : "—"}</b>
+                          <span className="infl-unit-tag mt-0.5 block w-fit">هر {r.unit}</span>
+                        </td>
+                        {INFLATION_COMPARISON_WINDOWS.map((w) => (
+                          <td key={w.key}>
+                            <GrowthBadge value={r.growth[w.key]} pill />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </>
           )}
         </section>
