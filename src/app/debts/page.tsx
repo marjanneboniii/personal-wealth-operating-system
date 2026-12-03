@@ -16,8 +16,19 @@ import { faCount, formatDaysUntil, formatNumber, formatTomanPrimary, sumToman, t
 import { listUndated } from "@/features/planning/planItems";
 import { AddUndatedButton } from "@/components/planning/AddPlanningSheet";
 import { UndatedDeleteButton } from "@/components/planning/PlanExtraForms";
+import UndatedItemMark, { resolveUndatedEmblem } from "@/components/planning/UndatedItemMark";
 
-const UNDATED_UNIT_LABEL: Record<string, string> = { EMAMI: "سکه تمام", BAHAR: "بهار آزادی", NIM: "نیم سکه", ROB: "ربع سکه", toman: "تومان" };
+const UNDATED_UNIT_LABEL: Record<string, string> = {
+  EMAMI: "سکه تمام",
+  BAHAR: "بهار آزادی",
+  NIM: "نیم سکه",
+  ROB: "ربع سکه",
+  toman: "تومان",
+  QURAN: "جلد کلام‌الله",
+  FLOWER: "شاخه گل",
+  HAJJ_TRIP: "سفر زیارتی مکه و مدینه",
+  ITEM: "مورد تعهدی",
+};
 import { getLatestUsdIrtRate } from "@/lib/fx";
 
 export const dynamic = "force-dynamic";
@@ -141,52 +152,73 @@ export default async function DebtsPage() {
 
       <Section title="بدهی بدون سررسید" action={undated.length > 0 ? <AddUndatedButton variant="soft" label="افزودن" /> : undefined}>
         {undated.length === 0 ? (
-          <div className="card undated-empty">
+          <div className="undated-empty-card">
+            <UndatedItemMark unit="EMAMI" size={40} />
+            <div className="undated-empty-copy">
+              <b>بدهی یا تعهد بدون سررسید</b>
+              <p className="muted">سکه، تومان، جلد کلام‌الله، شاخه گل یا سفر زیارتی بدون تاریخ مشخص را اینجا ثبت کنید (خارج از دارایی خالص).</p>
+            </div>
             <AddUndatedButton variant="soft" label="ثبت بدهی بدون سررسید" />
           </div>
         ) : (
-          <>
-            <p className="undated-sum">
-              <span className="muted">
-                {faCount(undated.length)} مورد · ارزش امروز
-              </span>
-              <b className="num money-nowrap" dir="rtl">
-                {formatTomanPrimary(sumToman(undated.filter((u) => u.direction !== "receivable").map((u) => u.valueToman ?? "0")), fx.rate).primary}
-              </b>
-              <span className="muted">خارج از دارایی خالص</span>
-            </p>
-            <ul className="obl-list">
-              {undated.map((u) => (
-                <li key={u.id} className="plan-row">
-                  <div className="plan-row-head">
-                    <span className="plan-row-title">
-                      <b className="truncate">{u.title}</b>
-                      {/* Older rows may be receivables; new ones are debts only. */}
-                      {u.direction === "receivable" && <span className="badge badge-pos">طلب</span>}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1">
-                      <span className="text-left">
-                        <b className="plan-amount num block money-nowrap" dir="rtl">
-                          {u.valueToman != null ? formatTomanPrimary(u.valueToman, fx.rate).primary : "—"}
-                        </b>
-                        {u.unit !== "toman" && (
-                          <span className="muted num block text-[length:var(--fs-xs)]">
-                            {formatNumber(u.quantity)} {UNDATED_UNIT_LABEL[u.unit]}
-                          </span>
+          <div className="undated-board">
+            <div className="undated-summary-bar">
+              <div className="undated-summary-id">
+                <span className="undated-summary-dot" aria-hidden="true" />
+                <span>{faCount(undated.length)} مورد بدون سررسید</span>
+                <span className="undated-summary-tag">خارج از دارایی خالص</span>
+              </div>
+              <div className="undated-summary-total">
+                <small>ارزش برآوردی امروز</small>
+                <b className="num money-nowrap" dir="rtl">
+                  {formatTomanPrimary(sumToman(undated.filter((u) => u.direction !== "receivable").map((u) => u.valueToman ?? "0")), fx.rate).primary}
+                </b>
+              </div>
+            </div>
+            <ul className="undated-list">
+              {undated.map((u) => {
+                const emblem = resolveUndatedEmblem(u.unit, u.title);
+                const unitLabel = UNDATED_UNIT_LABEL[u.unit] ?? u.unit;
+                return (
+                  <li key={u.id} className="undated-row" data-kind={emblem}>
+                    <UndatedItemMark unit={u.unit} title={u.title} size={38} />
+                    <div className="undated-row-body">
+                      <div className="undated-row-title">
+                        <b className="truncate">{u.title}</b>
+                        <span className="undated-unit-pill">{unitLabel}</span>
+                        {u.direction === "receivable" && <span className="badge badge-pos">طلب</span>}
+                      </div>
+                      {u.note && <p className="undated-row-note">{u.note}</p>}
+                      {u.nominalToman && (
+                        <p className="undated-row-note num" dir="rtl">
+                          تخمین با تورم {formatNumber(u.inflationPct ?? "0")}٪ · اسمی {formatTomanPrimary(u.nominalToman, fx.rate).primary}
+                        </p>
+                      )}
+                    </div>
+                    <div className="undated-row-end">
+                      <div className="undated-row-val">
+                        {u.valueToman != null ? (
+                          <b className="num money-nowrap" dir="rtl">
+                            {formatTomanPrimary(u.valueToman, fx.rate).primary}
+                          </b>
+                        ) : (
+                          <b className="undated-symbolic-qty num" dir="rtl">
+                            {formatNumber(u.quantity)} {unitLabel}
+                          </b>
                         )}
-                        {u.nominalToman && (
-                          <span className="muted num block text-[length:var(--fs-xs)]" dir="rtl">
-                            تخمین با تورم {formatNumber(u.inflationPct ?? "0")}٪ · اسمی {formatTomanPrimary(u.nominalToman, fx.rate).primary}
-                          </span>
+                        {u.unit !== "toman" && u.valueToman != null && (
+                          <small className="num">
+                            {formatNumber(u.quantity)} {unitLabel}
+                          </small>
                         )}
-                      </span>
+                      </div>
                       <UndatedDeleteButton id={u.id} title={u.title} />
-                    </span>
-                  </div>
-                </li>
-              ))}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
-          </>
+          </div>
         )}
       </Section>
 

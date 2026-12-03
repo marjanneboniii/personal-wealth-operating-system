@@ -10,6 +10,7 @@ import AmountInput from "@/components/ui/AmountInput";
 import DualDateInput from "@/components/ui/DualDateInput";
 import { FormStatus } from "@/components/ui/FormStatus";
 import { toneVars } from "@/lib/toneColors";
+import UndatedItemMark from "./UndatedItemMark";
 
 function useResetOnOk(state: ActionResult | null, reset: () => void, onDone?: () => void) {
   const [handled, setHandled] = useState(state);
@@ -158,6 +159,17 @@ const COINS = [
 
 type Coin = (typeof COINS)[number][0];
 
+const UNDATED_MODES = [
+  { key: "coin", label: "سکه", sub: "تمام، بهار، نیم، ربع", unit: "EMAMI", tone: "#a16207", defaultTitle: "تعهد سکه" },
+  { key: "toman", label: "تومان", sub: "مبلغ نقدی یا شاخص تورم", unit: "toman", tone: "#0369a1", defaultTitle: "قرض بدون سررسید" },
+  { key: "quran", label: "جلد کلام‌الله", sub: "قرآن مجید", unit: "QURAN", tone: "#15803d", defaultTitle: "یک جلد کلام‌الله مجید" },
+  { key: "flower", label: "شاخه گل", sub: "تعهد غیرنقدی", unit: "FLOWER", tone: "#be123c", defaultTitle: "شاخه گل" },
+  { key: "hajj_trip", label: "سفر زیارتی", sub: "مکه و مدینه", unit: "HAJJ_TRIP", tone: "#0e7490", defaultTitle: "سفر زیارتی مکه و مدینه" },
+  { key: "item", label: "مورد دیگر", sub: "تعهد غیرسکه دلخواه", unit: "ITEM", tone: "#8b4c24", defaultTitle: "" },
+] as const;
+
+type UndatedModeKey = (typeof UNDATED_MODES)[number]["key"];
+
 function Check() {
   return (
     <span className="expense-check" aria-hidden="true">
@@ -167,26 +179,88 @@ function Check() {
 }
 
 /**
- * بدهی بدون سررسید — coins or Toman owed with no due date. One card: what it
- * is, then سکه (which coin, how many) or تومان (amount, optionally indexed to
- * inflation). Kept out of net worth: with no date it is never a cash flow.
+ * بدهی بدون سررسید — Kashi 2.0 colourful form with dedicated minimal pastel
+ * line-SVG logos for coins, Toman, کلام‌الله, شاخه گل, سفر زیارتی مکه و مدینه,
+ * and custom items. Kept out of net worth.
  */
 export function UndatedForm({ onDone }: { onDone?: () => void }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(createUndatedAction, null);
-  const [kind, setKind] = useState<"coin" | "toman">("coin");
+  const [mode, setMode] = useState<UndatedModeKey>("coin");
   const [coin, setCoin] = useState<Coin>("EMAMI");
   const [title, setTitle] = useState("");
   const [qty, setQty] = useState("");
+  const [note, setNote] = useState("");
   const [startDate, setStartDate] = useState("");
   const [inflation, setInflation] = useState("");
-  useResetOnOk(state, () => (setTitle(""), setQty(""), setInflation("")), onDone);
-  const toman = kind === "toman";
-  return (
-    <form action={action} className="expense-form space-y-3 p-3 sm:p-4" dir="rtl">
-      <input type="hidden" name="direction" value="payable" />
-      <input type="hidden" name="unit" value={toman ? "toman" : coin} />
+  useResetOnOk(state, () => (setTitle(""), setQty(""), setNote(""), setInflation("")), onDone);
 
-      <section className="card expense-card" aria-label="بدهی بدون سررسید">
+  const activeMode = UNDATED_MODES.find((m) => m.key === mode) ?? UNDATED_MODES[0]!;
+  const isCoin = mode === "coin";
+  const isToman = mode === "toman";
+  const unitValue = isCoin ? coin : activeMode.unit;
+
+  function selectMode(next: UndatedModeKey) {
+    setMode(next);
+    const m = UNDATED_MODES.find((x) => x.key === next);
+    if (m && m.defaultTitle && (!title.trim() || UNDATED_MODES.some((x) => x.defaultTitle === title.trim()))) {
+      setTitle(m.defaultTitle);
+    }
+    if (next === "quran" || next === "hajj_trip") {
+      setQty((prev) => (prev.trim() ? prev : "1"));
+    } else if (next === "toman" || next === "coin") {
+      setQty("");
+    }
+  }
+
+  return (
+    <form action={action} className="expense-form gl-form undated-form space-y-3 p-3 sm:p-4" dir="rtl">
+      <input type="hidden" name="direction" value="payable" />
+      <input type="hidden" name="unit" value={unitValue} />
+
+      <div className="undated-hero" style={{ ["--und-tone" as string]: activeMode.tone } as CSSProperties}>
+        <UndatedItemMark unit={unitValue} title={title} size={42} />
+        <div className="min-w-0 flex-1">
+          <span className="undated-hero-eyebrow">بدهی بدون سررسید · {activeMode.label}</span>
+          <b className="undated-hero-title">{title.trim() || activeMode.defaultTitle || "عنوان تعهد"}</b>
+        </div>
+        {qty.trim() && (
+          <span className="undated-hero-qty num" dir="rtl">
+            {isToman ? `${Number(qty).toLocaleString("fa-IR")} تومان` : `${qty} ${activeMode.label}`}
+          </span>
+        )}
+      </div>
+
+      <section className="card expense-card" aria-label="نوع قلم تعهدی">
+        <header className="expense-head">
+          <h2>نوع قلم تعهدی</h2>
+        </header>
+        <div className="undated-mode-grid" role="radiogroup" aria-label="نوع بدهی بدون سررسید">
+          {UNDATED_MODES.map((m) => {
+            const on = mode === m.key;
+            return (
+              <button
+                key={m.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                className="undated-mode-card"
+                data-on={on || undefined}
+                style={toneVars(m.tone) as CSSProperties}
+                onClick={() => selectMode(m.key)}
+              >
+                <UndatedItemMark unit={m.unit} size={32} />
+                <span className="undated-mode-copy">
+                  <b>{m.label}</b>
+                  <small>{m.sub}</small>
+                </span>
+                {on && <Check />}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="card expense-card" aria-label="جزئیات تعهد">
         <div>
           <label className="label" htmlFor="undated-title">عنوان</label>
           <input
@@ -195,27 +269,14 @@ export function UndatedForm({ onDone }: { onDone?: () => void }) {
             className="field"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="مثلاً قرض خانوادگی"
+            placeholder={activeMode.defaultTitle || "مثلاً تعهد خانوادگی"}
             maxLength={80}
             autoComplete="off"
             required
           />
         </div>
 
-        <div className="expense-seg" role="radiogroup" aria-label="واحد">
-          {(
-            [
-              ["coin", "سکه"],
-              ["toman", "تومان"],
-            ] as const
-          ).map(([k, t]) => (
-            <button key={k} type="button" role="radio" aria-checked={kind === k} data-on={kind === k || undefined} onClick={() => (setKind(k), setQty(""))}>
-              {t}
-            </button>
-          ))}
-        </div>
-
-        {toman ? (
+        {isToman ? (
           <>
             <div>
               <label className="label">مبلغ به تومان</label>
@@ -238,11 +299,11 @@ export function UndatedForm({ onDone }: { onDone?: () => void }) {
                   aria-label="تورم سالانه به درصد"
                   maxLength={6}
                 />
-                <p className="expense-sub">تخمینی است؛ مبنای قانونی، شاخص رسمی روز پرداخت است.</p>
+                <p className="expense-sub">تخمینی است؛ مبنای رسمی، شاخص روز پرداخت است.</p>
               </div>
             </details>
           </>
-        ) : (
+        ) : isCoin ? (
           <>
             <div className="expense-squares undated-coins" role="radiogroup" aria-label="نوع سکه">
               {COINS.map(([k, label, meta]) => {
@@ -271,9 +332,41 @@ export function UndatedForm({ onDone }: { onDone?: () => void }) {
               />
             </div>
           </>
+        ) : (
+          <div>
+            <label className="label" htmlFor="undated-qty">
+              {mode === "quran" ? "تعداد جلد" : mode === "flower" ? "تعداد شاخه" : mode === "hajj_trip" ? "تعداد سفر" : "تعداد / مقدار"}
+            </label>
+            <input
+              id="undated-qty"
+              name="quantity"
+              className="field num"
+              inputMode="decimal"
+              value={qty}
+              onChange={(e) => setQty(e.target.value)}
+              placeholder="۱"
+              maxLength={8}
+              autoComplete="off"
+            />
+          </div>
         )}
+
+        <div>
+          <label className="label" htmlFor="undated-note">توضیحات (اختیاری)</label>
+          <input
+            id="undated-note"
+            name="note"
+            className="field"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="مثلاً مشخصات یا شرط اجرا…"
+            maxLength={300}
+            autoComplete="off"
+          />
+        </div>
+
         <p className="expense-note">
-          {toman ? "" : "ارزش سکه هر روز با قیمت بازار حساب می‌شود. "}در دارایی خالص حساب نمی‌شود.
+          {isCoin ? "ارزش سکه هر روز با قیمت بازار حساب می‌شود. " : ""}در دارایی خالص حساب نمی‌شود.
         </p>
       </section>
 
@@ -281,7 +374,7 @@ export function UndatedForm({ onDone }: { onDone?: () => void }) {
       <button
         type="submit"
         className="btn btn-primary w-full"
-        disabled={pending || title.trim().length < 2 || !qty.trim() || (toman && !!inflation.trim() && !startDate)}
+        disabled={pending || title.trim().length < 2 || !qty.trim() || (isToman && !!inflation.trim() && !startDate)}
       >
         ثبت بدهی
       </button>
