@@ -232,7 +232,7 @@ export default async function CashFlowPage() {
     getFlowByAccount("expense", 6),
     getFlowByAccount("income", 6),
     getLatestUsdIrtRate(),
-    getFlowByCategory(6),
+    getFlowByCategory(6, undefined, "expense", undefined, true),
     getFlowByCategory(6, undefined, "income"),
   ]);
   const rate = fx.rate && D(fx.rate).gt(0) ? String(fx.rate) : null;
@@ -251,6 +251,18 @@ export default async function CashFlowPage() {
   const unit = month ? "IRT" : monthRow ? "USD" : "IRT";
   const yearNet = year?.net ?? Decimal.sum(flow.map((f) => f.inflow)).sub(Decimal.sum(flow.map((f) => f.outflow))).toString();
   const savingsRate = D(monthInflow).gt(0) ? D(monthNet).div(monthInflow).mul(100).toFixed(0) : null;
+
+  const plannedTomanOf = (rows: typeof flow) => {
+    if (rows.length === 0) return null;
+    const allFrozen = rows.every((r) => r.plannedPurchaseEntries === r.plannedPurchaseEntriesSnap);
+    if (allFrozen) return Decimal.sum(rows.map((r) => r.plannedPurchaseOutflowToman ?? "0")).toFixed(0);
+    return rate ? Decimal.sum(rows.map((r) => r.plannedPurchaseOutflow)).mul(rate).toFixed(0) : null;
+  };
+  const monthPlannedToman = monthRow ? plannedTomanOf([monthRow]) : "0";
+  const yearPlannedToman = plannedTomanOf(flow);
+  const hasPlannedPurchases =
+    (monthRow ? D(monthRow.plannedPurchaseOutflow).gt(0) : false) ||
+    flow.some((f) => D(f.plannedPurchaseOutflow).gt(0));
 
   // Last month, for the change pills. Same Toman/USD basis as this month.
   const prevMonth = jalaliMonthStartIso(addDaysIso(thisMonth, -1));
@@ -293,7 +305,7 @@ export default async function CashFlowPage() {
         // Three «۰ تومان» cards said nothing; the month simply has not started.
         <section className="mny-stats" style={{ ["--mny-cols" as string]: 2 }} aria-label="خلاصه جریان نقدی">
           <div className="mny-month-empty mny-stat-wide">
-            <p className="mny-month-empty-title">{monthName} هنوز درآمد یا هزینه‌ای ندارد</p>
+            <p className="mny-month-empty-title">{monthName} هنوز درآمد یا هزینهٔ جاری ندارد</p>
             <p className="mny-month-empty-body">با ثبت اولین درآمد یا هزینهٔ این ماه، خلاصهٔ ماه اینجا می‌آید.</p>
             <div className="mny-month-empty-actions">
               <Link href="/new?type=income" className="btn btn-soft">
@@ -308,8 +320,8 @@ export default async function CashFlowPage() {
             tone="ink"
             className="mny-stat-wide"
             icon="cashflow"
-            label="خالص ۱۲ ماه"
-            period="درآمد منهای هزینه"
+            label="خالص جاری ۱۲ ماه"
+            period="درآمد منهای هزینه جاری"
             value={<FormattedMoney value={formatSignedMoney(yearNet, year ? "IRT" : "USD")} />}
           />
         </section>
@@ -319,13 +331,13 @@ export default async function CashFlowPage() {
             tone="ink"
             className="mny-stat-lead"
             icon="cashflow"
-            label="خالص این ماه"
+            label="خالص جاری این ماه"
             period={monthName}
             value={<FormattedMoney value={formatSignedMoney(monthNet, unit)} />}
             hint={savingsRate != null ? `نرخ پس‌انداز ${formatPct(savingsRate, 0)}` : undefined}
             footer={
               <span className="mny-foot-line">
-                خالص ۱۲ ماه
+                خالص جاری ۱۲ ماه
                 <b className="num money-nowrap" dir="rtl">
                   <FormattedMoney value={formatSignedMoney(yearNet, year ? "IRT" : "USD")} />
                 </b>
@@ -348,7 +360,7 @@ export default async function CashFlowPage() {
           <StatCard
             tone="negative"
             icon="arrow-down"
-            label="هزینه این ماه"
+            label="هزینه جاری این ماه"
             period={monthName}
             value={<FormattedMoney value={formatMoney(monthOutflow, unit)} />}
             delta={change(monthOutflow, prevOutflow, "bad")}
@@ -358,6 +370,55 @@ export default async function CashFlowPage() {
               </Link>
             }
           />
+        </section>
+      )}
+
+      {hasPlannedPurchases && (
+        <section
+          className="card flex flex-wrap items-center justify-between gap-3 p-4"
+          aria-label="خریدهای کلان و بودجه‌بندی‌شده"
+          style={{
+            borderColor: "color-mix(in srgb, #0f889e 28%, var(--border))",
+            background: "linear-gradient(165deg, color-mix(in srgb, #0f889e 7%, var(--surface)), var(--surface) 70%)",
+          }}
+        >
+          <div className="min-w-0 space-y-1">
+            <p className="text-[length:var(--fs-sm)] font-bold">
+              خریدهای کلان و بودجه‌بندی‌شده (جدا از هزینه جاری)
+            </p>
+            <p className="muted text-[length:var(--fs-xs)] leading-5">
+              این خریدها در دفتر کل و ارزش خالص محاسبه شده‌اند، اما برای دقت نرخ پس‌انداز از هزینه جاری ماه جدا شده‌اند.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="text-end">
+              <span className="muted block text-[length:var(--fs-micro)]">{monthName}</span>
+              <b className="num text-[length:var(--fs-sm)] font-bold" dir="rtl">
+                <FormattedMoney
+                  value={
+                    monthPlannedToman != null
+                      ? formatMoney(monthPlannedToman, "IRT")
+                      : formatMoney(monthRow?.plannedPurchaseOutflow ?? "0")
+                  }
+                />
+              </b>
+            </div>
+            <div className="text-end">
+              <span className="muted block text-[length:var(--fs-micro)]">۱۲ ماه اخیر</span>
+              <b className="num text-[length:var(--fs-sm)] font-bold" dir="rtl">
+                <FormattedMoney
+                  value={
+                    yearPlannedToman != null
+                      ? formatMoney(yearPlannedToman, "IRT")
+                      : formatMoney(Decimal.sum(flow.map((f) => f.plannedPurchaseOutflow)).toString())
+                  }
+                />
+              </b>
+            </div>
+            <Link href="/transactions/report" className="btn btn-soft !min-h-9 !px-3 text-[length:var(--fs-xs)]">
+              جزئیات در گزارش ماهانه
+            </Link>
+          </div>
         </section>
       )}
 

@@ -61,6 +61,8 @@ export type ReportRow = {
   toman: string | null;
   approx: boolean;
   nonCash: boolean;
+  isPlannedPurchase: boolean;
+  fundingLabel: string | null;
 };
 
 export type CategoryShare = { name: string; toman: string; share: number; count: number; leaves: { name: string; toman: string; count: number }[] };
@@ -71,9 +73,12 @@ export type MonthlyReport = {
   expense: string;
   nonCash: string;
   debtPaid: string;
-  /** income − expense */
+  plannedPurchase: string;
+  plannedPurchaseCount: number;
+  plannedPurchases: ReportRow[];
+  /** income − operating expense */
   net: string;
-  /** (income − expense) / income, null without income */
+  /** (income − operating expense) / income, null without income */
   savingsRate: number | null;
   expenseCount: number;
   incomeCount: number;
@@ -82,7 +87,7 @@ export type MonthlyReport = {
   missingCount: number;
   expenseByGroup: CategoryShare[];
   incomeByCategory: CategoryShare[];
-  /** cash expense per day of the month, index 0 = day ۱ */
+  /** cash operating expense per day of the month, index 0 = day ۱ */
   dailyExpense: string[];
   topExpenses: ReportRow[];
 };
@@ -128,6 +133,8 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
   let expense = Decimal.zero();
   let nonCash = Decimal.zero();
   let debtPaid = Decimal.zero();
+  let plannedPurchase = Decimal.zero();
+  let plannedPurchaseCount = 0;
   let approxCount = 0;
   let missingCount = 0;
   let expenseCount = 0;
@@ -143,6 +150,8 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
     if (!toman) missingCount += 1;
     const day = toJalali(tx.entryDate).d;
     const nonCashRow = tx.type === "expense" && !!tx.categoryNonCash;
+    const isPlannedPurchase = tx.type === "expense" && !nonCashRow && !!tx.isPlannedPurchase;
+    const fundingLabel = isPlannedPurchase ? (tx.plannedPurchaseFundingLabel ?? "تأمین از موجودی نقد") : null;
     const leaf = tx.categoryName?.trim() || null;
 
     if (toman) {
@@ -152,6 +161,9 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
         incomeParts.push({ group: leaf ?? "بدون دسته", leaf: leaf ?? "بدون دسته", toman });
       } else if (tx.type === "expense" && nonCashRow) {
         nonCash = nonCash.add(toman);
+      } else if (tx.type === "expense" && isPlannedPurchase) {
+        plannedPurchase = plannedPurchase.add(toman);
+        plannedPurchaseCount += 1;
       } else if (tx.type === "expense") {
         expense = expense.add(toman);
         expenseCount += 1;
@@ -175,6 +187,8 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       toman: toman ? toman.toFixed(0) : null,
       approx,
       nonCash: nonCashRow,
+      isPlannedPurchase,
+      fundingLabel,
     };
   });
 
@@ -185,6 +199,9 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
     expense: expense.toFixed(0),
     nonCash: nonCash.toFixed(0),
     debtPaid: debtPaid.toFixed(0),
+    plannedPurchase: plannedPurchase.toFixed(0),
+    plannedPurchaseCount,
+    plannedPurchases: rows.filter((r) => r.isPlannedPurchase),
     net: net.toFixed(0),
     savingsRate: income.gt(0) ? Number(net.div(income).toFixed(4)) : null,
     expenseCount,
@@ -196,7 +213,7 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
     incomeByCategory: shares(incomeParts),
     dailyExpense: daily.map((d) => d.toFixed(0)),
     topExpenses: rows
-      .filter((r) => r.type === "expense" && !r.nonCash && r.toman)
+      .filter((r) => r.type === "expense" && !r.nonCash && !r.isPlannedPurchase && r.toman)
       .sort((a, b) => D(b.toman!).cmp(D(a.toman!)))
       .slice(0, TOP_EXPENSES),
   };

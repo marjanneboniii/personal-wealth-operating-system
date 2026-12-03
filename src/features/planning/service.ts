@@ -181,6 +181,15 @@ function isMissingSchema(e: unknown): boolean {
   return code === "42703" || code === "42P01" || /does not exist/.test(err?.message ?? "");
 }
 
+export type BudgetPurchaseRecord = {
+  id: string;
+  entryDate: string;
+  description: string;
+  irtAmount: string;
+  usdAmount: string;
+  fxRate: string | null;
+};
+
 /** Budgets with actual spend derived from the ledger (never stored balances). */
 export async function listBudgets(userId?: string) {
   const u = await resolvePlanningUserId(userId);
@@ -228,18 +237,30 @@ export async function listBudgets(userId?: string) {
   }
 
   // Spend must respect each budget's own period — derive per budget without N+1 query loop.
-  // Budget ceilings are contractual Toman. Ledger expense postings book USD base_value;
-  // convert spend → Toman at the live rate for comparison only (display). The ceiling
-  // itself never moves with FX.
+  // Budget ceilings are contractual Toman. Historical expenses freeze their Toman & USD
+  // amounts in `entry_fx_snapshots`, so past spend never inflates when live FX changes.
+  // Only legacy postings lacking a snapshot fall back to `base_value × live rate`.
   const spendMap = new Map<string, string>();
-  const activeAccountIds = Array.from(new Set(rows.map((r) => r.accountId).filter(Boolean))) as string[];
+  const frozenUsdMap = new Map<string, Decimal>();
+  const purchasesByBudget = new Map<string, BudgetPurchaseRecord[]>();
+  const activeAccountIds = Array.from(new Set(rows.filter((r) => !r.tag).map((r) => r.accountId).filter(Boolean))) as string[];
   if (rows.length > 0 && activeAccountIds.length > 0) {
-    const minStart = rows.reduce((min, r) => (r.periodStart < min ? r.periodStart : min), rows[0].periodStart);
-    const maxEnd = rows.reduce((max, r) => (r.periodEnd > max ? r.periodEnd : max), rows[0].periodEnd);
+    const accountRows = rows.filter((r) => !r.tag && r.accountId);
+    const minStart = accountRows.reduce((min, r) => (r.periodStart < min ? r.periodStart : min), accountRows[0].periodStart);
+    const maxEnd = accountRows.reduce((max, r) => (r.periodEnd > max ? r.periodEnd : max), accountRows[0].periodEnd);
     const postingsRes = await db.execute(sql`
-      select p.account_id as account_id, je.entry_date::text as entry_date, je.type::text as entry_type, p.base_value::text as val
+      select p.account_id as account_id,
+             je.id::text as entry_id,
+             je.entry_date::text as entry_date,
+             je.type::text as entry_type,
+             coalesce(je.description, '') as description,
+             p.base_value::text as val,
+             s.irt_amount::text as snap_irt,
+             s.usd_amount::text as snap_usd,
+             s.fx_rate::text as snap_fx_rate
       from postings p
         join journal_entries je on je.id = p.entry_id
+        left join entry_fx_snapshots s on s.entry_id = je.id
       where je.status = 'posted'
         and p.account_id in (${sql.join(
           activeAccountIds.map((id) => sql`${id}`),
@@ -248,15 +269,21 @@ export async function listBudgets(userId?: string) {
         ${u ? sql`and (je.user_id = ${u} or je.user_id is null)` : sql``}
         and je.entry_date >= ${minStart}
         and je.entry_date <= ${maxEnd}
+      order by je.entry_date desc, je.created_at desc
     `);
     const postingRows = postingsRes.rows as {
       account_id: string;
+      entry_id: string;
       entry_date: string;
       entry_type: string;
+      description: string;
       val: string;
+      snap_irt: string | null;
+      snap_usd: string | null;
+      snap_fx_rate: string | null;
     }[];
     for (const b of rows) {
-      if (!b.accountId) continue;
+      if (!b.accountId || b.tag) continue;
       // AUDIT F-2 (2026-09-07): a debt repayment is NOT spend. Its contra leg
       // lives on an expense-type account (5960), so a posting-level SUM alone
       // counted it and a budget on «هزینه متفرقه» reported false overspend the
@@ -264,17 +291,43 @@ export async function listBudgets(userId?: string) {
       // that was DELIBERATELY bound to «پرداخت اقساط» — the one ceiling for
       // which installment outflow is the thing being capped.
       const installmentBudget = b.accountCode === INSTALLMENT_PAYMENT_CODE;
-      let sumSpendUsd = Decimal.zero();
+      let sumSpendToman = Decimal.zero();
+      let sumFrozenUsd = Decimal.zero();
+      const seenEntries = new Set<string>();
+      const purchases: BudgetPurchaseRecord[] = [];
       for (const pr of postingRows) {
         if (pr.account_id !== b.accountId) continue;
         if (pr.entry_type === "debt_repayment" && !installmentBudget) continue;
-        if (pr.entry_date >= b.periodStart && pr.entry_date <= b.periodEnd) {
-          sumSpendUsd = sumSpendUsd.add(D(pr.val));
+        if (pr.entry_date < b.periodStart || pr.entry_date > b.periodEnd) continue;
+        const valDec = D(pr.val);
+        const sign = valDec.isNegative() ? D("-1") : D("1");
+        const hasSnap = pr.snap_irt != null && pr.snap_irt !== "";
+        const entryToman = hasSnap
+          ? D(pr.snap_irt!).abs().mul(sign)
+          : rate.gt(0)
+            ? valDec.mul(rate)
+            : Decimal.zero();
+        const entryUsd =
+          hasSnap && pr.snap_usd != null && pr.snap_usd !== ""
+            ? D(pr.snap_usd).abs().mul(sign)
+            : valDec;
+        sumSpendToman = sumSpendToman.add(entryToman);
+        if (hasSnap) sumFrozenUsd = sumFrozenUsd.add(entryUsd);
+        if (valDec.gt(0) && !seenEntries.has(pr.entry_id)) {
+          seenEntries.add(pr.entry_id);
+          purchases.push({
+            id: pr.entry_id,
+            entryDate: pr.entry_date,
+            description: pr.description || b.name,
+            irtAmount: entryToman.toFixed(0),
+            usdAmount: entryUsd.toString(),
+            fxRate: pr.snap_fx_rate ?? (rate.gt(0) ? rate.toFixed(0) : null),
+          });
         }
       }
-      // Convert USD book spend → Toman at live rate for apples-to-apples with Toman ceiling.
-      const spendToman = rate.gt(0) ? sumSpendUsd.mul(rate) : Decimal.zero();
-      spendMap.set(b.id, spendToman.toFixed(0));
+      spendMap.set(b.id, sumSpendToman.toFixed(0));
+      if (sumFrozenUsd.gt(0)) frozenUsdMap.set(b.id, sumFrozenUsd);
+      purchasesByBudget.set(b.id, purchases);
     }
   }
 
@@ -338,14 +391,52 @@ export async function listBudgets(userId?: string) {
     const scope = sql`je.status = 'posted' and je.type = 'expense'
         ${u ? sql`and je.user_id = ${u}` : sql``}
         and je.entry_date >= ${b.periodStart} and je.entry_date <= ${b.periodEnd}`;
-    const res = await db.execute(sql`
-      select coalesce(sum(s.irt_amount), 0)::text as toman
-      from journal_entries je
-        join entry_fx_snapshots s on s.entry_id = je.id
-      where ${scope}
-        and exists (select 1 from entry_tags t where t.entry_id = je.id and t.tag in (${tagList}))
-    `);
-    spendMap.set(b.id, D((res.rows[0] as { toman: string }).toman).toFixed(0));
+    const [res, purchaseRes] = await Promise.all([
+      db.execute(sql`
+        select coalesce(sum(s.irt_amount), 0)::text as toman,
+               coalesce(sum(s.usd_amount), 0)::text as usd
+        from journal_entries je
+          join entry_fx_snapshots s on s.entry_id = je.id
+        where ${scope}
+          and exists (select 1 from entry_tags t where t.entry_id = je.id and t.tag in (${tagList}))
+      `),
+      db.execute(sql`
+        select je.id::text as entry_id,
+               je.entry_date::text as entry_date,
+               coalesce(je.description, '') as description,
+               s.irt_amount::text as irt_amount,
+               s.usd_amount::text as usd_amount,
+               s.fx_rate::text as fx_rate
+        from journal_entries je
+          join entry_fx_snapshots s on s.entry_id = je.id
+        where ${scope}
+          and exists (select 1 from entry_tags t where t.entry_id = je.id and t.tag in (${tagList}))
+        order by je.entry_date desc, je.created_at desc
+      `),
+    ]);
+    const aggRow = res.rows[0] as { toman: string; usd: string };
+    spendMap.set(b.id, D(aggRow.toman).toFixed(0));
+    if (D(aggRow.usd).gt(0)) frozenUsdMap.set(b.id, D(aggRow.usd));
+    purchasesByBudget.set(
+      b.id,
+      (
+        purchaseRes.rows as {
+          entry_id: string;
+          entry_date: string;
+          description: string;
+          irt_amount: string;
+          usd_amount: string;
+          fx_rate: string | null;
+        }[]
+      ).map((pr) => ({
+        id: pr.entry_id,
+        entryDate: pr.entry_date,
+        description: pr.description || b.name,
+        irtAmount: D(pr.irt_amount).toFixed(0),
+        usdAmount: pr.usd_amount,
+        fxRate: pr.fx_rate,
+      })),
+    );
     if (!lines.length) continue;
     const perTag = await db.execute(sql`
       select t.tag, coalesce(sum(s.irt_amount), 0)::text as toman
@@ -382,8 +473,16 @@ export async function listBudgets(userId?: string) {
     // amountBase is the contractual Toman ceiling entered by the user.
     const limitToman = D(b.amountBase);
     const remainingToman = limitToman.sub(spentToman);
+    const frozenSpentUsd = frozenUsdMap.get(b.id) ?? Decimal.zero();
     const limitUsd = rate.gt(0) ? limitToman.div(rate).toString() : "0";
-    const spentUsd = rate.gt(0) ? spentToman.div(rate).toString() : "0";
+    // Freeze historical spentUsd from entry_fx_snapshots; fall back to live rate only for legacy rows.
+    const spentUsd = frozenSpentUsd.gt(0)
+      ? frozenSpentUsd.toString()
+      : rate.gt(0)
+        ? spentToman.div(rate).toString()
+        : "0";
+    const spentFxRate =
+      frozenSpentUsd.gt(0) && spentToman.gt(0) ? spentToman.div(frozenSpentUsd).toFixed(0) : null;
     const remainingUsd = rate.gt(0) ? remainingToman.div(rate).toString() : "0";
     result.push({
       ...b,
@@ -397,10 +496,12 @@ export async function listBudgets(userId?: string) {
       remainingBase: remainingToman.toFixed(0),
       amountUsd: limitUsd,
       spentUsd,
+      spentFxRate,
       remainingUsd,
       usage: limitToman.isZero() ? 0 : Math.max(0, spentToman.div(limitToman).mul(100).toNumber()),
       over: remainingToman.isNegative(),
       items: itemsByBudget.get(b.id) ?? [],
+      purchases: purchasesByBudget.get(b.id) ?? [],
     });
   }
   return result;

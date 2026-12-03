@@ -61,7 +61,7 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
     listDebts(),
     projectCashflow(12),
     getLatestUsdIrtRate(),
-    getFlowByCategory(0, undefined, "expense", { from: monthFrom, to: monthTo }),
+    getFlowByCategory(0, undefined, "expense", { from: monthFrom, to: monthTo }, true),
     getFlowByCategory(0, undefined, "income", { from: monthFrom, to: monthTo }),
     getDailyOutflow(jalaliToIso(heatYear, 1, 1), jalaliToIso(heatYear + 1, 1, 1)),
   ]);
@@ -175,7 +175,7 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
           value={<FormattedMoney value={toman(incomeToman)} />}
           hint={usd(totalIncome)}
         />
-        <StatCard icon="arrow-up" label="کل هزینه ثبت‌شده" period="بدون اقساط بدهی" value={<FormattedMoney value={toman(expenseToman)} />} hint={usd(totalExpense)} />
+        <StatCard icon="arrow-up" label="کل هزینه ثبت‌شده" period="جاری · بدون اقساط و خریدهای بودجه‌ای" value={<FormattedMoney value={toman(expenseToman)} />} hint={usd(totalExpense)} />
         <StatCard
           tone={savedToman.isNegative() ? "negative" : "positive"}
           icon="trend-up"

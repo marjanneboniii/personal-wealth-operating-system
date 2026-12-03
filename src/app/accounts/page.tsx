@@ -405,13 +405,23 @@ export default async function AccountsPage() {
             />
           </div>
         ) : (
-          <ul className="mny-wallets card" role="list">
+          <ul className="mny-wallets acct-grid" role="list">
             {walletViews.map((w) => {
               const single = w.rows.length === 1;
               const first = w.rows[0];
               const firstMeta = first.assetId ? assetMeta.get(first.assetId) : undefined;
               const logoType = w.meta?.kind === "exchange" ? "company" : "bank";
               const brandName = w.meta?.institution ?? w.name;
+              const kindKey =
+                w.meta?.kind === "exchange" ||
+                w.meta?.kind === "broker" ||
+                w.meta?.kind === "hot" ||
+                w.meta?.kind === "cold" ||
+                w.meta?.kind === "cash" ||
+                w.meta?.kind === "fund"
+                  ? w.meta.kind
+                  : "bank";
+              const kindBadge = WALLET_KIND[kindKey] ?? (kindKey === "broker" ? "کارگزاری" : "بانک");
               // A known crypto wallet (بیت‌پین، لجر، متامسک…) shows its own local logo.
               const walletLogo = w.meta ? walletLogoFor(w.meta.name) : null;
               const useWalletMark =
@@ -437,23 +447,23 @@ export default async function AccountsPage() {
               }
 
               const tail = single ? cardTail.get(first.accountId) : null;
-              const subtitle = [w.subtitle, tail, single ? null : `${faCount(w.rows.length)} حساب`].filter(Boolean).join(" · ");
+              const subtitle = [w.subtitle, tail].filter(Boolean).join(" · ");
               const head = (
                 <>
                   {useWalletMark ? (
-                    <span className="acct-icon acct-composed-mark" style={{ width: 34, height: 34 }}>
+                    <span className="acct-icon acct-composed-mark acct-logo-frame" style={{ width: 40, height: 40 }}>
                       <AssetLogo
                         assetType={logoType}
                         brandName={brandName}
                         name={w.name}
                         userLogoUrl={walletLogo ?? undefined}
-                        size={34}
-                        radius={17}
+                        size={40}
+                        radius={12}
                       />
                       {showAssetBadge && (
                         <span className="acct-composed-sub">
                           {showVenueTomanBadge ? (
-                            <AssetLogo symbol="IRT" name="تومان" size={16} />
+                            <AssetLogo symbol="IRT" name="تومان" size={17} />
                           ) : (
                             <AssetLogo
                               symbol={first.symbol}
@@ -461,34 +471,42 @@ export default async function AccountsPage() {
                               logoUrl={firstMeta?.logoUrl ?? null}
                               assetClassName={first.className}
                               coingeckoId={firstMeta?.coingeckoId ?? null}
-                              size={16}
+                              size={17}
                             />
                           )}
                         </span>
                       )}
                     </span>
                   ) : single && (firstMeta?.logoUrl || firstMeta?.coingeckoId || first.symbol) ? (
-                    <span className="acct-icon flex shrink-0">
+                    <span className="acct-icon acct-logo-frame flex shrink-0">
                       <AssetLogo
                         symbol={first.symbol}
                         name={first.name ?? w.name}
                         logoUrl={firstMeta?.logoUrl ?? null}
                         assetClassName={first.className}
                         coingeckoId={firstMeta?.coingeckoId ?? null}
-                        size={34}
-                        radius={17}
+                        size={40}
+                        radius={12}
                       />
                     </span>
                   ) : (
-                    <span className="flow-icon" aria-hidden="true">
-                      <Icon name="wallet" size={15} />
+                    <span className="flow-icon acct-logo-frame" aria-hidden="true">
+                      <Icon name="wallet" size={17} />
                     </span>
                   )}
                   <div className="mny-acct-id">
-                    <p className="mny-acct-name">{w.name}</p>
+                    <div className="acct-name-row">
+                      <p className="mny-acct-name">{w.name}</p>
+                      <span className="acct-kind-pill" data-kind={kindKey}>
+                        {kindBadge}
+                      </span>
+                      {!single && (
+                        <span className="acct-count-pill num">{faCount(w.rows.length)} حساب</span>
+                      )}
+                    </div>
                     {subtitle && <p className="mny-acct-sub">{subtitle}</p>}
                   </div>
-                  <div className="mny-acct-amount">
+                  <div className="mny-acct-amount acct-amount-box">
                     <p className="mny-acct-primary" dir="rtl">
                       <FormattedMoney value={primary} />
                     </p>
@@ -502,7 +520,7 @@ export default async function AccountsPage() {
               );
 
               return (
-                <li key={w.key} className="mny-wallet">
+                <li key={w.key} className="mny-wallet acct-card" data-kind={kindKey}>
                   {single ? (
                     <div className="mny-acct-row">
                       {head}
@@ -642,7 +660,7 @@ export default async function AccountsPage() {
         </Section>
       )}
 
-      <DisclosurePanel anchor="new-account" label="افزودن حساب یا کیف پول">
+      <DisclosurePanel anchor="new-account" label="افزودن حساب یا کیف پول" sheet>
         <MoneyAccountForm currencies={currencyRows} usdIrtRate={fx.rate} />
       </DisclosurePanel>
     </div>

@@ -475,14 +475,20 @@ test("a catalogue row with no ISIN on record takes the feed's ISIN for the same 
   assert.ok(views[rowKey({ kind: "ir_stock", symbol: "نوین" })], "the insurer is listed on its own row");
 });
 
-test("once the Tehran feed has delivered, a catalogue row it did not price is not listed", () => {
+test("once the Tehran feed has delivered, a catalogue row it did not price is not listed (except issuance/redemption retirement funds)", () => {
   const now = new Date("2025-06-01T10:00:00Z");
   const parsed = ok(parseTsetmc(TSETMC, now));
   const quotes = new Map([...parsed.quotes].map(([ref, q]) => [`brsapi|${ref}`, stored("brsapi", ref, q)]));
   const rows = supplementalMarketRows([], tseMarketRows(), quotes, new Set());
   const views = referenceViewsFor(rows, quotes, [], now);
-  for (const r of rows) assert.ok(views[rowKey(r)], `${r.symbol} is listed only with a price`);
+  for (const r of rows) {
+    if (r.logoUrl === "mark:fund-retirement") continue;
+    assert.ok(views[rowKey(r)], `${r.symbol} is listed only with a price`);
+  }
   assert.ok(rows.some((r) => r.symbol === "عیار"));
+  for (const sym of ["آتیه مفید", "اندوخته آگاه", "کاریز", "آینده‌ساز", "آتیه حافظ", "مدیریت ثروت"]) {
+    assert.ok(rows.some((r) => r.symbol === sym), `${sym} remains listed as an issuance/redemption retirement fund`);
+  }
   // Before the first delivery the catalogue is shown as is.
   assert.equal(supplementalMarketRows([], tseMarketRows(), new Map(), new Set()).length, tseMarketRows().length);
 });

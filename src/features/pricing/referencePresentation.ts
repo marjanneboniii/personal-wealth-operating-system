@@ -254,6 +254,9 @@ export function supplementalMarketRows(
     })
     .filter((r) => {
       if (!feedLoaded || !isTse(r)) return true;
+      // صندوق‌های بازنشستگی تکمیلی به‌صورت صدور و ابطال معامله می‌شوند و در تابلوی بورس نیستند؛
+      // بنابراین همیشه در نمای بازار باقی می‌مانند حتی پس از دریافت فید بورس.
+      if (r.logoUrl === "mark:fund-retirement") return true;
       const isin = CATALOG_ISIN.get(r.symbol) ?? (/^IR[A-Z0-9]{10}$/.test(r.latinName) ? r.latinName : null);
       return isin !== null && quotes.has(`brsapi|tsetmc:${isin}`);
     });
