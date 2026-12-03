@@ -16,6 +16,7 @@ export default function DisclosurePanel({
   label,
   defaultOpen = false,
   sheet = false,
+  wide = false,
   toggle: showToggle = true,
   children,
 }: {
@@ -28,6 +29,8 @@ export default function DisclosurePanel({
    * screen) instead of unfolding a long form in the page.
    */
   sheet?: boolean;
+  /** Wider dialog on desktop/tablet when rendered as a sheet. */
+  wide?: boolean;
   /**
    * Render the in-page toggle. A sheet opened only from a header button (or an
    * empty state) passes false, so the page shows ONE way in, not two.
@@ -56,6 +59,7 @@ export default function DisclosurePanel({
       const url = new URL(link.href, window.location.href);
       if (url.hash !== `#${anchor}` || url.pathname !== window.location.pathname) return;
       event.preventDefault();
+      event.stopPropagation();
       history.replaceState(history.state, "", `${url.pathname}${url.search}#${anchor}`);
       reveal();
     };
@@ -80,7 +84,7 @@ export default function DisclosurePanel({
 
   if (sheet && !showToggle) {
     return (
-      <Sheet open={open} onClose={toggle} title={label}>
+      <Sheet open={open} onClose={toggle} title={label} wide={wide}>
         <div id={`${anchor}-body`} className="p-4">
           {children}
         </div>
@@ -103,7 +107,7 @@ export default function DisclosurePanel({
         <span className="text-[length:var(--fs-sm)] font-semibold">{label}</span>
       </button>
       {sheet ? (
-        <Sheet open={open} onClose={toggle} title={label}>
+        <Sheet open={open} onClose={toggle} title={label} wide={wide}>
           <div id={`${anchor}-body`} className="p-4">
             {children}
           </div>

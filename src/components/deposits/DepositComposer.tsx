@@ -48,7 +48,7 @@ export default function DepositComposer({
         <Icon name="plus" size={16} />
         {label}
       </button>
-      <Sheet open={open} onClose={close} title="ثبت سپرده">
+      <Sheet open={open} onClose={close} title="ثبت سپرده" wide>
         <div className="p-4">
           <DepositForm accounts={accounts} balances={balances} today={today} onSaved={close} />
         </div>

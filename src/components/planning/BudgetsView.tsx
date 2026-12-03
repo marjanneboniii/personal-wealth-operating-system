@@ -722,9 +722,11 @@ function flowAssetName(symbol: string | null | undefined) {
 function BudgetFlowHistoryPanel({
   flows,
   onOpenFlow,
+  inHistory = false,
 }: {
   flows: LiquidityFlowItem[];
   onOpenFlow: (flow: LiquidityFlowItem) => void;
+  inHistory?: boolean;
 }) {
   if (flows.length === 0) return null;
   return (
@@ -903,13 +905,15 @@ function BudgetFlowHistoryPanel({
                     </Link>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="bgt-hist-action bgt-hist-action-primary"
-                  onClick={() => onOpenFlow(f)}
-                >
-                  {isPaid ? "جزئیات / اصلاح" : "ادامه مراحل"}
-                </button>
+                {!inHistory && (
+                  <button
+                    type="button"
+                    className="bgt-hist-action bgt-hist-action-primary"
+                    onClick={() => onOpenFlow(f)}
+                  >
+                    {isPaid ? "جزئیات / اصلاح" : "ادامه مراحل"}
+                  </button>
+                )}
               </div>
             </div>
           );
@@ -991,6 +995,7 @@ function ProjectCard({
   b,
   today,
   bankTotal,
+  inHistory = false,
   activeFlow,
   budgetFlows,
   cases,
@@ -1005,6 +1010,7 @@ function ProjectCard({
   b: Budget;
   today: string;
   bankTotal: number;
+  inHistory?: boolean;
   activeFlow?: LiquidityFlowItem;
   budgetFlows: LiquidityFlowItem[];
   cases: PurchaseCaseView[];
@@ -1064,7 +1070,7 @@ function ProjectCard({
             >
               #{b.tag}
             </Link>
-            <Countdown start={b.periodStart} end={b.periodEnd} today={today} />
+            {!inHistory && <Countdown start={b.periodStart} end={b.periodEnd} today={today} />}
           </div>
         </div>
         <button type="button" className="icon-btn bgt-project-del" aria-label={`حذف بودجه ${b.name}`} onClick={() => onDelete(b)}>
@@ -1089,7 +1095,7 @@ function ProjectCard({
               >
                 {FLOW_STEP_BADGE[activeFlow.status] || "مسیر تأمین فعال"}
               </button>
-            ) : bankShortfall > 0 && sKey !== "paid" && sKey !== "cancelled" ? (
+            ) : !inHistory && bankShortfall > 0 && sKey !== "paid" && sKey !== "cancelled" ? (
               <button
                 type="button"
                 className="bgt-shortfall-pill"
@@ -1134,14 +1140,6 @@ function ProjectCard({
         </div>
       </dl>
 
-      {Number(b.spentToman) > 0 && Number(b.spentUsd) > 0 && (
-        <div className="bgt-frozen-usd-row">
-          <span className="bgt-hist-pill num" data-tone="info" dir="rtl">
-            معادل دلاری فریز شده: <b>{usd(b.spentUsd)}</b>
-            {b.spentFxRate ? ` (نرخ ${toman(b.spentFxRate)})` : ""}
-          </span>
-        </div>
-      )}
 
       {b.items.length > 0 && (
         <ul className="bgt-lines">
@@ -1177,7 +1175,7 @@ function ProjectCard({
                     <i style={{ width: `${capped ? Math.min(100, i.usage) : Number(i.spentToman) > 0 ? 100 : 0}%`, background: barColor }} />
                   </span>
                 </button>
-                {lineLeft > 0 && (
+                {!inHistory && lineLeft > 0 && (
                   <button
                     type="button"
                     className="bgt-line-fund"
@@ -1196,9 +1194,11 @@ function ProjectCard({
                     <Icon name="wallet" size={14} />
                   </button>
                 )}
-                <Link href={expenseHref(i.tag, i.title, i.amountToman, i.spentToman)} className="bgt-line-add" aria-label={`ثبت هزینه برای ${i.title}`}>
-                  <Icon name="plus" size={14} strokeWidth={2.4} />
-                </Link>
+                {!inHistory && (
+                  <Link href={expenseHref(i.tag, i.title, i.amountToman, i.spentToman)} className="bgt-line-add" aria-label={`ثبت هزینه برای ${i.title}`}>
+                    <Icon name="plus" size={14} strokeWidth={2.4} />
+                  </Link>
+                )}
               </li>
             );
           })}
@@ -1210,51 +1210,53 @@ function ProjectCard({
         </p>
       )}
 
-      <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} />
+      <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} inHistory={inHistory} />
       <BudgetPurchasesPanel purchases={b.purchases ?? []} flows={budgetFlows} cases={cases} />
       <PurchaseCaseSummaryPanel cases={cases} onReturnCase={onReturnCase} />
 
-      <footer className="bgt-project-foot">
-        <button
-          type="button"
-          className="bgt-foot-btn"
-          onClick={() =>
-            activeFlow
-              ? onResumeFlow(activeFlow)
-              : onFund({
-                  title: b.name,
-                  targetToman: String(neededForRemaining > 0 ? neededForRemaining : Number(b.amountToman)),
-                  budgetId: b.id,
-                  budgetTag: b.tag,
-                })
-          }
-        >
-          <Icon name="wallet" size={14} />
-          {activeFlow ? "ادامه تأمین وجه" : "تأمین وجه"}
-        </button>
-        <button type="button" className="bgt-foot-btn" onClick={() => onEdit({ budget: b, line: null })}>
-          <Icon name="plus" size={14} strokeWidth={2.2} />
-          {b.items.length ? "قلم تازه" : "ریز اقلام"}
-        </button>
-        <Link href={expenseHref(b.tag!, b.name, b.amountToman, b.spentToman)} className="bgt-foot-btn">
-          ثبت هزینه
-        </Link>
-        <button
-          type="button"
-          className="bgt-foot-btn bgt-foot-primary"
-          onClick={() =>
-            onPurchase({
-              title: b.name,
-              estimatedToman: String(neededForRemaining > 0 ? neededForRemaining : Number(b.amountToman)),
-              budgetId: b.id,
-              budgetTag: b.tag,
-            })
-          }
-        >
-          <Icon name="receipt" size={14} />
-          خرید / اقساط
-        </button>
-      </footer>
+      {!inHistory && (
+        <footer className="bgt-project-foot">
+          <button
+            type="button"
+            className="bgt-foot-btn"
+            onClick={() =>
+              activeFlow
+                ? onResumeFlow(activeFlow)
+                : onFund({
+                    title: b.name,
+                    targetToman: String(neededForRemaining > 0 ? neededForRemaining : Number(b.amountToman)),
+                    budgetId: b.id,
+                    budgetTag: b.tag,
+                  })
+            }
+          >
+            <Icon name="wallet" size={14} />
+            {activeFlow ? "ادامه تأمین وجه" : "تأمین وجه"}
+          </button>
+          <button type="button" className="bgt-foot-btn" onClick={() => onEdit({ budget: b, line: null })}>
+            <Icon name="plus" size={14} strokeWidth={2.2} />
+            {b.items.length ? "قلم تازه" : "ریز اقلام"}
+          </button>
+          <Link href={expenseHref(b.tag!, b.name, b.amountToman, b.spentToman)} className="bgt-foot-btn">
+            ثبت هزینه
+          </Link>
+          <button
+            type="button"
+            className="bgt-foot-btn bgt-foot-primary"
+            onClick={() =>
+              onPurchase({
+                title: b.name,
+                estimatedToman: String(neededForRemaining > 0 ? neededForRemaining : Number(b.amountToman)),
+                budgetId: b.id,
+                budgetTag: b.tag,
+              })
+            }
+          >
+            <Icon name="receipt" size={14} />
+            خرید / اقساط
+          </button>
+        </footer>
+      )}
     </article>
   );
 }
@@ -1262,6 +1264,7 @@ function ProjectCard({
 function CategoryRow({
   b,
   bankTotal,
+  inHistory = false,
   budgetFlows,
   onMeta,
   onDelete,
@@ -1270,6 +1273,7 @@ function CategoryRow({
 }: {
   b: Budget;
   bankTotal: number;
+  inHistory?: boolean;
   budgetFlows: LiquidityFlowItem[];
   onMeta: (b: Budget) => void;
   onDelete: (b: Budget) => void;
@@ -1325,7 +1329,7 @@ function CategoryRow({
           <b className="num bgt-ring-small">{pct(b.usage)}</b>
         </Ring>
         <div className="min-w-0 flex-1 space-y-1.5">
-          {shortfall > 0 && (
+          {!inHistory && shortfall > 0 && (
             <button
               type="button"
               className="bgt-shortfall-pill"
@@ -1356,38 +1360,31 @@ function CategoryRow({
         </div>
       </dl>
 
-      {Number(b.spentToman) > 0 && Number(b.spentUsd) > 0 && (
-        <div className="bgt-frozen-usd-row">
-          <span className="bgt-hist-pill num" data-tone="info" dir="rtl">
-            معادل دلاری فریز شده: <b>{usd(b.spentUsd)}</b>
-            {b.spentFxRate ? ` (نرخ ${toman(b.spentFxRate)})` : ""}
-          </span>
-        </div>
-      )}
-
-      <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} />
+      <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} inHistory={inHistory} />
       <BudgetPurchasesPanel purchases={b.purchases ?? []} flows={budgetFlows} cases={[]} />
 
-      <footer className="bgt-cat-actions">
-        <button
-          type="button"
-          className="bgt-cat-cta"
-          onClick={() =>
-            onFund({
-              title: b.name,
-              targetToman: String(needed > 0 ? needed : Number(b.amountToman)),
-              budgetId: b.id,
-            })
-          }
-        >
-          <Icon name="wallet" size={13} />
-          تأمین وجه
-        </button>
-        <Link href="/new?type=expense" className="bgt-cat-cta bgt-cat-cta-primary">
-          <Icon name="plus" size={13} strokeWidth={2.4} />
-          ثبت هزینه
-        </Link>
-      </footer>
+      {!inHistory && (
+        <footer className="bgt-cat-actions">
+          <button
+            type="button"
+            className="bgt-cat-cta"
+            onClick={() =>
+              onFund({
+                title: b.name,
+                targetToman: String(needed > 0 ? needed : Number(b.amountToman)),
+                budgetId: b.id,
+              })
+            }
+          >
+            <Icon name="wallet" size={13} />
+            تأمین وجه
+          </button>
+          <Link href="/new?type=expense" className="bgt-cat-cta bgt-cat-cta-primary">
+            <Icon name="plus" size={13} strokeWidth={2.4} />
+            ثبت هزینه
+          </Link>
+        </footer>
+      )}
     </li>
   );
 }
@@ -1517,7 +1514,7 @@ export default function BudgetsView({
   const historyLimit = historyBudgets.reduce((s, b) => s + Number(b.amountToman), 0);
   const historySpent = historyBudgets.reduce((s, b) => s + Number(b.spentToman), 0);
   const historyNet = historyLimit - historySpent;
-  const historySpentUsd = historyBudgets.reduce((s, b) => s + Number(b.spentUsd || 0), 0);
+
   const historyUsage = historyLimit > 0 ? (historySpent / historyLimit) * 100 : 0;
 
   return (
@@ -1642,11 +1639,6 @@ export default function BudgetsView({
               </p>
               <div className="flex flex-wrap gap-1.5">
                 <span className="bgt-hero-chip">{faCount(historyBudgets.length)} بودجه در تاریخچه</span>
-                {historySpentUsd > 0 && (
-                  <span className="bgt-hero-chip" data-tone="info">
-                    دلار تاریخی فریز شده: {usd(historySpentUsd)}
-                  </span>
-                )}
               </div>
             </div>
           </div>
@@ -1879,6 +1871,7 @@ export default function BudgetsView({
                 b={b}
                 today={today}
                 bankTotal={bankTotal}
+                inHistory={scopeTab === "history"}
                 activeFlow={activeFlowByBudget.get(b.id)}
                 budgetFlows={flowsByBudget.get(b.id) ?? []}
                 cases={casesByBudget.get(b.id) ?? []}
@@ -1908,6 +1901,7 @@ export default function BudgetsView({
                 key={b.id}
                 b={b}
                 bankTotal={bankTotal}
+                inHistory={scopeTab === "history"}
                 budgetFlows={flowsByBudget.get(b.id) ?? []}
                 onMeta={setMetaEditing}
                 onDelete={setDeleting}

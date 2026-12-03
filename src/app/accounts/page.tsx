@@ -269,10 +269,10 @@ export default async function AccountsPage() {
         title="حساب‌ها"
         active="/accounts"
         actions={
-          <Link href="#new-account" className="btn btn-primary">
+          <a href="#new-account" className="btn btn-primary">
             <Icon name="plus" size={16} />
             افزودن حساب
-          </Link>
+          </a>
         }
       />
 
@@ -398,9 +398,9 @@ export default async function AccountsPage() {
                   : undefined
               }
               action={
-                <Link href="#new-account" className="btn btn-soft">
+                <a href="#new-account" className="btn btn-soft">
                   افزودن حساب
-                </Link>
+                </a>
               }
             />
           </div>
@@ -660,7 +660,7 @@ export default async function AccountsPage() {
         </Section>
       )}
 
-      <DisclosurePanel anchor="new-account" label="افزودن حساب یا کیف پول" sheet>
+      <DisclosurePanel anchor="new-account" label="افزودن حساب یا کیف پول" sheet wide>
         <MoneyAccountForm currencies={currencyRows} usdIrtRate={fx.rate} />
       </DisclosurePanel>
     </div>

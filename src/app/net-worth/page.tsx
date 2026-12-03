@@ -35,10 +35,10 @@ const RANGES = [
 ] as const;
 
 const ASSET_CLASS_TOKENS: Record<string, string> = {
-  نقد: "var(--asset-cash)",
-  سرمایه‌گذاری: "var(--asset-investment)",
-  رمزارز: "var(--asset-crypto)",
-  "سایر دارایی‌ها": "var(--asset-other)",
+  نقد: "#0f8a7c",
+  سرمایه‌گذاری: "#2563eb",
+  رمزارز: "#d97706",
+  "سایر دارایی‌ها": "#0891b2",
 };
 
 function fromDateFor(range: string, today: string): string {
@@ -160,14 +160,14 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
   const maxMag = Math.max(...attrRows.map((r) => Math.abs(Number(r.value))), 1);
 
   return (
-    <div className="space-y-5">
+    <div className="nw-page space-y-5">
       <PageHeader
         title="ارزش خالص"
         action={<RowAction kind="snapshot" label="ثبت اسنپ‌شات امروز" />}
       />
 
       {/* ── Hero: the figure, its change, the range and the curve ── */}
-      <section className="card expense-card ink-stage">
+      <section className="card expense-card ink-stage nw-hero">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <p className="expense-sub">ارزش خالص فعلی</p>
@@ -223,6 +223,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
             : "تاریخچه کافی برای توصیف روند ارزش خالص وجود ندارد."}
         </p>
 
+        <div className="nw-hero-divider" aria-hidden="true" />
         <NetWorthChart data={series} height={200} />
       </section>
 
@@ -233,7 +234,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
         hint={baseline ? `از ${formatJalaliIso(baseline.asOf)} تا امروز · ${faCount(windowDays)} روز` : undefined}
       >
         {baseline ? (
-          <div className="card attr-card">
+          <div className="card attr-card nw-growth-card">
             <div className="attr-total">
               <span className="expense-sub">مجموع تغییر</span>
               <b className="num money-nowrap" dir="rtl" style={{ color: trendColor(deltaAbs.toString()) }}>
@@ -262,7 +263,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
                 const tone = n > 0 ? "var(--positive)" : n < 0 ? "var(--negative)" : "var(--text-3)";
                 const width = `${Math.min(100, (Math.abs(n) / maxMag) * 100)}%`;
                 return (
-                  <li key={r.name} className="attr-row">
+                  <li key={r.name} className="attr-row" data-sign={n > 0 ? "pos" : n < 0 ? "neg" : "flat"}>
                     <span className="min-w-0">
                       <b className="block text-[length:var(--fs-sm)]">{r.name}</b>
                       <span className="expense-sub block">{r.desc}</span>
@@ -319,23 +320,23 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
             <EmptyState icon="portfolio" title="دارایی‌ای ثبت نشده است" body="با افزودن دارایی، ترکیب ثروت شما اینجا نمایش داده می‌شود." />
           </div>
         ) : (
-          <div className="card expense-card">
-            <div className="comp-bar" role="img" aria-label="ترکیب ثروت">
+          <div className="card expense-card nw-comp-card">
+            <div className="comp-bar nw-comp-ribbon" role="img" aria-label="ترکیب ثروت">
               {buckets.map((b) => (
                 <span key={b.name} style={{ width: `${(b.value / totalAssets) * 100}%`, background: b.color }} />
               ))}
             </div>
-            <ul className="grid gap-x-6 sm:grid-cols-2">
+            <ul className="nw-comp-list">
               {buckets.map((b) => (
-                <li key={b.name} className="flex items-center justify-between gap-3 border-b py-2.5 last:border-0" style={{ borderColor: "var(--border)" }}>
+                <li key={b.name} className="nw-comp-row">
                   <span className="flex min-w-0 items-center gap-2.5 text-[length:var(--fs-sm)]">
-                    <i className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: b.color }} />
+                    <i className="nw-comp-dot" style={{ background: b.color }} />
                     <span className="min-w-0">
-                      <span className="block truncate">{b.name}</span>
+                      <span className="block truncate font-semibold">{b.name}</span>
                       <span className="expense-sub block truncate">{b.members.map((m) => m.name).join("، ")}</span>
                     </span>
                   </span>
-                  <span className="flex shrink-0 items-baseline gap-2">
+                  <span className="flex shrink-0 items-center gap-2.5">
                     <span className="flex flex-col items-end">
                       <span className="num text-[length:var(--fs-sm)] font-bold money-nowrap" dir="rtl">
                         {toIrt(b.value) ?? formatMoney(b.value)}
@@ -346,7 +347,11 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
                         </span>
                       )}
                     </span>
-                    <span className="num muted w-10 text-[length:var(--fs-xs)]" dir="rtl">
+                    <span
+                      className="num nw-share-pill"
+                      dir="rtl"
+                      style={{ ["--share-color" as string]: b.color }}
+                    >
                       {formatPct((b.value / totalAssets) * 100, 1)}
                     </span>
                   </span>
@@ -364,7 +369,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
             {growth.missingDataWarning}
           </Alert>
         ) : (
-          <section className="metric-strip">
+          <section className="card metric-strip nw-perf-strip">
             <Metric
               label="بازده تعدیل‌شده"
               value={formatPercent(growth.adjustedWealthReturnPercentage)}

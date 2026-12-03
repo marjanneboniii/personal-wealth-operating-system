@@ -32,7 +32,7 @@ import AmountInput from "@/components/ui/AmountInput";
 import DualDateInput from "@/components/ui/DualDateInput";
 import Icon from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
-import { EmptyState, Metric, PageHeader } from "@/components/ui/Card";
+import { EmptyState, PageHeader } from "@/components/ui/Card";
 import { faCount, formatJalaliIso, formatMoney, formatPct, formatPercent, getDualDate } from "@/lib/format";
 import {
   INFLATION_COMPARISON_WINDOWS,
@@ -585,6 +585,15 @@ function PriceEdit({ price }: { price: InflationHistoryPoint }) {
 
 /* ── lists ── */
 
+function growthIntensity(g: string | null): "high" | "mid" | "low" | "flat" {
+  if (g === null) return "flat";
+  const n = Number(g);
+  if (!Number.isFinite(n) || n === 0) return "flat";
+  if (n >= 25) return "high";
+  if (n > 0) return "mid";
+  return "low";
+}
+
 function ItemRow({
   item,
   comparison,
@@ -601,8 +610,9 @@ function ItemRow({
   onAddPrice: () => void;
 }) {
   const g6 = comparison?.growth["6m"] ?? null;
+  const intensity = growthIntensity(g6);
   return (
-    <li className={`infl-row ${open ? "is-open" : ""}`}>
+    <li className={`infl-row ${open ? "is-open" : ""}`} data-intensity={intensity}>
       <button type="button" className="infl-row-head" aria-expanded={open} onClick={onToggle}>
         <span className="min-w-0 flex-1">
           <b className="block truncate text-[length:var(--fs-sm)]">{item.name}</b>
@@ -620,7 +630,9 @@ function ItemRow({
             {g6 !== null && (
               <>
                 {" · "}
-                <GrowthBadge value={g6} /> <span>در ۶ ماه</span>
+                <span className="infl-growth-pill" data-intensity={intensity}>
+                  <GrowthBadge value={g6} /> <span>در ۶ ماه</span>
+                </span>
               </>
             )}
           </span>
@@ -748,16 +760,42 @@ export default function InflationTracker({ items, histories, dashboard, categori
         }
       />
 
-      <section className="finance-overview" aria-label="خلاصه تورم سبد شخصی">
-        <Metric
-          label="تورم سبد کالا · ۶ ماه"
-          value={faGrowth(headline)}
-          tone={growthTone(headline)}
-          hint={dashboard.headline.itemsWithBaseline > 0 ? `بر اساس ${faCount(dashboard.headline.itemsWithBaseline)} کالا` : "داده کافی نیست"}
-        />
-        <Metric label="تورم سبد · یک ماه" value={faGrowth(month)} tone={growthTone(month)} />
-        <Metric label="تورم سبد · یک سال" value={faGrowth(year)} tone={growthTone(year)} />
-        <Metric label="کالاهای من" value={faCount(dashboard.totalItems)} hint={`${faCount(dashboard.totalObservations)} ثبت قیمت`} />
+      <section className="card ink-stage infl-hero" aria-label="خلاصه تورم سبد شخصی">
+        <div className="infl-hero-main">
+          <div className="min-w-0 space-y-1.5">
+            <span className="infl-hero-kicker block">تورم سبد کالا · ۶ ماه اخیر</span>
+            <div className="flex flex-wrap items-baseline gap-2.5">
+              <b className="num infl-hero-value" dir="rtl" data-tone={growthTone(headline)}>
+                {faGrowth(headline)}
+              </b>
+              <span className="infl-hero-badge">
+                {dashboard.headline.itemsWithBaseline > 0
+                  ? `بر اساس ${faCount(dashboard.headline.itemsWithBaseline)} کالا`
+                  : "داده کافی نیست"}
+              </span>
+            </div>
+          </div>
+
+          <div className="infl-hero-meta">
+            <div className="infl-hero-kpi">
+              <span>یک ماهه</span>
+              <b className="num" dir="rtl" data-tone={growthTone(month)}>
+                {faGrowth(month)}
+              </b>
+            </div>
+            <div className="infl-hero-kpi">
+              <span>یک ساله</span>
+              <b className="num" dir="rtl" data-tone={growthTone(year)}>
+                {faGrowth(year)}
+              </b>
+            </div>
+            <div className="infl-hero-kpi">
+              <span>کالاهای من</span>
+              <b className="num">{faCount(dashboard.totalItems)}</b>
+              <small>{faCount(dashboard.totalObservations)} ثبت قیمت</small>
+            </div>
+          </div>
+        </div>
       </section>
 
       <div className="expense-seg infl-views" role="tablist" aria-label="بخش‌های ردیاب تورم">
@@ -829,17 +867,17 @@ export default function InflationTracker({ items, histories, dashboard, categori
 
       {view === "analysis" && (
         <div className="grid items-start gap-3 lg:grid-cols-2">
-          <section className="card expense-card">
+          <section className="card expense-card infl-risers-hot">
             <header className="expense-head">
               <h2>بیشترین افزایش قیمت</h2>
-              <span className="expense-sub">۶ ماه اخیر</span>
+              <span className="infl-riser-tag is-hot">۶ ماه اخیر</span>
             </header>
             <RiserList rows={dashboard.topRisers} />
           </section>
-          <section className="card expense-card">
+          <section className="card expense-card infl-risers-cool">
             <header className="expense-head">
               <h2>کمترین افزایش قیمت</h2>
-              <span className="expense-sub">۶ ماه اخیر</span>
+              <span className="infl-riser-tag is-cool">۶ ماه اخیر</span>
             </header>
             <RiserList rows={dashboard.leastRisers} />
           </section>

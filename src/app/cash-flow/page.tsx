@@ -374,26 +374,21 @@ export default async function CashFlowPage() {
       )}
 
       {hasPlannedPurchases && (
-        <section
-          className="card flex flex-wrap items-center justify-between gap-3 p-4"
-          aria-label="خریدهای کلان و بودجه‌بندی‌شده"
-          style={{
-            borderColor: "color-mix(in srgb, #0f889e 28%, var(--border))",
-            background: "linear-gradient(165deg, color-mix(in srgb, #0f889e 7%, var(--surface)), var(--surface) 70%)",
-          }}
-        >
-          <div className="min-w-0 space-y-1">
-            <p className="text-[length:var(--fs-sm)] font-bold">
-              خریدهای کلان و بودجه‌بندی‌شده (جدا از هزینه جاری)
-            </p>
-            <p className="muted text-[length:var(--fs-xs)] leading-5">
-              این خریدها در دفتر کل و ارزش خالص محاسبه شده‌اند، اما برای دقت نرخ پس‌انداز از هزینه جاری ماه جدا شده‌اند.
-            </p>
+        <section className="cf-planned-card" aria-label="خریدهای کلان و بودجه‌بندی‌شده">
+          <div className="cf-planned-head">
+            <div className="cf-planned-title-row">
+              <span className="cf-planned-dot" aria-hidden="true" />
+              <p className="cf-planned-title">خریدهای کلان و بودجه‌بندی‌شده</p>
+              <span className="cf-planned-badge">جدا از هزینه جاری</span>
+            </div>
+            <Link href="/transactions/report" className="cf-planned-link">
+              گزارش ماهانه <span aria-hidden="true">←</span>
+            </Link>
           </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="text-end">
-              <span className="muted block text-[length:var(--fs-micro)]">{monthName}</span>
-              <b className="num text-[length:var(--fs-sm)] font-bold" dir="rtl">
+          <div className="cf-planned-metrics">
+            <div className="cf-planned-metric">
+              <span>{monthName}</span>
+              <b className="num" dir="rtl">
                 <FormattedMoney
                   value={
                     monthPlannedToman != null
@@ -403,9 +398,9 @@ export default async function CashFlowPage() {
                 />
               </b>
             </div>
-            <div className="text-end">
-              <span className="muted block text-[length:var(--fs-micro)]">۱۲ ماه اخیر</span>
-              <b className="num text-[length:var(--fs-sm)] font-bold" dir="rtl">
+            <div className="cf-planned-metric">
+              <span>۱۲ ماه اخیر</span>
+              <b className="num" dir="rtl">
                 <FormattedMoney
                   value={
                     yearPlannedToman != null
@@ -415,9 +410,6 @@ export default async function CashFlowPage() {
                 />
               </b>
             </div>
-            <Link href="/transactions/report" className="btn btn-soft !min-h-9 !px-3 text-[length:var(--fs-xs)]">
-              جزئیات در گزارش ماهانه
-            </Link>
           </div>
         </section>
       )}

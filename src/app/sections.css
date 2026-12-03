@@ -2196,6 +2196,9 @@
   border-radius: 0.7rem;
   overflow: hidden;
 }
+.pf-brand-badge {
+  border-radius: 9999px;
+}
 .pf-custom-logo {
   display: inline-flex;
   align-items: center;
@@ -9301,5 +9304,482 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   border-radius: 0.75rem;
   border: 1px solid var(--border);
   background: var(--surface);
+}
+
+/* ============================================================================
+   پیش‌بینی مالی (/planning) — Kashi 2.0 Colorful Hairline Redesign (No Tiles)
+   ============================================================================ */
+.plan-page .plan-kpi-strip {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.15rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  gap: 0;
+  padding: 0;
+}
+.plan-page .plan-kpi-strip > .stat-tile {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  position: relative;
+  padding: 0.95rem 1.05rem;
+}
+.plan-page .plan-kpi-strip > .stat-tile + .stat-tile {
+  border-top: 1px solid var(--border);
+}
+@media (min-width: 720px) {
+  .plan-page .plan-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .plan-page .plan-kpi-strip > .stat-tile + .stat-tile {
+    border-top: 0;
+    border-inline-start: 1px solid var(--border);
+  }
+}
+.plan-page .plan-kpi-strip > .stat-tile::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+}
+.plan-page .plan-kpi-strip > .stat-tile:nth-child(1)::before { background: #0f8a7c; }
+.plan-page .plan-kpi-strip > .stat-tile:nth-child(2)::before { background: #d97706; }
+.plan-page .plan-kpi-strip > .stat-tile:nth-child(3)::before { background: #059669; }
+.plan-page .plan-kpi-strip > .stat-tile:nth-child(4)::before { background: #0284c7; }
+
+.plan-page .plan-list {
+  padding: 0;
+  overflow: hidden;
+}
+.plan-page .plan-queue-row {
+  position: relative;
+  padding: 0.85rem 1rem;
+  border-inline-start: 3px solid transparent;
+  transition: background 0.14s ease;
+}
+.plan-page .plan-queue-row + .plan-queue-row {
+  border-top: 1px solid var(--border);
+}
+.plan-page .plan-queue-row:hover {
+  background: var(--hover);
+}
+.plan-page .plan-queue-row[data-kind="installment"] {
+  border-inline-start-color: #d97706;
+}
+.plan-page .plan-queue-row[data-kind="installment"] .plan-icon {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+.dark .plan-page .plan-queue-row[data-kind="installment"] .plan-icon {
+  color: #fbbf24;
+}
+.plan-page .plan-queue-row[data-kind="plan"] {
+  border-inline-start-color: #0f8a7c;
+}
+.plan-page .plan-queue-row[data-kind="plan"] .plan-icon {
+  background: rgba(15, 138, 124, 0.14);
+  color: #0f766e;
+}
+.dark .plan-page .plan-queue-row[data-kind="plan"] .plan-icon {
+  color: #34d399;
+}
+.plan-page .plan-queue-row[data-kind="event"] {
+  border-inline-start-color: #0284c7;
+}
+.plan-page .plan-queue-row[data-kind="event"] .plan-icon {
+  background: rgba(2, 132, 199, 0.14);
+  color: #0369a1;
+}
+.dark .plan-page .plan-queue-row[data-kind="event"] .plan-icon {
+  color: #38bdf8;
+}
+
+.plan-page .plan-chart-card {
+  padding: 0.9rem 1rem 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+.plan-page .plan-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border);
+}
+.plan-page .plan-chart-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  font-weight: 600;
+}
+.plan-page .plan-chart-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.plan-page .plan-dot-in,
+.plan-page .plan-dot-out {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  display: inline-block;
+}
+.plan-page .plan-dot-in { background: var(--positive); }
+.plan-page .plan-dot-out { background: var(--negative); }
+
+.plan-page .plan-tools-list {
+  padding: 0;
+  overflow: hidden;
+  display: grid;
+}
+@media (min-width: 720px) {
+  .plan-page .plan-tools-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.plan-page .plan-tool-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4rem;
+  padding: 0.8rem 1rem;
+  text-decoration: none;
+  color: var(--text);
+  border-top: 1px solid var(--border);
+  transition: background 0.14s ease;
+}
+.plan-page .plan-tool-row:first-child {
+  border-top: 0;
+}
+@media (min-width: 720px) {
+  .plan-page .plan-tool-row:nth-child(2) { border-top: 0; }
+  .plan-page .plan-tool-row:nth-child(even) { border-inline-start: 1px solid var(--border); }
+}
+.plan-page .plan-tool-row:hover {
+  background: var(--hover);
+}
+.plan-page .plan-tool-row[data-tool="budgets"] .plan-icon { background: rgba(15, 138, 124, 0.14); color: #0f766e; }
+.plan-page .plan-tool-row[data-tool="goals"] .plan-icon { background: rgba(5, 150, 105, 0.14); color: #047857; }
+.plan-page .plan-tool-row[data-tool="debts"] .plan-icon { background: rgba(217, 119, 6, 0.14); color: #b45309; }
+.plan-page .plan-tool-row[data-tool="installments"] .plan-icon { background: rgba(2, 132, 199, 0.14); color: #0369a1; }
+.dark .plan-page .plan-tool-row[data-tool="budgets"] .plan-icon { color: #34d399; }
+.dark .plan-page .plan-tool-row[data-tool="goals"] .plan-icon { color: #6ee7b7; }
+.dark .plan-page .plan-tool-row[data-tool="debts"] .plan-icon { color: #fbbf24; }
+.dark .plan-page .plan-tool-row[data-tool="installments"] .plan-icon { color: #38bdf8; }
+.plan-page .plan-tool-chevron {
+  color: var(--text-3);
+  flex: none;
+}
+
+/* ============================================================================
+   ماژول ثروت (/net-worth) — Kashi 2.0 4-Section Hairline Redesign (No Tiles)
+   ============================================================================ */
+.nw-page .nw-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(100% 130% at 8% 0%, rgba(45, 212, 191, 0.2), transparent 54%),
+    radial-gradient(95% 130% at 100% 100%, rgba(14, 165, 233, 0.16), transparent 58%),
+    linear-gradient(135deg, #09201d 0%, #0d3632 54%, #134a43 100%);
+  color: #f4faf8;
+  border: 1px solid rgba(230, 236, 242, 0.14);
+}
+.nw-page .nw-hero .expense-sub {
+  color: rgba(244, 250, 248, 0.78);
+}
+.nw-page .nw-hero .money-hero {
+  color: #ffffff;
+}
+.nw-page .nw-hero .nw-after-all {
+  background: rgba(49, 242, 191, 0.14);
+  border: 1px solid rgba(49, 242, 191, 0.28);
+  color: #a7f3d0;
+}
+.nw-page .nw-hero .nw-after-all b {
+  color: #ffffff;
+}
+.nw-page .nw-hero-divider {
+  height: 1px;
+  margin-block: 0.9rem 0.75rem;
+  background: linear-gradient(90deg, transparent, rgba(244, 250, 248, 0.22), transparent);
+}
+.nw-page .nw-growth-card {
+  padding: 0;
+  overflow: hidden;
+}
+.nw-page .nw-growth-card .attr-total {
+  padding: 0.95rem 1.05rem;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(160deg, color-mix(in srgb, #0f8a7c 7%, var(--surface)), var(--surface) 70%);
+}
+.nw-page .nw-growth-card .attr-rows {
+  padding: 0;
+  margin: 0;
+}
+.nw-page .nw-growth-card .attr-row {
+  padding: 0.85rem 1.05rem;
+  border-inline-start: 3px solid transparent;
+}
+.nw-page .nw-growth-card .attr-row + .attr-row {
+  border-top: 1px solid var(--border);
+}
+.nw-page .nw-growth-card .attr-row[data-sign="pos"] { border-inline-start-color: var(--positive); }
+.nw-page .nw-growth-card .attr-row[data-sign="neg"] { border-inline-start-color: var(--negative); }
+.nw-page .nw-growth-card .expense-note {
+  margin: 0;
+  padding: 0.75rem 1.05rem;
+  border-top: 1px solid var(--border);
+  background: var(--sunken);
+}
+
+.nw-page .nw-comp-card {
+  display: grid;
+  gap: 0.9rem;
+}
+.nw-page .nw-comp-ribbon {
+  height: 0.7rem;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+}
+.nw-page .nw-comp-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+@media (min-width: 640px) {
+  .nw-page .nw-comp-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.nw-page .nw-comp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.4rem;
+  border-top: 1px solid var(--border);
+}
+.nw-page .nw-comp-row:first-child {
+  border-top: 0;
+}
+@media (min-width: 640px) {
+  .nw-page .nw-comp-row:nth-child(2) { border-top: 0; }
+  .nw-page .nw-comp-row:nth-child(even) {
+    padding-inline-start: 1.1rem;
+    border-inline-start: 1px solid var(--border);
+  }
+  .nw-page .nw-comp-row:nth-child(odd) {
+    padding-inline-end: 1.1rem;
+  }
+}
+.nw-page .nw-comp-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  flex: none;
+  box-shadow: 0 0 0 3px var(--sunken);
+}
+.nw-page .nw-share-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.1rem;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  background: color-mix(in srgb, var(--share-color, #0f8a7c) 14%, var(--surface));
+  color: color-mix(in srgb, var(--share-color, #0f8a7c) 82%, var(--text));
+}
+
+.nw-page .nw-perf-strip {
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+}
+.nw-page .nw-perf-strip > .stat-tile {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  position: relative;
+  padding: 0.95rem 1.05rem;
+}
+.nw-page .nw-perf-strip > .stat-tile + .stat-tile {
+  border-top: 1px solid var(--border);
+}
+@media (min-width: 720px) {
+  .nw-page .nw-perf-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .nw-page .nw-perf-strip > .stat-tile + .stat-tile {
+    border-top: 0;
+    border-inline-start: 1px solid var(--border);
+  }
+}
+.nw-page .nw-perf-strip > .stat-tile::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+}
+.nw-page .nw-perf-strip > .stat-tile:nth-child(1)::before { background: #0f8a7c; }
+.nw-page .nw-perf-strip > .stat-tile:nth-child(2)::before { background: #2563eb; }
+.nw-page .nw-perf-strip > .stat-tile:nth-child(3)::before { background: #d97706; }
+.nw-page .nw-perf-strip > .stat-tile:nth-child(4)::before { background: #0891b2; }
+
+/* ============================================================================
+   ردیاب تورم شخصی (/inflation) — Kashi 2.0 Colorful Redesign
+   ============================================================================ */
+.inflation-page .infl-hero {
+  padding: 1.15rem 1.25rem;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f4faf8;
+  background:
+    radial-gradient(100% 130% at 8% 0%, rgba(245, 158, 11, 0.22), transparent 54%),
+    radial-gradient(95% 130% at 100% 100%, rgba(225, 29, 72, 0.2), transparent 58%),
+    linear-gradient(135deg, #1b1724 0%, #1e2436 56%, #132c33 100%);
+}
+.inflation-page .infl-hero-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+@media (min-width: 720px) {
+  .inflation-page .infl-hero-main {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+.inflation-page .infl-hero-kicker {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: #fcd34d;
+}
+.inflation-page .infl-hero-value {
+  font-size: clamp(1.65rem, 4vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ffffff;
+}
+.inflation-page .infl-hero-value[data-tone="down"] { color: #fda4af; }
+.inflation-page .infl-hero-value[data-tone="up"] { color: #6ee7b7; }
+.inflation-page .infl-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(244, 250, 248, 0.9);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.inflation-page .infl-hero-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  padding-top: 0.8rem;
+  gap: 0.5rem;
+}
+@media (min-width: 720px) {
+  .inflation-page .infl-hero-meta {
+    border-top: 0;
+    padding-top: 0;
+    border-inline-start: 1px solid rgba(255, 255, 255, 0.14);
+    padding-inline-start: 1.1rem;
+    min-width: 19rem;
+  }
+}
+.inflation-page .infl-hero-kpi {
+  display: grid;
+  gap: 0.15rem;
+  padding-inline: 0.35rem;
+}
+.inflation-page .infl-hero-kpi + .infl-hero-kpi {
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.12);
+  padding-inline-start: 0.7rem;
+}
+.inflation-page .infl-hero-kpi > span {
+  font-size: 0.7rem;
+  color: rgba(244, 250, 248, 0.72);
+}
+.inflation-page .infl-hero-kpi > b {
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: #ffffff;
+}
+.inflation-page .infl-hero-kpi > b[data-tone="down"] { color: #fda4af; }
+.inflation-page .infl-hero-kpi > b[data-tone="up"] { color: #6ee7b7; }
+.inflation-page .infl-hero-kpi > small {
+  font-size: 0.68rem;
+  color: rgba(244, 250, 248, 0.68);
+}
+
+.inflation-page .infl-row {
+  border-inline-start: 3.5px solid var(--border-strong);
+}
+.inflation-page .infl-row[data-intensity="high"] { border-inline-start-color: #e11d48; }
+.inflation-page .infl-row[data-intensity="mid"] { border-inline-start-color: #d97706; }
+.inflation-page .infl-row[data-intensity="low"] { border-inline-start-color: #059669; }
+.inflation-page .infl-growth-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--sunken);
+}
+.inflation-page .infl-growth-pill[data-intensity="high"] {
+  background: rgba(225, 29, 72, 0.12);
+}
+.inflation-page .infl-growth-pill[data-intensity="mid"] {
+  background: rgba(217, 119, 6, 0.13);
+}
+.inflation-page .infl-growth-pill[data-intensity="low"] {
+  background: rgba(5, 150, 105, 0.13);
+}
+
+.inflation-page .infl-risers-hot {
+  border-top: 3px solid #e11d48;
+}
+.inflation-page .infl-risers-cool {
+  border-top: 3px solid #059669;
+}
+.inflation-page .infl-riser-tag {
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+}
+.inflation-page .infl-riser-tag.is-hot {
+  background: rgba(225, 29, 72, 0.12);
+  color: #be123c;
+}
+.dark .inflation-page .infl-riser-tag.is-hot {
+  color: #fda4af;
+}
+.inflation-page .infl-riser-tag.is-cool {
+  background: rgba(5, 150, 105, 0.12);
+  color: #047857;
+}
+.dark .inflation-page .infl-riser-tag.is-cool {
+  color: #6ee7b7;
 }
 
