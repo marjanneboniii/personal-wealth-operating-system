@@ -11,7 +11,7 @@ export type CommitmentMonth = {
   overdueToman: string;
   /** Toman per kind — the bar is stacked by what the money is for. */
   parts?: { installment: string; premium: string; subscription: string };
-  items: { key: string; title: string; toman: string; estimated: boolean }[];
+  items: { key: string; kind?: "installment" | "premium" | "subscription"; title: string; toman: string; estimated: boolean }[];
 };
 
 const KINDS = [
@@ -20,56 +20,72 @@ const KINDS = [
   { key: "subscription", label: "اشتراک و قبض" },
 ] as const;
 
+const KIND_LABEL: Record<string, string> = {
+  installment: "قسط",
+  premium: "بیمه",
+  subscription: "اشتراک",
+};
+
 const toman = (v: string) => formatMoney(v, "IRT");
 
 /**
- * The months ahead, one bar each — how much is already spoken for, month by
- * month, stacked by what it is for (installments, premiums, subscriptions),
- * so a month that jumps says why. The selected month is solid, the others
- * recede. Tap (or focus) a month to read what is due in it.
+ * Full 12-month commitment timeline (6×2 on mobile PWA, 12×1 on desktop Web) —
+ * airy hairline design without heavy tiles.
  */
 export default function CommitmentMonths({ months }: { months: CommitmentMonth[] }) {
   const [active, setActive] = useState(0);
   const max = Math.max(...months.map((m) => Number(m.totalToman)), 1);
-  const cur = months[active];
-  const shown = cur.items.slice(0, 4);
-  const rest = cur.items.length - shown.length;
+  const cur = months[active] ?? months[0];
   const used = KINDS.filter((k) => months.some((m) => m.parts && Number(m.parts[k.key]) > 0));
 
+  if (!cur) return null;
+
   return (
-    <div className="commit-chart">
-      <div className="commit-bars" role="tablist" aria-label="ماه‌های پیش رو">
+    <div className="commit-chart rec-chart">
+      <div className="commit-bars rec-bars" role="tablist" aria-label="ماه‌های پیش رو">
         {months.map((m, i) => {
-          const h = (Number(m.totalToman) / max) * 100;
+          const totalNum = Number(m.totalToman);
+          const h = (totalNum / max) * 100;
+          const showYear = i === 0 || m.year !== months[i - 1]?.year;
+          const isEmpty = totalNum <= 0;
           return (
             <button
               key={m.key}
               type="button"
               role="tab"
               aria-selected={i === active}
-              aria-label={`${m.label}: ${toman(m.totalToman)}`}
-              className={`commit-bar${i === active ? " is-on" : ""}`}
+              aria-label={`${m.label} ${m.year.toLocaleString("fa-IR", { useGrouping: false })}: ${toman(m.totalToman)}`}
+              className={`commit-bar rec-bar${i === active ? " is-on" : ""}${isEmpty ? " is-empty" : ""}`}
               onClick={() => setActive(i)}
-              onMouseEnter={() => setActive(i)}
               onFocus={() => setActive(i)}
             >
-              <span className="commit-bar-track">
-                <span className="commit-bar-fill mny-stack" style={{ height: `${Math.max(h, Number(m.totalToman) > 0 ? 3 : 0)}%` }}>
-                  {m.parts && Number(m.totalToman) > 0
+              <span className="commit-bar-track rec-bar-track">
+                <span
+                  className="commit-bar-fill mny-stack"
+                  style={{ height: `${Math.max(h, totalNum > 0 ? 5 : 0)}%` }}
+                >
+                  {m.parts && totalNum > 0
                     ? KINDS.filter((k) => Number(m.parts![k.key]) > 0).map((k) => (
                         <i key={k.key} data-kind={k.key} style={{ flexGrow: Number(m.parts![k.key]) }} />
                       ))
                     : null}
                 </span>
               </span>
-              <span className="commit-bar-label">{m.label}</span>
+              <span className="commit-bar-label rec-bar-label">
+                {m.label}
+                {showYear && (
+                  <small className="rec-bar-year num">
+                    {m.year.toLocaleString("fa-IR", { useGrouping: false })}
+                  </small>
+                )}
+              </span>
             </button>
           );
         })}
       </div>
 
-      {used.length > 1 && (
-        <ul className="mny-stack-legend" aria-hidden="true">
+      {used.length > 0 && (
+        <ul className="mny-stack-legend rec-legend" aria-hidden="true">
           {used.map((k) => (
             <li key={k.key}>
               <i data-kind={k.key} />
@@ -79,35 +95,43 @@ export default function CommitmentMonths({ months }: { months: CommitmentMonth[]
         </ul>
       )}
 
-      <div className="commit-detail" role="tabpanel" aria-live="polite">
-        <div className="flex items-baseline justify-between gap-3">
-          <b className="text-[length:var(--fs-sm)]">
-            {cur.label} {cur.year.toLocaleString("fa-IR", { useGrouping: false })}
-          </b>
-          <b className="num money-nowrap text-[length:var(--fs-sm)]" dir="rtl">
+      <div className="rec-detail" role="tabpanel" aria-live="polite">
+        <div className="rec-detail-head">
+          <div className="flex items-center gap-2 min-w-0">
+            <b className="text-[length:var(--fs-sm)] text-[var(--text)]">
+              {cur.label} {cur.year.toLocaleString("fa-IR", { useGrouping: false })}
+            </b>
+            {cur.items.length > 0 && (
+              <span className="rec-detail-count num">{faCount(cur.items.length)} مورد</span>
+            )}
+          </div>
+          <b className="num money-nowrap text-[length:var(--fs-sm)] text-[var(--text)]" dir="rtl">
             {toman(cur.totalToman)}
           </b>
         </div>
-        {shown.length === 0 ? (
-          <p className="muted mt-1 text-[length:var(--fs-xs)]">پرداختی ثبت نشده.</p>
+
+        {cur.items.length === 0 ? (
+          <p className="muted mt-2 text-[length:var(--fs-xs)]">پرداختی برای این ماه ثبت نشده است.</p>
         ) : (
-          <ul className="commit-items">
-            {shown.map((it) => (
-              <li key={it.key}>
-                <span className="min-w-0 truncate">
-                  {it.title}
-                  {it.estimated && <span className="muted"> · تخمینی</span>}
+          <ul className="rec-detail-items">
+            {cur.items.map((it) => (
+              <li key={it.key} className="rec-detail-row">
+                <span className="rec-detail-title-wrap">
+                  <i className="rec-kind-dot" data-kind={it.kind ?? "installment"} aria-hidden="true" />
+                  <span className="truncate">{it.title}</span>
+                  {it.kind && <span className="rec-kind-tag">{KIND_LABEL[it.kind] ?? ""}</span>}
+                  {it.estimated && <span className="muted text-[11px]">· تخمینی</span>}
                 </span>
-                <span className="num money-nowrap" dir="rtl">
+                <b className="num money-nowrap shrink-0" dir="rtl">
                   {toman(it.toman)}
-                </span>
+                </b>
               </li>
             ))}
-            {rest > 0 && <li className="muted">و {faCount(rest)} مورد دیگر</li>}
           </ul>
         )}
+
         {Number(cur.overdueToman) > 0 && (
-          <p className="mt-1.5 text-[length:var(--fs-xs)]" style={{ color: "var(--warning)" }}>
+          <p className="mt-2 text-[length:var(--fs-xs)] font-semibold" style={{ color: "var(--warning)" }}>
             شامل {toman(cur.overdueToman)} قسط عقب‌افتاده
           </p>
         )}
