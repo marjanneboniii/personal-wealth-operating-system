@@ -6,7 +6,7 @@ import { getFlowByCategory } from "@/features/categories/service";
 import { getCurrentNetWorth } from "@/features/portfolio/service";
 import { listDebts, projectCashflow } from "@/features/planning/service";
 import { computeDebtService, WINDOW_DAYS } from "@/features/planning/debtService";
-import { Alert, EmptyState, Metric, PageHeader, Progress, Section } from "@/components/ui/Card";
+import { Alert, EmptyState, PageHeader, Progress, Section } from "@/components/ui/Card";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import { D, Decimal } from "@/domain/decimal";
 import { formatDaysUntil, formatMoney, formatNumber, formatPct, formatShortDate, todayIso, faCount, toIrtMoney } from "@/lib/format";
@@ -46,11 +46,22 @@ type Insight = {
   action?: string;
 };
 
-const TONE_COLOR: Record<Insight["tone"], { c: string; bg: string }> = {
-  pos: { c: "var(--positive)", bg: "var(--positive-soft)" },
-  warn: { c: "var(--warning)", bg: "var(--warning-soft)" },
-  neg: { c: "var(--negative)", bg: "var(--negative-soft)" },
-  info: { c: "var(--info)", bg: "var(--info-soft)" },
+type HealthKpi = {
+  key: string;
+  icon: IconName;
+  label: string;
+  value: string;
+  tone: "up" | "neutral" | "warn" | "down";
+  statusLabel: string;
+  hint: string;
+  meterPct: number;
+};
+
+const SEV_LABEL: Record<Insight["tone"], string> = {
+  neg: "فوری",
+  warn: "هشدار",
+  info: "اطلاع",
+  pos: "سالم",
 };
 
 export default async function InsightsPage() {
@@ -113,6 +124,11 @@ export default async function InsightsPage() {
   /* ── Spending analysis ────────────────────────────────────────── */
 
   const spendTotal = Decimal.sum(categories.map((c) => c.total));
+  const spendTotalTomanAllFrozen =
+    categories.length > 0 && categories.every((c) => c.entries > 0 && c.entries === c.entriesWithSnap && D(c.totalToman).gt(0));
+  const spendTotalToman = spendTotalTomanAllFrozen
+    ? categories.reduce((sum, c) => sum.add(D(c.totalToman)), Decimal.zero()).toFixed(0)
+    : null;
   const topCategories = [...categories].sort((a, b) => Number(b.total) - Number(a.total)).slice(0, 6);
 
   // Month-over-month expense movement
@@ -285,208 +301,468 @@ export default async function InsightsPage() {
     });
   }
 
+  /* ── Executive Pulse & Health KPI Cards ──────────────────────── */
+
+  const urgentCount = insights.filter((n) => n.tone === "neg").length;
+  const warnCount = insights.filter((n) => n.tone === "warn").length;
+  const infoCount = insights.filter((n) => n.tone === "info").length;
+  const posCount = insights.filter((n) => n.tone === "pos").length;
+  const attentionCount = urgentCount + warnCount + infoCount;
+  const topPriority = insights.find((n) => n.tone !== "pos" && n.href) ?? null;
+
+  const pulseTone: "pos" | "warn" | "neg" = urgentCount > 0 ? "neg" : warnCount > 0 ? "warn" : "pos";
+  const pulseLabel =
+    urgentCount > 0 ? "نیاز به اقدام فوری" : warnCount > 0 ? "نیازمند توجه و بررسی" : "وضعیت مالی متعادل و سالم";
+  const pulseHeadline =
+    urgentCount > 0
+      ? `${faCount(urgentCount)} مورد فوری برای جلوگیری از فشار نقدینگی یا ریسک پوشش`
+      : warnCount > 0
+        ? `${faCount(warnCount)} هشدار مالی و ${faCount(posCount)} سیگنال مثبت در تصویر امروز`
+        : "جریان نقدینگی، بدهی و پوشش بیمه‌ای در محدوده امن قرار دارد";
+
+  const debtTone: HealthKpi["tone"] = debtRatio.gt("50") ? "down" : debtRatio.gt("30") ? "warn" : "up";
+  const serviceTone: HealthKpi["tone"] = serviceRatio
+    ? serviceRatio.gt("40")
+      ? "down"
+      : serviceRatio.gt("30")
+        ? "warn"
+        : "up"
+    : "neutral";
+  const savingsTone: HealthKpi["tone"] = savingsRate.gte("15") ? "up" : savingsRate.gte("0") ? "neutral" : "down";
+  const runwayTone: HealthKpi["tone"] = runwayMonths
+    ? runwayMonths.gte("6")
+      ? "up"
+      : runwayMonths.gte("3")
+        ? "warn"
+        : "down"
+    : "neutral";
+  const liquidTone: HealthKpi["tone"] = liquidShare.gte("15") ? "up" : "neutral";
+
+  const statusText = (t: HealthKpi["tone"], hasVal = true) =>
+    !hasVal ? "بدون داده" : t === "up" ? "سالم" : t === "down" ? "نیاز به توجه" : t === "warn" ? "لب مرز" : "متعادل";
+
+  const clampPct = (n: number) => Math.max(8, Math.min(100, Math.round(n)));
+
+  const healthKpis: HealthKpi[] = [
+    {
+      key: "debt",
+      icon: "scale",
+      label: "نسبت بدهی به دارایی",
+      value: formatPct(debtRatio.toFixed(1), 1),
+      tone: debtTone,
+      statusLabel: statusText(debtTone),
+      hint: toIrt(totalLiabilities.toString()) ?? formatMoney(totalLiabilities.toString()),
+      meterPct: clampPct(debtRatio.toNumber()),
+    },
+    {
+      key: "service",
+      icon: "calendar",
+      label: "نسبت اقساط به درآمد",
+      value: serviceRatio ? formatPct(serviceRatio.toFixed(1), 1) : "—",
+      tone: serviceTone,
+      statusLabel: statusText(serviceTone, serviceRatio != null),
+      hint:
+        service.monthlyIncomeToman == null
+          ? "درآمدی در ۶ ماه اخیر ثبت نشده"
+          : service.installmentsInWindow === 0
+            ? `قسطی در ${faCount(WINDOW_DAYS)} روز آینده نیست`
+            : `قسط ماهانه ${formatMoney(service.monthlyInstallmentsToman, "IRT")} از درآمد ${service.incomeFrozen ? "" : "≈ "}${formatMoney(service.monthlyIncomeToman, "IRT")}`,
+      meterPct: serviceRatio ? clampPct(serviceRatio.toNumber()) : 12,
+    },
+    {
+      key: "savings",
+      icon: "trend-up",
+      label: "نرخ پس‌انداز",
+      value: formatPct(savingsRate.toFixed(1), 1),
+      tone: savingsTone,
+      statusLabel: statusText(savingsTone, !totalIn.isZero()),
+      hint: "بازه ۶ ماه اخیر",
+      meterPct: clampPct(Math.max(0, savingsRate.toNumber())),
+    },
+    {
+      key: "runway",
+      icon: "wallet",
+      label: "دوام نقدینگی",
+      value: runwayMonths ? `${formatNumber(runwayMonths.toFixed(1), { decimals: 1 })} ماه` : "—",
+      tone: runwayTone,
+      statusLabel: statusText(runwayTone, runwayMonths != null),
+      hint: avgOutflow.isZero()
+        ? "هزینه ثبت‌شده‌ای نیست"
+        : `میانگین هزینه ${avgOutflowToman ? formatMoney(avgOutflowToman, "IRT") : toIrt(avgOutflow.toString()) ?? formatMoney(avgOutflow.toString())}`,
+      meterPct: runwayMonths ? clampPct((runwayMonths.toNumber() / 12) * 100) : 12,
+    },
+    {
+      key: "liquid",
+      icon: "coins",
+      label: "سهم دارایی نقدشونده",
+      value: formatPct(liquidShare.toFixed(1), 1),
+      tone: liquidTone,
+      statusLabel: statusText(liquidTone),
+      hint: toIrt(liquid.toString()) ?? formatMoney(liquid.toString()),
+      meterPct: clampPct(liquidShare.toNumber()),
+    },
+  ];
+
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="بینش‌ها"
-      />
+    <div className="ins-page">
+      <PageHeader title="بینش‌ها" subtitle="تحلیل زنده سلامت مالی، پوشش داده، هشدارها و ترکیب ثروت شما" />
 
-      {/* ── سلامت مالی ── */}
-      <section className="metric-strip" id="insights-health">
-        <Metric
-          label="نسبت بدهی به دارایی"
-          value={formatPct(debtRatio.toFixed(1), 1)}
-          tone={debtRatio.gt("50") ? "down" : debtRatio.gt("30") ? "neutral" : "up"}
-          hint={toIrt(totalLiabilities.toString()) ?? formatMoney(totalLiabilities.toString())}
-        />
-        <Metric
-          label="نسبت اقساط به درآمد"
-          value={serviceRatio ? formatPct(serviceRatio.toFixed(1), 1) : "—"}
-          tone={serviceRatio ? (serviceRatio.gt("40") ? "down" : serviceRatio.gt("30") ? "neutral" : "up") : "neutral"}
-          hint={
-            service.monthlyIncomeToman == null
-              ? "درآمدی در ۶ ماه اخیر ثبت نشده"
-              : service.installmentsInWindow === 0
-                ? `قسطی در ${faCount(WINDOW_DAYS)} روز آینده نیست`
-                : `قسط ماهانه ${formatMoney(service.monthlyInstallmentsToman, "IRT")} از درآمد ${service.incomeFrozen ? "" : "≈ "}${formatMoney(service.monthlyIncomeToman, "IRT")}`
-          }
-        />
-        <Metric
-          label="نرخ پس‌انداز"
-          value={formatPct(savingsRate.toFixed(1), 1)}
-          tone={savingsRate.gte("15") ? "up" : savingsRate.gte("0") ? "neutral" : "down"}
-          hint="بازه ۶ ماه اخیر"
-        />
-        <Metric
-          label="دوام نقدینگی"
-          value={runwayMonths ? `${formatNumber(runwayMonths.toFixed(1), { decimals: 1 })} ماه` : "—"}
-          tone={runwayMonths ? (runwayMonths.gte("6") ? "up" : runwayMonths.gte("3") ? "neutral" : "down") : "neutral"}
-          hint={
-            avgOutflow.isZero()
-              ? "هزینه ثبت‌شده‌ای نیست"
-              : `میانگین هزینه ${avgOutflowToman ? formatMoney(avgOutflowToman, "IRT") : toIrt(avgOutflow.toString()) ?? formatMoney(avgOutflow.toString())}`
-          }
-        />
-        <Metric
-          label="سهم دارایی نقدشونده"
-          value={formatPct(liquidShare.toFixed(1), 1)}
-          tone={liquidShare.gte("15") ? "up" : "neutral"}
-          hint={toIrt(liquid.toString()) ?? formatMoney(liquid.toString())}
-        />
-      </section>
+      {/* ── Dark Ink Executive Financial Pulse Hero ── */}
+      <section className="ins-hero" aria-label="خلاصه وضعیت بینش‌ها">
+        <div className="ins-hero-top">
+          <div className="ins-hero-copy">
+            <span className="ins-hero-eyebrow">
+              <span className="ins-hero-dot" aria-hidden="true" />
+              نبض مالی امروز
+              <span className="ins-hero-pulse" data-tone={pulseTone}>
+                {pulseLabel}
+              </span>
+            </span>
+            <h2 className="ins-hero-title">{pulseHeadline}</h2>
+            <p className="ins-hero-sub">
+              همه‌ی شاخص‌ها به‌صورت لحظه‌ای از دفتر کل، سبد دارایی، بدهی‌ها و بیمه‌نامه‌های شما استخراج می‌شوند.
+            </p>
+          </div>
+          <div className="ins-hero-actions">
+            {topPriority && topPriority.href && (
+              <Link href={topPriority.href} className="ins-hero-cta">
+                {topPriority.action ?? "رسیدگی"}
+                <Icon name="arrow-start" size={14} />
+              </Link>
+            )}
+            <Link href="/assistant" className={topPriority ? "ins-hero-cta-sec" : "ins-hero-cta"}>
+              <Icon name="sparkle" size={14} />
+              مشاوره با دستیار
+            </Link>
+          </div>
+        </div>
 
-      {/* ── پوشش داده: how much of the picture the numbers above stand on ── */}
-      {coverage && coverage.total > 0 && (
-        <Section id="data-coverage" title="پوشش داده">
-          <div className="card list-card">
-            <div className="coverage-head">
-              <CoverageRing percent={coverage.percent} size={52} />
-              <div className="min-w-0 flex-1">
-                <b className="block text-[length:var(--fs-sm)]">
-                  {coverage.percent >= 100 ? "داده‌ها کامل است" : `${faCount(coverage.total - coverage.passed)} مورد ناقص`}
-                </b>
-                <span className="muted block text-[length:var(--fs-xs)]">گزارش‌ها به اندازه‌ی همین داده‌ها دقیق‌اند.</span>
-              </div>
-            </div>
-            <ul role="list">
-              {coverage.checks
-                .filter((c) => !c.ok)
-                .map((c) => (
-                  <li key={c.key} className="list-row" style={{ borderTop: "1px solid var(--border)" }}>
-                    <span className="flow-icon" aria-hidden="true" style={{ background: "var(--warning-soft)", color: "var(--warning)" }}>
-                      <Icon name={c.icon} size={15} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[length:var(--fs-sm)] font-medium">{c.detail ?? c.label}</p>
-                    </div>
-                    <Link href={c.href} className="btn btn-soft !min-h-9 shrink-0 !px-3 !py-1.5 text-[length:var(--fs-xs)]">
-                      {c.action}
-                    </Link>
-                  </li>
-                ))}
-            </ul>
-            {coverage.passed > 0 && (
-              <p className="coverage-done">
-                <Icon name="check" size={13} />
-                {coverage.checks
-                  .filter((c) => c.ok)
-                  .map((c) => c.label)
-                  .join("، ")}
-              </p>
+        <dl className="ins-hero-kpis">
+          <div className="ins-hero-kpi" data-tone="mint">
+            <dt className="ins-hero-kpi-label">ارزش خالص فعلی</dt>
+            <dd className="ins-hero-kpi-val num money-nowrap" dir="rtl">
+              {toIrt(nw.netWorth) ?? formatMoney(nw.netWorth)}
+            </dd>
+            {fx.rate && (
+              <dd className="ins-hero-kpi-sub num" dir="rtl">
+                ≈ {formatMoney(nw.netWorth)}
+              </dd>
             )}
           </div>
-        </Section>
-      )}
-
-      {/* ── هشدارها ── */}
-      <Section id="insights-alerts" title="هشدارها">
-        {insights.length === 0 ? (
-          <Alert tone="pos" title="هشداری نیست">
-            ریسک نقدینگی، تمرکز دارایی یا قسط معوقی دیده نشد.
-          </Alert>
-        ) : (
-          <ul className="card plan-list">
-            {insights.map((n, i) => {
-              const t = TONE_COLOR[n.tone];
-              return (
-                <li key={i} className="plan-queue-row">
-                  <span className="plan-icon" style={{ background: t.bg, color: t.c }} aria-hidden="true">
-                    <Icon name={n.icon} size={16} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <b className="block text-[length:var(--fs-sm)]">{n.title}</b>
-                    <span className="expense-sub line-clamp-2 block">{n.body}</span>
-                  </span>
-                  {n.href && (
-                    <Link href={n.href} className="btn btn-soft !min-h-9 shrink-0 !px-3 !py-1.5 text-[length:var(--fs-xs)]">
-                      {n.action}
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Section>
-
-      {/* ── تحلیل هزینه ── */}
-      <Section id="insights-spending" title="تحلیل هزینه" hint="سه ماه اخیر، بر اساس دسته‌بندی سند">
-        {topCategories.length === 0 ? (
-          <div className="card">
-            <EmptyState icon="cashflow" title="هزینه‌ای در این بازه ثبت نشده است" body="با ثبت تراکنش‌های هزینه، تحلیل دسته‌بندی اینجا ساخته می‌شود." />
+          <div className="ins-hero-kpi" data-tone={urgentCount > 0 ? "amber" : "teal"}>
+            <dt className="ins-hero-kpi-label">سیگنال‌های فعال</dt>
+            <dd className="ins-hero-kpi-val num" dir="rtl">
+              {attentionCount > 0 ? `${faCount(attentionCount)} مورد نیازمند بررسی` : "همه‌چیز امن است"}
+            </dd>
+            <dd className="ins-hero-kpi-sub">
+              {urgentCount > 0 ? `${faCount(urgentCount)} فوری` : "بدون مورد فوری"}
+              {posCount > 0 ? ` · ${faCount(posCount)} نقطه قوت` : ""}
+            </dd>
           </div>
-        ) : (
-          <ul className="card plan-list">
-            {topCategories.map((c) => {
-              const shareNum = spendTotal.isZero() ? 0 : D(c.total).div(spendTotal).mul(100).toNumber();
-              // FROZEN Toman (commit-time snapshot) when every entry of this
-              // category is snapshot-covered — never re-derived via the
-              // current rate; dynamic «≈» only for legacy rows without a freeze.
-              const frozen = c.entries > 0 && c.entries === c.entriesWithSnap && D(c.totalToman).gt(0);
-              return (
-                <li key={c.categoryId} className="plan-row">
-                  <div className="plan-row-head">
-                    <span className="plan-row-title">
-                      <b className="truncate">{c.name}</b>
-                      {c.parentName && <span className="expense-sub shrink-0">· {c.parentName}</span>}
+          <div className="ins-hero-kpi" data-tone="sky">
+            <dt className="ins-hero-kpi-label">کیفیت و پوشش داده</dt>
+            <dd className="ins-hero-kpi-val num" dir="rtl">
+              {coverage && coverage.total > 0 ? formatPct(coverage.percent, 0) : "—"}
+            </dd>
+            <dd className="ins-hero-kpi-sub">
+              {coverage && coverage.total > 0
+                ? coverage.percent >= 100
+                  ? "داده‌ها کامل و دقیق"
+                  : `${faCount(coverage.total - coverage.passed)} مورد برای تکمیل`
+                : "ارزیابی پوشش در دسترس نیست"}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      {/* ── سلامت مالی (5 Kashi 2.0 KPI Tiles) ── */}
+      <section className="ins-health-sec" id="insights-health">
+        <div className="section-head">
+          <h2>سلامت مالی</h2>
+          <span className="section-hint">نسبت‌های کلیدی بر مبنای ۶ ماه گذشته و ترازنامه امروز</span>
+        </div>
+        <div className="ins-kpi-grid">
+          {healthKpis.map((k) => (
+            <article key={k.key} className="ins-kpi-tile" data-tone={k.tone}>
+              <div className="ins-kpi-top">
+                <span className="ins-kpi-icon" aria-hidden="true">
+                  <Icon name={k.icon} size={16} />
+                </span>
+                <span className="ins-status-pill">{k.statusLabel}</span>
+              </div>
+              <div className="ins-kpi-body">
+                <span className="ins-kpi-label">{k.label}</span>
+                <b className="ins-kpi-val num" dir="rtl">
+                  {k.value}
+                </b>
+                <span className="ins-kpi-hint num" dir="rtl">
+                  {k.hint}
+                </span>
+              </div>
+              <span className="ins-kpi-meter" aria-hidden="true">
+                <i style={{ width: `${k.meterPct}%` }} />
+              </span>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* ── هشدارها و پوشش داده ── */}
+      <div className="ins-top-grid">
+        <Section id="insights-alerts" title="هشدارها">
+          {insights.length === 0 ? (
+            <Alert tone="pos" title="هشداری نیست">
+              ریسک نقدینگی، تمرکز دارایی یا قسط معوقی دیده نشد.
+            </Alert>
+          ) : (
+            <div>
+              <div className="ins-alert-summary" aria-label="تفکیک وضعیت هشدارها">
+                {urgentCount > 0 && (
+                  <span className="ins-sev-chip" data-tone="neg">
+                    {faCount(urgentCount)} فوری
+                  </span>
+                )}
+                {warnCount > 0 && (
+                  <span className="ins-sev-chip" data-tone="warn">
+                    {faCount(warnCount)} هشدار
+                  </span>
+                )}
+                {infoCount > 0 && (
+                  <span className="ins-sev-chip" data-tone="info">
+                    {faCount(infoCount)} اطلاع
+                  </span>
+                )}
+                {posCount > 0 && (
+                  <span className="ins-sev-chip" data-tone="pos">
+                    {faCount(posCount)} سالم
+                  </span>
+                )}
+              </div>
+              <ul className="ins-alert-list">
+                {insights.map((n, i) => (
+                  <li key={i} className="ins-alert-card" data-tone={n.tone}>
+                    <span className="ins-alert-icon" aria-hidden="true">
+                      <Icon name={n.icon} size={18} />
                     </span>
-                    <span className="flex shrink-0 items-baseline gap-2">
-                      <span className="num muted text-[length:var(--fs-xs)]" dir="rtl">
-                        {formatPct(shareNum, 1)}
-                      </span>
-                      <span className="flex flex-col items-end">
-                        <span className="num plan-amount money-nowrap" dir="rtl">
-                          {frozen ? formatMoney(c.totalToman, "IRT") : toIrt(c.total) ?? formatMoney(c.total)}
+                    <div className="ins-alert-body">
+                      <div className="ins-alert-head">
+                        <b className="ins-alert-title">{n.title}</b>
+                        <span className="ins-alert-badge">{SEV_LABEL[n.tone]}</span>
+                      </div>
+                      <p className="ins-alert-text">{n.body}</p>
+                    </div>
+                    {n.href && (
+                      <Link href={n.href} className="ins-alert-cta">
+                        {n.action}
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Section>
+
+        {/* ── پوشش داده: how much of the picture the numbers above stand on ── */}
+        {coverage && coverage.total > 0 && (
+          <Section id="data-coverage" title="پوشش داده">
+            <div className="ins-coverage-card">
+              <div className="ins-coverage-head">
+                <CoverageRing percent={coverage.percent} size={58} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <b className="text-[length:var(--fs-sm)]">
+                      {coverage.percent >= 100 ? "داده‌ها کامل است" : `${faCount(coverage.total - coverage.passed)} مورد ناقص`}
+                    </b>
+                    <span
+                      className="ins-status-pill"
+                      style={{
+                        background: coverage.percent >= 100 ? "var(--positive-soft)" : "var(--warning-soft)",
+                        color: coverage.percent >= 100 ? "var(--positive)" : "var(--warning)",
+                      }}
+                    >
+                      {formatPct(coverage.percent, 0)}
+                    </span>
+                  </div>
+                  <span className="muted mt-0.5 block text-[length:var(--fs-xs)]">گزارش‌ها به اندازه‌ی همین داده‌ها دقیق‌اند.</span>
+                </div>
+              </div>
+              {coverage.checks.some((c) => !c.ok) && (
+                <ul className="ins-cov-list" role="list">
+                  {coverage.checks
+                    .filter((c) => !c.ok)
+                    .map((c) => (
+                      <li key={c.key} className="ins-cov-row">
+                        <span className="flow-icon" aria-hidden="true" style={{ background: "var(--warning-soft)", color: "var(--warning)" }}>
+                          <Icon name={c.icon} size={15} />
                         </span>
-                        {(frozen || fx.rate) && (
-                          <span className="muted num text-[length:var(--fs-xs)]" dir="rtl">
-                            ≈ {formatMoney(c.total)}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[length:var(--fs-sm)] font-medium leading-snug">{c.detail ?? c.label}</p>
+                        </div>
+                        <Link href={c.href} className="btn btn-soft !min-h-10 shrink-0 !px-3 !py-1.5 text-[length:var(--fs-xs)]">
+                          {c.action}
+                        </Link>
+                      </li>
+                    ))}
+                </ul>
+              )}
+              {coverage.passed > 0 && (
+                <div className="ins-cov-done-wrap" aria-label="موارد تکمیل‌شده">
+                  {coverage.checks
+                    .filter((c) => c.ok)
+                    .map((c) => (
+                      <span key={c.key} className="ins-cov-done-pill">
+                        <Icon name="check" size={12} />
+                        {c.label}
+                      </span>
+                    ))}
+                </div>
+              )}
+            </div>
+          </Section>
+        )}
+      </div>
+
+      {/* ── تحلیل هزینه و ترکیب دارایی ── */}
+      <div className="ins-analytics-grid">
+        <Section id="insights-spending" title="تحلیل هزینه" hint="سه ماه اخیر، بر اساس دسته‌بندی سند">
+          {topCategories.length === 0 ? (
+            <div className="card">
+              <EmptyState icon="cashflow" title="هزینه‌ای در این بازه ثبت نشده است" body="با ثبت تراکنش‌های هزینه، تحلیل دسته‌بندی اینجا ساخته می‌شود." />
+            </div>
+          ) : (
+            <div className="ins-panel-card">
+              <div className="ins-panel-head">
+                <div className="flex items-center gap-2">
+                  <span className="ins-kpi-icon" aria-hidden="true" style={{ background: "var(--negative-soft)", color: "var(--negative)" }}>
+                    <Icon name="cashflow" size={16} />
+                  </span>
+                  <div>
+                    <span className="muted block text-[length:var(--fs-micro)]">مجموع هزینه ۳ ماه اخیر</span>
+                    <b className="num text-[length:var(--fs-sm)]" dir="rtl">
+                      {spendTotalToman ? formatMoney(spendTotalToman, "IRT") : toIrt(spendTotal.toString()) ?? formatMoney(spendTotal.toString())}
+                    </b>
+                  </div>
+                </div>
+                {spendDelta && (
+                  <span
+                    className="ins-sev-chip num"
+                    data-tone={spendDelta.gt("15") ? "warn" : spendDelta.lt("-5") ? "pos" : "info"}
+                    dir="rtl"
+                  >
+                    {spendDelta.gt("0") ? "+" : ""}
+                    {formatPct(spendDelta.toFixed(0), 0)} نسبت به ماه قبل
+                  </span>
+                )}
+              </div>
+              <ul className="ins-spend-list">
+                {topCategories.map((c) => {
+                  const shareNum = spendTotal.isZero() ? 0 : D(c.total).div(spendTotal).mul(100).toNumber();
+                  // FROZEN Toman (commit-time snapshot) when every entry of this
+                  // category is snapshot-covered — never re-derived via the
+                  // current rate; dynamic «≈» only for legacy rows without a freeze.
+                  const frozen = c.entries > 0 && c.entries === c.entriesWithSnap && D(c.totalToman).gt(0);
+                  return (
+                    <li key={c.categoryId} className="ins-spend-row">
+                      <div className="ins-spend-top">
+                        <div className="ins-spend-title">
+                          <b className="truncate text-[length:var(--fs-sm)]">{c.name}</b>
+                          {c.parentName && <span className="ins-parent-pill">{c.parentName}</span>}
+                        </div>
+                        <span className="flex shrink-0 items-baseline gap-2">
+                          <span className="num muted text-[length:var(--fs-xs)]" dir="rtl">
+                            {formatPct(shareNum, 1)}
+                          </span>
+                          <span className="flex flex-col items-end">
+                            <span className="num text-[length:var(--fs-sm)] font-bold money-nowrap" dir="rtl">
+                              {frozen ? formatMoney(c.totalToman, "IRT") : toIrt(c.total) ?? formatMoney(c.total)}
+                            </span>
+                            {(frozen || fx.rate) && (
+                              <span className="muted num text-[length:var(--fs-micro)]" dir="rtl">
+                                ≈ {formatMoney(c.total)}
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                      </div>
+                      <Progress value={shareNum} aria-label={`سهم ${c.name}`} />
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </Section>
+
+        <Section id="insights-assets" title="تحلیل دارایی" hint="تمرکز و پراکندگی ثروت شما">
+          {byClass.length === 0 ? (
+            <div className="card">
+              <EmptyState icon="portfolio" title="دارایی‌ای برای تحلیل نیست" body="با ثبت دارایی، تحلیل تمرکز و ترکیب اینجا ساخته می‌شود." />
+            </div>
+          ) : (
+            <div className="ins-panel-card">
+              <div className="ins-panel-head">
+                <div className="flex items-center gap-2">
+                  <span className="ins-kpi-icon" aria-hidden="true" style={{ background: "var(--positive-soft)", color: "var(--positive)" }}>
+                    <Icon name="portfolio" size={16} />
+                  </span>
+                  <div>
+                    <span className="muted block text-[length:var(--fs-micro)]">کل دارایی‌های ناخالص</span>
+                    <b className="num text-[length:var(--fs-sm)]" dir="rtl">
+                      {toIrt(nw.totalAssets) ?? formatMoney(nw.totalAssets)}
+                    </b>
+                  </div>
+                </div>
+                {topClass && (
+                  <span className="ins-sev-chip" data-tone={Number(topClass.share) > 60 ? "warn" : "pos"}>
+                    بیشترین سهم: {topClass.className}
+                  </span>
+                )}
+              </div>
+
+              <div className="ins-alloc-bar" role="img" aria-label="نوار ترکیب دارایی‌ها">
+                {byClass.map((c) => (
+                  <span
+                    key={c.className}
+                    className="ins-alloc-seg"
+                    style={{
+                      background: c.color,
+                      flexGrow: Math.max(1, Number(c.share)),
+                    }}
+                    title={`${c.className}: ${formatPct(Number(c.share), 1)}`}
+                  />
+                ))}
+              </div>
+
+              <ul className="ins-asset-list">
+                {byClass.map((c) => (
+                  <li key={c.className} className="ins-asset-row">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <i className="ins-asset-swatch" style={{ background: c.color }} aria-hidden="true" />
+                      <span className="truncate text-[length:var(--fs-sm)] font-semibold">{c.className}</span>
+                    </div>
+                    <span className="flex shrink-0 items-baseline gap-2.5">
+                      <span className="flex flex-col items-end">
+                        <span className="num text-[length:var(--fs-sm)] font-bold money-nowrap" dir="rtl">
+                          {toIrt(c.value) ?? formatMoney(c.value)}
+                        </span>
+                        {fx.rate && (
+                          <span className="muted num text-[length:var(--fs-micro)]" dir="rtl">
+                            ≈ {formatMoney(c.value)}
                           </span>
                         )}
                       </span>
-                    </span>
-                  </div>
-                  <Progress value={shareNum} aria-label={`سهم ${c.name}`} />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Section>
-
-      {/* ── تحلیل دارایی ── */}
-      <Section id="insights-assets" title="تحلیل دارایی" hint="تمرکز و پراکندگی ثروت شما">
-        {byClass.length === 0 ? (
-          <div className="card">
-            <EmptyState icon="portfolio" title="دارایی‌ای برای تحلیل نیست" body="با ثبت دارایی، تحلیل تمرکز و ترکیب اینجا ساخته می‌شود." />
-          </div>
-        ) : (
-          <ul className="card plan-list">
-            {byClass.map((c) => (
-              <li key={c.className} className="plan-queue-row">
-                <i className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: c.color }} aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-[length:var(--fs-sm)]">{c.className}</span>
-                <span className="flex shrink-0 items-baseline gap-2">
-                  <span className="flex flex-col items-end">
-                    <span className="num plan-amount money-nowrap" dir="rtl">
-                      {toIrt(c.value) ?? formatMoney(c.value)}
-                    </span>
-                    {fx.rate && (
-                      <span className="muted num text-[length:var(--fs-xs)]" dir="rtl">
-                        ≈ {formatMoney(c.value)}
+                      <span className="num ins-parent-pill w-12 justify-center" dir="rtl">
+                        {formatPct(Number(c.share), 1)}
                       </span>
-                    )}
-                  </span>
-                  <span className="num muted w-10 text-[length:var(--fs-xs)]" dir="rtl">
-                    {formatPct(Number(c.share), 1)}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Section>
+      </div>
     </div>
   );
 }

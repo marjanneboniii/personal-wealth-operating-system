@@ -11340,3 +11340,941 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   font-size: var(--fs-xs) !important;
   font-weight: 700 !important;
 }
+
+/* ============================================================================
+   بینش‌ها (/insights) — Kashi 2.0 Financial Intelligence Hub
+   Desktop Web & Mobile PWA, Dark & Light Parity, Strict Read Model
+   ============================================================================ */
+
+.ins-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  min-width: 0;
+  max-width: 100%;
+  padding-bottom: calc(1.25rem + var(--safe-bottom, 0px));
+}
+.ins-page > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ── Dark Ink Kashi 2.0 Executive Pulse Hero ── */
+.ins-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.05rem;
+  padding: 1.3rem 1.35rem;
+  border-radius: 22px;
+  border: 1px solid rgba(230, 236, 242, 0.14);
+  color: #f4faf8;
+  background:
+    radial-gradient(110% 140% at 8% 0%, rgba(49, 242, 191, 0.2), transparent 54%),
+    radial-gradient(95% 130% at 100% 100%, rgba(15, 138, 124, 0.24), transparent 58%),
+    linear-gradient(135deg, #09201d 0%, #0d3632 54%, #134a43 100%);
+  box-shadow: 0 16px 34px -20px rgba(7, 29, 26, 0.72);
+}
+.ins-hero::before {
+  content: "";
+  position: absolute;
+  inset-inline: 12%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(49, 242, 191, 0.72), transparent);
+}
+.ins-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  min-width: 0;
+}
+.ins-hero-copy {
+  display: grid;
+  gap: 0.32rem;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+.ins-hero-eyebrow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: #7ee8d4;
+}
+.ins-hero-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 999px;
+  background: #31f2bf;
+  box-shadow: 0 0 0 3px rgba(49, 242, 191, 0.22);
+}
+.ins-hero-pulse {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.58rem;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(49, 242, 191, 0.16);
+  color: #7df5d2;
+  border: 1px solid rgba(49, 242, 191, 0.3);
+}
+.ins-hero-pulse[data-tone="warn"] {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+.ins-hero-pulse[data-tone="neg"] {
+  background: rgba(248, 113, 113, 0.22);
+  color: #fecaca;
+  border-color: rgba(248, 113, 113, 0.38);
+}
+.ins-hero-title {
+  margin: 0;
+  font-size: clamp(1.04rem, 2.2vw, 1.34rem);
+  font-weight: 800;
+  line-height: 1.45;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+.ins-hero-sub {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  color: rgba(244, 250, 248, 0.8);
+  overflow-wrap: anywhere;
+}
+.ins-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.ins-hero-cta,
+.ins-hero-cta-sec {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  min-height: 44px;
+  padding: 0.55rem 1.05rem;
+  border-radius: 14px;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: filter var(--motion-micro) var(--ease), transform var(--motion-micro) var(--ease), background var(--motion-micro) var(--ease);
+}
+.ins-hero-cta {
+  background: linear-gradient(135deg, #2ee6b8, #14b89e);
+  color: #07221e;
+  box-shadow: 0 8px 18px -10px rgba(20, 184, 158, 0.78);
+}
+.ins-hero-cta:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.ins-hero-cta-sec {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+.ins-hero-cta-sec:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.ins-hero-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  min-width: 0;
+}
+.ins-hero-kpi {
+  display: grid;
+  gap: 0.22rem;
+  min-width: 0;
+  padding: 0.75rem 0.88rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.ins-hero-kpi[data-tone="mint"] {
+  border-inline-start: 3.5px solid #31f2bf;
+  background: rgba(16, 185, 129, 0.15);
+}
+.ins-hero-kpi[data-tone="amber"] {
+  border-inline-start: 3.5px solid #fbbf24;
+}
+.ins-hero-kpi[data-tone="teal"] {
+  border-inline-start: 3.5px solid #2dd4bf;
+}
+.ins-hero-kpi[data-tone="sky"] {
+  border-inline-start: 3.5px solid #38bdf8;
+}
+.ins-hero-kpi-label {
+  font-size: 0.72rem;
+  color: rgba(244, 250, 248, 0.78);
+}
+.ins-hero-kpi-val {
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+.ins-hero-kpi-sub {
+  font-size: 0.7rem;
+  color: rgba(244, 250, 248, 0.72);
+  overflow-wrap: anywhere;
+}
+
+/* ── Financial Health 5-Tile Kashi 2.0 Strip ── */
+.ins-health-sec {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.ins-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  min-width: 0;
+}
+@media (min-width: 760px) {
+  .ins-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1120px) {
+  .ins-kpi-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.ins-kpi-tile {
+  --tile-tone: var(--info);
+  --tile-soft: var(--info-soft);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.9rem 0.95rem;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--tile-tone) 24%, var(--border));
+  background:
+    radial-gradient(95% 110% at 100% 0%, color-mix(in srgb, var(--tile-tone) 11%, transparent), transparent 62%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.ins-kpi-tile[data-tone="up"] {
+  --tile-tone: var(--positive);
+  --tile-soft: var(--positive-soft);
+}
+.ins-kpi-tile[data-tone="down"] {
+  --tile-tone: var(--negative);
+  --tile-soft: var(--negative-soft);
+}
+.ins-kpi-tile[data-tone="warn"] {
+  --tile-tone: var(--warning);
+  --tile-soft: var(--warning-soft);
+}
+.ins-kpi-tile[data-tone="neutral"] {
+  --tile-tone: #0f8a7c;
+  --tile-soft: rgba(15, 138, 124, 0.12);
+}
+.dark .ins-kpi-tile[data-tone="neutral"] {
+  --tile-tone: #2dd4bf;
+  --tile-soft: rgba(45, 212, 191, 0.14);
+}
+.ins-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.ins-kpi-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 10px;
+  background: var(--tile-soft);
+  color: var(--tile-tone);
+}
+.ins-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.52rem;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--tile-soft);
+  color: var(--tile-tone);
+  white-space: nowrap;
+}
+.ins-kpi-body {
+  display: grid;
+  gap: 0.22rem;
+  min-width: 0;
+}
+.ins-kpi-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+.ins-kpi-val {
+  font-size: clamp(1.05rem, 2.2vw, 1.32rem);
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.35;
+}
+.ins-kpi-hint {
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ins-kpi-meter {
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--sunken);
+  overflow: hidden;
+}
+.ins-kpi-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tile-tone);
+}
+
+/* ── 2-Column Responsive Grids for Alerts/Coverage and Spending/Assets ── */
+.ins-top-grid,
+.ins-analytics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: start;
+  min-width: 0;
+}
+@media (min-width: 960px) {
+  .ins-top-grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .ins-analytics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ── Alerts List (Kashi 2.0 Tonal Cards) ── */
+.ins-alert-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+}
+.ins-sev-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.6rem;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--sunken);
+  color: var(--text-2);
+}
+.ins-sev-chip[data-tone="neg"] {
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+.ins-sev-chip[data-tone="warn"] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.ins-sev-chip[data-tone="info"] {
+  background: var(--info-soft);
+  color: var(--info);
+}
+.ins-sev-chip[data-tone="pos"] {
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+.ins-alert-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ins-alert-card {
+  --al-tone: var(--info);
+  --al-soft: var(--info-soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.85rem 0.95rem;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--al-tone) 24%, var(--border));
+  border-inline-start: 3.5px solid var(--al-tone);
+  background:
+    radial-gradient(90% 110% at 100% 0%, color-mix(in srgb, var(--al-tone) 9%, transparent), transparent 60%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.ins-alert-card[data-tone="neg"] {
+  --al-tone: var(--negative);
+  --al-soft: var(--negative-soft);
+}
+.ins-alert-card[data-tone="warn"] {
+  --al-tone: var(--warning);
+  --al-soft: var(--warning-soft);
+}
+.ins-alert-card[data-tone="pos"] {
+  --al-tone: var(--positive);
+  --al-soft: var(--positive-soft);
+}
+.ins-alert-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 12px;
+  background: var(--al-soft);
+  color: var(--al-tone);
+}
+.ins-alert-body {
+  display: grid;
+  gap: 0.22rem;
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+.ins-alert-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.ins-alert-title {
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ins-alert-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.48rem;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--al-soft);
+  color: var(--al-tone);
+  white-space: nowrap;
+}
+.ins-alert-text {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ins-alert-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border-radius: 12px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  background: var(--al-soft);
+  color: var(--al-tone);
+  border: 1px solid color-mix(in srgb, var(--al-tone) 26%, transparent);
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  transition: background var(--motion-micro) var(--ease), transform var(--motion-micro) var(--ease);
+}
+.ins-alert-cta:hover {
+  background: color-mix(in srgb, var(--al-tone) 18%, var(--surface));
+}
+.ins-alert-cta:active {
+  transform: scale(0.97);
+}
+
+/* ── Data Coverage Card (Kashi 2.0) ── */
+.ins-coverage-card {
+  display: grid;
+  gap: 0;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  min-width: 0;
+}
+.ins-coverage-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1rem 1.05rem;
+  background:
+    radial-gradient(90% 110% at 100% 0%, color-mix(in srgb, var(--positive) 9%, transparent), transparent 60%),
+    var(--surface);
+}
+.ins-cov-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+.ins-cov-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.75rem 1rem;
+  min-width: 0;
+}
+.ins-cov-row + .ins-cov-row {
+  border-top: 1px solid var(--border);
+}
+.ins-cov-done-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  padding: 0.8rem 1rem;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--sunken) 55%, var(--surface));
+}
+.ins-cov-done-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+
+/* ── Spending & Asset Allocation Panels (Kashi 2.0) ── */
+.ins-panel-card {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem 1.05rem;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.ins-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+.ins-spend-list,
+.ins-asset-list {
+  display: grid;
+  gap: 0.72rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.ins-spend-row {
+  display: grid;
+  gap: 0.42rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sunken) 55%, var(--surface));
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+.ins-spend-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.ins-spend-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.ins-parent-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--text-3);
+  border: 1px solid var(--border);
+}
+.ins-alloc-bar {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+  width: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--sunken);
+}
+.ins-alloc-seg {
+  min-width: 4px;
+  height: 100%;
+  border-radius: 999px;
+}
+.ins-asset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sunken) 55%, var(--surface));
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+.ins-asset-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 4px;
+  flex: none;
+}
+
+@media (max-width: 560px) {
+  .ins-hero {
+    padding: 1rem;
+    border-radius: 18px;
+  }
+  .ins-hero-actions {
+    width: 100%;
+  }
+  .ins-hero-cta,
+  .ins-hero-cta-sec {
+    flex: 1 1 100%;
+  }
+  .ins-hero-kpis {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  .ins-hero-kpi {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .ins-alert-card {
+    padding: 0.8rem;
+  }
+  .ins-alert-cta {
+    width: 100%;
+  }
+}
+@media (max-width: 359px) {
+  .ins-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ============================================================================
+   ارزش خالص (/net-worth) — Kashi 2.0 Growth Bridge & Health Tiles
+   ============================================================================ */
+
+.nw-bridge-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  padding: 0.95rem 1.05rem;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(160deg, color-mix(in srgb, #0f8a7c 7%, var(--surface)), var(--surface) 70%);
+}
+@media (max-width: 680px) {
+  .nw-bridge-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    padding: 0.85rem;
+  }
+}
+.nw-bridge-tile {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.72rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.nw-bridge-tile[data-tone="pos"] {
+  border-color: color-mix(in srgb, var(--positive) 28%, var(--border));
+  background: linear-gradient(165deg, color-mix(in srgb, var(--positive) 8%, var(--surface)), var(--surface) 75%);
+}
+.nw-bridge-tile[data-tone="neg"] {
+  border-color: color-mix(in srgb, var(--negative) 28%, var(--border));
+  background: linear-gradient(165deg, color-mix(in srgb, var(--negative) 8%, var(--surface)), var(--surface) 75%);
+}
+.nw-bridge-tile[data-tone="end"] {
+  border-color: color-mix(in srgb, #0f8a7c 28%, var(--border));
+  background: linear-gradient(165deg, color-mix(in srgb, #0f8a7c 8%, var(--surface)), var(--surface) 75%);
+}
+.nw-bridge-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  color: var(--text-3);
+}
+.nw-bridge-val {
+  font-size: clamp(0.95rem, 1.8vw, 1.15rem);
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.4;
+}
+.nw-bridge-sub {
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.nw-fx-eq {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.85rem 1.05rem 0;
+  padding: 0.8rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--warning) 26%, var(--border));
+  background: color-mix(in srgb, var(--warning-soft) 50%, var(--surface));
+}
+.nw-fx-eq-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text);
+}
+.nw-fx-eq-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+@media (max-width: 640px) {
+  .nw-fx-eq {
+    margin: 0.75rem 0.85rem 0;
+  }
+  .nw-fx-eq-pills {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.nw-fx-pill {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.nw-fx-pill span {
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+.nw-fx-pill b {
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.nw-attr-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.9rem 1.05rem 1rem;
+  list-style: none;
+}
+@media (max-width: 560px) {
+  .nw-attr-list {
+    padding: 0.8rem 0.85rem 0.9rem;
+  }
+}
+.nw-attr-item {
+  --at-tone: var(--text-3);
+  --at-soft: var(--sunken);
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--at-tone) 24%, var(--border));
+  border-inline-start: 3.5px solid var(--at-tone);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--at-tone) 7%, var(--surface)), var(--surface) 70%);
+}
+.nw-attr-item[data-sign="pos"] {
+  --at-tone: var(--positive);
+  --at-soft: var(--positive-soft);
+}
+.nw-attr-item[data-sign="neg"] {
+  --at-tone: var(--negative);
+  --at-soft: var(--negative-soft);
+}
+.nw-attr-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.nw-attr-id {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.nw-attr-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 10px;
+  background: var(--at-soft);
+  color: var(--at-tone);
+}
+.nw-attr-bar {
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--sunken);
+  overflow: hidden;
+}
+.nw-attr-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--at-tone);
+}
+
+/* ── Wealth Health Kashi 2.0 Grid (#wealth-performance) ── */
+.nw-health-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .nw-health-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1120px) {
+  .nw-health-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.nw-health-tile {
+  --ht-tone: #0f8a7c;
+  --ht-soft: rgba(15, 138, 124, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.95rem 1rem;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--ht-tone) 24%, var(--border));
+  background:
+    radial-gradient(95% 110% at 100% 0%, color-mix(in srgb, var(--ht-tone) 10%, transparent), transparent 62%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.nw-health-tile[data-tone="up"] {
+  --ht-tone: var(--positive);
+  --ht-soft: var(--positive-soft);
+}
+.nw-health-tile[data-tone="down"] {
+  --ht-tone: var(--negative);
+  --ht-soft: var(--negative-soft);
+}
+.nw-health-tile[data-tone="warn"] {
+  --ht-tone: var(--warning);
+  --ht-soft: var(--warning-soft);
+}
+.nw-health-tile[data-tone="info"] {
+  --ht-tone: var(--info);
+  --ht-soft: var(--info-soft);
+}
+.nw-health-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+.nw-health-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 10px;
+  background: var(--ht-soft);
+  color: var(--ht-tone);
+}
+.nw-health-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--ht-soft);
+  color: var(--ht-tone);
+  white-space: nowrap;
+}
+.nw-health-val {
+  font-size: clamp(1.05rem, 2vw, 1.3rem);
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.35;
+}
+.nw-health-sub {
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+
