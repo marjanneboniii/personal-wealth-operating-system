@@ -177,11 +177,21 @@ export default function HybridChequePurchaseSheet({ open, onClose, today, liquid
           </div>
         )}
 
-        {/* Purchase Basics */}
-        <div className="liq-card">
+        {/* Purchase Basics — Kashi 2.0 Colorful Tinted Tiles */}
+        <section className="liq-card liq-card-colorful" style={{ ["--liq-tone" as string]: "#0f8a7c" }}>
+          <div className="liq-card-head">
+            <span className="liq-card-title">مشخصات خرید و مبلغ</span>
+            <span className="liq-tag" data-tone={totalNum > 0 ? "teal" : "info"}>
+              {totalNum > 0 ? `مانده چکی: ${toman(chequesTargetNum)}` : "گام ۱ از ۳"}
+            </span>
+          </div>
+
           <div className="liq-grid-2">
-            <label className="block">
-              <span className="label">عنوان خرید / کالا</span>
+            <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#0f8a7c" }}>
+              <span className="liq-field-label-row">
+                <span className="liq-field-icon"><Icon name="bag" size={14} /></span>
+                <span className="liq-field-label">عنوان خرید / کالا</span>
+              </span>
               <input
                 className="field"
                 value={title}
@@ -189,8 +199,11 @@ export default function HybridChequePurchaseSheet({ open, onClose, today, liquid
                 placeholder="مثلاً خرید لپ‌تاپ، مبلمان، تجهیزات…"
               />
             </label>
-            <label className="block">
-              <span className="label">فروشنده / در وجه چک</span>
+            <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#2d64b3" }}>
+              <span className="liq-field-label-row">
+                <span className="liq-field-icon"><Icon name="receipt" size={14} /></span>
+                <span className="liq-field-label">فروشنده / در وجه چک</span>
+              </span>
               <input
                 className="field"
                 value={merchantName}
@@ -201,8 +214,11 @@ export default function HybridChequePurchaseSheet({ open, onClose, today, liquid
           </div>
 
           <div className="liq-grid-2">
-            <label className="block">
-              <span className="label">مبلغ کل خرید (تومان)</span>
+            <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#0f889e" }}>
+              <span className="liq-field-label-row">
+                <span className="liq-field-icon"><Icon name="wallet" size={14} /></span>
+                <span className="liq-field-label">مبلغ کل خرید (تومان)</span>
+              </span>
               <AmountInput
                 value={totalAmountToman}
                 onValueChange={(v) => {
@@ -213,27 +229,60 @@ export default function HybridChequePurchaseSheet({ open, onClose, today, liquid
                 unit="toman"
               />
             </label>
-            <label className="block">
-              <span className="label">پیش‌پرداخت نقدی (تومان)</span>
-              <AmountInput
-                value={downPaymentToman}
-                onValueChange={(v) => {
-                  setDownPaymentToman(v);
-                  resync(totalNum, Math.max(0, Number(v) || 0), Number(chequeCount) || 1, firstDueDate);
-                }}
-                className="field num"
-                unit="toman"
-              />
-            </label>
+            <div className="liq-field-tile" style={{ ["--field-tone" as string]: "#10b981" }}>
+              <label className="grid gap-1.5">
+                <span className="liq-field-label-row">
+                  <span className="liq-field-icon"><Icon name="coins" size={14} /></span>
+                  <span className="liq-field-label">پیش‌پرداخت نقدی (تومان)</span>
+                </span>
+                <AmountInput
+                  value={downPaymentToman}
+                  onValueChange={(v) => {
+                    setDownPaymentToman(v);
+                    resync(totalNum, Math.max(0, Number(v) || 0), Number(chequeCount) || 1, firstDueDate);
+                  }}
+                  className="field num"
+                  unit="toman"
+                />
+              </label>
+              {totalNum > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {[0, 20, 30, 50].map((pct) => {
+                    const presetVal = Math.round((totalNum * pct) / 100);
+                    const active = downNum === presetVal;
+                    return (
+                      <button
+                        key={pct}
+                        type="button"
+                        className="bgt-preset-pill"
+                        data-on={active || undefined}
+                        onClick={() => {
+                          setDownPaymentToman(String(presetVal));
+                          resync(totalNum, presetVal, Number(chequeCount) || 1, firstDueDate);
+                        }}
+                      >
+                        {pct === 0 ? "بدون نقدی" : `${faCount(pct)}٪`}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="liq-grid-2">
-            <div className="block">
-              <span className="label">تاریخ خرید</span>
+            <div className="liq-field-tile" style={{ ["--field-tone" as string]: "#b87a1a" }}>
+              <span className="liq-field-label-row">
+                <span className="liq-field-icon"><Icon name="calendar" size={14} /></span>
+                <span className="liq-field-label">تاریخ خرید</span>
+              </span>
               <JalaliDatePicker value={purchaseDate} onChange={setPurchaseDate} />
             </div>
-            <label className="block">
-              <span className="label">توضیحات (اختیاری)</span>
+            <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#64748b" }}>
+              <span className="liq-field-label-row">
+                <span className="liq-field-icon"><Icon name="note" size={14} /></span>
+                <span className="liq-field-label">توضیحات (اختیاری)</span>
+              </span>
               <input
                 className="field"
                 value={notes}
@@ -242,11 +291,17 @@ export default function HybridChequePurchaseSheet({ open, onClose, today, liquid
               />
             </label>
           </div>
-        </div>
+        </section>
 
         {/* Cheque-Book Bank Account */}
-        <div className="liq-card">
-          <span className="label">حساب بانکی متصل به دسته‌چک (و پرداخت پیش‌پرداخت)</span>
+        <section className="liq-card liq-card-colorful" style={{ ["--liq-tone" as string]: "#2d64b3" }}>
+          <div className="liq-card-head">
+            <span className="liq-card-title">حساب بانکی دسته‌چک و زمان‌بندی</span>
+            <span className="liq-tag" data-tone="blue">گام ۲ از ۳ · {bankLabel}</span>
+          </div>
+          <p className="liq-hint m-0">
+            پیش‌پرداخت نقدی از این حساب کسر می‌شود و چک‌های صیادی به دسته‌چک همین بانک متصل می‌گردند.
+          </p>
           {liquidity.bankAccounts.length === 0 ? (
             <p className="liq-empty-hint">ابتدا یک حساب بانکی تومانی تعریف کنید.</p>
           ) : (
@@ -301,8 +356,11 @@ export default function HybridChequePurchaseSheet({ open, onClose, today, liquid
                 resync(totalNum, downNum, nextCount, firstDueDate);
               }}
             />
-            <div className="block">
-              <span className="label">سررسید چک اول</span>
+            <div className="liq-field-tile" style={{ ["--field-tone" as string]: "#b87a1a" }}>
+              <span className="liq-field-label-row">
+                <span className="liq-field-icon"><Icon name="calendar" size={14} /></span>
+                <span className="liq-field-label">سررسید چک اول</span>
+              </span>
               <JalaliDatePicker
                 value={firstDueDate}
                 onChange={(v) => {
@@ -312,7 +370,7 @@ export default function HybridChequePurchaseSheet({ open, onClose, today, liquid
               />
             </div>
           </div>
-        </div>
+        </section>
 
         {/* Individual Colorful Cheque Cards */}
         <div className="grid gap-3">

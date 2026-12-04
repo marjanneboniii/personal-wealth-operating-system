@@ -282,6 +282,7 @@ export default function TransactionForm({
 
   const [accountOptions, setAccountOptions] = useState(accounts);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerTab, setPickerTab] = useState<"market" | "instrument">("market");
   const [market, setMarket] = useState<Map<string, MarketRow>>(() => new Map());
   const [confirming, setConfirming] = useState(false);
 
@@ -1043,11 +1044,38 @@ export default function TransactionForm({
           }}
           pickerOpen={pickerOpen}
           setPickerOpen={setPickerOpen}
+          pickerTab={pickerTab}
+          setPickerTab={setPickerTab}
           onRegistered={({ account, row }) => {
             if (!account) return;
             setAccountOptions((current) => (current.some((a) => a.id === account.id) ? current : [...current, account]));
             setAssetAccountId(account.id);
             setMarket((current) => (current.has(row.symbol) ? current : new Map(current).set(row.symbol, row)));
+            setPickerOpen(false);
+          }}
+          onInstrumentRegistered={({ symbol, name, kind, fundKind, account }) => {
+            setAccountOptions((current) => (current.some((a) => a.id === account.id) ? current : [...current, account]));
+            setAssetAccountId(account.id);
+            const row: MarketRow = {
+              symbol,
+              displayName: name,
+              latinName: symbol,
+              kind: kind === "stock" ? "ir_stock" : "ir_fund",
+              kindLabel:
+                kind === "stock"
+                  ? "سهام بورسی"
+                  : fundKind === "retirement"
+                    ? "بازنشستگی تکمیلی · صدور و ابطال"
+                    : "صندوق بورسی",
+              logoUrl: kind === "stock" ? "mark:stock" : `mark:fund-${fundKind ?? "etf"}`,
+              priceTmn: null,
+              priceUsdt: null,
+            };
+            setMarket((current) => {
+              const next = new Map(current);
+              next.set(symbol.toUpperCase(), row);
+              return next;
+            });
             setPickerOpen(false);
           }}
           settleOptions={settleOptions}

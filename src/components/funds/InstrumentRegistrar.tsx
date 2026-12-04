@@ -27,7 +27,7 @@ import Link from "next/link";
 import CatalogPicker from "@/components/ui/CatalogPicker";
 import { useMemo, useState, useTransition } from "react";
 import Icon from "@/components/ui/Icon";
-import { registerInstrumentAction } from "@/app/actions/funds";
+import { registerInstrumentAction, type RegisterInstrumentResult } from "@/app/actions/funds";
 import { FUND_KIND_MARKS, FUND_SYMBOL_MARKS } from "@/components/ui/AssetTypeMarks";
 import {
   FUND_KIND_LABELS,
@@ -115,7 +115,17 @@ function StockMark({ size }: { size: number }) {
   );
 }
 
-export default function InstrumentRegistrar() {
+export type InstrumentRegistrarProps = {
+  onRegistered?: (result: {
+    symbol: string;
+    name: string;
+    kind: Family;
+    fundKind?: FundKind;
+    account: NonNullable<RegisterInstrumentResult["account"]>;
+  }) => void;
+};
+
+export default function InstrumentRegistrar({ onRegistered }: InstrumentRegistrarProps = {}) {
   const [family, setFamily] = useState<Family>("fund");
   const [fundKind, setFundKind] = useState<FundKind | "all">("all");
   const [sector, setSector] = useState<StockSector | "all">("all");
@@ -147,13 +157,17 @@ export default function InstrumentRegistrar() {
     setError(null);
   };
 
-  const confirm = (symbol: string, name: string) => {
+  const confirm = (symbol: string, name: string, fundKindValue?: FundKind) => {
     setError(null);
     startSaving(() => {
       registerInstrumentAction(family, symbol, name)
         .then((res) => {
           if (!res.ok) {
             setError(res.message ?? "ثبت ناموفق بود.");
+            return;
+          }
+          if (onRegistered && res.account) {
+            onRegistered({ symbol, name, kind: family, fundKind: fundKindValue, account: res.account });
             return;
           }
           setDone((prev) => [{ symbol, name, created: res.created ?? false, family }, ...prev]);
@@ -301,7 +315,30 @@ export default function InstrumentRegistrar() {
                 ))}
           </div>
 
-          <CatalogPicker label={isStock ? "انتخاب سهام بورسی" : "انتخاب صندوق"} options={results.map(row=>({id:row.symbol,label:row.name,detail:row.groupLabel,searchText:row.symbol,mark:row.kind ? <FundKindMark kind={row.kind} symbol={row.symbol} size={30}/> : <StockMark size={30}/>}))} onSelect={symbol=>{const row=results.find(r=>r.symbol===symbol);if(row)setSelected(row);}}/>
+          {saving && onRegistered && (
+            <p className="muted text-[length:var(--fs-xs)]" role="status">
+              در حال انتخاب و آماده‌سازی حساب دارایی…
+            </p>
+          )}
+          <CatalogPicker
+            label={isStock ? "انتخاب سهام بورسی" : "انتخاب صندوق"}
+            options={results.map((row) => ({
+              id: row.symbol,
+              label: row.name,
+              detail: row.groupLabel,
+              searchText: row.symbol,
+              mark: row.kind ? <FundKindMark kind={row.kind} symbol={row.symbol} size={30} /> : <StockMark size={30} />,
+            }))}
+            onSelect={(symbol) => {
+              const row = results.find((r) => r.symbol === symbol);
+              if (!row) return;
+              if (onRegistered) {
+                confirm(row.symbol, row.name, row.kind);
+              } else {
+                setSelected(row);
+              }
+            }}
+          />
 
         </>
       )}
