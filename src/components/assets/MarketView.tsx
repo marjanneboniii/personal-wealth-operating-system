@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * نمای بازار — Kashi 2.0 colourful category tiles, framed asset logos,
- * two-column responsive market grid, instant search, both prices per card.
+ * نمای بازار — Delicate, airy, fine-grained category strip and clean market rows
+ * with instant search, subtle tonal dots, and crisp dual-currency prices.
  *
  * No exchange name appears anywhere on this screen.
  */
@@ -12,6 +12,7 @@ import type { MarketCatalogLoadResult } from "@/app/actions/pricing";
 import { rankMarketRows } from "@/features/pricing/marketSearch";
 import { MARKET_KIND_ORDER, WALLEX_KIND_LABELS } from "@/features/pricing/wallexKinds";
 import AssetLogo from "@/components/ui/AssetLogo";
+import FormattedMoney from "@/components/ui/FormattedMoney";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import NoLivePrice from "./NoLivePrice";
 import { formatMoney, toFaDigits } from "@/lib/format";
@@ -102,46 +103,6 @@ export default function MarketView({
 
   return (
     <div className="mkt-wrap" dir="rtl">
-      {/* Colourful Kashi 2.0 Market Category Tiles */}
-      <div className="mkt-cats" role="group" aria-label="بخش بازار">
-        <button
-          type="button"
-          aria-pressed={section === "all"}
-          className="mkt-cat-tile"
-          data-on={section === "all" || undefined}
-          style={{ ["--mkt-tone" as string]: KIND_LOOK.all.tone } as CSSProperties}
-          onClick={() => pick("all")}
-        >
-          <span className="mkt-cat-icon" aria-hidden="true">
-            <Icon name="overview" size={16} />
-          </span>
-          <span className="mkt-cat-name">همه</span>
-          <span className="mkt-cat-count num">{toFaDigits(String(catalog.rows.length))}</span>
-        </button>
-
-        {sections.map((k) => {
-          const look = kindLook(k);
-          const on = section === k;
-          return (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={on}
-              className="mkt-cat-tile"
-              data-on={on || undefined}
-              style={{ ["--mkt-tone" as string]: look.tone } as CSSProperties}
-              onClick={() => pick(k)}
-            >
-              <span className="mkt-cat-icon" aria-hidden="true">
-                <Icon name={look.icon} size={16} />
-              </span>
-              <span className="mkt-cat-name">{WALLEX_KIND_LABELS[k]}</span>
-              <span className="mkt-cat-count num">{toFaDigits(String(counts.get(k) ?? 0))}</span>
-            </button>
-          );
-        })}
-      </div>
-
       {/* Search & Refresh Toolbar */}
       <div className="mkt-toolbar">
         <div className="mkt-search-box">
@@ -165,18 +126,48 @@ export default function MarketView({
         </button>
       </div>
 
-      {/* Active Category Spotlight Header */}
-      <div className="mkt-spotlight" style={{ ["--mkt-tone" as string]: activeLook.tone } as CSSProperties}>
-        <div className="mkt-spotlight-id">
-          <span className="mkt-spotlight-icon" aria-hidden="true">
-            <Icon name={activeLook.icon} size={17} />
-          </span>
-          <div>
-            <b className="mkt-spotlight-title">{activeLabel}</b>
-            <span className="mkt-spotlight-sub num">
-              {toFaDigits(String(matches.length))} نماد قابل مشاهده
-            </span>
-          </div>
+      {/* Delicate, fine-grained category strip */}
+      <div className="mkt-cats" role="group" aria-label="بخش بازار">
+        <button
+          type="button"
+          aria-pressed={section === "all"}
+          className="mkt-cat-tile"
+          data-on={section === "all" || undefined}
+          style={{ ["--mkt-tone" as string]: KIND_LOOK.all.tone } as CSSProperties}
+          onClick={() => pick("all")}
+        >
+          <span className="mkt-cat-dot" aria-hidden="true" />
+          <span className="mkt-cat-name">همه</span>
+          <span className="mkt-cat-count num">{toFaDigits(String(catalog.rows.length))}</span>
+        </button>
+
+        {sections.map((k) => {
+          const look = kindLook(k);
+          const on = section === k;
+          return (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={on}
+              className="mkt-cat-tile"
+              data-on={on || undefined}
+              style={{ ["--mkt-tone" as string]: look.tone } as CSSProperties}
+              onClick={() => pick(k)}
+            >
+              <span className="mkt-cat-dot" aria-hidden="true" />
+              <span className="mkt-cat-name">{WALLEX_KIND_LABELS[k]}</span>
+              <span className="mkt-cat-count num">{toFaDigits(String(counts.get(k) ?? 0))}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Compact inline status bar (no heavy spotlight tile) */}
+      <div className="mkt-status-bar" style={{ ["--mkt-tone" as string]: activeLook.tone } as CSSProperties}>
+        <div className="mkt-status-id">
+          <span className="mkt-status-dot" aria-hidden="true" />
+          <span className="mkt-status-title">{activeLabel}</span>
+          <span className="mkt-status-count num">{toFaDigits(String(matches.length))} نماد</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {(section === "ir_fund" || section === "ir_stock") && (
@@ -186,7 +177,7 @@ export default function MarketView({
           )}
           {section !== "all" && (
             <button type="button" className="mkt-reset-btn" onClick={() => pick("all")}>
-              نمایش همه بازارها
+              نمایش همه
             </button>
           )}
         </div>
@@ -208,7 +199,7 @@ export default function MarketView({
         </p>
       )}
 
-      {/* Kashi 2.0 Two-Column Market Card Grid */}
+      {/* Clean, refined two-column list of market rows */}
       {matches.length === 0 ? (
         <div className="card p-8 text-center">
           <p className="muted text-[length:var(--fs-sm)]">نمادی با این نام پیدا نشد.</p>
@@ -226,7 +217,7 @@ export default function MarketView({
               >
                 <div className="mkt-card-id">
                   <span className="mkt-logo-wrap">
-                    <AssetLogo symbol={row.symbol} name={row.displayName} logoUrl={row.logoUrl} size={40} radius={11} />
+                    <AssetLogo symbol={row.symbol} name={row.displayName} logoUrl={row.logoUrl} size={36} radius={10} />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="mkt-card-name-row">
@@ -246,11 +237,17 @@ export default function MarketView({
                     <ReferencePrice quote={reference} />
                   ) : row.priceTmn || row.priceUsdt ? (
                     <>
-                      <div className="mkt-price-main num" dir="rtl">
-                        {row.priceTmn ? <b>{formatMoney(row.priceTmn, "IRT")}</b> : <span className="muted">—</span>}
+                      <div className="mkt-price-main num money-nowrap" dir="rtl">
+                        {row.priceTmn ? (
+                          <b>
+                            <FormattedMoney value={formatMoney(row.priceTmn, "IRT")} />
+                          </b>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
                       </div>
-                      <div className="mkt-price-sub num" dir="rtl">
-                        {row.priceUsdt ? formatMoney(row.priceUsdt, "USDT") : "—"}
+                      <div className="mkt-price-sub num money-nowrap" dir="rtl">
+                        {row.priceUsdt ? <FormattedMoney value={formatMoney(row.priceUsdt, "USDT")} /> : "—"}
                       </div>
                     </>
                   ) : (
