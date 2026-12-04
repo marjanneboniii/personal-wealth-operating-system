@@ -181,14 +181,75 @@
   background: var(--sunken);
   color: var(--text-2);
 }
+.mny-stat[data-tone="positive"] {
+  border-color: color-mix(in srgb, var(--positive) 26%, var(--border));
+  background:
+    radial-gradient(92% 95% at 100% 0%, color-mix(in srgb, var(--positive) 10%, transparent), transparent 60%),
+    linear-gradient(174deg, color-mix(in srgb, var(--positive) 5%, var(--surface)), var(--surface) 62%);
+}
+.mny-stat[data-tone="positive"]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 1.1rem;
+  top: 0;
+  height: 3px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, var(--positive), color-mix(in srgb, var(--positive) 55%, #0f889e));
+}
 .mny-stat[data-tone="positive"] .mny-stat-icon {
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--positive) 22%, transparent);
   background: var(--positive-soft);
   color: var(--positive);
 }
+.mny-stat[data-tone="negative"] {
+  border-color: color-mix(in srgb, var(--negative) 28%, var(--border));
+  background:
+    radial-gradient(92% 95% at 100% 0%, color-mix(in srgb, var(--negative) 10%, transparent), transparent 60%),
+    linear-gradient(174deg, color-mix(in srgb, var(--negative) 5%, var(--surface)), var(--surface) 62%);
+}
+.mny-stat[data-tone="negative"]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 1.1rem;
+  top: 0;
+  height: 3px;
+  border-radius: 0 0 999px 999px;
+  background: var(--negative);
+}
 .mny-stat[data-tone="negative"] .mny-stat-icon {
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--negative) 22%, transparent);
   background: var(--negative-soft);
+  color: var(--negative);
+}
+.mny-stat.mny-stat-next {
+  --stat-tone: #b87a1a;
+  border-color: color-mix(in srgb, var(--stat-tone) 28%, var(--border));
+  background:
+    radial-gradient(92% 95% at 100% 0%, color-mix(in srgb, var(--stat-tone) 11%, transparent), transparent 60%),
+    linear-gradient(174deg, color-mix(in srgb, var(--stat-tone) 5%, var(--surface)), var(--surface) 62%);
+}
+.mny-stat.mny-stat-next::before {
+  content: "";
+  position: absolute;
+  inset-inline: 1.1rem;
+  top: 0;
+  height: 3px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, #b87a1a, #0f889e);
+}
+.mny-stat.mny-stat-next .mny-stat-icon {
+  border-color: color-mix(in srgb, var(--stat-tone) 24%, transparent);
+  background: color-mix(in srgb, var(--stat-tone) 14%, var(--surface));
+  color: color-mix(in srgb, var(--stat-tone) 82%, var(--text));
+}
+.dark .mny-stat.mny-stat-next .mny-stat-icon {
+  background: color-mix(in srgb, var(--stat-tone) 24%, var(--surface));
+  color: #fde68a;
+}
+.mny-stat.mny-stat-overdue[data-tone="positive"] .mny-stat-value {
+  color: var(--positive);
+}
+.mny-stat.mny-stat-overdue[data-tone="negative"] .mny-stat-value {
   color: var(--negative);
 }
 .mny-stat-label {

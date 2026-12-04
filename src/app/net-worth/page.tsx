@@ -261,10 +261,10 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
                   <span>شروع بازه</span>
                   <span className="num">{formatJalaliIso(baseline.asOf)}</span>
                 </span>
-                <b className="nw-bridge-val num money-nowrap" dir="rtl">
+                <b className="nw-bridge-val num" dir="rtl">
                   {toIrt(baseline.netWorth) ?? formatMoney(baseline.netWorth)}
                 </b>
-                <span className="nw-bridge-sub num money-nowrap" dir="rtl">
+                <span className="nw-bridge-sub num" dir="rtl">
                   {fx.rate ? `≈ ${formatMoney(baseline.netWorth)} · با نرخ امروز` : "ارزش پایه"}
                 </span>
               </div>
@@ -278,13 +278,13 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
                   <span>{deltaAbs.gte(0) ? "رشد" : "افت"}</span>
                 </span>
                 <b
-                  className="nw-bridge-val num money-nowrap"
+                  className="nw-bridge-val num"
                   dir="rtl"
                   style={{ color: trendColor(deltaAbs.toString()) }}
                 >
                   {formatSignedMoneyFromUsd(deltaAbs.toString(), fx.rate)}
                 </b>
-                <span className="nw-bridge-sub num money-nowrap" dir="rtl">
+                <span className="nw-bridge-sub num" dir="rtl">
                   {fx.rate ? `≈ ${formatSignedMoney(deltaAbs.toString(), "USD")}` : ""}
                   {deltaPct ? `${fx.rate ? " · " : ""}${deltaPct}٪` : ""}
                 </span>
@@ -295,10 +295,10 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
                   <span>ارزش خالص امروز</span>
                   <span>نهایی</span>
                 </span>
-                <b className="nw-bridge-val num money-nowrap" dir="rtl">
+                <b className="nw-bridge-val num" dir="rtl">
                   {fx.rate ? formatMoney(nw.netWorthToman, "IRT") : formatMoney(nw.netWorth)}
                 </b>
-                <span className="nw-bridge-sub num money-nowrap" dir="rtl">
+                <span className="nw-bridge-sub num" dir="rtl">
                   {fx.rate ? `≈ ${formatMoney(nw.netWorth)}` : "تراز فعلی"}
                 </span>
               </div>
@@ -308,26 +308,26 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
               <div className="nw-fx-eq">
                 <div className="nw-fx-eq-head">
                   <span>چرا تغییر اسمی تومانی با تغییر واقعی متفاوت است؟</span>
-                  <span className="expense-sub num money-nowrap" dir="rtl">
+                  <span className="expense-sub num" dir="rtl">
                     دلار {formatMoney(baseRate.rate, "IRT")} ({formatJalaliIso(baseRate.effectiveDate)}) ← {formatMoney(fx.rate, "IRT")} امروز
                   </span>
                 </div>
                 <div className="nw-fx-eq-pills">
                   <div className="nw-fx-pill">
                     <span>۱. رشد واقعی (با دلار امروز)</span>
-                    <b className="num money-nowrap" dir="rtl" style={{ color: trendColor(realDeltaToman) }}>
+                    <b className="num" dir="rtl" style={{ color: trendColor(realDeltaToman) }}>
                       {formatSignedMoney(realDeltaToman, "IRT")}
                     </b>
                   </div>
                   <div className="nw-fx-pill">
                     <span>۲. اثر رشد نرخ دلار روی سرمایه پایه</span>
-                    <b className="num money-nowrap" dir="rtl" style={{ color: trendColor(fxEffectToman) }}>
+                    <b className="num" dir="rtl" style={{ color: trendColor(fxEffectToman) }}>
                       {formatSignedMoney(fxEffectToman, "IRT")}
                     </b>
                   </div>
                   <div className="nw-fx-pill">
                     <span>مجموع = تغییر اسمی تومانی</span>
-                    <b className="num money-nowrap" dir="rtl" style={{ color: trendColor(nominalDelta) }}>
+                    <b className="num" dir="rtl" style={{ color: trendColor(nominalDelta) }}>
                       {formatSignedMoney(nominalDelta, "IRT")}
                     </b>
                   </div>
@@ -473,9 +473,9 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
                 </span>
                 <span className="nw-health-pill">کل تاریخچه دارایی</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="expense-sub">بازده تعدیل‌شده</p>
-                <b className="nw-health-val num money-nowrap" dir="rtl">
+                <b className="nw-health-val" dir="rtl">
                   {formatPercent(growth.adjustedWealthReturnPercentage)}
                 </b>
               </div>
@@ -491,13 +491,13 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
                 </span>
                 <span className="nw-health-pill">بدون واریز و برداشت</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="expense-sub">بازده سرمایه‌گذاری خالص</p>
-                <b className="nw-health-val num money-nowrap" dir="rtl">
+                <b className="nw-health-val" dir="rtl">
                   {toIrt(growth.netInvestmentReturn) ?? formatMoney(growth.netInvestmentReturn)}
                 </b>
                 {fx.rate && (
-                  <span className="muted num block text-[length:var(--fs-xs)] money-nowrap" dir="rtl">
+                  <span className="muted num block text-[length:var(--fs-xs)]" dir="rtl">
                     ≈ {formatMoney(growth.netInvestmentReturn)}
                   </span>
                 )}
@@ -517,9 +517,9 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
                 </span>
                 <span className="nw-health-pill num">{faCount(timeline.length)} اسنپ‌شات</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="expense-sub">بیشترین افت از سقف</p>
-                <b className="nw-health-val num money-nowrap" dir="rtl">
+                <b className="nw-health-val" dir="rtl">
                   {formatPercent(D(risk.maxDrawdownPercentage).abs().neg().toString())}
                 </b>
               </div>
@@ -535,9 +535,9 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
                 </span>
                 <span className="nw-health-pill">ریسک {riskMeta.label}</span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="expense-sub">ریسک رمزارز</p>
-                <b className="nw-health-val num money-nowrap" dir="rtl">
+                <b className="nw-health-val" dir="rtl">
                   {formatPct(risk.cryptoExposurePercentage, 2)}
                 </b>
               </div>

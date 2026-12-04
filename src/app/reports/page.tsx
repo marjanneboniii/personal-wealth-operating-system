@@ -13,7 +13,6 @@ import SpendHeatmap from "@/components/reports/SpendHeatmap";
 import { listDebts, projectCashflow } from "@/features/planning/service";
 import { isReceivable } from "@/features/planning/obligations";
 import { PageHeader, Progress, Section, SectionLink } from "@/components/ui/Card";
-import StatCard from "@/components/money/StatCard";
 import FormattedMoney from "@/components/ui/FormattedMoney";
 import { BarsChart } from "@/components/charts/Charts";
 import RowAction from "@/components/RowAction";
@@ -163,26 +162,57 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
         }
       />
 
-      {/* The year at a glance — one <section>: «کل هزینه ثبت‌شده» and
-          «نرخ پس‌انداز» are read together by the repayment-exclusion test. */}
-      <section className="mny-stats" style={{ ["--mny-cols" as string]: 4 }} aria-label="خلاصهٔ ۱۲ ماه">
-        <StatCard
-          tone="ink"
-          className="mny-stat-lead"
-          icon="arrow-down"
-          label="کل درآمد ثبت‌شده"
-          period="۱۲ ماه اخیر"
-          value={<FormattedMoney value={toman(incomeToman)} />}
-          hint={usd(totalIncome)}
-        />
-        <StatCard icon="arrow-up" label="کل هزینه ثبت‌شده" period="جاری · بدون اقساط و خریدهای بودجه‌ای" value={<FormattedMoney value={toman(expenseToman)} />} hint={usd(totalExpense)} />
-        <StatCard
-          tone={savedToman.isNegative() ? "negative" : "positive"}
-          icon="trend-up"
-          label="نرخ پس‌انداز"
-          period={`${savedToman.isNegative() ? "کسری" : "پس‌انداز"} ${toman(savedToman.abs())}`}
-          value={formatPct(savingsRate, 1)}
-        />
+      {/* ── Dark Ink 12-Month Executive Summary Hero ── */}
+      <section className="rpt-hero" aria-label="خلاصهٔ ۱۲ ماه">
+        <div className="rpt-hero-top">
+          <div className="rpt-hero-copy">
+            <span className="rpt-hero-eyebrow">
+              <span className="rpt-hero-dot" aria-hidden="true" />
+              عملکرد ۱۲ ماه اخیر
+              <span className="rpt-hero-badge" data-tone={savedToman.isNegative() ? "neg" : "pos"}>
+                {savedToman.isNegative() ? "کسری جریان نقدی" : "مازاد پس‌انداز"}
+              </span>
+            </span>
+            <h2 className="rpt-hero-title">
+              {savedToman.isNegative()
+                ? `در ۱۲ ماه گذشته ${toman(savedToman.abs())} کسری خالص ثبت شده است`
+                : `در ۱۲ ماه گذشته ${toman(savedToman)} خالص پس‌انداز داشته‌اید`}
+            </h2>
+            <p className="rpt-hero-sub">
+              هزینه‌های جاری بدون احتساب بازپرداخت اصل اقساط و خریدهای بودجه‌ای محاسبه شده‌اند · میانگین هزینه ماهانه <span className="num">{toman(avgExpenseToman)}</span>.
+            </p>
+          </div>
+        </div>
+
+        <dl className="rpt-hero-kpis">
+          <div className="rpt-hero-kpi">
+            <dt className="rpt-hero-kpi-label">کل درآمد ثبت‌شده</dt>
+            <dd className="rpt-hero-kpi-val num" dir="rtl">
+              <FormattedMoney value={toman(incomeToman)} />
+            </dd>
+            <dd className="rpt-hero-kpi-sub">
+              ۱۲ ماه اخیر{usd(totalIncome) ? ` · ${usd(totalIncome)}` : ""}
+            </dd>
+          </div>
+          <div className="rpt-hero-kpi" data-tone="out">
+            <dt className="rpt-hero-kpi-label">کل هزینه ثبت‌شده</dt>
+            <dd className="rpt-hero-kpi-val num" dir="rtl">
+              <FormattedMoney value={toman(expenseToman)} />
+            </dd>
+            <dd className="rpt-hero-kpi-sub">
+              جاری · بدون اقساط و خریدهای بودجه‌ای{usd(totalExpense) ? ` · ${usd(totalExpense)}` : ""}
+            </dd>
+          </div>
+          <div className="rpt-hero-kpi" data-tone={savedToman.isNegative() ? "neg" : "pos"}>
+            <dt className="rpt-hero-kpi-label">نرخ پس‌انداز</dt>
+            <dd className="rpt-hero-kpi-val num" dir="rtl">
+              {formatPct(savingsRate, 1)}
+            </dd>
+            <dd className="rpt-hero-kpi-sub num" dir="rtl">
+              {savedToman.isNegative() ? "کسری" : "پس‌انداز"} {toman(savedToman.abs())}
+            </dd>
+          </div>
+        </dl>
       </section>
 
       {/* Monthly report — printable (PdfButton reads #monthly-report). */}
@@ -228,28 +258,26 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
             <p className="card expense-empty">داده‌ای در ۱۲ ماه اخیر نیست.</p>
           )}
 
-          <section className="card rpt-today" aria-label="وضعیت امروز">
+          <section className="rpt-today-grid" aria-label="وضعیت امروز">
             {(
               [
-                ["ارزش خالص", nw.netWorthToman, nw.netWorth],
-                ["دارایی", nw.totalAssetsToman, nw.totalAssets],
-                ["بدهی", nw.totalLiabilitiesToman, nw.totalLiabilities],
-                ["نقدشونده", nw.liquidToman, nw.liquid],
-                ["میانگین هزینه ماهانه", avgExpenseToman, monthly.length ? totalExpense.div(monthly.length) : D("0")],
+                ["ارزش خالص", nw.netWorthToman, nw.netWorth, "mint"],
+                ["دارایی", nw.totalAssetsToman, nw.totalAssets, "info"],
+                ["بدهی", nw.totalLiabilitiesToman, nw.totalLiabilities, D(nw.totalLiabilities).gt(0) ? "neg" : "mint"],
+                ["نقدشونده", nw.liquidToman, nw.liquid, "mint"],
+                ["میانگین هزینه ماهانه", avgExpenseToman, monthly.length ? totalExpense.div(monthly.length) : D("0"), "warn"],
               ] as const
-            ).map(([label, v, dollars]) => (
-              <div key={label}>
-                <span>{label}</span>
-                <span className="rpt-today-fig">
-                  <b className="num money-nowrap" dir="rtl">
-                    {toman(v)}
-                  </b>
-                  {usd(dollars) && (
-                    <small className="num money-nowrap" dir="rtl">
-                      {usd(dollars)}
-                    </small>
-                  )}
-                </span>
+            ).map(([label, v, dollars, tone]) => (
+              <div key={label} className="rpt-today-tile" data-tone={tone}>
+                <span className="rpt-today-label">{label}</span>
+                <b className="rpt-today-val num" dir="rtl">
+                  {toman(v)}
+                </b>
+                {usd(dollars) && (
+                  <small className="rpt-today-sub num" dir="rtl">
+                    {usd(dollars)}
+                  </small>
+                )}
               </div>
             ))}
           </section>
@@ -260,22 +288,22 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
         <div id="month-report" className="rpt-mreport scroll-mt-20">
           <MonthPicker year={month.y} selected={month} current={{ y: nowJ.y, m: nowJ.m }} href={monthHref} />
           <div className="card rpt-mreport-body">
-            <dl className="rpt-mreport-kpis">
-              <div>
+            <dl className="rpt-mkpi-grid">
+              <div className="rpt-mkpi-tile" data-tone="pos">
                 <dt>درآمد</dt>
-                <dd className="num money-nowrap" dir="rtl" style={{ color: "var(--positive)" }}>
+                <dd className="num" dir="rtl" style={{ color: "var(--positive)" }}>
                   <FormattedMoney value={toman(monthIncomeToman)} />
                 </dd>
               </div>
-              <div>
+              <div className="rpt-mkpi-tile" data-tone="neg">
                 <dt>هزینه</dt>
-                <dd className="num money-nowrap" dir="rtl" style={{ color: "var(--negative)" }}>
+                <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>
                   <FormattedMoney value={toman(monthExpense)} />
                 </dd>
               </div>
-              <div>
+              <div className="rpt-mkpi-tile" data-tone={monthIncomeToman.sub(monthExpense).isNegative() ? "neg" : "pos"}>
                 <dt>خالص</dt>
-                <dd className="num money-nowrap" dir="rtl" style={{ color: toneColor(trendTone(monthIncomeToman.sub(monthExpense).toString())) }}>
+                <dd className="num" dir="rtl" style={{ color: toneColor(trendTone(monthIncomeToman.sub(monthExpense).toString())) }}>
                   <FormattedMoney value={formatSignedMoney(monthIncomeToman.sub(monthExpense).toFixed(0), "IRT")} />
                 </dd>
               </div>
@@ -315,17 +343,17 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
             can differ in sign: nominal vs real). */}
         <Section title="سود و زیان سرمایه‌گذاری" action={<SectionLink href="/portfolio" label="جزئیات سبد" />}>
           <div className="space-y-3">
-            <div className="card rpt-pair">
-              <div>
+            <div className="rpt-pair-grid">
+              <div className="rpt-pair-tile" data-tone={trendTone(pnl.totalToman)}>
                 <span className="expense-sub">تحقق‌یافته</span>
-                <b className="num money-nowrap" dir="rtl" style={{ color: toneColor(trendTone(pnl.totalToman)) }}>
+                <b className="rpt-pair-val num" dir="rtl" style={{ color: toneColor(trendTone(pnl.totalToman)) }}>
                   {formatSignedMoney(pnl.totalToman, "IRT")}
                 </b>
                 <span className="muted num text-[length:var(--fs-xs)]" dir="rtl">{formatSignedMoney(pnl.total, "USD")}</span>
               </div>
-              <div>
+              <div className="rpt-pair-tile" data-tone={trendTone(unrealizedToman ?? unrealized.toString())}>
                 <span className="expense-sub">تحقق‌نیافته</span>
-                <b className="num money-nowrap" dir="rtl" style={{ color: toneColor(trendTone(unrealizedToman ?? unrealized.toString())) }}>
+                <b className="rpt-pair-val num" dir="rtl" style={{ color: toneColor(trendTone(unrealizedToman ?? unrealized.toString())) }}>
                   {unrealizedToman ? formatSignedMoney(unrealizedToman, "IRT") : formatSignedMoneyFromUsd(unrealized.toString(), rate)}
                 </b>
                 {rate && <span className="muted num text-[length:var(--fs-xs)]" dir="rtl">{formatSignedMoney(unrealized.toString(), "USD")}</span>}

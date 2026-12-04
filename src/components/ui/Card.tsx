@@ -308,7 +308,7 @@ export function ActionItem({
   }[tone];
 
   return (
-    <li className="action-item">
+    <li className="action-item" data-tone={tone}>
       <span className="action-item-icon" style={{ background: bg, color }} aria-hidden="true">
         <Icon name={icon} size={17} />
       </span>
@@ -316,7 +316,7 @@ export function ActionItem({
         <p className="text-[length:var(--fs-sm)] font-semibold leading-6">{text}</p>
         {detail && <p className="muted mt-0.5 text-[length:var(--fs-xs)] leading-5">{detail}</p>}
       </div>
-      <Link href={href} className="btn btn-soft shrink-0 !px-3.5 text-[length:var(--fs-xs)]">
+      <Link href={href} className="btn btn-soft action-item-btn shrink-0 !px-3.5 text-[length:var(--fs-xs)]">
         {action}
       </Link>
     </li>
