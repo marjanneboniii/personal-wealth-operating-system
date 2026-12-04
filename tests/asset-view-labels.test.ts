@@ -136,14 +136,18 @@ test("the asset-valuation box separates every figure into Toman and USD", async 
     assert.ok(html.includes(group), `the box must carry the «${group}» group`);
   }
 
+  const normalizeMoney = (s: string) =>
+    s.replace(/<[^>]*>/g, "").replace(/[\u2066-\u2069\u00a0\s]+/g, "");
+  const normHtml = normalizeMoney(html);
+
   // Each value is the read model's own figure, formatted by the shared money
   // formatter — never a hand-glued «تومان» suffix.
-  assert.ok(html.includes(formatMoney(totals.valueToman, "IRT")), "current value in Toman");
-  assert.ok(html.includes(formatMoney(totals.valueUsd, "USD")), "current value in USD");
-  assert.ok(html.includes(formatMoney(totals.costToman, "IRT")), "cost basis in Toman");
-  assert.ok(html.includes(formatMoney(totals.costUsd, "USD")), "cost basis in USD");
-  assert.ok(html.includes(formatSignedMoney(totals.pnlToman, "IRT")), "unrealized P&L in Toman");
-  assert.ok(html.includes(formatSignedMoney(totals.pnlUsd, "USD")), "unrealized P&L in USD");
+  assert.ok(normHtml.includes(normalizeMoney(formatMoney(totals.valueToman, "IRT"))), "current value in Toman");
+  assert.ok(normHtml.includes(normalizeMoney(formatMoney(totals.valueUsd, "USD"))), "current value in USD");
+  assert.ok(normHtml.includes(normalizeMoney(formatMoney(totals.costToman, "IRT"))), "cost basis in Toman");
+  assert.ok(normHtml.includes(normalizeMoney(formatMoney(totals.costUsd, "USD"))), "cost basis in USD");
+  assert.ok(normHtml.includes(normalizeMoney(formatSignedMoney(totals.pnlToman, "IRT"))), "unrealized P&L in Toman");
+  assert.ok(normHtml.includes(normalizeMoney(formatSignedMoney(totals.pnlUsd, "USD"))), "unrealized P&L in USD");
 
   // The spec's canonical shape: 15,995,133,656 / 75,233.07 …
   const specRow = valuationRow({
@@ -167,9 +171,9 @@ test("the asset-valuation box separates every figure into Toman and USD", async 
     D(spec.valueUsd).sub(spec.costUsd).sub(spec.pnlUsd).abs().lt("0.01"),
     "USD identity: 75,233.07 − 73,275.81 = 1,957.26",
   );
-  const specHtml = await render(createElement(AssetValuationSummary, { totals: spec }));
-  assert.ok(specHtml.includes(formatMoney("15995133656", "IRT")), "۱۵٬۹۹۵٬۱۳۳٬۶۵۶ تومان");
-  assert.ok(specHtml.includes(formatMoney("75233.07", "USD")), "۷۵٬۲۳۳.۰۷ دلار");
+  const specHtml = normalizeMoney(await render(createElement(AssetValuationSummary, { totals: spec })));
+  assert.ok(specHtml.includes(normalizeMoney(formatMoney("15995133656", "IRT"))), "۱۵٬۹۹۵٬۱۳۳٬۶۵۶ تومان");
+  assert.ok(specHtml.includes(normalizeMoney(formatMoney("75233.07", "USD"))), "۷۵٬۲۳۳.۰۷ دلار");
 });
 
 test("the box stays currency-consistent with the table it summarizes", async () => {

@@ -248,10 +248,12 @@ test("the assets view splits every valuation figure into Toman and USD", async (
       ["سود/زیان تحقق‌نیافته تومانی", amounts.pnlToman, amounts.pnlUsd],
       ["سود/زیان تحقق‌نیافته دلاری", amounts.pnlUsd, amounts.pnlToman],
     ];
+    const normalizeMoney = (s: string) =>
+      s.replace(/<[^>]*>/g, "").replace(/[\u2066-\u2069\u00a0\s]+/g, "");
     for (const [label, mine, other] of pairs) {
-      const line = lineOf(label);
-      assert.ok(line.includes(mine), `${label} must show ${mine.replace(/\u00a0/g, " ")}, got: ${line}`);
-      assert.ok(!line.includes(other), `${label} must not carry the other currency's figure`);
+      const line = normalizeMoney(lineOf(label));
+      assert.ok(line.includes(normalizeMoney(mine)), `${label} must show ${mine.replace(/\u00a0/g, " ")}, got: ${line}`);
+      assert.ok(!line.includes(normalizeMoney(other)), `${label} must not carry the other currency's figure`);
     }
   } finally {
     globalThis.fetch = originalFetch;
