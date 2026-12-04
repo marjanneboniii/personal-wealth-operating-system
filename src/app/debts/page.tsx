@@ -90,17 +90,21 @@ export default async function DebtsPage() {
             />
           )}
           <StatCard
+            className="mny-stat-next"
             icon="calendar"
             label="قسط بعدی"
-            period={nextPayment ? `${nextPayment.title} · ${formatDaysUntil(daysUntil(nextPayment.dueDate))}` : undefined}
+            period={nextPayment ? `${nextPayment.title} · ${formatDaysUntil(daysUntil(nextPayment.dueDate))}` : "قسط در پیش رو ثبت نشده"}
             value={nextDisp ? <FormattedMoney value={nextDisp.primary} /> : "—"}
+            hint={nextDisp?.usdHint ? `≈ ${nextDisp.usdHint}` : undefined}
           />
           <StatCard
-            tone={overdueCount ? "negative" : "plain"}
-            icon="alert"
+            tone={overdueCount ? "negative" : "positive"}
+            className="mny-stat-overdue"
+            icon={overdueCount ? "alert" : "check"}
             label="اقساط معوق"
             period={overdueCount ? "سررسید گذشته و پرداخت‌نشده" : "همه به‌موقع"}
             value={faCount(overdueCount)}
+            hint={overdueCount ? "نیاز به پرداخت فوری" : "وضعیت تسویه منظم"}
           />
         </section>
       )}

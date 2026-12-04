@@ -492,10 +492,10 @@ export default async function InsightsPage() {
               </div>
               <div className="ins-kpi-body">
                 <span className="ins-kpi-label">{k.label}</span>
-                <b className="ins-kpi-val num" dir="rtl">
+                <b className="ins-kpi-val" dir="rtl">
                   {k.value}
                 </b>
-                <span className="ins-kpi-hint num" dir="rtl">
+                <span className="ins-kpi-hint" dir="rtl">
                   {k.hint}
                 </span>
               </div>

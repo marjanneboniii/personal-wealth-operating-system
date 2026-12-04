@@ -975,39 +975,103 @@ export function GoalCardForm({
         </div>
       </Card>
 
-      <AmountCard
-        title="مبلغ هدف"
-        name="targetBase"
-        value={amount}
-        onChange={setAmount}
-        presets={GOAL_PRESETS}
-        rate={rate}
-        rateDate={rateDate}
-        rateSource={rateSource}
-      />
-
-      <section className="card expense-card expense-details">
-        <Row label="تا چه زمانی">
-          <Seg
-            value={when}
-            onChange={setWhen}
-            label="تاریخ هدف"
-            options={[
-              ["6m", "۶ ماه دیگر"],
-              ["12m", "یک سال دیگر"],
-              ["custom", "تاریخ دیگر"],
-              ["none", "بدون تاریخ"],
-            ]}
-          />
-          {when === "custom" ? (
-            <DualDateInput name="targetDate" value={targetDate} onChange={setTargetDate} label="تاریخ هدف" showGregorian={false} />
-          ) : (
-            presetDate && <p className="expense-sub num">{formatJalaliIso(presetDate)}</p>
-          )}
-        </Row>
+      <section className="card expense-card bgt-amount-card" style={toneVars(activeTpl.tone) as CSSProperties}>
+        <header className="expense-head">
+          <div className="flex items-center gap-2">
+            <span className="bgt-field-icon" style={{ ["--field-tone" as string]: activeTpl.tone } as CSSProperties} aria-hidden="true">
+              <Icon name="wallet" size={16} />
+            </span>
+            <h2>مبلغ هدف</h2>
+          </div>
+          <span className="bgt-unit-pill">تومان</span>
+        </header>
+        <AmountInput
+          name="targetBase"
+          value={amount}
+          onValueChange={setAmount}
+          placeholder="۰"
+          className="field num bgt-amount-field"
+          unit="toman"
+          aria-label="مبلغ هدف"
+        />
+        <div className="expense-presets" role="group" aria-label="مبلغ‌های آماده">
+          {GOAL_PRESETS.map(([label, presetVal]) => {
+            const on = amount === String(presetVal);
+            return (
+              <button
+                key={presetVal}
+                type="button"
+                className="expense-preset bgt-preset-pill"
+                data-on={on || undefined}
+                aria-pressed={on}
+                onClick={() => setAmount(String(presetVal))}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        {amount && <SmartAmountPreview irtAmount={amount} rate={rate ?? null} rateDate={rateDate} rateSource={rateSource} />}
+        <p className="expense-sub">مبلغ تومان ثابت می‌ماند؛ معادل دلاری فقط نمایشی است.</p>
       </section>
 
-      <section className="card expense-card">
+      <section className="card expense-card bgt-details-card">
+        <div className="bgt-detail-tile" style={{ ["--field-tone" as string]: "#1e5fa8" } as CSSProperties}>
+          <div className="bgt-detail-head">
+            <span className="bgt-field-icon" style={{ ["--field-tone" as string]: "#1e5fa8" } as CSSProperties} aria-hidden="true">
+              <Icon name="calendar" size={15} />
+            </span>
+            <span className="bgt-detail-label">تا چه زمانی</span>
+            <span className="bgt-duration-pill num">
+              {when === "none" ? "بدون محدودیت" : effectiveDate ? formatJalaliIso(effectiveDate) : "انتخاب تاریخ"}
+            </span>
+          </div>
+
+          <div className="gl-when-grid" role="radiogroup" aria-label="تاریخ هدف">
+            {(
+              [
+                ["6m", "۶ ماه دیگر", "کوتاه‌مدت"],
+                ["12m", "یک سال دیگر", "میان‌مدت"],
+                ["custom", "تاریخ دیگر", "انتخاب دلخواه"],
+                ["none", "بدون تاریخ", "انعطاف‌پذیر"],
+              ] as const
+            ).map(([key, title, hint]) => {
+              const on = when === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className="gl-when-tile"
+                  data-on={on || undefined}
+                  style={toneVars(activeTpl.tone) as CSSProperties}
+                  onClick={() => setWhen(key)}
+                >
+                  <b>{title}</b>
+                  <small>{hint}</small>
+                </button>
+              );
+            })}
+          </div>
+
+          {when === "custom" ? (
+            <div className="bgt-date-subtile" style={{ ["--date-tone" as string]: activeTpl.tone } as CSSProperties}>
+              <DualDateInput name="targetDate" value={targetDate} onChange={setTargetDate} label="تاریخ هدف" showGregorian={false} />
+            </div>
+          ) : (
+            presetDate && (
+              <p className="bgt-date-summary num">
+                <Icon name="clock" size={13} />
+                <span>تاریخ هدف: {formatJalaliIso(presetDate)}</span>
+                {monthsEst ? <span className="mr-auto text-[var(--text-3)]">({faNum(monthsEst)} ماه دیگر)</span> : null}
+              </p>
+            )
+          )}
+        </div>
+      </section>
+
+      <section className="card expense-card gl-account-card" style={toneVars(activeTpl.tone) as CSSProperties}>
         <SavingsAccountChooser
           name="fundAccountId"
           value={fundAccountId}

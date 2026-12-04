@@ -63,10 +63,23 @@ export default async function AssetsPage() {
 
   return (
     <div className="mny-page">
-      <ModuleHeader title="دارایی‌ها" tabs={ASSET_TABS} active="/assets" label="بخش‌های دارایی" actions={<Link href="/new?type=buy" className="btn btn-primary">
+      <ModuleHeader
+        title="دارایی‌ها"
+        tabs={ASSET_TABS}
+        active="/assets"
+        label="بخش‌های دارایی"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/funds" className="btn btn-soft">
+              ثبت صندوق و سهام
+            </Link>
+            <Link href="/new?type=buy" className="btn btn-primary">
               <Icon name="plus" size={16} />
               ثبت خرید
-            </Link>} />
+            </Link>
+          </div>
+        }
+      />
 
       {all.length === 0 ? (
         <div className="card">

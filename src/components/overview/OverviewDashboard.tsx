@@ -67,23 +67,26 @@ function RecentActivity({ rows, frozen, rate }: { rows: TxRow[]; frozen: Map<str
     return <p className="card muted text-center text-[length:var(--fs-sm)]">هنوز تراکنشی ثبت نشده است</p>;
   }
   return (
-    <ul className="card list-card" role="list">
+    <ul className="card list-card ov-recent-list" role="list">
       {rows.map((e) => {
         const h = humanizeEntry(e);
         const flow = moneyFlowLabel(h.from, h.to);
         return (
-          <li key={e.id} className="list-row">
-            <FlowIcon sign={h.sign} />
+          <li key={e.id} className="list-row ov-recent-row" data-sign={h.sign}>
+            <FlowIcon sign={h.sign} type={e.type} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[length:var(--fs-sm)] font-medium">{e.description}</p>
+              <div className="ov-recent-title-row">
+                <p className="truncate text-[length:var(--fs-sm)] font-semibold">{e.description}</p>
+                <span className="ov-recent-kind">{h.typeLabel}</span>
+              </div>
               <p className="muted truncate text-[length:var(--fs-xs)]">
-                {formatShortDate(e.entryDate)} · {flow ?? h.typeLabel}
+                {formatShortDate(e.entryDate)}{flow ? ` · ${flow}` : ""}
               </p>
             </div>
             <span
-              className="num shrink-0 text-[length:var(--fs-sm)] font-semibold money-nowrap"
+              className="num shrink-0 text-[length:var(--fs-sm)] font-bold money-nowrap ov-recent-amt"
               dir="rtl"
-              style={h.sign > 0 ? { color: "var(--positive)" } : undefined}
+              data-sign={h.sign}
             >
               {txAmountLabel(h, frozen.get(e.id)?.irtAmount, rate)}
             </span>
@@ -440,23 +443,23 @@ export default async function OverviewDashboard() {
             </Section>
 
             <Section title="این ماه" action={<SectionLink href="/cash-flow" label="جریان نقدی" />}>
-              <div className="card p-3 sm:p-4">
-                <dl className="month-figures">
-                  <div>
+              <div className="card ov-month-card p-3.5 sm:p-4">
+                <dl className="ov-month-grid">
+                  <div className="ov-month-tile" data-kind="in">
                     <dt>درآمد</dt>
-                    <dd className="num money-nowrap" dir="rtl" style={{ color: toneColor(inflowTone(month?.inflow ?? monthRow?.inflow ?? 0)) }}>
+                    <dd className="num" dir="rtl" style={{ color: toneColor(inflowTone(month?.inflow ?? monthRow?.inflow ?? 0)) }}>
                       {monthInflow}
                     </dd>
                   </div>
-                  <div>
+                  <div className="ov-month-tile" data-kind="out">
                     <dt>هزینه</dt>
-                    <dd className="num money-nowrap" dir="rtl" style={{ color: toneColor(outflowTone(month?.outflow ?? monthRow?.outflow ?? 0)) }}>
+                    <dd className="num" dir="rtl" style={{ color: toneColor(outflowTone(month?.outflow ?? monthRow?.outflow ?? 0)) }}>
                       {monthOutflow}
                     </dd>
                   </div>
-                  <div>
-                    <dt>خالص</dt>
-                    <dd className="num money-nowrap" dir="rtl" style={{ color: toneColor(trendTone(monthNetValue)) }}>
+                  <div className="ov-month-tile ov-month-net" data-kind="net">
+                    <dt>خالص این ماه</dt>
+                    <dd className="num" dir="rtl" style={{ color: toneColor(trendTone(monthNetValue)) }}>
                       {monthNet}
                     </dd>
                   </div>

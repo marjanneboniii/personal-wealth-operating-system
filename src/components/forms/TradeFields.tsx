@@ -26,6 +26,7 @@ import AssetLogo from "@/components/ui/AssetLogo";
 import Icon from "@/components/ui/Icon";
 import { AutomobileLogo, RealEstateLogo } from "@/components/ui/IranLogo";
 import WallexAssetPicker from "@/components/assets/WallexAssetPicker";
+import InstrumentRegistrar, { type InstrumentRegistrarProps } from "@/components/funds/InstrumentRegistrar";
 import type { MarketRow } from "@/features/pricing/marketSearch";
 import type { PriceUnit, quoteTrade } from "@/features/trade/rules";
 import { AccountTiles, AmountHero, DateChips, FeeToggle, Presets, Tile, TxCard } from "./txKit";
@@ -71,7 +72,10 @@ type Props = {
   onClearAsset: () => void;
   pickerOpen: boolean;
   setPickerOpen: (open: boolean) => void;
+  pickerTab: "market" | "instrument";
+  setPickerTab: (tab: "market" | "instrument") => void;
   onRegistered: ComponentProps<typeof WallexAssetPicker>["onRegistered"];
+  onInstrumentRegistered: NonNullable<InstrumentRegistrarProps["onRegistered"]>;
   /* settlement */
   settleOptions: AccountOption[];
   moneyId: string;
@@ -170,7 +174,29 @@ export default function TradeFields(p: Props) {
           </div>
         ) : p.pickerOpen || (buy && p.ownedAssets.length === 0) ? (
           <>
-            <WallexAssetPicker actionLabel="انتخاب" hideFootnote onRegistered={p.onRegistered} />
+            <div className="txr-seg txr-seg-2" role="group" aria-label="منبع انتخاب دارایی">
+              <button
+                type="button"
+                data-on={p.pickerTab === "market" || undefined}
+                aria-pressed={p.pickerTab === "market"}
+                onClick={() => p.setPickerTab("market")}
+              >
+                رمزارز و بازار جهانی
+              </button>
+              <button
+                type="button"
+                data-on={p.pickerTab === "instrument" || undefined}
+                aria-pressed={p.pickerTab === "instrument"}
+                onClick={() => p.setPickerTab("instrument")}
+              >
+                صندوق و سهام بورسی
+              </button>
+            </div>
+            {p.pickerTab === "market" ? (
+              <WallexAssetPicker actionLabel="انتخاب" hideFootnote onRegistered={p.onRegistered} />
+            ) : (
+              <InstrumentRegistrar onRegistered={p.onInstrumentRegistered} />
+            )}
             {p.ownedAssets.length > 0 && (
               <button type="button" className="txr-link justify-self-start" onClick={() => p.setPickerOpen(false)}>
                 <Icon name="arrow-start" size={16} />
@@ -222,13 +248,33 @@ export default function TradeFields(p: Props) {
               <>
                 <p className="txr-sub">یا</p>
                 <div className="txr-tiles">
-                  <Tile role="button" onClick={() => p.setPickerOpen(true)} label="دارایی دیگر از بازار" icon="globe" color="#8e4ec6" />
+                  <Tile
+                    role="button"
+                    onClick={() => {
+                      p.setPickerTab("market");
+                      p.setPickerOpen(true);
+                    }}
+                    label="دارایی دیگر از بازار"
+                    icon="globe"
+                    color="#8e4ec6"
+                  />
+                  <Tile
+                    role="button"
+                    onClick={() => {
+                      p.setPickerTab("instrument");
+                      p.setPickerOpen(true);
+                    }}
+                    label="صندوق و سهام بورسی"
+                    meta="از جمله بازنشستگی تکمیلی"
+                    icon="briefcase"
+                    color="#0f889e"
+                  />
                   <a href="/asset-registry#real-estate" className="txr-tile" style={{ "--tile": "#3e63dd" } as React.CSSProperties}>
                     <RealEstateLogo size={30} />
                     <span className="txr-tile-label">ملک</span>
                   </a>
                   <a href="/asset-registry#vehicle" className="txr-tile" style={{ "--tile": "#0090ff" } as React.CSSProperties}>
-                    <AutomobileLogo size={30} />
+                    <AutomobileLogo name="" size={30} />
                     <span className="txr-tile-label">خودرو</span>
                   </a>
                 </div>
