@@ -10,7 +10,7 @@ import {
 } from "@/features/ledger/queries";
 import { getCurrentNetWorth } from "@/features/portfolio/service";
 import { getAnalyticsSummary } from "@/features/analytics/service";
-import { Alert, Delta, EmptyState, Metric, PageHeader, Section } from "@/components/ui/Card";
+import { Alert, Delta, EmptyState, PageHeader, Section } from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import { resolveUsdRateForDate } from "@/features/rwa/vehicle/fx";
 import NetWorthChart from "@/components/charts/NetWorthChart";
@@ -148,14 +148,34 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
     baseline && fx.rate && baseRate && !["current", "fallback"].includes(baseRate.source)
       ? D(nw.netWorthToman).sub(D(baseline.netWorth).mul(baseRate.rate)).toFixed(0)
       : null;
+  const realDeltaToman = baseline && fx.rate ? D(deltaAbs).mul(fx.rate).toFixed(0) : null;
+  const fxEffectToman =
+    nominalDelta && realDeltaToman ? D(nominalDelta).sub(realDeltaToman).toFixed(0) : null;
 
   const buckets = bucketize(nw.byClass);
   const totalAssets = buckets.reduce((s, b) => s + b.value, 0) || 1;
 
-  const { risk, growth } = analytics;
+  const { risk, growth, timeline } = analytics;
+  const riskScoreMeta: Record<string, { label: string; tone: "up" | "info" | "warn" | "down" }> = {
+    low: { label: "کم‌ریسک", tone: "up" },
+    moderate: { label: "متعادل", tone: "info" },
+    high: { label: "پرریسک", tone: "warn" },
+    critical: { label: "بحرانی", tone: "down" },
+  };
+  const riskMeta = riskScoreMeta[risk.riskScore] ?? { label: "متعادل", tone: "info" as const };
   const attrRows = [
-    { name: "پس‌انداز", desc: "درآمد منهای هزینه", value: savings.toString() },
-    { name: "بازده بازار و سایر", desc: "قیمت دارایی‌ها، نرخ ارز، سود فروش و موجودی‌های اولیه", value: marketAndRevaluation.toString() },
+    {
+      name: "پس‌انداز",
+      desc: "درآمد نقدی منهای هزینه‌های عملیاتی (بدون بازپرداخت اصل بدهی و انتقال داخلی)",
+      value: savings.toString(),
+      icon: "wallet" as const,
+    },
+    {
+      name: "بازده بازار و سایر",
+      desc: "مانده‌ی تغییر خالص پس از کسر پس‌انداز (نوسان قیمت، تسعیر ارز، سود فروش و موجودی‌های اولیه)",
+      value: marketAndRevaluation.toString(),
+      icon: "networth" as const,
+    },
   ];
   const maxMag = Math.max(...attrRows.map((r) => Math.abs(Number(r.value))), 1);
 
@@ -227,7 +247,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
         <NetWorthChart data={series} height={200} />
       </section>
 
-      {/* ── Why it changed ── */}
+      {/* ── Why it changed (Kashi 2.0 Capital Bridge & FX Equation) ── */}
       <Section
         id="wealth-growth"
         title="چرا ارزش خالص شما تغییر کرد؟"
@@ -235,65 +255,133 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
       >
         {baseline ? (
           <div className="card attr-card nw-growth-card">
-            <div className="attr-total">
-              <span className="expense-sub">مجموع تغییر</span>
-              <b className="num money-nowrap" dir="rtl" style={{ color: trendColor(deltaAbs.toString()) }}>
-                {formatSignedMoneyFromUsd(deltaAbs.toString(), fx.rate)}
-              </b>
-              {fx.rate && (
-                <span className="muted num money-nowrap text-[length:var(--fs-xs)]" dir="rtl">
-                  ≈ {formatSignedMoney(deltaAbs.toString(), "USD")}
+            <div className="nw-bridge-grid">
+              <div className="nw-bridge-tile">
+                <span className="nw-bridge-label">
+                  <span>شروع بازه</span>
+                  <span className="num">{formatJalaliIso(baseline.asOf)}</span>
                 </span>
-              )}
-              {nominalDelta && baseRate && (
-                <p className="attr-nominal">
-                  <span>تغییر اسمی تومانی</span>
-                  <b className="num money-nowrap" dir="rtl" style={{ color: trendColor(nominalDelta) }}>
-                    {formatSignedMoney(nominalDelta, "IRT")}
-                  </b>
-                  <span className="expense-sub basis-full">
-                    با دلار {formatMoney(baseRate.rate, "IRT")} در {formatJalaliIso(baseRate.effectiveDate)}؛ تورم تومان را هم در خود دارد.
-                  </span>
-                </p>
-              )}
+                <b className="nw-bridge-val num money-nowrap" dir="rtl">
+                  {toIrt(baseline.netWorth) ?? formatMoney(baseline.netWorth)}
+                </b>
+                <span className="nw-bridge-sub num money-nowrap" dir="rtl">
+                  {fx.rate ? `≈ ${formatMoney(baseline.netWorth)} · با نرخ امروز` : "ارزش پایه"}
+                </span>
+              </div>
+
+              <div
+                className="nw-bridge-tile"
+                data-tone={deltaAbs.gt(0) ? "pos" : deltaAbs.lt(0) ? "neg" : undefined}
+              >
+                <span className="nw-bridge-label">
+                  <span>تغییر واقعی بازه</span>
+                  <span>{deltaAbs.gte(0) ? "رشد" : "افت"}</span>
+                </span>
+                <b
+                  className="nw-bridge-val num money-nowrap"
+                  dir="rtl"
+                  style={{ color: trendColor(deltaAbs.toString()) }}
+                >
+                  {formatSignedMoneyFromUsd(deltaAbs.toString(), fx.rate)}
+                </b>
+                <span className="nw-bridge-sub num money-nowrap" dir="rtl">
+                  {fx.rate ? `≈ ${formatSignedMoney(deltaAbs.toString(), "USD")}` : ""}
+                  {deltaPct ? `${fx.rate ? " · " : ""}${deltaPct}٪` : ""}
+                </span>
+              </div>
+
+              <div className="nw-bridge-tile" data-tone="end">
+                <span className="nw-bridge-label">
+                  <span>ارزش خالص امروز</span>
+                  <span>نهایی</span>
+                </span>
+                <b className="nw-bridge-val num money-nowrap" dir="rtl">
+                  {fx.rate ? formatMoney(nw.netWorthToman, "IRT") : formatMoney(nw.netWorth)}
+                </b>
+                <span className="nw-bridge-sub num money-nowrap" dir="rtl">
+                  {fx.rate ? `≈ ${formatMoney(nw.netWorth)}` : "تراز فعلی"}
+                </span>
+              </div>
             </div>
-            <ul className="attr-rows">
+
+            {nominalDelta && baseRate && realDeltaToman && fxEffectToman && fx.rate && (
+              <div className="nw-fx-eq">
+                <div className="nw-fx-eq-head">
+                  <span>چرا تغییر اسمی تومانی با تغییر واقعی متفاوت است؟</span>
+                  <span className="expense-sub num money-nowrap" dir="rtl">
+                    دلار {formatMoney(baseRate.rate, "IRT")} ({formatJalaliIso(baseRate.effectiveDate)}) ← {formatMoney(fx.rate, "IRT")} امروز
+                  </span>
+                </div>
+                <div className="nw-fx-eq-pills">
+                  <div className="nw-fx-pill">
+                    <span>۱. رشد واقعی (با دلار امروز)</span>
+                    <b className="num money-nowrap" dir="rtl" style={{ color: trendColor(realDeltaToman) }}>
+                      {formatSignedMoney(realDeltaToman, "IRT")}
+                    </b>
+                  </div>
+                  <div className="nw-fx-pill">
+                    <span>۲. اثر رشد نرخ دلار روی سرمایه پایه</span>
+                    <b className="num money-nowrap" dir="rtl" style={{ color: trendColor(fxEffectToman) }}>
+                      {formatSignedMoney(fxEffectToman, "IRT")}
+                    </b>
+                  </div>
+                  <div className="nw-fx-pill">
+                    <span>مجموع = تغییر اسمی تومانی</span>
+                    <b className="num money-nowrap" dir="rtl" style={{ color: trendColor(nominalDelta) }}>
+                      {formatSignedMoney(nominalDelta, "IRT")}
+                    </b>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <ul className="nw-attr-list">
               {attrRows.map((r) => {
                 const n = Number(r.value);
                 const tone = n > 0 ? "var(--positive)" : n < 0 ? "var(--negative)" : "var(--text-3)";
                 const width = `${Math.min(100, (Math.abs(n) / maxMag) * 100)}%`;
                 return (
-                  <li key={r.name} className="attr-row" data-sign={n > 0 ? "pos" : n < 0 ? "neg" : "flat"}>
-                    <span className="min-w-0">
-                      <b className="block text-[length:var(--fs-sm)]">{r.name}</b>
-                      <span className="expense-sub block">{r.desc}</span>
-                    </span>
-                    <span className="shrink-0 text-left" dir="rtl">
-                      <span className="num plan-amount block money-nowrap" style={{ color: tone }}>
-                        {formatSignedMoneyFromUsd(r.value, fx.rate)}
+                  <li key={r.name} className="nw-attr-item" data-sign={n > 0 ? "pos" : n < 0 ? "neg" : "flat"}>
+                    <div className="nw-attr-top">
+                      <div className="nw-attr-id">
+                        <span className="nw-attr-icon">
+                          <Icon name={r.icon} size={16} />
+                        </span>
+                        <span className="min-w-0">
+                          <b className="block text-[length:var(--fs-sm)]">{r.name}</b>
+                          <span className="expense-sub block">{r.desc}</span>
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-left" dir="rtl">
+                        <span className="num plan-amount block money-nowrap" style={{ color: tone }}>
+                          {formatSignedMoneyFromUsd(r.value, fx.rate)}
+                        </span>
+                        {fx.rate && (
+                          <span className="muted num block text-[length:var(--fs-xs)] money-nowrap">
+                            ≈ {formatSignedMoney(r.value, "USD")}
+                          </span>
+                        )}
                       </span>
-                      {fx.rate && (
-                        <span className="muted num block text-[length:var(--fs-xs)] money-nowrap">≈ {formatSignedMoney(r.value, "USD")}</span>
-                      )}
-                    </span>
-                    {/* Diverging bar: a loss grows one way from the centre, a gain the other. */}
-                    <span className="attr-div" aria-hidden="true">
-                      <span>{n < 0 && <i style={{ width, background: tone }} />}</span>
-                      <span>{n > 0 && <i style={{ width, background: tone }} />}</span>
+                    </div>
+                    <span className="nw-attr-bar" aria-hidden="true">
+                      <i style={{ width }} />
                     </span>
                   </li>
                 );
               })}
             </ul>
+
             {!debtPaid.isZero() && (
               <p className="expense-note flex items-start gap-1.5">
                 <Icon name="info" size={13} />
                 <span>
                   {debtPaid.gt(0) ? "در این بازه " : "در این بازه بدهی تازه‌ای به اندازه‌ی "}
-                  <b className="num money-nowrap" dir="rtl">{(() => {
+                  <b className="num money-nowrap" dir="rtl">
+                    {(() => {
                       const irt = toIrt(debtPaid.abs().toString());
                       return irt ? formatMoney(irt, "IRT") : formatMoney(debtPaid.abs().toString());
-                    })()}</b>
+                    })()}
+                  </b>
                   {debtPaid.gt(0)
                     ? " از اصل بدهی پرداخت شد. این ارزش خالص را تغییر نمی‌دهد؛ نقد و بدهی هر دو به یک اندازه کم شدند."
                     : " گرفته شد. این ارزش خالص را تغییر نمی‌دهد؛ نقد و بدهی هر دو به یک اندازه زیاد شدند."}
@@ -362,36 +450,103 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
         )}
       </Section>
 
-      {/* ── How healthy it is ── */}
-      <Section id="wealth-performance" title="شاخص‌های سلامت ثروت">
+      {/* ── How healthy it is (Kashi 2.0 Health Grid) ── */}
+      <Section
+        id="wealth-performance"
+        title="شاخص‌های سلامت ثروت"
+        hint={
+          growth.calculationStatus !== "missing_data"
+            ? `کل تاریخچه دارایی‌ها از ${formatJalaliIso(growth.periodStart)} تا امروز (مستقل از بازه انتخاب‌شده)`
+            : undefined
+        }
+      >
         {growth.calculationStatus === "missing_data" && growth.missingDataWarning ? (
           <Alert tone="warn" title="داده تاریخی محدود است">
             {growth.missingDataWarning}
           </Alert>
         ) : (
-          <section className="card metric-strip nw-perf-strip">
-            <Metric
-              label="بازده تعدیل‌شده"
-              value={formatPercent(growth.adjustedWealthReturnPercentage)}
-              tone={trendTone(growth.adjustedWealthReturnPercentage)}
-            />
-            <Metric
-              label="بازده سرمایه‌گذاری خالص"
-              value={toIrt(growth.netInvestmentReturn) ?? formatMoney(growth.netInvestmentReturn)}
-              tone={trendTone(growth.netInvestmentReturn)}
-              hint={fx.rate ? `≈ ${formatMoney(growth.netInvestmentReturn)} · بدون واریز و برداشت` : "بدون واریز و برداشت"}
-            />
-            <Metric
-              label="بیشترین افت از سقف"
-              value={formatPercent(D(risk.maxDrawdownPercentage).abs().neg().toString())}
-              tone={Number(risk.maxDrawdownPercentage) > 15 ? "down" : "neutral"}
-            />
-            <Metric
-              label="ریسک رمزارز"
-              value={formatPct(risk.cryptoExposurePercentage, 2)}
-              hint={`بزرگ‌ترین دارایی: ${risk.largestAssetSymbol}`}
-            />
-          </section>
+          <div className="nw-health-grid">
+            <article className="nw-health-tile" data-tone={trendTone(growth.adjustedWealthReturnPercentage)}>
+              <div className="nw-health-top">
+                <span className="nw-health-icon">
+                  <Icon name={Number(growth.adjustedWealthReturnPercentage) >= 0 ? "trend-up" : "trend-down"} size={16} />
+                </span>
+                <span className="nw-health-pill">کل تاریخچه دارایی</span>
+              </div>
+              <div>
+                <p className="expense-sub">بازده تعدیل‌شده</p>
+                <b className="nw-health-val num money-nowrap" dir="rtl">
+                  {formatPercent(growth.adjustedWealthReturnPercentage)}
+                </b>
+              </div>
+              <p className="nw-health-sub">
+                بازده خالص سبد دارایی‌ها پس از حذف اثر واریز و برداشت‌های بیرونی؛ محاسبه‌شده از {formatJalaliIso(growth.periodStart)}.
+              </p>
+            </article>
+
+            <article className="nw-health-tile" data-tone={trendTone(growth.netInvestmentReturn)}>
+              <div className="nw-health-top">
+                <span className="nw-health-icon">
+                  <Icon name="networth" size={16} />
+                </span>
+                <span className="nw-health-pill">بدون واریز و برداشت</span>
+              </div>
+              <div>
+                <p className="expense-sub">بازده سرمایه‌گذاری خالص</p>
+                <b className="nw-health-val num money-nowrap" dir="rtl">
+                  {toIrt(growth.netInvestmentReturn) ?? formatMoney(growth.netInvestmentReturn)}
+                </b>
+                {fx.rate && (
+                  <span className="muted num block text-[length:var(--fs-xs)] money-nowrap" dir="rtl">
+                    ≈ {formatMoney(growth.netInvestmentReturn)}
+                  </span>
+                )}
+              </div>
+              <p className="nw-health-sub">
+                سود یا زیان دلاری دارایی‌های ناخالص (بدون کسر بدهی‌های دفترکل) منهای خالص جریان ورود و خروج سرمایه.
+              </p>
+            </article>
+
+            <article
+              className="nw-health-tile"
+              data-tone={Number(risk.maxDrawdownPercentage) > 15 ? "down" : "info"}
+            >
+              <div className="nw-health-top">
+                <span className="nw-health-icon">
+                  <Icon name="shield" size={16} />
+                </span>
+                <span className="nw-health-pill num">{faCount(timeline.length)} اسنپ‌شات</span>
+              </div>
+              <div>
+                <p className="expense-sub">بیشترین افت از سقف</p>
+                <b className="nw-health-val num money-nowrap" dir="rtl">
+                  {formatPercent(D(risk.maxDrawdownPercentage).abs().neg().toString())}
+                </b>
+              </div>
+              <p className="nw-health-sub">
+                بزرگ‌ترین کاهش ثبت‌شده‌ی ارزش کل دارایی‌ها نسبت به سقف قبلی در طول تاریخچه اسنپ‌شات‌ها.
+              </p>
+            </article>
+
+            <article className="nw-health-tile" data-tone={riskMeta.tone}>
+              <div className="nw-health-top">
+                <span className="nw-health-icon">
+                  <Icon name="crypto" size={16} />
+                </span>
+                <span className="nw-health-pill">ریسک {riskMeta.label}</span>
+              </div>
+              <div>
+                <p className="expense-sub">ریسک رمزارز</p>
+                <b className="nw-health-val num money-nowrap" dir="rtl">
+                  {formatPct(risk.cryptoExposurePercentage, 2)}
+                </b>
+              </div>
+              <p className="nw-health-sub">
+                بزرگ‌ترین دارایی: <b className="text-[var(--text)]">{risk.largestAssetSymbol}</b> ({" "}
+                <span className="num">{formatPct(risk.largestAssetPercentage, 1)}</span> از کل سبد دارایی)
+              </p>
+            </article>
+          </div>
         )}
         {risk.concentrationWarning && (
           <div className="mt-3">
