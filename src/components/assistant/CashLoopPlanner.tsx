@@ -7,6 +7,9 @@ import { daysUntilIso, formatShortDate, toFaDigits, todayIso } from "@/lib/forma
 import Icon from "@/components/ui/Icon";
 import AmountInput from "@/components/ui/AmountInput";
 import { amountToWords } from "@/lib/numberToWords";
+import { createFundingFlowAction } from "@/app/actions/liquidity";
+import type { LiquidityFlowItem, LiquidityOverview } from "@/features/liquidity/service";
+import type { PurchaseCaseView } from "@/features/budgets/purchaseCaseService";
 import { PlannerTabLogo, PresetItemLogo, resolvePresetVisual } from "./PresetItemLogo";
 
 const short = (n: number) => fmtToman(n).replace(/ تومان$/, "");
@@ -44,6 +47,10 @@ function SignedToman({ sign, amount, compact = false }: { sign: "+" | "−"; amo
 interface Props {
   s: FinancialSnapshot;
   isOwner?: boolean;
+  liquidityOverview?: LiquidityOverview | null;
+  liquidityFlows?: LiquidityFlowItem[];
+  purchaseCases?: PurchaseCaseView[];
+  plannedTransactions?: { id: string; title: string; plannedDate: string; direction: string; amountBase: number | string; status: string }[];
 }
 
 type Horizon = 1 | 2 | 3 | 6;
@@ -471,15 +478,26 @@ const JOB_SCENARIO_OPTIONS: {
   },
 ];
 
-export default function CashLoopPlanner({ s, isOwner = false }: Props) {
+export default function CashLoopPlanner({
+  s,
+  isOwner = false,
+  liquidityOverview = null,
+  liquidityFlows = [],
+  purchaseCases = [],
+  plannedTransactions = [],
+}: Props) {
   // ── Active Planner Sub-Tab ──
   const [activeTab, setActiveTab] = useState<PlannerTab>("coverage");
 
-  // ── Existing accounts & liquid positions ──
-  const bankToman = s?.netWorth?.availableCashToman ?? 0;
-  const exchangeToman = s?.netWorth?.exchangeTomanToman ?? 0;
-  const stablecoinToman = s?.netWorth?.stablecoinToman ?? 0;
-  const baseRate = s?.usdToToman && s.usdToToman > 0 ? s.usdToToman : 70000;
+  // ── Existing accounts & liquid positions (live DB, free bank after cheques/earmarks) ──
+  const bankToman = liquidityOverview ? Number(liquidityOverview.freeBankToman || 0) : (s?.netWorth?.availableCashToman ?? 0);
+  const pendingChequesToman = liquidityOverview ? Number(liquidityOverview.pendingIssuedChequesToman || 0) : 0;
+  const earmarkedToman = liquidityOverview ? Number(liquidityOverview.earmarkedToman || 0) : 0;
+  const reservedBankToman = pendingChequesToman + earmarkedToman;
+  const exchangeToman = liquidityOverview ? Number(liquidityOverview.totalExchangeToman || 0) : (s?.netWorth?.exchangeTomanToman ?? 0);
+  const stablecoinToman = liquidityOverview ? Number(liquidityOverview.totalStablecoinToman || 0) : (s?.netWorth?.stablecoinToman ?? 0);
+  const ovRate = liquidityOverview ? Number(liquidityOverview.rateIrtPerUsd || 0) : 0;
+  const baseRate = ovRate > 0 ? ovRate : s?.usdToToman && s.usdToToman > 0 ? s.usdToToman : 70000;
 
   const accounts = Array.isArray(s?.accounts) ? s.accounts : [];
   const bankAccounts = accounts.filter(
@@ -500,19 +518,15 @@ export default function CashLoopPlanner({ s, isOwner = false }: Props) {
     hasTether ||
     (s?.netWorth?.byClass ?? []).some((c) => c?.name?.includes("رمزارز") || c?.name?.toLowerCase().includes("crypto")) ||
     (s?.topAssets ?? []).some((a) => a?.className?.includes("رمزارز") || a?.className?.toLowerCase().includes("crypto"));
-  const hasTetherOrCrypto = isOwner || hasTether || hasCrypto;
+  const hasTetherOrCrypto = hasTether || hasCrypto;
 
   const quickQuestions = useMemo(() => buildDynamicPlannerQuestions(s, isOwner), [s, isOwner]);
 
-  // Debts details
+  // Debts details (purely from live snapshot)
   const debtsList = Array.isArray(s?.debts) ? s.debts : [];
   const totalDebtFromNetWorth = s?.netWorth?.totalDebtToman ?? 0;
   const totalDebtFromDebts = debtsList.reduce((sum, d) => sum + (d?.outstandingToman ?? 0), 0);
-  const totalOutstandingDebt = Math.max(
-    totalDebtFromNetWorth,
-    totalDebtFromDebts,
-    isOwner ? 45_900_000 : 0,
-  );
+  const totalOutstandingDebt = Math.max(totalDebtFromNetWorth, totalDebtFromDebts);
 
   const defaultMonthlyExpense =
     s?.cashflow?.avgMonthlyExpenseToman && s.cashflow.avgMonthlyExpenseToman > 0
@@ -530,18 +544,37 @@ export default function CashLoopPlanner({ s, isOwner = false }: Props) {
   const [rate, setRate] = useState<number>(baseRate);
   const [bufferPct, setBufferPct] = useState<number>(5);
   const [tradingPortionPct, setTradingPortionPct] = useState<number>(10);
+  const [flowCreating, setFlowCreating] = useState(false);
+  const [flowNotice, setFlowNotice] = useState<string | null>(null);
 
   // ── Debt Strategy ──
   const [debtStrategy, setDebtStrategy] = useState<"schedule" | "full">("schedule");
 
-  // ── Job Scenario Controls ──
-  const [jobScenario, setJobScenario] = useState<JobScenario>(isOwner ? "contract_3m" : "stable");
+  // ── Job Scenario Controls (derived from live employment profile) ──
+  const empStatus = s?.employment?.status;
+  const initialJobScenario: JobScenario =
+    empStatus === "unemployed"
+      ? "unemployed"
+      : empStatus === "temporary_contract"
+        ? "contract_3m"
+        : empStatus === "stable" || empStatus === "self_employed"
+          ? "stable"
+          : avgMonthlyIncome > 0
+            ? "stable"
+            : "unemployed";
+  const [jobScenario, setJobScenario] = useState<JobScenario>(initialJobScenario);
   const [contractMonths, setContractMonths] = useState<number>(3);
-  const [monthlySalary, setMonthlySalary] = useState<number>(25_000_000);
+  const [monthlySalary, setMonthlySalary] = useState<number>(
+    s?.employment?.activeMonthlyIncomeToman && s.employment.activeMonthlyIncomeToman > 0
+      ? s.employment.activeMonthlyIncomeToman
+      : avgMonthlyIncome > 0
+        ? Math.round(avgMonthlyIncome)
+        : 25_000_000,
+  );
   const [customQuestion, setCustomQuestion] = useState("");
 
   // ── Future Purchases ──
-  const [purchases, setPurchases] = useState<PurchaseItem[]>(isOwner ? INITIAL_PURCHASES : []);
+  const [purchases, setPurchases] = useState<PurchaseItem[]>([]);
   const [includePurchases, setIncludePurchases] = useState<boolean>(true);
   const [purchaseFilter, setPurchaseFilter] = useState<string>("all");
   const [newTitle, setNewTitle] = useState("");
@@ -641,7 +674,7 @@ export default function CashLoopPlanner({ s, isOwner = false }: Props) {
   };
 
   const resetPurchases = () => {
-    setPurchases(isOwner ? INITIAL_PURCHASES : []);
+    setPurchases([]);
     setEditingPurchaseId(null);
     setSelectedPresetTitle(null);
   };
@@ -695,9 +728,8 @@ export default function CashLoopPlanner({ s, isOwner = false }: Props) {
   }, [s, today, maxDays]);
 
   const scheduledInstallmentsToman = useMemo(() => {
-    const sum = obligationsInWindow.reduce((acc, u) => acc + (u.toman || 0), 0);
-    return sum > 0 ? sum : isOwner ? 2_200_000 : 0;
-  }, [obligationsInWindow, isOwner]);
+    return obligationsInWindow.reduce((acc, u) => acc + (u.toman || 0), 0);
+  }, [obligationsInWindow]);
 
   const activeDebtBurdenToman = debtStrategy === "full" ? totalOutstandingDebt : scheduledInstallmentsToman;
 
@@ -998,14 +1030,18 @@ ${question}`;
               <>
                 <div className="cl-acc-tile" data-tone="emerald">
                   <div className="cl-acc-head">
-                    <span className="cl-acc-label">تومان در بانک</span>
+                    <span className="cl-acc-label">موجودی آزاد بانک</span>
                     <span className="cl-acc-dot is-pos" title="متصل" />
                   </div>
                   <p className="cl-acc-val num">
                     {short(bankToman)} <small>تومان</small>
                   </p>
                   <p className="cl-acc-sub">
-                    {bankAccounts.length > 0 ? bankAccounts.map((a) => a.name).join(" · ") : "حساب‌های بانکی متصل"}
+                    {reservedBankToman > 0
+                      ? `رزرو چک/هدف: ${short(reservedBankToman)} ت`
+                      : bankAccounts.length > 0
+                        ? bankAccounts.map((a) => a.name).join(" · ")
+                        : "حساب‌های بانکی متصل"}
                   </p>
                 </div>
 
@@ -1068,14 +1104,18 @@ ${question}`;
               <>
                 <div className="cl-acc-tile" data-tone="emerald">
                   <div className="cl-acc-head">
-                    <span className="cl-acc-label">موجودی نقد در بانک</span>
+                    <span className="cl-acc-label">موجودی آزاد در بانک</span>
                     <span className="cl-acc-dot is-pos" />
                   </div>
                   <p className="cl-acc-val num">
                     {short(bankToman)} <small>تومان</small>
                   </p>
                   <p className="cl-acc-sub">
-                    {bankAccounts.length > 0 ? bankAccounts.map((a) => a.name).join(" · ") : "حساب‌های بانکی متصل"}
+                    {reservedBankToman > 0
+                      ? `رزرو چک/هدف: ${short(reservedBankToman)} ت`
+                      : bankAccounts.length > 0
+                        ? bankAccounts.map((a) => a.name).join(" · ")
+                        : "حساب‌های بانکی متصل"}
                   </p>
                 </div>
 
@@ -1309,9 +1349,77 @@ ${question}`;
                   <Icon name="sparkle" size={14} />
                   تحلیل تخصصی این سناریو با دستیار
                 </button>
+                {activeDeficitToman > 0 && (
+                  <button
+                    type="button"
+                    disabled={flowCreating}
+                    onClick={async () => {
+                      setFlowCreating(true);
+                      setFlowNotice(null);
+                      try {
+                        const res = await createFundingFlowAction({
+                          title: `تأمین نقدینگی ${toFaDigits(String(horizon))} ماهه (${activeJobOption.shortLabel})`,
+                          targetToman: String(Math.round(activeDeficitToman)),
+                          bankShortfallToman: String(Math.round(activeDeficitToman)),
+                          targetKind: debtStrategy === "full" ? "installment" : "expense",
+                          exchangeRateToman: String(Math.round(rate)),
+                          plannedSellQty: activeNeededUsdt > 0 ? String(activeNeededUsdt) : null,
+                        });
+                        setFlowNotice(res.message);
+                      } catch {
+                        setFlowNotice("خطا در ایجاد جریان تأمین نقدینگی.");
+                      } finally {
+                        setFlowCreating(false);
+                      }
+                    }}
+                    className="w-full py-2 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--sunken)] text-[var(--text)] font-bold text-xs flex items-center justify-center gap-1.5 hover:border-[var(--action)] transition-colors disabled:opacity-50"
+                  >
+                    <Icon name="swap" size={14} />
+                    {flowCreating ? "در حال ثبت مسیر تأمین…" : "ایجاد جریان تأمین نقدینگی از این کسری"}
+                  </button>
+                )}
+                {flowNotice && (
+                  <p className="text-[11px] font-semibold text-[var(--positive)] text-center">{flowNotice}</p>
+                )}
               </section>
             </div>
           </div>
+          {(liquidityFlows.some((f) => f.status !== "cancelled" && f.status !== "paid") || purchaseCases.length > 0 || plannedTransactions.length > 0) && (
+            <section className="cl-section-card space-y-3">
+              <div className="cl-section-head">
+                <span className="cl-section-icon" data-tone="cyan">
+                  <Icon name="swap" size={18} />
+                </span>
+                <div>
+                  <h3 className="cl-section-title">جریان‌های فعال، پرونده‌های خرید و تراکنش‌های برنامه‌ریزی‌شده</h3>
+                  <p className="cl-section-sub">داده‌های زنده متصل از دیتابیس توازن</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="cl-acc-tile" data-tone="mint">
+                  <span className="cl-acc-label">جریان‌های تأمین فعال</span>
+                  <p className="cl-acc-val num">{num(liquidityFlows.filter((f) => f.status !== "cancelled" && f.status !== "paid").length)} <small>جریان</small></p>
+                  <p className="cl-acc-sub truncate">
+                    {liquidityFlows.filter((f) => f.status !== "cancelled" && f.status !== "paid").slice(0, 2).map((f) => f.title).join(" · ") || "بدون جریان فعال"}
+                  </p>
+                </div>
+                <div className="cl-acc-tile" data-tone="cobalt">
+                  <span className="cl-acc-label">پرونده‌های خرید چندمنبعی</span>
+                  <p className="cl-acc-val num">{num(purchaseCases.length)} <small>پرونده</small></p>
+                  <p className="cl-acc-sub truncate">
+                    {purchaseCases.slice(0, 2).map((c) => c.title).join(" · ") || "بدون پرونده فعال"}
+                  </p>
+                </div>
+                <div className="cl-acc-tile" data-tone="amber">
+                  <span className="cl-acc-label">تراکنش‌های برنامه‌ریزی‌شده</span>
+                  <p className="cl-acc-val num">{num(plannedTransactions.length)} <small>مورد</small></p>
+                  <p className="cl-acc-sub truncate">
+                    {plannedTransactions.slice(0, 2).map((t) => t.title).join(" · ") || "بدون مورد در انتظار"}
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* مراحل ۳ گانه اجرایی با کاشی‌های روشن رنگی */}
           <section className="cl-section-card space-y-4">

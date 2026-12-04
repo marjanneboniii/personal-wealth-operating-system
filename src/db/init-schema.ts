@@ -1884,6 +1884,35 @@ const CHEQUE_FUNDING_PLAN_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS cheques_transfer_entry_idx ON cheques (transfer_entry_id) WHERE transfer_entry_id IS NOT NULL;`,
 ];
 
+/** پیشنهادهای اقدام ایجنت و اتصال چرخه نقدینگی به قسط و چک — mirrors drizzle/0070. */
+const AGENT_PROPOSAL_STATEMENTS = [
+  `ALTER TABLE liquidity_funding_flows ADD COLUMN IF NOT EXISTS target_kind text NOT NULL DEFAULT 'expense';`,
+  `ALTER TABLE liquidity_funding_flows ADD COLUMN IF NOT EXISTS installment_id uuid REFERENCES installments(id) ON DELETE SET NULL;`,
+  `ALTER TABLE liquidity_funding_flows ADD COLUMN IF NOT EXISTS cheque_id uuid;`,
+  `ALTER TABLE liquidity_funding_flows ADD COLUMN IF NOT EXISTS expense_entries_json jsonb NOT NULL DEFAULT '[]'::jsonb;`,
+  `ALTER TABLE cheques ADD COLUMN IF NOT EXISTS liquidity_flow_id uuid REFERENCES liquidity_funding_flows(id) ON DELETE SET NULL;`,
+  `CREATE TABLE IF NOT EXISTS agent_action_proposals (
+   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+   created_at timestamptz NOT NULL DEFAULT now(),
+   updated_at timestamptz NOT NULL DEFAULT now(),
+   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+   conversation_id uuid REFERENCES assistant_conversations(id) ON DELETE SET NULL,
+   action_type text NOT NULL,
+   title text NOT NULL,
+   summary text NOT NULL,
+   payload_json jsonb NOT NULL DEFAULT '{}'::jsonb,
+   impact_preview_json jsonb NOT NULL DEFAULT '{}'::jsonb,
+   status text NOT NULL DEFAULT 'pending',
+   idempotency_key text,
+   executed_entity_type text,
+   executed_entity_id text,
+   decided_at timestamptz,
+   execution_error text
+  );`,
+  `CREATE INDEX IF NOT EXISTS agent_action_proposals_user_status_idx ON agent_action_proposals(user_id, status);`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS agent_action_proposals_user_idemp_uq ON agent_action_proposals(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL;`,
+];
+
 export async function createSchemaIfNotExists() {
   for (const stmt of [
     ...STATEMENTS,
@@ -1908,6 +1937,7 @@ export async function createSchemaIfNotExists() {
     ...PURCHASE_CASE_STATEMENTS,
     ...LOAN_CATALOG_STATEMENTS,
     ...CHEQUE_FUNDING_PLAN_STATEMENTS,
+    ...AGENT_PROPOSAL_STATEMENTS,
     // Required, not optional: these close a measured 57-index gap against the
     // migrations, and tests/schema-drift.test.ts fails if any is missing.
     ...PARITY_INDEX_STATEMENTS,

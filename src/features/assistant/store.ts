@@ -34,9 +34,23 @@ export type PurchaseCardMeta = {
   decisionId?: string;
 };
 
+export type AgentProposalMeta = {
+  id: string;
+  actionType: string;
+  title: string;
+  summary: string;
+  payload: Record<string, unknown>;
+  impactPreview: Record<string, unknown>;
+  status: "pending" | "approved" | "rejected" | "executed" | "failed";
+  executedEntityType?: string | null;
+  executedEntityId?: string | null;
+  executionError?: string | null;
+};
+
 export type MessageMeta = {
   proposals?: RecategorizeProposal[];
   purchaseCards?: PurchaseCardMeta[];
+  actionProposals?: AgentProposalMeta[];
   suggestions?: string[];
   model?: string;
   usage?: { input: number; output: number };

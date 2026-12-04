@@ -21,6 +21,7 @@ import {
   type BudgetItemStatus,
   type BudgetPriority,
   type LiquidityFlowItem,
+  type LiquidityTargetKind,
 } from "@/features/liquidity/service";
 
 export type LiquidityActionResult<T = LiquidityFlowItem> = {
@@ -56,9 +57,12 @@ const VALID_STATUSES = new Set<BudgetItemStatus>(["registered", "awaiting_fundin
 export async function createFundingFlowAction(input: {
   title: string;
   targetToman: string;
+  targetKind?: LiquidityTargetKind | null;
   bankShortfallToman?: string | null;
   budgetId?: string | null;
   budgetItemId?: string | null;
+  installmentId?: string | null;
+  chequeId?: string | null;
   budgetTag?: string | null;
   sourceAccountId?: string | null;
   exchangeTomanAccountId?: string | null;

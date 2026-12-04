@@ -900,13 +900,14 @@ export async function payInstallment(
    * `paid_toman`, and stays outstanding at status `partial`.
    */
   payToman?: string,
+  externalTx?: any,
 ) {
   const u = userId ?? (await resolvePlanningUserId(undefined));
   // Fail-closed: a settlement write must never target a shared/NULL tenant.
   if (!u && (await hasMultipleUsers())) {
     throw new Error("Authentication/Database error: Access denied");
   }
-  return db.transaction(async (tx) => {
+  const run = async (tx: any) => {
     // 1) Validate installment - row lock first so a concurrent payment of the
     //    same installment serializes behind us and sees the updated status.
     await tx.execute(sql`SELECT id FROM installments WHERE id = ${installmentId} FOR UPDATE`);
@@ -1157,7 +1158,8 @@ export async function payInstallment(
       settledToman: nextState.paidToman,
       remainingToman: nextState.remainingToman,
     };
-  });
+  };
+  return externalTx ? run(externalTx) : db.transaction(run);
 }
 
 /* ---------------- Planned transactions ---------------- */

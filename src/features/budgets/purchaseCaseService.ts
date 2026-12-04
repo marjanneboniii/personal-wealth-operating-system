@@ -12,6 +12,7 @@ import {
   entryFxSnapshots,
   entryTags,
   installments,
+  liquidityFundingFlows,
 } from "@/db/schema";
 import { D, Decimal } from "@/domain/decimal";
 import {
@@ -830,7 +831,26 @@ export async function recordUnifiedPurchase(
           hasRequestedOnly = true;
         }
       } else if (leg.sourceType === "asset_sale" || leg.sourceType === "gold_asset_sale") {
-        snap.liquidityFlowId = leg.liquidityFlowId || null;
+        const flowId = leg.liquidityFlowId || null;
+        let linkedFlowStatus: string | null = null;
+        if (flowId) {
+          const [flowRow] = await tx
+            .select({
+              id: liquidityFundingFlows.id,
+              status: liquidityFundingFlows.status,
+              destBankAccountId: liquidityFundingFlows.destBankAccountId,
+            })
+            .from(liquidityFundingFlows)
+            .where(and(eq(liquidityFundingFlows.id, flowId), eq(liquidityFundingFlows.userId, userId), isNull(liquidityFundingFlows.deletedAt)))
+            .limit(1);
+          if (!flowRow) throw new Error("مسیر تأمین نقدینگی انتخاب‌شده پیدا نشد.");
+          linkedFlowStatus = flowRow.status;
+          snap.linkedFlowStatus = flowRow.status;
+          if (!leg.accountId && flowRow.destBankAccountId) {
+            leg.accountId = flowRow.destBankAccountId;
+          }
+        }
+        snap.liquidityFlowId = flowId;
         if (leg.applyCashNow && leg.accountId) {
           const posted = await postBudgetExpenseLeg(tx, {
             userId,
@@ -850,6 +870,20 @@ export async function recordUnifiedPurchase(
           totalCashPaid = totalCashPaid.add(amount);
           hasAnyAppliedPurchase = true;
           snap.accountName = posted.accountName;
+          if (flowId) {
+            await tx
+              .update(liquidityFundingFlows)
+              .set({
+                status: "paid",
+                expenseEntryId: posted.entryId,
+                actualExpenseToman: amount.toFixed(0),
+                updatedAt: new Date(),
+              })
+              .where(and(eq(liquidityFundingFlows.id, flowId), eq(liquidityFundingFlows.userId, userId)));
+          }
+        } else if (linkedFlowStatus === "transferred" || linkedFlowStatus === "paid") {
+          status = "applied";
+          totalFundedReady = totalFundedReady.add(amount);
         } else {
           status = "planned";
         }
@@ -1482,16 +1516,39 @@ export async function returnPurchaseCase(
           /* already voided */
         }
       }
-      if (
-        s.debtId &&
-        (s.sourceType === "bnpl_installment" || s.sourceType === "wallet_credit" || s.sourceType === "sayad_cheque")
-      ) {
-        await tx
-          .update(debts)
-          .set({ status: "cancelled", updatedAt: new Date() })
-          .where(and(eq(debts.id, s.debtId), eq(debts.userId, userId)));
-      }
       const snap = (s.snapshotJson ?? {}) as Record<string, unknown>;
+      const isLoanDisbursed = s.sourceType === "new_loan" || (s.sourceType === "wallet_credit" && snap.creditMode === "cash_wallet_loan");
+      let canCancelDebt = false;
+      if (s.debtId) {
+        if (s.sourceType === "bnpl_installment" || s.sourceType === "wallet_credit" || s.sourceType === "sayad_cheque") {
+          canCancelDebt = true;
+        } else if (s.sourceType === "new_loan") {
+          const [paidRow] = await tx
+            .select({ c: sql<number>`count(*)::int` })
+            .from(installments)
+            .where(and(eq(installments.debtId, s.debtId), sql`${installments.status} <> 'pending'`));
+          canCancelDebt = (paidRow?.c ?? 0) === 0;
+        }
+        if (canCancelDebt) {
+          if (isLoanDisbursed && s.disbursementEntryId) {
+            const [paidRow] = await tx
+              .select({ c: sql<number>`count(*)::int` })
+              .from(installments)
+              .where(and(eq(installments.debtId, s.debtId), sql`${installments.status} <> 'pending'`));
+            if ((paidRow?.c ?? 0) === 0) {
+              try {
+                await reverseEntry(s.disbursementEntryId, tx);
+              } catch {
+                /* already voided */
+              }
+            }
+          }
+          await tx
+            .update(debts)
+            .set({ status: "cancelled", updatedAt: new Date() })
+            .where(and(eq(debts.id, s.debtId), eq(debts.userId, userId)));
+        }
+      }
       const chequeIds = Array.isArray(snap.chequeIds) ? (snap.chequeIds as string[]) : [];
       if (chequeIds.length > 0) {
         await tx

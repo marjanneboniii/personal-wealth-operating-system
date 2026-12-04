@@ -3,14 +3,21 @@ import { Type, type FunctionDeclaration } from "@google/genai";
 import { and, asc, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { commodityItems, commodityPriceRecords, journalEntries, purchaseDecisions } from "@/db/schema";
+import { getAnalyticsSummary } from "@/features/analytics/service";
+import { listSmsDrafts } from "@/features/bankImport/sms";
+import { listPurchaseCases } from "@/features/budgets/purchaseCaseService";
+import { listCheques } from "@/features/cheques/service";
+import { listDeposits } from "@/features/deposits/service";
 import { getTransactions } from "@/features/ledger/queries";
 import { getCategoryById, getFlowByCategory, listCategoryTree, type CategoryRow } from "@/features/categories/service";
-import { listInstallmentSchedule } from "@/features/planning/service";
+import { getLiquidityOverview, listFundingFlows } from "@/features/liquidity/service";
+import { listDebts, listInstallmentSchedule } from "@/features/planning/service";
 import { setEmploymentProfile, type EmploymentStatus } from "@/features/preferences/service";
 import { recentJalaliMonths, todayIso } from "@/lib/format";
 import { evaluatePurchase, type CommodityPriceHistory, type PurchaseUrgency } from "./purchaseAdvisor";
 import { invalidateSnapshot, txToman, type FinancialSnapshot } from "./snapshot";
-import { addMemory, deleteMemory, type MemoryKind, type PurchaseCardMeta, type RecategorizeProposal } from "./store";
+import { createAgentProposal, type AgentActionType } from "./proposals";
+import { addMemory, deleteMemory, type AgentProposalMeta, type MemoryKind, type PurchaseCardMeta, type RecategorizeProposal } from "./store";
 
 /**
  * Tools the model may call to look deeper than the summary snapshot.
@@ -144,13 +151,103 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
     description: "List the user's saved purchase decisions (considering, deferred, budgeted) so they can revisit postponed items.",
     parameters: { type: Type.OBJECT, properties: {} },
   },
+  {
+    name: "get_liquidity_flows",
+    description:
+      "Read live bank free balance (after pending issued cheques and earmarked goals), exchange Toman, stablecoins, and all active/historical 3-step liquidity funding flows (FX sale -> bank transfer -> expense/installment/cheque).",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        status: {
+          type: Type.STRING,
+          enum: ["planned", "converted", "transferred", "paid", "cancelled"],
+          description: "Optional status filter.",
+        },
+      },
+    },
+  },
+  {
+    name: "get_purchase_cases",
+    description:
+      "List unified multi-leg purchase cases (cash, asset sale, installment/loan, Sayad cheque) including return status and installment counts.",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "list_cheques",
+    description:
+      "List the user's issued and received cheques (pending, cleared, bounced, cancelled) with Sayad IDs, due dates, and funding flow status.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        status: {
+          type: Type.STRING,
+          enum: ["pending", "cleared", "bounced", "cancelled"],
+          description: "Optional status filter.",
+        },
+      },
+    },
+  },
+  {
+    name: "get_debts_and_deposits",
+    description:
+      "Return full details of active debts/loans/receivables and bank deposits/funds (principal, interest rates, maturity dates, remaining balances).",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "list_pending_sms_drafts",
+    description:
+      "List unreviewed bank SMS inbox drafts waiting for user import confirmation (amount, date, counterparty/note, suggested account).",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "get_portfolio_analytics",
+    description:
+      "Return portfolio-level analytics: cumulative growth, asset-class attribution, benchmarks, and risk metrics (drawdown, volatility, Sharpe-like ratios).",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "propose_financial_action",
+    description:
+      "Create a human-in-the-loop financial action proposal for the user to explicitly approve or reject in the UI. NEVER mutates the ledger or database until the user clicks Approve. Use for creating/advancing liquidity funding flows (FX sale -> bank transfer -> expense/installment/cheque), paying an installment, or importing a pending bank SMS draft.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        action_type: {
+          type: Type.STRING,
+          enum: [
+            "create_liquidity_flow",
+            "execute_liquidity_fx",
+            "execute_liquidity_transfer",
+            "execute_liquidity_expense",
+            "pay_installment",
+            "import_bank_sms",
+          ],
+          description: "Type of financial action to propose.",
+        },
+        title: { type: Type.STRING, description: "Short Persian title (max 140 chars) for the approval card." },
+        summary: { type: Type.STRING, description: "Clear Persian explanation of what will be recorded upon approval (max 600 chars)." },
+        payload: {
+          type: Type.OBJECT,
+          description: "Structured parameters required for execution (e.g. targetToman, flowId, actualSellQty, exchangeRateToman, installmentId, cashAccountId, etc.).",
+        },
+        impact_preview: {
+          type: Type.OBJECT,
+          description: "Optional summary of expected balance/obligation impact shown to the user.",
+        },
+        idempotency_key: { type: Type.STRING, description: "Optional deduplication key." },
+      },
+      required: ["action_type", "title", "summary"],
+    },
+  },
 ];
 
 export type ToolContext = {
   userId: string;
+  conversationId?: string;
   snapshot: FinancialSnapshot;
   proposals: RecategorizeProposal[];
   purchaseCards?: PurchaseCardMeta[];
+  actionProposals?: AgentProposalMeta[];
   memoryChanged: boolean;
 };
 
@@ -193,6 +290,20 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
         return await runUpdateEmployment(args, ctx);
       case "list_saved_purchases":
         return await runListSavedPurchases(ctx);
+      case "get_liquidity_flows":
+        return await runGetLiquidityFlows(args, ctx);
+      case "get_purchase_cases":
+        return await runGetPurchaseCases(ctx);
+      case "list_cheques":
+        return await runListCheques(args, ctx);
+      case "get_debts_and_deposits":
+        return await runGetDebtsAndDeposits(ctx);
+      case "list_pending_sms_drafts":
+        return await runListPendingSmsDrafts(ctx);
+      case "get_portfolio_analytics":
+        return await runGetPortfolioAnalytics(ctx);
+      case "propose_financial_action":
+        return await runProposeFinancialAction(args, ctx);
       default:
         return { error: `unknown tool ${name}` };
     }
@@ -460,3 +571,149 @@ async function runListSavedPurchases(ctx: ToolContext): Promise<Record<string, u
     })),
   };
 }
+
+async function runGetLiquidityFlows(args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
+  const statusFilter = typeof args.status === "string" ? args.status : null;
+  const [overview, flows] = await Promise.all([getLiquidityOverview(ctx.userId), listFundingFlows(ctx.userId)]);
+  const filtered = statusFilter ? flows.filter((f) => f.status === statusFilter) : flows;
+  return {
+    rateIrtPerUsd: overview.rateIrtPerUsd,
+    totalBankToman: overview.totalBankToman,
+    pendingIssuedChequesToman: overview.pendingIssuedChequesToman,
+    earmarkedToman: overview.earmarkedToman,
+    freeBankToman: overview.freeBankToman,
+    totalExchangeToman: overview.totalExchangeToman,
+    totalStablecoinToman: overview.totalStablecoinToman,
+    bankAccounts: overview.bankAccounts,
+    exchangeTomanAccounts: overview.exchangeTomanAccounts,
+    stablecoinAccounts: overview.stablecoinAccounts,
+    flowCount: filtered.length,
+    flows: filtered.slice(0, 25),
+  };
+}
+
+async function runGetPurchaseCases(ctx: ToolContext): Promise<Record<string, unknown>> {
+  const cases = await listPurchaseCases(ctx.userId);
+  return {
+    count: cases.length,
+    cases: cases.slice(0, 30),
+  };
+}
+
+async function runListCheques(args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
+  const statusFilter = typeof args.status === "string" ? args.status : null;
+  const rows = await listCheques(ctx.userId);
+  const filtered = statusFilter ? rows.filter((c) => c.status === statusFilter) : rows;
+  return {
+    count: filtered.length,
+    cheques: filtered.slice(0, 40),
+  };
+}
+
+async function runGetDebtsAndDeposits(ctx: ToolContext): Promise<Record<string, unknown>> {
+  const [debts, deposits] = await Promise.all([listDebts(ctx.userId), listDeposits(ctx.userId)]);
+  return {
+    debtCount: debts.length,
+    debts: debts.map((d) => ({
+      id: d.id,
+      title: d.title,
+      creditor: d.creditor,
+      direction: d.direction,
+      status: d.status,
+      principalToman: Math.round(Number(d.principalToman) || 0),
+      outstandingToman: Math.round(Number(d.outstandingToman) || 0),
+      paidToman: Math.round(Number(d.paidToman) || 0),
+      nextDue: d.nextDue,
+    })),
+    depositCount: deposits.length,
+    deposits: deposits.map((d) => ({
+      id: d.id,
+      kind: d.kind,
+      title: d.title,
+      institution: d.institution,
+      principalToman: Math.round(Number(d.principalToman) || 0),
+      annualRate: d.annualRate,
+      monthlyInterestToman: Math.round(Number(d.monthlyInterestToman) || 0),
+      maturityDate: d.maturityDate,
+      status: d.status,
+      nextPayoutDate: d.nextPayoutDate,
+    })),
+  };
+}
+
+async function runListPendingSmsDrafts(ctx: ToolContext): Promise<Record<string, unknown>> {
+  const drafts = await listSmsDrafts(ctx.userId);
+  return {
+    count: drafts.length,
+    drafts: drafts.slice(0, 30),
+  };
+}
+
+async function runGetPortfolioAnalytics(ctx: ToolContext): Promise<Record<string, unknown>> {
+  const analytics = await getAnalyticsSummary(ctx.userId);
+  return {
+    growth: analytics.growth,
+    attribution: analytics.attribution,
+    benchmarks: analytics.benchmarks,
+    risk: analytics.risk,
+  };
+}
+
+const ALLOWED_ACTION_TYPES = new Set<AgentActionType>([
+  "create_liquidity_flow",
+  "execute_liquidity_fx",
+  "execute_liquidity_transfer",
+  "execute_liquidity_expense",
+  "pay_installment",
+  "import_bank_sms",
+]);
+
+function parseObj(v: unknown): Record<string, unknown> {
+  if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>;
+  if (typeof v === "string" && v.trim()) {
+    try {
+      const parsed = JSON.parse(v);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+async function runProposeFinancialAction(args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
+  const actionType = String(args.action_type ?? "") as AgentActionType;
+  if (!ALLOWED_ACTION_TYPES.has(actionType)) {
+    return { error: "invalid action_type" };
+  }
+  const title = String(args.title ?? "").trim().slice(0, 140);
+  const summary = String(args.summary ?? "").trim().slice(0, 600);
+  if (!title || !summary) {
+    return { error: "title and summary are required" };
+  }
+  const payload = parseObj(args.payload);
+  const impactPreview = parseObj(args.impact_preview);
+  const idempotencyKey = typeof args.idempotency_key === "string" && args.idempotency_key.trim() ? args.idempotency_key.trim() : null;
+
+  const proposal = await createAgentProposal({
+    userId: ctx.userId,
+    conversationId: ctx.conversationId ?? null,
+    actionType,
+    title,
+    summary,
+    payload,
+    impactPreview,
+    idempotencyKey,
+  });
+
+  ctx.actionProposals ??= [];
+  if (!ctx.actionProposals.some((x) => x.id === proposal.id)) {
+    ctx.actionProposals.push(proposal);
+  }
+  return {
+    proposed: true,
+    proposal,
+    note: "پیشنهاد در کارت تأیید به کاربر نمایش داده شد و تا زمان تأیید صریح کاربر اجرا نمی‌شود.",
+  };
+}
+

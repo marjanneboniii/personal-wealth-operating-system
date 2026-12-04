@@ -12,6 +12,7 @@ import {
   listMessages,
   saveInsight,
   truncateFrom,
+  type AgentProposalMeta,
   type PurchaseCardMeta,
   type RecategorizeProposal,
 } from "./store";
@@ -23,7 +24,7 @@ export type ChatEvent =
   | { type: "text"; delta: string }
   /** A model failed mid-answer and the next one starts over: replace the streamed text with `content`. */
   | { type: "reset"; content: string }
-  | { type: "done"; messageId: string; model: string; content: string; suggestions: string[]; proposals: RecategorizeProposal[]; purchaseCards: PurchaseCardMeta[]; memoryChanged: boolean }
+  | { type: "done"; messageId: string; model: string; content: string; suggestions: string[]; proposals: RecategorizeProposal[]; purchaseCards: PurchaseCardMeta[]; actionProposals: AgentProposalMeta[]; memoryChanged: boolean }
   | { type: "error"; code: string; message: string };
 
 export const MAX_MESSAGE_CHARS = 4000;
@@ -52,6 +53,13 @@ const TOOL_STATUS: Record<string, string> = {
   evaluate_purchase: "در حال تحلیل نقدینگی، بودجه و منابع تأمین خرید…",
   update_employment_status: "در حال به‌روزرسانی وضعیت اشتغال و درآمد…",
   list_saved_purchases: "در حال خواندن خریدهای ذخیره‌شده…",
+  get_liquidity_flows: "در حال بررسی جریان‌های نقدینگی و موجودی آزاد…",
+  get_purchase_cases: "در حال بررسی پرونده‌های خرید و اقساط…",
+  list_cheques: "در حال بررسی دفتر چک صیادی…",
+  get_debts_and_deposits: "در حال بررسی جزئیات بدهی‌ها و سپرده‌ها…",
+  list_pending_sms_drafts: "در حال بررسی پیش‌نویس‌های پیامک بانکی…",
+  get_portfolio_analytics: "در حال بررسی تحلیل ریسک و بازدهی سبد دارایی…",
+  propose_financial_action: "در حال آماده کردن پیشنهاد عملیات مالی (نیازمند تأیید شما)…",
 };
 
 /**
@@ -135,7 +143,7 @@ export async function* runChatTurn(input: {
       }
     }
 
-    const ctx: ToolContext = { userId, snapshot, proposals: [], purchaseCards: [], memoryChanged: false };
+    const ctx: ToolContext = { userId, conversationId, snapshot, proposals: [], purchaseCards: [], actionProposals: [], memoryChanged: false };
     const ai = getGeminiClient();
     const systemInstruction = buildSystemInstruction(snapshot, memories);
     let fullText = "";
@@ -243,16 +251,18 @@ export async function* runChatTurn(input: {
     const { answer, suggestions } = splitFollowups(fullText);
     if (!answer) throw new AssistantError("blocked", 422);
     const purchaseCards = ctx.purchaseCards ?? [];
+    const actionProposals = ctx.actionProposals ?? [];
     const messageId = await appendMessage(userId, conversationId, "model", answer, {
       proposals: ctx.proposals,
       purchaseCards,
+      actionProposals,
       suggestions,
       model: usedModel,
       usage,
     });
     // Operational visibility without content: who-agnostic token accounting.
-    console.info(`[assistant] turn model=${usedModel} in=${usage.input} out=${usage.output} proposals=${ctx.proposals.length} purchaseCards=${purchaseCards.length}`);
-    yield { type: "done", messageId, model: usedModel, content: answer, suggestions, proposals: ctx.proposals, purchaseCards, memoryChanged: ctx.memoryChanged };
+    console.info(`[assistant] turn model=${usedModel} in=${usage.input} out=${usage.output} proposals=${ctx.proposals.length} purchaseCards=${purchaseCards.length} actionProposals=${actionProposals.length}`);
+    yield { type: "done", messageId, model: usedModel, content: answer, suggestions, proposals: ctx.proposals, purchaseCards, actionProposals, memoryChanged: ctx.memoryChanged };
   } catch (err) {
     if (input.signal?.aborted) return;
     const e = classifyGeminiError(err);

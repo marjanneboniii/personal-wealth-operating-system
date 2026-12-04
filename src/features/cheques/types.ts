@@ -94,6 +94,7 @@ export type ChequeRow = {
   transferEntryDate: string | null;
   transferEntryDescription: string | null;
   transferEntryAmountToman: string | null;
+  liquidityFlowId: string | null;
 };
 
 export type FundingCandidateEntry = {

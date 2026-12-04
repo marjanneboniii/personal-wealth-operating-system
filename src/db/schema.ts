@@ -870,6 +870,8 @@ export const cheques = pgTable(
     saleEntryId: uuid("sale_entry_id").references(() => journalEntries.id, { onDelete: "set null" }),
     /** Linked posted bank transfer journal entry (exchange/account -> cheque bank via /new). */
     transferEntryId: uuid("transfer_entry_id").references(() => journalEntries.id, { onDelete: "set null" }),
+    /** Optional link to the unified liquidity_funding_flows Cash Loop row. */
+    liquidityFlowId: uuid("liquidity_flow_id").references((): AnyPgColumn => liquidityFundingFlows.id, { onDelete: "set null" }),
   },
   (t) => [
     index("cheques_user_due_idx").on(t.userId, t.status, t.dueDate),
@@ -2318,6 +2320,11 @@ export const liquidityFundingFlows = pgTable(
     budgetItemId: uuid("budget_item_id"),
     budgetTag: text("budget_tag"),
     title: text("title").notNull(),
+    /** Target output of step 3: expense | installment | cheque */
+    targetKind: text("target_kind").notNull().default("expense"),
+    installmentId: uuid("installment_id").references(() => installments.id, { onDelete: "set null" }),
+    /** Logical link to cheques.id (no DB FK so cheques ↔ liquidity_funding_flows stays acyclic for backup/restore). */
+    chequeId: uuid("cheque_id"),
     /** planned | converted | transferred | paid | cancelled */
     status: text("status").notNull().default("planned"),
     targetToman: money("target_toman").notNull(),
@@ -2338,6 +2345,7 @@ export const liquidityFundingFlows = pgTable(
     transferEntryId: uuid("transfer_entry_id").references(() => journalEntries.id, { onDelete: "set null" }),
     expenseEntryId: uuid("expense_entry_id").references(() => journalEntries.id, { onDelete: "set null" }),
     fxEntriesJson: jsonb("fx_entries_json").notNull().default([]),
+    expenseEntriesJson: jsonb("expense_entries_json").notNull().default([]),
     notes: text("notes"),
   },
   (t) => [index("liquidity_funding_flows_user_status_idx").on(t.userId, t.status)],
@@ -2511,4 +2519,40 @@ export const loanProductRevisions = pgTable(
     verifiedSourceUrl: text("verified_source_url"),
   },
   (t) => [index("loan_product_revisions_product_idx").on(t.productId, t.createdAt)],
+);
+
+/**
+ * پیشنهادهای عملیاتی ایجنت هوش مصنوعی (AgentActionProposal).
+ * تمام عملیات‌های مالی حساس (ایجاد جریان نقدینگی، تبدیل، انتقال، پرداخت قسط،
+ * ثبت هزینه یا تایید پیامک بانکی) ابتدا به شکل pending ثبت می‌شوند و تنها پس از
+ * تایید صریح کاربر در UI اجرا می‌گردند.
+ */
+export const agentActionProposals = pgTable(
+  "agent_action_proposals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id").references(() => assistantConversations.id, { onDelete: "set null" }),
+    actionType: text("action_type").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    payloadJson: jsonb("payload_json").notNull().default({}),
+    impactPreviewJson: jsonb("impact_preview_json").notNull().default({}),
+    status: text("status").notNull().default("pending"), // pending | approved | rejected | executed | failed
+    idempotencyKey: text("idempotency_key"),
+    executedEntityType: text("executed_entity_type"),
+    executedEntityId: text("executed_entity_id"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    executionError: text("execution_error"),
+  },
+  (t) => [
+    index("agent_action_proposals_user_status_idx").on(t.userId, t.status),
+    uniqueIndex("agent_action_proposals_user_idemp_uq")
+      .on(t.userId, t.idempotencyKey)
+      .where(sql`idempotency_key IS NOT NULL`),
+  ],
 );
