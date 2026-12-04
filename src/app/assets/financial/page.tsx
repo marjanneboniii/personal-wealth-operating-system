@@ -3,7 +3,8 @@ import { ensureAuth } from "@/lib/authGuard";
 import { seedIfEmpty } from "@/db/seed";
 import { getPortfolioValuation, listRegisteredWithoutHoldings } from "@/features/portfolio/service";
 import { getRealizedPnl } from "@/features/ledger/queries";
-import { EmptyState, PageHeader, Section, SectionLink } from "@/components/ui/Card";
+import { EmptyState, Section, SectionLink } from "@/components/ui/Card";
+import FormattedMoney from "@/components/ui/FormattedMoney";
 import Icon from "@/components/ui/Icon";
 import { ASSET_TABS } from "@/components/ui/ModuleTabs";
 import ModuleHeader from "@/components/money/ModuleHeader";
@@ -13,7 +14,7 @@ import UnheldRegistrations from "@/components/assets/UnheldRegistrations";
 import AssetValuationSummary, { valuationTotalsOf } from "@/components/assets/AssetValuationSummary";
 import { splitAssetFamilies } from "@/features/portfolio/assetFamilies";
 import { D, Decimal } from "@/domain/decimal";
-import { formatMoney, toIrtMoney, usdToIrt } from "@/lib/format";
+import { faCount, formatMoney, formatPct, toIrtMoney } from "@/lib/format";
 import { getLatestUsdIrtRate } from "@/lib/fx";
 
 export const dynamic = "force-dynamic";
@@ -131,6 +132,8 @@ export default async function FinancialAssetsPage() {
         <>
           <AssetValuationSummary
             totals={totals}
+            leadName="ارزش دارایی‌های مالی"
+            title="نقد، رمزارز، سهام و صندوق‌ها"
             extra={{
               name: "سود/زیان تحقق‌یافته",
               toman: realizedToman,
@@ -140,30 +143,53 @@ export default async function FinancialAssetsPage() {
           />
 
           {ordered.length > 1 && (
-            <Section title="ترکیب">
-              <AllocationBar
-                label="ترکیب دارایی‌های مالی"
-                slices={ordered.map((b) => ({
-                  key: b.name,
-                  label: b.name,
-                  percent: b.percent,
-                  value: b.toman,
-                  color: BUCKET_COLOR[b.name],
-                }))}
-              />
+            <Section title="ترکیب دارایی‌های مالی">
+              <div className="space-y-2.5">
+                <div className="fin-bucket-strip">
+                  {ordered.map((b) => (
+                    <a
+                      key={b.name}
+                      href={`#bucket-${b.name}`}
+                      className="fin-bucket-pill"
+                      style={{ ["--fb-tone" as string]: BUCKET_COLOR[b.name] }}
+                    >
+                      <span className="fin-bucket-top">
+                        <span className="fin-bucket-dot" aria-hidden="true" />
+                        <b className="fin-bucket-name">{b.name}</b>
+                        <span className="fin-bucket-pct num">{formatPct(b.percent, 1)}</span>
+                      </span>
+                      <span className="fin-bucket-val num money-nowrap" dir="rtl">
+                        <FormattedMoney value={b.toman} />
+                      </span>
+                      <span className="fin-bucket-count num">{faCount(b.rows.length)} دارایی</span>
+                    </a>
+                  ))}
+                </div>
+                <AllocationBar
+                  label="ترکیب دارایی‌های مالی"
+                  slices={ordered.map((b) => ({
+                    key: b.name,
+                    label: b.name,
+                    percent: b.percent,
+                    value: b.toman,
+                    color: BUCKET_COLOR[b.name],
+                  }))}
+                />
+              </div>
             </Section>
           )}
 
           {ordered.map((b) => (
             <Section
               key={b.name}
+              id={`bucket-${b.name}`}
               title={b.name}
               action={
                 b.name === "رمزارز" ? (
                   <SectionLink href="/crypto" label="کیف‌های رمزارز" />
                 ) : (
-                  <span className="muted num text-[length:var(--fs-xs)]" dir="rtl">
-                    {b.toman}
+                  <span className="muted num text-[length:var(--fs-xs)] money-nowrap" dir="rtl">
+                    <FormattedMoney value={b.toman} />
                   </span>
                 )
               }

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import Icon, { type IconName } from "@/components/ui/Icon";
+import FormattedMoney from "@/components/ui/FormattedMoney";
 import { D, Decimal } from "@/domain/decimal";
 import { formatMoney, formatSignedMoney, trendTone, toneColor } from "@/lib/format";
 import type { AssetValuation } from "@/features/portfolio/types";
@@ -65,8 +66,15 @@ function Measure({
   return (
     <div className={primary ? "valuation-measure is-primary" : "valuation-measure"}>
       <span className="sr-only">{label}</span>
-      <span className="num valuation-measure-value money-nowrap" dir="rtl" style={{ ...(tone ? { color: tone } : {}), "--valuation-chars": Math.max(1, value.replace(/[\u2066-\u2069]/g, "").length) } as CSSProperties}>
-        {value}
+      <span
+        className="num valuation-measure-value money-nowrap"
+        dir="rtl"
+        style={{
+          ...(tone ? { color: tone } : {}),
+          "--valuation-chars": Math.max(1, value.replace(/[\u2066-\u2069]/g, "").length),
+        } as CSSProperties}
+      >
+        <FormattedMoney value={value} />
       </span>
     </div>
   );
@@ -101,11 +109,13 @@ export default function AssetValuationSummary({
   const groups: {
     name: string;
     icon: IconName;
+    cardTone: "ink" | "plain" | "positive" | "negative";
     lines: { label: string; value: string; tone?: string }[];
   }[] = [
     {
       name: leadName,
       icon: "portfolio",
+      cardTone: "ink",
       lines: [
         { label: "ارزش روز تومانی", value: formatMoney(totals.valueToman, "IRT") },
         { label: "ارزش روز دلاری", value: formatMoney(totals.valueUsd, "USD") },
@@ -114,6 +124,7 @@ export default function AssetValuationSummary({
     {
       name: "بهای تمام‌شده",
       icon: "coins",
+      cardTone: "plain",
       lines: [
         { label: "بهای تمام‌شده تومانی", value: formatMoney(totals.costToman, "IRT") },
         { label: "بهای تمام‌شده دلاری", value: formatMoney(totals.costUsd, "USD") },
@@ -122,6 +133,12 @@ export default function AssetValuationSummary({
     {
       name: "سود / زیان تحقق‌نیافته",
       icon: D(totals.pnlToman).isNegative() ? "trend-down" : "trend-up",
+      cardTone:
+        trendTone(totals.pnlToman) === "up"
+          ? "positive"
+          : trendTone(totals.pnlToman) === "down"
+            ? "negative"
+            : "plain",
       lines: [
         { label: "سود/زیان تحقق‌نیافته تومانی", value: formatSignedMoney(totals.pnlToman, "IRT"), tone: toneOf(totals.pnlToman) },
         { label: "سود/زیان تحقق‌نیافته دلاری", value: formatSignedMoney(totals.pnlUsd, "USD"), tone: toneOf(totals.pnlUsd) },
@@ -133,9 +150,18 @@ export default function AssetValuationSummary({
     const fmt = (value: string, currency: "IRT" | "USD") =>
       extra.signed ? formatSignedMoney(value, currency) : formatMoney(value, currency);
     const lineTone = (value: string) => (extra.signed ? toneOf(value) : toneOf(0));
+    const refVal = extra.toman ?? extra.usd;
+    const extraTone = extra.signed
+      ? trendTone(refVal) === "up"
+        ? "positive"
+        : trendTone(refVal) === "down"
+          ? "negative"
+          : "plain"
+      : "plain";
     groups.push({
       name: extra.name,
       icon: "check-circle",
+      cardTone: extraTone,
       lines: [
         ...(extra.toman != null ? [{ label: `${extra.name} تومانی`, value: fmt(extra.toman, "IRT"), tone: lineTone(extra.toman) }] : []),
         { label: `${extra.name} دلاری`, value: fmt(extra.usd, "USD"), tone: lineTone(extra.usd) },
@@ -143,17 +169,15 @@ export default function AssetValuationSummary({
     });
   }
 
-  // The page's lead figure on the ink stage, the rest as stat cards beside it
-  // (one shared StatCard look across the money, asset and obligation pages).
   return (
     <section className={`mny-valuation ${className}`} aria-label={title}>
       {showTitle && hint && <p className="mny-valuation-hint">{hint}</p>}
-      <div className="mny-stats" style={{ ["--mny-cols" as string]: groups.length + 1 } as CSSProperties}>
+      <div className="mny-stats" data-count={groups.length} style={{ ["--mny-cols" as string]: groups.length + 1 } as CSSProperties}>
         {groups.map((g, i) => (
           <div
             key={g.name}
             className={i === 0 ? "mny-stat ink-stage mny-stat-lead" : "mny-stat"}
-            data-tone={i === 0 ? "ink" : "plain"}
+            data-tone={g.cardTone}
           >
             <div className="mny-stat-head">
               <span className="mny-stat-icon" aria-hidden="true">

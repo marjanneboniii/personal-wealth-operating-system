@@ -7,6 +7,7 @@ import { getCurrentNetWorth } from "@/features/portfolio/service";
 import { listDebts, projectCashflow } from "@/features/planning/service";
 import { computeDebtService, WINDOW_DAYS } from "@/features/planning/debtService";
 import { Alert, EmptyState, PageHeader, Progress, Section } from "@/components/ui/Card";
+import FormattedMoney from "@/components/ui/FormattedMoney";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import { D, Decimal } from "@/domain/decimal";
 import { formatDaysUntil, formatMoney, formatNumber, formatPct, formatShortDate, todayIso, faCount, toIrtMoney } from "@/lib/format";
@@ -312,13 +313,15 @@ export default async function InsightsPage() {
 
   const pulseTone: "pos" | "warn" | "neg" = urgentCount > 0 ? "neg" : warnCount > 0 ? "warn" : "pos";
   const pulseLabel =
-    urgentCount > 0 ? "نیاز به اقدام فوری" : warnCount > 0 ? "نیازمند توجه و بررسی" : "وضعیت مالی متعادل و سالم";
+    urgentCount > 0 ? "نیاز به اقدام فوری" : warnCount > 0 ? "نیازمند توجه و بررسی" : "وضعیت متعادل و سالم";
   const pulseHeadline =
     urgentCount > 0
-      ? `${faCount(urgentCount)} مورد فوری برای جلوگیری از فشار نقدینگی یا ریسک پوشش`
+      ? `${faCount(urgentCount)} مورد فوری نیازمند اقدام برای حفظ نقدینگی یا پوشش بیمه`
       : warnCount > 0
-        ? `${faCount(warnCount)} هشدار مالی و ${faCount(posCount)} سیگنال مثبت در تصویر امروز`
-        : "جریان نقدینگی، بدهی و پوشش بیمه‌ای در محدوده امن قرار دارد";
+        ? posCount > 0
+          ? `${faCount(warnCount)} هشدار مالی و ${faCount(posCount)} نقطه قوت در وضعیت امروز`
+          : `${faCount(warnCount)} هشدار مالی نیازمند بررسی در وضعیت امروز`
+        : "جریان نقدینگی، بدهی‌ها و پوشش بیمه‌ای در وضعیت متعادل و امن است";
 
   const debtTone: HealthKpi["tone"] = debtRatio.gt("50") ? "down" : debtRatio.gt("30") ? "warn" : "up";
   const serviceTone: HealthKpi["tone"] = serviceRatio
@@ -339,7 +342,7 @@ export default async function InsightsPage() {
   const liquidTone: HealthKpi["tone"] = liquidShare.gte("15") ? "up" : "neutral";
 
   const statusText = (t: HealthKpi["tone"], hasVal = true) =>
-    !hasVal ? "بدون داده" : t === "up" ? "سالم" : t === "down" ? "نیاز به توجه" : t === "warn" ? "لب مرز" : "متعادل";
+    !hasVal ? "بدون داده" : t === "up" ? "سالم" : t === "down" ? "نیاز به توجه" : t === "warn" ? "در مرز هشدار" : "متعادل";
 
   const clampPct = (n: number) => Math.max(8, Math.min(100, Math.round(n)));
 
@@ -405,7 +408,7 @@ export default async function InsightsPage() {
 
   return (
     <div className="ins-page">
-      <PageHeader title="بینش‌ها" subtitle="تحلیل زنده سلامت مالی، پوشش داده، هشدارها و ترکیب ثروت شما" />
+      <PageHeader title="بینش‌ها" subtitle="تحلیل لحظه‌ای سلامت مالی، هشدارها، پوشش داده و ترکیب ثروت" />
 
       {/* ── Dark Ink Executive Financial Pulse Hero ── */}
       <section className="ins-hero" aria-label="خلاصه وضعیت بینش‌ها">
@@ -420,7 +423,7 @@ export default async function InsightsPage() {
             </span>
             <h2 className="ins-hero-title">{pulseHeadline}</h2>
             <p className="ins-hero-sub">
-              همه‌ی شاخص‌ها به‌صورت لحظه‌ای از دفتر کل، سبد دارایی، بدهی‌ها و بیمه‌نامه‌های شما استخراج می‌شوند.
+              شاخص‌ها به‌صورت زنده از دفتر کل، سبد دارایی، بدهی‌ها و بیمه‌نامه‌های شما محاسبه می‌شوند.
             </p>
           </div>
           <div className="ins-hero-actions">
@@ -441,26 +444,26 @@ export default async function InsightsPage() {
           <div className="ins-hero-kpi" data-tone="mint">
             <dt className="ins-hero-kpi-label">ارزش خالص فعلی</dt>
             <dd className="ins-hero-kpi-val num money-nowrap" dir="rtl">
-              {toIrt(nw.netWorth) ?? formatMoney(nw.netWorth)}
+              <FormattedMoney value={toIrt(nw.netWorth) ?? formatMoney(nw.netWorth)} />
             </dd>
             {fx.rate && (
-              <dd className="ins-hero-kpi-sub num" dir="rtl">
-                ≈ {formatMoney(nw.netWorth)}
+              <dd className="ins-hero-kpi-sub num money-nowrap" dir="rtl">
+                <FormattedMoney value={`≈ ${formatMoney(nw.netWorth)}`} />
               </dd>
             )}
           </div>
           <div className="ins-hero-kpi" data-tone={urgentCount > 0 ? "amber" : "teal"}>
-            <dt className="ins-hero-kpi-label">سیگنال‌های فعال</dt>
-            <dd className="ins-hero-kpi-val num" dir="rtl">
-              {attentionCount > 0 ? `${faCount(attentionCount)} مورد نیازمند بررسی` : "همه‌چیز امن است"}
+            <dt className="ins-hero-kpi-label">وضعیت هشدارها</dt>
+            <dd className="ins-hero-kpi-val" dir="rtl">
+              {attentionCount > 0 ? `${faCount(attentionCount)} مورد نیازمند بررسی` : "بدون هشدار فعال"}
             </dd>
             <dd className="ins-hero-kpi-sub">
-              {urgentCount > 0 ? `${faCount(urgentCount)} فوری` : "بدون مورد فوری"}
+              {urgentCount > 0 ? `${faCount(urgentCount)} مورد فوری` : "بدون مورد فوری"}
               {posCount > 0 ? ` · ${faCount(posCount)} نقطه قوت` : ""}
             </dd>
           </div>
           <div className="ins-hero-kpi" data-tone="sky">
-            <dt className="ins-hero-kpi-label">کیفیت و پوشش داده</dt>
+            <dt className="ins-hero-kpi-label">پوشش و کیفیت داده</dt>
             <dd className="ins-hero-kpi-val num" dir="rtl">
               {coverage && coverage.total > 0 ? formatPct(coverage.percent, 0) : "—"}
             </dd>
