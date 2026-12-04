@@ -241,15 +241,15 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
                   <span className="rpt-month-name">{m.label}</span>
                   <span className="rpt-cell" data-k="in" title={toman(m.inT)}>
                     <small>درآمد</small>
-                    <b className="num">{compactToman(m.inT)}</b>
+                    <b className="num" dir="rtl">{renderCompactToman(m.inT)}</b>
                   </span>
                   <span className="rpt-cell" data-k="out" title={toman(m.outT)}>
                     <small>هزینه</small>
-                    <b className="num">{compactToman(m.outT)}</b>
+                    <b className="num" dir="rtl">{renderCompactToman(m.outT)}</b>
                   </span>
-                  <span className="rpt-cell" data-k="net" data-neg={m.netT.isNegative() || undefined} title={formatSignedMoney(m.netT.toFixed(0), "IRT")}>
+                  <span className="rpt-cell" data-k="net" data-pos={m.netT.gt(0) || undefined} data-neg={m.netT.isNegative() || undefined} title={formatSignedMoney(m.netT.toFixed(0), "IRT")}>
                     <small>خالص</small>
-                    <b className="num">{compactToman(m.netT)}</b>
+                    <b className="num" dir="rtl">{renderCompactToman(m.netT)}</b>
                   </span>
                 </li>
               ))}
@@ -261,21 +261,26 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
           <section className="rpt-today-grid" aria-label="وضعیت امروز">
             {(
               [
-                ["ارزش خالص", nw.netWorthToman, nw.netWorth, "mint"],
-                ["دارایی", nw.totalAssetsToman, nw.totalAssets, "info"],
-                ["بدهی", nw.totalLiabilitiesToman, nw.totalLiabilities, D(nw.totalLiabilities).gt(0) ? "neg" : "mint"],
-                ["نقدشونده", nw.liquidToman, nw.liquid, "mint"],
-                ["میانگین هزینه ماهانه", avgExpenseToman, monthly.length ? totalExpense.div(monthly.length) : D("0"), "warn"],
+                ["ارزش خالص", nw.netWorthToman, nw.netWorth, "mint", "wallet"],
+                ["دارایی", nw.totalAssetsToman, nw.totalAssets, "info", "portfolio"],
+                ["بدهی", nw.totalLiabilitiesToman, nw.totalLiabilities, D(nw.totalLiabilities).gt(0) ? "neg" : "mint", "scale"],
+                ["نقدشونده", nw.liquidToman, nw.liquid, "mint", "coins"],
+                ["میانگین هزینه ماهانه", avgExpenseToman, monthly.length ? totalExpense.div(monthly.length) : D("0"), "warn", "cashflow"],
               ] as const
-            ).map(([label, v, dollars, tone]) => (
-              <div key={label} className="rpt-today-tile" data-tone={tone}>
-                <span className="rpt-today-label">{label}</span>
-                <b className="rpt-today-val num" dir="rtl">
-                  {toman(v)}
+            ).map(([label, v, dollars, tone, icon], idx) => (
+              <div key={label} className={idx < 2 ? "rpt-today-tile rpt-today-lead" : "rpt-today-tile"} data-tone={tone}>
+                <div className="rpt-today-head">
+                  <span className="rpt-today-label">{label}</span>
+                  <span className="rpt-today-icon" aria-hidden="true">
+                    <Icon name={icon} size={14} />
+                  </span>
+                </div>
+                <b className="rpt-today-val num money-nowrap" dir="rtl">
+                  <FormattedMoney value={toman(v)} />
                 </b>
                 {usd(dollars) && (
-                  <small className="rpt-today-sub num" dir="rtl">
-                    {usd(dollars)}
+                  <small className="rpt-today-sub num money-nowrap" dir="rtl">
+                    <FormattedMoney value={usd(dollars)!} />
                   </small>
                 )}
               </div>
@@ -346,17 +351,23 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
             <div className="rpt-pair-grid">
               <div className="rpt-pair-tile" data-tone={trendTone(pnl.totalToman)}>
                 <span className="expense-sub">تحقق‌یافته</span>
-                <b className="rpt-pair-val num" dir="rtl" style={{ color: toneColor(trendTone(pnl.totalToman)) }}>
-                  {formatSignedMoney(pnl.totalToman, "IRT")}
+                <b className="rpt-pair-val num money-nowrap" dir="rtl" style={{ color: toneColor(trendTone(pnl.totalToman)) }}>
+                  <FormattedMoney value={formatSignedMoney(pnl.totalToman, "IRT")} />
                 </b>
-                <span className="muted num text-[length:var(--fs-xs)]" dir="rtl">{formatSignedMoney(pnl.total, "USD")}</span>
+                <span className="muted num money-nowrap text-[length:var(--fs-xs)]" dir="rtl">
+                  <FormattedMoney value={formatSignedMoney(pnl.total, "USD")} />
+                </span>
               </div>
               <div className="rpt-pair-tile" data-tone={trendTone(unrealizedToman ?? unrealized.toString())}>
                 <span className="expense-sub">تحقق‌نیافته</span>
-                <b className="rpt-pair-val num" dir="rtl" style={{ color: toneColor(trendTone(unrealizedToman ?? unrealized.toString())) }}>
-                  {unrealizedToman ? formatSignedMoney(unrealizedToman, "IRT") : formatSignedMoneyFromUsd(unrealized.toString(), rate)}
+                <b className="rpt-pair-val num money-nowrap" dir="rtl" style={{ color: toneColor(trendTone(unrealizedToman ?? unrealized.toString())) }}>
+                  <FormattedMoney value={unrealizedToman ? formatSignedMoney(unrealizedToman, "IRT") : formatSignedMoneyFromUsd(unrealized.toString(), rate)} />
                 </b>
-                {rate && <span className="muted num text-[length:var(--fs-xs)]" dir="rtl">{formatSignedMoney(unrealized.toString(), "USD")}</span>}
+                {rate && (
+                  <span className="muted num money-nowrap text-[length:var(--fs-xs)]" dir="rtl">
+                    <FormattedMoney value={formatSignedMoney(unrealized.toString(), "USD")} />
+                  </span>
+                )}
               </div>
             </div>
             {pnl.bySymbol.filter((s) => s.symbol !== "معاملات پرپ").length > 0 ? (
@@ -369,13 +380,17 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
                       {currencyLabel(s.symbol)}
                     </span>
                     {/* A result in money — Toman first, dollars beside it — never in units of the asset sold. */}
-                    <span className="num shrink-0 text-end" dir="rtl" style={{ color: D(s.pnlToman).gte(0) ? "var(--positive)" : "var(--negative)" }}>
-                      {formatSignedMoney(s.pnlToman, "IRT")}
-                      <span className="muted block text-[length:var(--fs-xs)] font-normal">{formatSignedMoney(s.pnl, "USD")}</span>
+                    <span className="num shrink-0 text-end money-nowrap" dir="rtl" style={{ color: D(s.pnlToman).gte(0) ? "var(--positive)" : "var(--negative)" }}>
+                      <FormattedMoney value={formatSignedMoney(s.pnlToman, "IRT")} />
+                      <span className="muted block text-[length:var(--fs-xs)] font-normal money-nowrap">
+                        <FormattedMoney value={formatSignedMoney(s.pnl, "USD")} />
+                      </span>
                     </span>
                   </li>
                 ))}
               </ul>
+            ) : !D(pnl.totalToman).isZero() || pnl.bySymbol.length > 0 ? (
+              <p className="card expense-empty">سود و زیان تحقق‌یافته مربوط به معاملات پرپ است؛ فروش دارایی اسپات ثبت نشده است.</p>
             ) : (
               <p className="card expense-empty">فروشی ثبت نشده است</p>
             )}
@@ -479,15 +494,33 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
   );
 }
 
-/** «۱۲.۳ میلیون» — a month row reads at a glance; the exact Toman is its title. */
-function compactToman(v: Decimal): string {
+/** «۱۲.۳ میلیون» — LTR-isolated digits + unit so negative sign always sits on the left. */
+function renderCompactToman(v: Decimal) {
   const raw = Number(v.toFixed(0));
   const n = Math.abs(raw);
-  const sign = raw < 0 ? -1 : 1;
-  // The sign rides inside the number so a bidi isolate never splits it off.
-  const fmt = (x: number) => formatNumber(String(sign * Number(x.toFixed(x >= 100 ? 0 : 1))), { decimals: x >= 100 || Number.isInteger(Number(x.toFixed(1))) ? 0 : 1 });
-  if (n >= 1e9) return `${fmt(n / 1e9)} میلیارد`;
-  if (n >= 1e6) return `${fmt(n / 1e6)} میلیون`;
-  if (n >= 1e3) return `${fmt(n / 1e3)} هزار`;
-  return formatNumber(String(raw), { decimals: 0 });
+  const sign = raw < 0 ? "−" : "";
+  const fmtNum = (x: number) => {
+    const dp = x >= 100 || Number.isInteger(Number(x.toFixed(1))) ? 0 : 1;
+    return `${sign}${formatNumber(String(Number(x.toFixed(dp))), { decimals: dp, isolate: false })}`;
+  };
+  let numStr = "";
+  let unit = "";
+  if (n >= 1e9) {
+    numStr = fmtNum(n / 1e9);
+    unit = "میلیارد";
+  } else if (n >= 1e6) {
+    numStr = fmtNum(n / 1e6);
+    unit = "میلیون";
+  } else if (n >= 1e3) {
+    numStr = fmtNum(n / 1e3);
+    unit = "هزار";
+  } else {
+    numStr = `${sign}${formatNumber(String(n), { decimals: 0, isolate: false })}`;
+  }
+  return (
+    <span className="inline-flex items-baseline gap-1 money-nowrap" dir="rtl">
+      <span className="num-mono ltr-isolate" dir="ltr">{numStr}</span>
+      {unit && <span className="money-unit">{unit}</span>}
+    </span>
+  );
 }

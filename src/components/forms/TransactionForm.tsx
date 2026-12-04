@@ -533,8 +533,8 @@ export default function TransactionForm({
   const qtyDecimals = Math.min(Math.max(assetAccount?.decimals ?? 8, 0), 8);
   const heldQty = balanceOf(assetId);
 
-  /* ── Trade price: in the settlement unit (Toman, or Tether for a stablecoin wallet) ── */
-  const priceUnit = priceUnitFor(moneyAccount?.symbol);
+  /* ── Trade price: Toman-only for funds/stocks/domestic gold; otherwise settlement unit ── */
+  const priceUnit = isTomanOnlyInstrument(assetInstrument) ? "IRT" : priceUnitFor(moneyAccount?.symbol);
   const priceUnitLabel = priceUnit === "IRT" ? "تومان" : "تتر";
   const usdtToman = needsHistoricalPurchase ? (datedRate?.date === entryDate ? datedRate.rate : null) : market.get("USDT")?.priceTmn ?? effectiveRate ?? null;
   // A coin is moved by its quantity; its Toman value comes from the market price.

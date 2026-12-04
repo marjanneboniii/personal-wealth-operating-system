@@ -7,6 +7,7 @@ import { getCurrentNetWorth } from "@/features/portfolio/service";
 import { listDebts, projectCashflow } from "@/features/planning/service";
 import { computeDebtService, WINDOW_DAYS } from "@/features/planning/debtService";
 import { Alert, EmptyState, PageHeader, Progress, Section } from "@/components/ui/Card";
+import FormattedMoney from "@/components/ui/FormattedMoney";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import { D, Decimal } from "@/domain/decimal";
 import { formatDaysUntil, formatMoney, formatNumber, formatPct, formatShortDate, todayIso, faCount, toIrtMoney } from "@/lib/format";
@@ -317,7 +318,9 @@ export default async function InsightsPage() {
     urgentCount > 0
       ? `${faCount(urgentCount)} مورد فوری برای جلوگیری از فشار نقدینگی یا ریسک پوشش`
       : warnCount > 0
-        ? `${faCount(warnCount)} هشدار مالی و ${faCount(posCount)} سیگنال مثبت در تصویر امروز`
+        ? posCount > 0
+          ? `${faCount(warnCount)} هشدار مالی و ${faCount(posCount)} سیگنال مثبت در تصویر امروز`
+          : `${faCount(warnCount)} هشدار مالی در تصویر امروز`
         : "جریان نقدینگی، بدهی و پوشش بیمه‌ای در محدوده امن قرار دارد";
 
   const debtTone: HealthKpi["tone"] = debtRatio.gt("50") ? "down" : debtRatio.gt("30") ? "warn" : "up";
@@ -441,11 +444,11 @@ export default async function InsightsPage() {
           <div className="ins-hero-kpi" data-tone="mint">
             <dt className="ins-hero-kpi-label">ارزش خالص فعلی</dt>
             <dd className="ins-hero-kpi-val num money-nowrap" dir="rtl">
-              {toIrt(nw.netWorth) ?? formatMoney(nw.netWorth)}
+              <FormattedMoney value={toIrt(nw.netWorth) ?? formatMoney(nw.netWorth)} />
             </dd>
             {fx.rate && (
-              <dd className="ins-hero-kpi-sub num" dir="rtl">
-                ≈ {formatMoney(nw.netWorth)}
+              <dd className="ins-hero-kpi-sub num money-nowrap" dir="rtl">
+                <FormattedMoney value={`≈ ${formatMoney(nw.netWorth)}`} />
               </dd>
             )}
           </div>
