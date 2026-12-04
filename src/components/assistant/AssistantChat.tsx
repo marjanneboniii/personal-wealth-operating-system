@@ -6,6 +6,7 @@ import Icon from "@/components/ui/Icon";
 import Markdown from "./Markdown";
 import PurchaseAdvisorCard from "./PurchaseAdvisorCard";
 import {
+  decideAgentProposalAction,
   decideProposalAction,
   deleteConversationAction,
   deleteMemoryAction,
@@ -16,7 +17,7 @@ import {
   renameConversationAction,
   updateMemoryAction,
 } from "@/app/actions/assistant";
-import type { ConversationSummary, Memory, MessageMeta, RecategorizeProposal, StoredMessage } from "@/features/assistant/store";
+import type { AgentProposalMeta, ConversationSummary, Memory, MessageMeta, RecategorizeProposal, StoredMessage } from "@/features/assistant/store";
 import type { FinancialSnapshot } from "@/features/assistant/snapshot";
 
 const MARKER = "[[FOLLOWUPS]]";
@@ -407,7 +408,18 @@ export default function AssistantChat({
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === tempModel
-                    ? { id: ev.messageId, role: "model", content: ev.content, meta: { suggestions: ev.suggestions, proposals: ev.proposals, purchaseCards: ev.purchaseCards, model: ev.model } }
+                    ? {
+                        id: ev.messageId,
+                        role: "model",
+                        content: ev.content,
+                        meta: {
+                          suggestions: ev.suggestions,
+                          proposals: ev.proposals,
+                          purchaseCards: ev.purchaseCards,
+                          actionProposals: ev.actionProposals,
+                          model: ev.model,
+                        },
+                      }
                     : m,
                 ),
               );
@@ -461,6 +473,26 @@ export default function AssistantChat({
         prev.map((m) =>
           m.id === messageId
             ? { ...m, meta: { ...m.meta, proposals: m.meta.proposals?.map((x) => (x.id === p.id ? { ...x, status: decision === "apply" ? "applied" : "dismissed" } : x)) } }
+            : m,
+        ),
+      );
+    }
+  };
+
+  const decideAction = async (messageId: string, ap: AgentProposalMeta, decision: "approve" | "reject") => {
+    const res = await decideAgentProposalAction(ap.id, decision);
+    setNotice(res.message ?? null);
+    if (res.ok) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                meta: {
+                  ...m.meta,
+                  actionProposals: m.meta.actionProposals?.map((x) => (x.id === ap.id ? res.data : x)),
+                },
+              }
             : m,
         ),
       );
@@ -961,6 +993,36 @@ export default function AssistantChat({
                           </div>
                         ) : (
                           <span className="muted shrink-0 text-[length:var(--fs-xs)]">{p.status === "applied" ? "اعمال شد ✓" : "رد شد"}</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {(m.meta.actionProposals ?? []).length > 0 && (
+                  <div className="ai-proposals">
+                    <p className="muted text-[length:var(--fs-xs)]">پیشنهاد اقدام مالی هوشمند — تا تأیید نکنید هیچ تغییری ثبت نمی‌شود:</p>
+                    {m.meta.actionProposals!.map((ap) => (
+                      <div key={ap.id} className="ai-proposal">
+                        <div className="min-w-0 flex-1">
+                          <b className="block truncate text-[length:var(--fs-sm)]" dir="auto">{ap.title}</b>
+                          <span className="muted block text-[length:var(--fs-xs)]" dir="auto">{ap.summary}</span>
+                          {ap.executionError && (
+                            <span className="block text-[length:var(--fs-xs)] text-[var(--negative)]" dir="auto">{ap.executionError}</span>
+                          )}
+                        </div>
+                        {ap.status === "pending" ? (
+                          <div className="flex shrink-0 gap-1.5">
+                            <button type="button" className="btn btn-primary !min-h-8 !px-3 text-[length:var(--fs-xs)]" onClick={() => decideAction(m.id, ap, "approve")}>
+                              تأیید و اجرا
+                            </button>
+                            <button type="button" className="btn btn-ghost !min-h-8 !px-2 text-[length:var(--fs-xs)]" onClick={() => decideAction(m.id, ap, "reject")}>
+                              رد
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="muted shrink-0 text-[length:var(--fs-xs)]">
+                            {ap.status === "executed" ? "اجرا شد ✓" : ap.status === "rejected" ? "رد شد" : ap.status === "failed" ? "ناموفق" : "تأیید شده"}
+                          </span>
                         )}
                       </div>
                     ))}

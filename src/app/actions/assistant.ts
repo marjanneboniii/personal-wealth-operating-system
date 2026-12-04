@@ -15,6 +15,7 @@ import { generateInsight } from "@/features/assistant/chat";
 import { AssistantError, classifyGeminiError } from "@/features/assistant/gemini";
 import { buildFinancialSnapshot, invalidateSnapshot } from "@/features/assistant/snapshot";
 import { checkBudgetRegistration, evaluatePurchase, type PurchaseUrgency } from "@/features/assistant/purchaseAdvisor";
+import { decideAgentProposal, listPendingAgentProposals } from "@/features/assistant/proposals";
 import {
   appendMessage,
   createConversation,
@@ -28,6 +29,7 @@ import {
   renameConversation,
   setMessageMeta,
   updateMemory,
+  type AgentProposalMeta,
   type ConversationSummary,
   type Memory,
   type PurchaseCardMeta,
@@ -448,4 +450,39 @@ export async function quickEvaluatePurchaseAction(input: {
       },
     },
   };
+}
+
+export async function listPendingAgentProposalsAction(): Promise<Result<AgentProposalMeta[]>> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  const items = await listPendingAgentProposals(user.id);
+  return { ok: true, data: items };
+}
+
+export async function decideAgentProposalAction(
+  proposalId: string,
+  decision: "approve" | "reject",
+): Promise<Result<AgentProposalMeta>> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  if (!uuid.safeParse(proposalId).success) return { ok: false, message: "شناسه‌ی پیشنهاد معتبر نیست." };
+  try {
+    const proposal = await decideAgentProposal(user.id, proposalId, decision);
+    if (proposal.status === "failed") {
+      return { ok: false, message: proposal.executionError || "خطا در اجرای اقدام پیشنهادی." };
+    }
+    if (decision === "approve") {
+      invalidateSnapshot(user.id);
+      for (const p of ["/assistant", "/liquidity", "/budgets", "/debts", "/cheques", "/transactions", "/"]) {
+        revalidatePath(p);
+      }
+    }
+    const message =
+      decision === "approve"
+        ? `اقدام «${proposal.title}» با موفقیت اجرا و ثبت شد.`
+        : `پیشنهاد «${proposal.title}» رد شد.`;
+    return { ok: true, data: proposal, message };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "خطا در بررسی پیشنهاد." };
+  }
 }

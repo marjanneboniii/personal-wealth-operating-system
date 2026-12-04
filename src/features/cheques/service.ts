@@ -79,6 +79,7 @@ export async function ensureChequeFundingSchema(): Promise<void> {
       await db.execute(sql.raw(`ALTER TABLE cheques ADD COLUMN IF NOT EXISTS funding_plan_json jsonb`)).catch(() => {});
       await db.execute(sql.raw(`ALTER TABLE cheques ADD COLUMN IF NOT EXISTS sale_entry_id uuid REFERENCES journal_entries(id) ON DELETE SET NULL`)).catch(() => {});
       await db.execute(sql.raw(`ALTER TABLE cheques ADD COLUMN IF NOT EXISTS transfer_entry_id uuid REFERENCES journal_entries(id) ON DELETE SET NULL`)).catch(() => {});
+      await db.execute(sql.raw(`ALTER TABLE cheques ADD COLUMN IF NOT EXISTS liquidity_flow_id uuid`)).catch(() => {});
       await db.execute(sql.raw(`ALTER TABLE cheques ADD COLUMN IF NOT EXISTS issue_date date`)).catch(() => {});
       await db.execute(sql.raw(`ALTER TABLE cheques ADD COLUMN IF NOT EXISTS sayad_stage text NOT NULL DEFAULT 'registered_local'`)).catch(() => {});
     })().catch((err) => {
@@ -204,7 +205,8 @@ export async function listCheques(userId: string): Promise<ChequeRow[]> {
            c.transfer_entry_id as "transferEntryId",
            te.entry_date::text as "transferEntryDate",
            te.description as "transferEntryDescription",
-           tfx.irt_amount::text as "transferEntryAmountToman"
+           tfx.irt_amount::text as "transferEntryAmountToman",
+           c.liquidity_flow_id as "liquidityFlowId"
     from cheques c
       left join accounts a on a.id = c.account_id
       left join wallets w on w.id = a.wallet_id
@@ -252,6 +254,7 @@ export async function saveChequeFundingPlan(
     rateIrtPerUsd: string;
     plannedSellQty?: string | null;
     fundingStatus?: ChequeFundingStatus | null;
+    liquidityFlowId?: string | null;
     note?: string | null;
   },
 ): Promise<{ fundingPlan: ChequeFundingPlan; fundingStatus: ChequeFundingStatus }> {
@@ -338,13 +341,18 @@ export async function saveChequeFundingPlan(
 
   if (nextStatus === "unplanned") nextStatus = "planned";
 
+  const patch: Record<string, unknown> = {
+    fundingPlanJson: plan,
+    fundingStatus: nextStatus,
+    updatedAt: new Date(),
+  };
+  if (input.liquidityFlowId !== undefined) {
+    patch.liquidityFlowId = clean(input.liquidityFlowId);
+  }
+
   await db
     .update(cheques)
-    .set({
-      fundingPlanJson: plan,
-      fundingStatus: nextStatus,
-      updatedAt: new Date(),
-    })
+    .set(patch)
     .where(and(eq(cheques.id, chequeId), eq(cheques.userId, userId)));
 
   return { fundingPlan: plan, fundingStatus: nextStatus };

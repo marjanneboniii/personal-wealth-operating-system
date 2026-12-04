@@ -8,6 +8,9 @@ import { getAssistantConfig } from "@/features/assistant/gemini";
 import { buildFinancialSnapshot, snapshotHash, type FinancialSnapshot } from "@/features/assistant/snapshot";
 import { getLatestInsight, listConversations, listMemories } from "@/features/assistant/store";
 import { fmtToman, type Finding, type Severity } from "@/features/assistant/analysis";
+import { getLiquidityOverview, listFundingFlows } from "@/features/liquidity/service";
+import { listPurchaseCases } from "@/features/budgets/purchaseCaseService";
+import { listPlanned } from "@/features/planning/service";
 import AssistantWorkspace, { AskButton, OpenLoopButton } from "@/components/assistant/AssistantWorkspace";
 import AssistantChat from "@/components/assistant/AssistantChat";
 import InsightPanel from "@/components/assistant/InsightPanel";
@@ -359,10 +362,14 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
     loadError = true;
     console.error("[assistant] snapshot failed:", e instanceof Error ? e.message : e);
   }
-  const [conversations, memories, latest] = await Promise.all([
+  const [conversations, memories, latest, liquidityOverview, liquidityFlows, purchaseCases, plannedTransactions] = await Promise.all([
     listConversations(user.id).catch(() => []),
     listMemories(user.id).catch(() => []),
     getLatestInsight(user.id).catch(() => null),
+    getLiquidityOverview(user.id).catch(() => null),
+    listFundingFlows(user.id).catch(() => []),
+    listPurchaseCases(user.id).catch(() => []),
+    listPlanned(user.id).catch(() => []),
   ]);
   const stale = Boolean(latest && snapshot && latest.hash !== snapshotHash(snapshot));
   const insight = <InsightPanel configured={config.configured} initial={latest ? { content: latest.content, createdAt: latest.createdAt } : null} stale={stale} />;
@@ -385,7 +392,18 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
           )
         }
         chat={<AssistantChat configured={config.configured} initialConversations={conversations} initialMemories={memories} isOwner={isOwner} s={snapshot} />}
-        cashLoop={snapshot ? <CashLoopPlanner s={snapshot} isOwner={isOwner} /> : null}
+        cashLoop={
+          snapshot ? (
+            <CashLoopPlanner
+              s={snapshot}
+              isOwner={isOwner}
+              liquidityOverview={liquidityOverview}
+              liquidityFlows={liquidityFlows}
+              purchaseCases={purchaseCases}
+              plannedTransactions={plannedTransactions}
+            />
+          ) : null
+        }
       />
     </div>
   );

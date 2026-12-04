@@ -1407,6 +1407,9 @@ const EMPTY_LIQUIDITY: LiquidityOverview = {
   exchangeTomanAccounts: [],
   stablecoinAccounts: [],
   totalBankToman: "0",
+  pendingIssuedChequesToman: "0",
+  earmarkedToman: "0",
+  freeBankToman: "0",
   totalExchangeToman: "0",
   totalStablecoinToman: "0",
 };

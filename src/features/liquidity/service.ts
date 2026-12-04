@@ -5,6 +5,7 @@ import {
   assets,
   budgetItems,
   budgets,
+  cheques,
   entryFxSnapshots,
   entryTags,
   journalEntries,
@@ -20,6 +21,9 @@ import {
   MISC_EXPENSE_CODE,
   resolveExpenseCounterAccount,
 } from "@/features/accounts/systemAccounts";
+import { clearChequeInTx } from "@/features/cheques/service";
+import { earmarkedToman } from "@/features/planning/planItems";
+import { payInstallment } from "@/features/planning/service";
 import { getLatestUsdIrtRate } from "@/lib/fx";
 import { todayIso } from "@/lib/format";
 import { STABLECOIN_SYMBOLS } from "@/lib/stablecoins";
@@ -27,6 +31,7 @@ import { STABLECOIN_SYMBOLS } from "@/lib/stablecoins";
 export type BudgetPriority = "urgent" | "essential" | "optional" | "forgotten";
 export type BudgetItemStatus = "registered" | "awaiting_funding" | "funded" | "paid" | "cancelled";
 export type LiquidityFlowStatus = "planned" | "converted" | "transferred" | "paid" | "cancelled";
+export type LiquidityTargetKind = "expense" | "installment" | "cheque";
 
 export type LiquidityAccountSummary = {
   id: string;
@@ -49,6 +54,9 @@ export type LiquidityOverview = {
   exchangeTomanAccounts: LiquidityAccountSummary[];
   stablecoinAccounts: LiquidityAccountSummary[];
   totalBankToman: string;
+  pendingIssuedChequesToman: string;
+  earmarkedToman: string;
+  freeBankToman: string;
   totalExchangeToman: string;
   totalStablecoinToman: string;
 };
@@ -63,8 +71,19 @@ export type FxExecutionRecord = {
   netToman: string;
 };
 
+export type ExpenseExecutionRecord = {
+  entryId: string;
+  date: string;
+  amountToman: string;
+  accountId: string;
+  usdAmount: string | null;
+};
+
 export type LiquidityFlowItem = {
   id: string;
+  targetKind: LiquidityTargetKind;
+  installmentId: string | null;
+  chequeId: string | null;
   budgetId: string | null;
   budgetItemId: string | null;
   budgetTag: string | null;
@@ -93,6 +112,7 @@ export type LiquidityFlowItem = {
   expenseUsd: string | null;
   expenseFxRate: string | null;
   fxEntries: FxExecutionRecord[];
+  expenseEntries: ExpenseExecutionRecord[];
   notes: string | null;
   createdAt: string;
   /** Positive = sold more than planned; negative = sold less than planned */
@@ -148,9 +168,17 @@ export async function ensureLiquiditySchema(): Promise<void> {
           transfer_entry_id uuid REFERENCES journal_entries(id) ON DELETE SET NULL,
           expense_entry_id uuid REFERENCES journal_entries(id) ON DELETE SET NULL,
           fx_entries_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+          expense_entries_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+          target_kind text NOT NULL DEFAULT 'expense',
+          installment_id uuid,
+          cheque_id uuid,
           notes text
         )
       `));
+      await db.execute(sql.raw(`ALTER TABLE liquidity_funding_flows ADD COLUMN IF NOT EXISTS target_kind text NOT NULL DEFAULT 'expense'`)).catch(() => {});
+      await db.execute(sql.raw(`ALTER TABLE liquidity_funding_flows ADD COLUMN IF NOT EXISTS installment_id uuid`)).catch(() => {});
+      await db.execute(sql.raw(`ALTER TABLE liquidity_funding_flows ADD COLUMN IF NOT EXISTS cheque_id uuid`)).catch(() => {});
+      await db.execute(sql.raw(`ALTER TABLE liquidity_funding_flows ADD COLUMN IF NOT EXISTS expense_entries_json jsonb NOT NULL DEFAULT '[]'::jsonb`)).catch(() => {});
       await db.execute(sql.raw(`CREATE INDEX IF NOT EXISTS liquidity_funding_flows_user_status_idx ON liquidity_funding_flows(user_id, status)`));
     })().catch((err) => {
       liquiditySchemaReady = null;
@@ -199,12 +227,15 @@ export async function getLiquidityOverview(
       exchangeTomanAccounts: [],
       stablecoinAccounts: [],
       totalBankToman: "0",
+      pendingIssuedChequesToman: "0",
+      earmarkedToman: "0",
+      freeBankToman: "0",
       totalExchangeToman: "0",
       totalStablecoinToman: "0",
     };
   }
 
-  const [rows, balances] = await Promise.all([
+  const [rows, balances, pendingChequeRows, earmarkedStr] = await Promise.all([
     db
       .select({
         id: accounts.id,
@@ -224,6 +255,12 @@ export async function getLiquidityOverview(
       .where(and(eq(accounts.userId, userId), isNull(accounts.deletedAt), eq(accounts.type, "asset")))
       .orderBy(accounts.code),
     getAccountBalances(userId).catch(() => []),
+    db
+      .select({ amountToman: cheques.amountToman })
+      .from(cheques)
+      .where(and(eq(cheques.userId, userId), eq(cheques.direction, "issued"), eq(cheques.status, "pending")))
+      .catch(() => []),
+    earmarkedToman(userId).catch(() => "0"),
   ]);
 
   const balMap = new Map(balances.map((b) => [b.accountId, b.quantity]));
@@ -283,12 +320,20 @@ export async function getLiquidityOverview(
   const sumVal = (list: LiquidityAccountSummary[]) =>
     list.reduce((acc, a) => acc.add(a.valueToman), Decimal.zero()).toFixed(0);
 
+  const totalBankToman = sumVal(bankAccounts);
+  const pendingIssuedChequesDec = pendingChequeRows.reduce((s, r) => s.add(r.amountToman || "0"), Decimal.zero());
+  const earmarkedDec = D(earmarkedStr || "0");
+  const freeBankDec = D(totalBankToman).sub(pendingIssuedChequesDec).sub(earmarkedDec);
+
   return {
     rateIrtPerUsd: rate,
     bankAccounts,
     exchangeTomanAccounts,
     stablecoinAccounts,
-    totalBankToman: sumVal(bankAccounts),
+    totalBankToman,
+    pendingIssuedChequesToman: pendingIssuedChequesDec.toFixed(0),
+    earmarkedToman: earmarkedDec.toFixed(0),
+    freeBankToman: (freeBankDec.gt(0) ? freeBankDec : Decimal.zero()).toFixed(0),
     totalExchangeToman: sumVal(exchangeTomanAccounts),
     totalStablecoinToman: sumVal(stablecoinAccounts),
   };
@@ -305,6 +350,7 @@ function serializeFlow(
   entryMeta?: Map<string, FlowEntryMeta>,
 ): LiquidityFlowItem {
   const fxEntries = Array.isArray(r.fxEntriesJson) ? (r.fxEntriesJson as FxExecutionRecord[]) : [];
+  const expenseEntries = Array.isArray(r.expenseEntriesJson) ? (r.expenseEntriesJson as ExpenseExecutionRecord[]) : [];
   const sellVarianceQty =
     r.actualSellQty && r.plannedSellQty ? D(r.actualSellQty).sub(r.plannedSellQty).toFixed(4) : null;
   const fxSurplusOrShortfallToman =
@@ -319,6 +365,9 @@ function serializeFlow(
 
   return {
     id: r.id,
+    targetKind: (r.targetKind as LiquidityTargetKind) || "expense",
+    installmentId: r.installmentId ?? null,
+    chequeId: r.chequeId ?? null,
     budgetId: r.budgetId ?? null,
     budgetItemId: r.budgetItemId ?? null,
     budgetTag: r.budgetTag ?? null,
@@ -347,6 +396,7 @@ function serializeFlow(
     expenseUsd: expenseMeta?.usdAmount ?? null,
     expenseFxRate: expenseMeta?.fxRate ?? (r.exchangeRateToman ? D(r.exchangeRateToman).toFixed(0) : null),
     fxEntries,
+    expenseEntries,
     notes: r.notes ?? null,
     createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
     sellVarianceQty,
@@ -470,6 +520,9 @@ export async function createFundingFlow(
     title: string;
     targetToman: string;
     bankShortfallToman?: string | null;
+    targetKind?: LiquidityTargetKind | null;
+    installmentId?: string | null;
+    chequeId?: string | null;
     budgetId?: string | null;
     budgetItemId?: string | null;
     budgetTag?: string | null;
@@ -492,13 +545,15 @@ export async function createFundingFlow(
   const overview = await getLiquidityOverview(userId, input.exchangeRateToman);
   const rate = D(input.exchangeRateToman && D(input.exchangeRateToman).gt(0) ? input.exchangeRateToman : overview.rateIrtPerUsd);
 
-  const diff = target.sub(overview.totalBankToman);
+  const diff = target.sub(overview.freeBankToman);
   const shortfall =
     input.bankShortfallToman !== undefined && input.bankShortfallToman !== null && input.bankShortfallToman !== ""
       ? D(input.bankShortfallToman)
       : diff.isNegative()
         ? Decimal.zero()
         : diff;
+
+  const targetKind: LiquidityTargetKind = input.targetKind ?? "expense";
 
   return db.transaction(async (tx) => {
     let sourceSymbol: string | null = null;
@@ -535,6 +590,9 @@ export async function createFundingFlow(
       .insert(liquidityFundingFlows)
       .values({
         userId,
+        targetKind,
+        installmentId: input.installmentId || null,
+        chequeId: input.chequeId || null,
         budgetId: input.budgetId || null,
         budgetItemId: input.budgetItemId || null,
         budgetTag: normalizeTag(input.budgetTag),
@@ -551,6 +609,14 @@ export async function createFundingFlow(
         notes: noteText,
       })
       .returning();
+
+    if (input.chequeId) {
+      await tx
+        .update(cheques)
+        .set({ liquidityFlowId: created.id, updatedAt: new Date() })
+        .where(and(eq(cheques.id, input.chequeId), eq(cheques.userId, userId)))
+        .catch(() => {});
+    }
 
     await syncLinkedBudgetStatus(
       tx,
@@ -734,8 +800,10 @@ export async function executeFxStep(
     ];
 
     const totalSellQty = nextEntries.reduce((s, r) => s.add(r.qty), Decimal.zero());
+    const totalGrossToman = nextEntries.reduce((s, r) => s.add(r.grossToman), Decimal.zero());
     const totalFeeToman = nextEntries.reduce((s, r) => s.add(r.feeToman), Decimal.zero());
     const totalNetToman = nextEntries.reduce((s, r) => s.add(r.netToman), Decimal.zero());
+    const weightedRate = totalSellQty.gt(0) ? totalGrossToman.div(totalSellQty) : rate;
 
     const [updated] = await tx
       .update(liquidityFundingFlows)
@@ -744,7 +812,7 @@ export async function executeFxStep(
         exchangeTomanAccountId: exch.id,
         assetSymbol: src.symbol,
         actualSellQty: totalSellQty.toFixed(4),
-        exchangeRateToman: rate.toFixed(0),
+        exchangeRateToman: weightedRate.toFixed(0),
         tradeFeeToman: totalFeeToman.toFixed(0),
         netTomanFromFx: totalNetToman.toFixed(0),
         fxEntryId: entry.id,
@@ -935,35 +1003,57 @@ export async function executeExpenseStep(
       rate = D(fx.rate || "100000");
     }
     const baseValue = actual.div(rate).toString();
+    let entryId: string;
 
-    const entry = await recordExpense(
-      {
-        entryDate,
-        description: input.description?.trim() || `پرداخت بودجه: ${flow.title}`,
-        cashAccountId: payAcc.id,
-        categoryAccountId: expenseAcc.id,
-        assetId: payAcc.assetId,
-        quantity: actual.toFixed(0),
-        baseValue,
-        categoryId: input.categoryId || null,
+    if (flow.targetKind === "installment" && flow.installmentId) {
+      const res = await payInstallment(
+        flow.installmentId,
+        payAcc.id,
         userId,
-        preventOverdraft: input.preventOverdraft ?? true,
-      },
-      tx,
-    );
+        actual.toFixed(0),
+        tx,
+      );
+      entryId = res.id;
+    } else {
+      const entry = await recordExpense(
+        {
+          entryDate,
+          description: input.description?.trim() || `پرداخت بودجه: ${flow.title}`,
+          cashAccountId: payAcc.id,
+          categoryAccountId: expenseAcc.id,
+          assetId: payAcc.assetId,
+          quantity: actual.toFixed(0),
+          baseValue,
+          categoryId: input.categoryId || null,
+          userId,
+          preventOverdraft: input.preventOverdraft ?? true,
+        },
+        tx,
+      );
+      entryId = entry.id;
 
-    // Freeze historical Toman amount so `listBudgets()` counts the exact spend
-    await tx
-      .insert(entryFxSnapshots)
-      .values({
-        entryId: entry.id,
-        irtAmount: actual.toFixed(0),
-        usdAmount: baseValue,
-        fxRate: rate.toString(),
-        rateSource: "manual",
-        rateDate: entryDate,
-      })
-      .onConflictDoNothing();
+      // Freeze historical Toman amount so `listBudgets()` counts the exact spend
+      await tx
+        .insert(entryFxSnapshots)
+        .values({
+          entryId: entry.id,
+          irtAmount: actual.toFixed(0),
+          usdAmount: baseValue,
+          fxRate: rate.toString(),
+          rateSource: "manual",
+          rateDate: entryDate,
+        })
+        .onConflictDoNothing();
+
+      if (flow.targetKind === "cheque" && flow.chequeId) {
+        await clearChequeInTx(tx, {
+          chequeId: flow.chequeId,
+          userId,
+          entryId: entry.id,
+          type: "expense",
+        });
+      }
+    }
 
     // Attach budget/item hashtag(s) so tag-based budgets immediately reflect this expense
     const tagsToAttach = new Set<string>();
@@ -980,9 +1070,33 @@ export async function executeExpenseStep(
       if (bTag) tagsToAttach.add(bTag);
     }
 
-    for (const t of tagsToAttach) {
-      await tx.insert(entryTags).values({ entryId: entry.id, tag: t }).onConflictDoNothing();
+    if (flow.budgetItemId) {
+      const [bi] = await tx
+        .select({ tag: budgetItems.tag })
+        .from(budgetItems)
+        .where(eq(budgetItems.id, flow.budgetItemId))
+        .limit(1);
+      const biTag = normalizeTag(bi?.tag);
+      if (biTag) tagsToAttach.add(biTag);
     }
+
+    for (const t of tagsToAttach) {
+      await tx.insert(entryTags).values({ entryId, tag: t }).onConflictDoNothing();
+    }
+
+    const prevExpenseEntries = Array.isArray(flow.expenseEntriesJson)
+      ? (flow.expenseEntriesJson as ExpenseExecutionRecord[])
+      : [];
+    const nextExpenseEntries: ExpenseExecutionRecord[] = [
+      ...prevExpenseEntries,
+      {
+        entryId,
+        date: entryDate,
+        amountToman: actual.toFixed(0),
+        accountId: payAcc.id,
+        usdAmount: baseValue,
+      },
+    ];
 
     const accumulatedExpense = D(flow.actualExpenseToman || "0").add(actual);
     const shouldClose = input.closeItem !== undefined ? input.closeItem : true;
@@ -993,7 +1107,8 @@ export async function executeExpenseStep(
       .set({
         destBankAccountId: payAcc.id,
         actualExpenseToman: accumulatedExpense.toFixed(0),
-        expenseEntryId: entry.id,
+        expenseEntryId: entryId,
+        expenseEntriesJson: nextExpenseEntries,
         status: nextFlowStatus,
         updatedAt: new Date(),
       })
@@ -1030,8 +1145,17 @@ export async function correctFlowStep(
     if (!flow) throw new Error("جریان تأمین نقدینگی پیدا نشد.");
 
     if (step === "expense") {
-      if (!flow.expenseEntryId) throw new Error("سند پرداخت هزینه‌ای برای اصلاح وجود ندارد.");
-      await reverseEntry(flow.expenseEntryId, tx);
+      const expenseEntries = Array.isArray(flow.expenseEntriesJson)
+        ? (flow.expenseEntriesJson as ExpenseExecutionRecord[])
+        : [];
+      const lastRecorded = expenseEntries.length > 0 ? expenseEntries[expenseEntries.length - 1] : null;
+      const targetEntryId = lastRecorded?.entryId ?? flow.expenseEntryId;
+      if (!targetEntryId) throw new Error("سند پرداخت هزینه‌ای برای اصلاح وجود ندارد.");
+      await reverseEntry(targetEntryId, tx);
+
+      const remainingEntries = lastRecorded ? expenseEntries.slice(0, -1) : [];
+      const remainingTotal = remainingEntries.reduce((sum, e) => sum.add(e.amountToman), Decimal.zero());
+
       const nextStatus: LiquidityFlowStatus = flow.transferEntryId
         ? "transferred"
         : flow.fxEntryId
@@ -1041,7 +1165,8 @@ export async function correctFlowStep(
         .update(liquidityFundingFlows)
         .set({
           expenseEntryId: null,
-          actualExpenseToman: null,
+          expenseEntriesJson: remainingEntries,
+          actualExpenseToman: remainingEntries.length > 0 ? remainingTotal.toFixed(0) : null,
           status: nextStatus,
           updatedAt: new Date(),
         })
@@ -1058,7 +1183,10 @@ export async function correctFlowStep(
     }
 
     if (step === "transfer") {
-      if (flow.expenseEntryId) {
+      const hasExpenses =
+        Boolean(flow.expenseEntryId) ||
+        (Array.isArray(flow.expenseEntriesJson) && flow.expenseEntriesJson.length > 0);
+      if (hasExpenses) {
         throw new Error("برای اصلاح مرحله انتقال، ابتدا سند پرداخت هزینه (مرحله ۳) را برگشت بزنید.");
       }
       if (!flow.transferEntryId) throw new Error("سند انتقالی برای اصلاح وجود ندارد.");
@@ -1080,7 +1208,10 @@ export async function correctFlowStep(
     }
 
     // step === "fx"
-    if (flow.expenseEntryId || flow.transferEntryId) {
+    const hasExpenses =
+      Boolean(flow.expenseEntryId) ||
+      (Array.isArray(flow.expenseEntriesJson) && flow.expenseEntriesJson.length > 0);
+    if (hasExpenses || flow.transferEntryId) {
       throw new Error("برای اصلاح مرحله فروش استیبل‌کوین، ابتدا مراحل بعدی (پرداخت/انتقال) را برگشت بزنید.");
     }
     const entries = Array.isArray(flow.fxEntriesJson) ? (flow.fxEntriesJson as FxExecutionRecord[]) : [];
