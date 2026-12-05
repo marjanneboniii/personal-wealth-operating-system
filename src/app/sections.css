@@ -9895,8 +9895,14 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 /* ============================================================================
    ماژول ثروت (/net-worth) — Kashi 2.0 4-Section Hairline Redesign (No Tiles)
    ============================================================================ */
+.nw-page > section {
+  min-width: 0;
+  max-width: 100%;
+}
 .nw-page .nw-hero {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   background:
     radial-gradient(100% 130% at 8% 0%, rgba(45, 212, 191, 0.2), transparent 54%),
@@ -9919,12 +9925,20 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 .nw-page .nw-hero .nw-after-all b {
   color: #ffffff;
 }
+.nw-page .nw-hero .seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
 .nw-page .nw-hero-divider {
   height: 1px;
   margin-block: 0.9rem 0.75rem;
   background: linear-gradient(90deg, transparent, rgba(244, 250, 248, 0.22), transparent);
 }
 .nw-page .nw-growth-card {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
   padding: 0;
   overflow: hidden;
 }
@@ -11556,6 +11570,7 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.65rem;
+  margin: 0;
   min-width: 0;
 }
 @media (max-width: 720px) {
@@ -11568,12 +11583,14 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   position: relative;
   overflow: hidden;
   display: grid;
-  gap: 0.22rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.28rem;
   min-width: 0;
-  padding: 0.85rem 0.95rem;
+  padding: 0.88rem 0.98rem;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 .ins-hero-kpi::before {
   content: "";
@@ -11587,28 +11604,38 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 .ins-hero-kpi[data-tone="mint"] {
   --kpi-accent: #31f2bf;
   background: rgba(45, 212, 191, 0.11);
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.14);
 }
 .ins-hero-kpi[data-tone="amber"] {
   --kpi-accent: #fbbf24;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.14);
 }
 .ins-hero-kpi[data-tone="teal"] {
   --kpi-accent: #2dd4bf;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.14);
 }
 .ins-hero-kpi[data-tone="sky"] {
   --kpi-accent: #38bdf8;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.14);
+}
+.ins-hero-kpi dd {
+  margin: 0;
 }
 .ins-hero-kpi-label {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
+  font-weight: 600;
   color: rgba(244, 248, 252, 0.78);
 }
 .ins-hero-kpi-val {
-  font-size: var(--fs-sm);
+  font-size: clamp(0.95rem, 1.35vw, 1.08rem);
   font-weight: 800;
+  line-height: 1.45;
   color: #ffffff;
   overflow-wrap: break-word;
 }
 .ins-hero-kpi-sub {
-  font-size: 0.7rem;
+  font-size: 0.72rem;
+  line-height: 1.5;
   color: rgba(244, 248, 252, 0.72);
   overflow-wrap: break-word;
 }
@@ -12083,13 +12110,14 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   }
   .ins-hero-kpis {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
+    gap: 0.55rem;
   }
   .ins-hero-kpi {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
+    padding: 0.82rem 0.9rem;
+    gap: 0.24rem;
+  }
+  .ins-spend-top {
+    flex-wrap: wrap;
   }
   .ins-alert-card {
     padding: 0.8rem;
@@ -12112,6 +12140,8 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.65rem;
+  min-width: 0;
+  max-width: 100%;
   padding: 0.95rem 1.05rem;
   border-bottom: 1px solid var(--border);
   background: linear-gradient(160deg, color-mix(in srgb, #0f8a7c 7%, var(--surface)), var(--surface) 70%);
@@ -12125,8 +12155,10 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 }
 .nw-bridge-tile {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.2rem;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   padding: 0.72rem 0.85rem;
   border-radius: 14px;
@@ -12175,7 +12207,11 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 
 .nw-fx-eq {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.55rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   margin: 0.85rem 1.05rem 0;
   padding: 0.8rem 0.9rem;
   border-radius: 14px;
@@ -12188,6 +12224,8 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   align-items: center;
   justify-content: space-between;
   gap: 0.4rem;
+  min-width: 0;
+  max-width: 100%;
   font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--text);
@@ -12196,6 +12234,7 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
+  min-width: 0;
 }
 @media (max-width: 640px) {
   .nw-fx-eq {
@@ -12207,8 +12246,10 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 }
 .nw-fx-pill {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.15rem;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   padding: 0.55rem 0.7rem;
   border-radius: 11px;
@@ -12230,7 +12271,10 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 
 .nw-attr-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.65rem;
+  min-width: 0;
+  max-width: 100%;
   margin: 0;
   padding: 0.9rem 1.05rem 1rem;
   list-style: none;
@@ -12244,12 +12288,15 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   --at-tone: var(--text-3);
   --at-soft: var(--sunken);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.55rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 0.8rem 0.9rem;
   border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--at-tone) 24%, var(--border));
-  border-inline-start: 3.5px solid var(--at-tone);
-  background: linear-gradient(165deg, color-mix(in srgb, var(--at-tone) 7%, var(--surface)), var(--surface) 70%);
+  border: 1px solid color-mix(in srgb, var(--at-tone) 22%, var(--border));
+  background: linear-gradient(165deg, color-mix(in srgb, var(--at-tone) 6%, var(--surface)), var(--surface) 70%);
 }
 .nw-attr-item[data-sign="pos"] {
   --at-tone: var(--positive);
@@ -12265,12 +12312,14 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.6rem;
+  min-width: 0;
+  max-width: 100%;
 }
 .nw-attr-id {
   display: flex;
   align-items: flex-start;
   gap: 0.65rem;
-  flex: 1 1 14rem;
+  flex: 1 1 12rem;
   min-width: 0;
 }
 .nw-attr-icon {
@@ -12284,7 +12333,7 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   color: var(--at-tone);
 }
 .nw-attr-bar {
-  height: 5px;
+  height: 4px;
   width: 100%;
   border-radius: 999px;
   background: var(--sunken);
