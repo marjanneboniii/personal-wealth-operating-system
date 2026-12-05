@@ -5386,11 +5386,10 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
     grid-column: 1 / -1;
     grid-row: 2;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.12rem 0.6rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.22rem;
     width: 100%;
-    padding: 0.55rem 0.72rem;
+    padding: 0.6rem 0.78rem;
     border-radius: 12px;
     border: 1px solid color-mix(in srgb, var(--re-tone) 16%, var(--border));
     background: color-mix(in srgb, var(--re-tone) 4.5%, var(--sunken));
@@ -5399,7 +5398,7 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   .mny-page .re-row-value > :first-child {
     grid-column: 1;
     grid-row: 1;
-    font-size: var(--fs-sm);
+    font-size: var(--fs-md);
     font-weight: 800;
   }
   .mny-page .re-row-value > .re-row-usd {
@@ -5408,21 +5407,10 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
     margin-top: 0;
   }
   .mny-page .re-row-value > .re-row-deltas {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    justify-content: flex-end;
-    margin-top: 0;
-  }
-}
-@media (max-width: 379px) {
-  .mny-page .re-row-value {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.25rem;
-  }
-  .mny-page .re-row-value > .re-row-deltas {
     grid-column: 1;
     grid-row: 3;
     justify-content: flex-start;
+    margin-top: 0.14rem;
   }
 }
 .mny-page .re-mini-pill {
@@ -5738,8 +5726,8 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 }
 .mny-page .metric-strip.re-facts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
   min-width: 0;
   max-width: 100%;
   padding: 0;
@@ -5750,8 +5738,9 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 }
 .mny-page .metric-strip.re-facts > div {
   position: relative;
+  container-type: inline-size;
   min-width: 0;
-  padding: 0.78rem 0.9rem;
+  padding: 0.75rem 0.9rem;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--re-tone) 16%, var(--border));
   background: var(--surface);
@@ -5790,13 +5779,19 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   color: var(--text-3);
 }
 .mny-page .metric-strip.re-facts dd:first-of-type {
-  margin-top: 0.28rem;
-  font-size: clamp(0.875rem, 2.6vw, 1rem);
+  margin-top: 0.25rem;
+  font-size: clamp(0.8rem, 7.2cqi, 1rem);
   font-weight: 800;
   line-height: 1.4;
   overflow-wrap: break-word;
 }
-@media (min-width: 768px) {
+@media (min-width: 640px) {
+  .mny-page .metric-strip.re-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+}
+@media (min-width: 1024px) {
   .mny-page .metric-strip.re-facts {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.65rem;
@@ -5807,12 +5802,7 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
     padding: 0.75rem 0.8rem 0.9rem;
   }
   .mny-page .metric-strip.re-facts > div {
-    padding: 0.68rem 0.75rem;
-  }
-}
-@media (max-width: 339px) {
-  .mny-page .metric-strip.re-facts {
-    grid-template-columns: minmax(0, 1fr);
+    padding: 0.68rem 0.82rem;
   }
 }
 
