@@ -239,16 +239,18 @@ export default function VehicleForm({
 
       <details className="re-optional-box">
         <summary>مشخصات تکمیلی (اختیاری — پلاک، کارکرد، یادداشت)</summary>
-        <div className="mt-3 grid gap-3 md:grid-cols-3">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
           <Labeled label="پلاک (اختیاری)">
             <PlateInput name="plate" />
           </Labeled>
           <Labeled label="کارکرد (اختیاری) — کیلومتر">
             <AmountInput className="field num" name="mileage" inputMode="numeric" placeholder="۳۲٬۵۰۰" showWords={false} unit="none" />
           </Labeled>
-          <Labeled label="یادداشت (اختیاری)">
-            <input className="field" name="notes" placeholder="رنگ، وضعیت بدنه، توضیحات…" />
-          </Labeled>
+          <div className="sm:col-span-2 md:col-span-1">
+            <Labeled label="یادداشت (اختیاری)">
+              <input className="field" name="notes" placeholder="رنگ، وضعیت بدنه، توضیحات…" />
+            </Labeled>
+          </div>
         </div>
       </details>
 

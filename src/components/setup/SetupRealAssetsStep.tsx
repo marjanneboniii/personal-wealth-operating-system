@@ -376,7 +376,7 @@ function VehicleCard({ row, model, verdict, currentRate, patch, onRemove }: {
         <RemoveButton label={row.label} onClick={onRemove} />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
         <div>
           <label className="label">سال ساخت</label>
           <select className="field num" value={row.manufacturingYear} onChange={(event) => patch({ manufacturingYear: event.target.value })}>
@@ -393,12 +393,14 @@ function VehicleCard({ row, model, verdict, currentRate, patch, onRemove }: {
           <label className="label">کارکرد (کیلومتر، اختیاری)</label>
           <AmountInput className="field num" dir="ltr" inputMode="numeric" unit="none" showWords={false} placeholder="۰" value={row.mileage ?? ""} onChange={(event) => patch({ mileage: digitsOnly(event.target.value) })} />
         </div>
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <label className="label">تاریخ خرید</label>
           <JalaliDatePicker value={row.ownershipDate || undefined} onChange={(iso) => patch({ ownershipDate: iso })} showGregorian={false} yearTo={TODAY_JY} ariaLabel={`تاریخ خرید ${row.label}`} />
         </div>
-        <PriceField value={row.purchasePriceToman} onChange={(v) => patch({ purchasePriceToman: v })} />
-        <div className="sm:col-span-2">
+        <div className="col-span-2 sm:col-span-1">
+          <PriceField value={row.purchasePriceToman} onChange={(v) => patch({ purchasePriceToman: v })} />
+        </div>
+        <div className="col-span-2">
           <PriceField label="ارزش فعلی (تومان)" value={row.currentValueToman} onChange={(v) => patch({ currentValueToman: v })} />
         </div>
       </div>
@@ -556,32 +558,32 @@ function PropertyCard({ row, activeTypes, area, verdict, currentRate, patch, onR
         <RemoveButton label={row.label || "ملک"} onClick={onRemove} />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="sm:col-span-2">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+        <div>
           <label className="label">نوع ملک</label>
           <select className="field" value={row.propertyTypeId} onChange={(event) => patch({ propertyTypeId: event.target.value, label: labelOf(event.target.value, row.neighborhoodId) })}>
             {activeTypes.map((p) => <option key={p.id} value={p.id}>{p.nameFa}</option>)}
           </select>
         </div>
-        <div className="sm:col-span-2">
-          <span className="label">شهر/منطقه</span>
-          <p className="field flex items-center">{area ?? "—"}</p>
-        </div>
         <div>
           <label className="label">متراژ (متر مربع)</label>
           <AmountInput className="field num" inputMode="decimal" placeholder="۰" value={row.sizeSqm} onChange={(event) => patch({ sizeSqm: event.target.value })} showWords={false} unit="none" />
         </div>
-        <div>
-          <PriceField label="ارزش فعلی (تومان)" value={row.currentValueToman} onChange={(v) => patch({ currentValueToman: v })} />
-          {currentPerSqm && <p className="muted text-[length:var(--fs-xs)]">هر متر: <span className="num money-nowrap" dir="rtl">{currentPerSqm}</span></p>}
+        <div className="col-span-2">
+          <span className="label">شهر/منطقه</span>
+          <p className="field flex items-center text-[length:var(--fs-xs)]">{area ?? "—"}</p>
         </div>
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <label className="label">تاریخ خرید</label>
           <JalaliDatePicker value={row.acquisitionDate || undefined} onChange={(iso) => patch({ acquisitionDate: iso })} showGregorian={false} yearTo={TODAY_JY} ariaLabel="تاریخ خرید ملک" />
         </div>
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <PriceField value={row.purchasePriceToman} onChange={(v) => patch({ purchasePriceToman: v })} />
-          {purchasePerSqm && <p className="muted text-[length:var(--fs-xs)]">هر متر: <span className="num money-nowrap" dir="rtl">{purchasePerSqm}</span></p>}
+          {purchasePerSqm && <p className="muted mt-1 text-[length:var(--fs-xs)]">هر متر: <span className="num money-nowrap" dir="rtl">{purchasePerSqm}</span></p>}
+        </div>
+        <div className="col-span-2">
+          <PriceField label="ارزش فعلی (تومان)" value={row.currentValueToman} onChange={(v) => patch({ currentValueToman: v })} />
+          {currentPerSqm && <p className="muted mt-1 text-[length:var(--fs-xs)]">هر متر: <span className="num money-nowrap" dir="rtl">{currentPerSqm}</span></p>}
         </div>
       </div>
 

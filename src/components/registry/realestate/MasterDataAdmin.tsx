@@ -14,10 +14,12 @@ import {
   updatePropertyTypeAction,
 } from "@/app/actions/realEstate";
 import Icon from "@/components/ui/Icon";
+import { foldPersian } from "@/features/funds/search";
 import type { City, Neighborhood, PropertyType } from "@/features/rwa/realEstate/types";
 import { Labeled, faNum } from "./shared";
 
 type MasterAction = (previous: RealEstateResult | null, form: FormData) => Promise<RealEstateResult>;
+type MasterSection = "cities" | "neighborhoods" | "types";
 
 function AddForm({
   action,
@@ -116,11 +118,6 @@ function Code({ children }: { children: string }) {
   );
 }
 
-/**
- * مدیریت Master Data املاک — فقط مدیر:
- * شهر جدید · غیرفعال‌سازی · اصلاح نام؛ محله برای هر شهر؛ نوع ملک جدید.
- * همه‌چیز Dynamic است و بدون تغییر Schema انجام می‌شود.
- */
 export default function MasterDataAdmin({
   cities,
   neighborhoods,
@@ -130,157 +127,257 @@ export default function MasterDataAdmin({
   neighborhoods: Neighborhood[];
   propertyTypes: PropertyType[];
 }) {
+  const [activeSection, setActiveSection] = useState<MasterSection>("cities");
   const [adminCityId, setAdminCityId] = useState(cities[0]?.id ?? "");
   const [cityQuery, setCityQuery] = useState("");
-  const cityNeighborhoods = neighborhoods.filter((n) => n.cityId === adminCityId);
+  const [hoodQuery, setHoodQuery] = useState("");
+  const [typeQuery, setTypeQuery] = useState("");
+
+  const cityNeighborhoods = useMemo(() => neighborhoods.filter((n) => n.cityId === adminCityId), [neighborhoods, adminCityId]);
 
   const filteredCities = useMemo(() => {
-    const q = cityQuery.trim().toLowerCase();
-    if (!q) return cities;
-    return cities.filter(
-      (c) =>
-        c.nameFa.toLowerCase().includes(q) ||
-        c.nameEn.toLowerCase().includes(q) ||
-        c.code.toLowerCase().includes(q),
-    );
+    const tokens = cityQuery.split(/\s+/).map(foldPersian).filter(Boolean);
+    if (!tokens.length) return cities;
+    return cities.filter((c) => {
+      const hay = foldPersian(`${c.nameFa} ${c.nameEn} ${c.code}`);
+      return tokens.every((t) => hay.includes(t));
+    });
   }, [cities, cityQuery]);
+
+  const filteredNeighborhoods = useMemo(() => {
+    const tokens = hoodQuery.split(/\s+/).map(foldPersian).filter(Boolean);
+    if (!tokens.length) return cityNeighborhoods;
+    return cityNeighborhoods.filter((n) => {
+      const hay = foldPersian(`${n.nameFa} ${n.nameEn} ${n.code}`);
+      return tokens.every((t) => hay.includes(t));
+    });
+  }, [cityNeighborhoods, hoodQuery]);
+
+  const filteredTypes = useMemo(() => {
+    const tokens = typeQuery.split(/\s+/).map(foldPersian).filter(Boolean);
+    if (!tokens.length) return propertyTypes;
+    return propertyTypes.filter((p) => {
+      const hay = foldPersian(`${p.nameFa} ${p.nameEn} ${p.code}`);
+      return tokens.every((t) => hay.includes(t));
+    });
+  }, [propertyTypes, typeQuery]);
 
   return (
     <div className="re-admin-sections">
-      {/* ── Cities ── */}
-      <section className="re-admin-card">
-        <div className="re-admin-head">
-          <div className="re-admin-title-row">
-            <h4 className="re-admin-title">شهرها</h4>
-            <span className="re-count-pill num">{faNum(cities.length)}</span>
-          </div>
-          <div className="re-search-input w-full sm:w-56">
-            <Icon name="search" size={14} />
-            <input
-              className="field"
-              value={cityQuery}
-              onChange={(e) => setCityQuery(e.target.value)}
-              placeholder="جستجوی شهر…"
-            />
-          </div>
-        </div>
+      <div className="re-subtabs" role="tablist" aria-label="بخش‌های داده پایه">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "cities"}
+          className={activeSection === "cities" ? "re-subtab is-on" : "re-subtab"}
+          onClick={() => setActiveSection("cities")}
+        >
+          <span>شهرها</span>
+          <span className="re-subtab-count num">{faNum(cities.length)}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "neighborhoods"}
+          className={activeSection === "neighborhoods" ? "re-subtab is-on" : "re-subtab"}
+          onClick={() => setActiveSection("neighborhoods")}
+        >
+          <span>محله‌ها</span>
+          <span className="re-subtab-count num">{faNum(cityNeighborhoods.length)}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "types"}
+          className={activeSection === "types" ? "re-subtab is-on" : "re-subtab"}
+          onClick={() => setActiveSection("types")}
+        >
+          <span>انواع ملک</span>
+          <span className="re-subtab-count num">{faNum(propertyTypes.length)}</span>
+        </button>
+      </div>
 
-        <AddForm
-          action={createCityAction}
-          title="افزودن شهر جدید"
-          fields={[
-            { name: "nameFa", label: "نام فارسی", required: true },
-            { name: "nameEn", label: "نام انگلیسی", dir: "ltr", required: true },
-            { name: "code", label: "کد داخلی", dir: "ltr", required: true, placeholder: "AHZ" },
-          ]}
-        />
+      {activeSection === "cities" && (
+        <section className="re-admin-card">
+          <div className="re-admin-head">
+            <div className="re-admin-title-row">
+              <h4 className="re-admin-title">شهرها</h4>
+              <span className="re-count-pill num">{faNum(filteredCities.length)}</span>
+            </div>
+            <div className="re-search-input w-full sm:w-64">
+              <Icon name="search" size={14} />
+              <input
+                type="search"
+                className="field"
+                value={cityQuery}
+                onChange={(e) => setCityQuery(e.target.value)}
+                placeholder="جستجوی شهر…"
+                aria-label="جستجوی شهر"
+              />
+              {cityQuery && (
+                <button type="button" className="re-search-clear" aria-label="پاک کردن جستجوی شهر" onClick={() => setCityQuery("")}>
+                  <Icon name="x" size={13} />
+                </button>
+              )}
+            </div>
+          </div>
 
-        <div className="re-admin-list">
-          {filteredCities.map((c) => (
-            <div key={c.id} className="re-admin-item">
-              <div className="re-admin-item-id">
-                <b className="re-admin-item-name">{c.nameFa}</b>
-                <span className="muted text-[length:var(--fs-xs)]" dir="ltr">
-                  {c.nameEn}
-                </span>
-                <Code>{c.code}</Code>
+          <AddForm
+            action={createCityAction}
+            title="افزودن شهر جدید"
+            fields={[
+              { name: "nameFa", label: "نام فارسی", required: true },
+              { name: "nameEn", label: "نام انگلیسی", dir: "ltr", required: true },
+              { name: "code", label: "کد داخلی", dir: "ltr", required: true, placeholder: "AHZ" },
+            ]}
+          />
+
+          <div className="re-admin-list">
+            {filteredCities.map((c) => (
+              <div key={c.id} className="re-admin-item">
+                <div className="re-admin-item-id">
+                  <b className="re-admin-item-name">{c.nameFa}</b>
+                  <span className="muted text-[length:var(--fs-xs)]" dir="ltr">
+                    {c.nameEn}
+                  </span>
+                  <Code>{c.code}</Code>
+                </div>
+                <div className="re-admin-item-actions">
+                  <ToggleForm action={setCityActiveAction} id={c.id} isActive={c.isActive} />
+                  <RenameForm action={updateCityAction} id={c.id} initial={c.nameFa} />
+                </div>
               </div>
-              <div className="re-admin-item-actions">
-                <ToggleForm action={setCityActiveAction} id={c.id} isActive={c.isActive} />
-                <RenameForm action={updateCityAction} id={c.id} initial={c.nameFa} />
+            ))}
+            {!filteredCities.length && <p className="re-empty-inline">شهری با این نام یافت نشد.</p>}
+          </div>
+        </section>
+      )}
+
+      {activeSection === "neighborhoods" && (
+        <section className="re-admin-card">
+          <div className="re-admin-head">
+            <div className="re-admin-title-row">
+              <h4 className="re-admin-title">مناطق / محله‌ها</h4>
+              <span className="re-count-pill num">{faNum(filteredNeighborhoods.length)}</span>
+            </div>
+            <div className="grid w-full gap-2 sm:flex sm:w-auto sm:items-center">
+              <select className="field sm:w-48" aria-label="انتخاب شهر" value={adminCityId} onChange={(e) => { setAdminCityId(e.target.value); setHoodQuery(""); }}>
+                {cities.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nameFa} ({c.code})
+                  </option>
+                ))}
+              </select>
+              <div className="re-search-input w-full sm:w-52">
+                <Icon name="search" size={14} />
+                <input
+                  type="search"
+                  className="field"
+                  value={hoodQuery}
+                  onChange={(e) => setHoodQuery(e.target.value)}
+                  placeholder="جستجوی محله…"
+                  aria-label="جستجوی محله"
+                />
+                {hoodQuery && (
+                  <button type="button" className="re-search-clear" aria-label="پاک کردن جستجوی محله" onClick={() => setHoodQuery("")}>
+                    <Icon name="x" size={13} />
+                  </button>
+                )}
               </div>
             </div>
-          ))}
-          {!filteredCities.length && <p className="re-empty-inline">شهری با این نام یافت نشد.</p>}
-        </div>
-      </section>
-
-      {/* ── Neighborhoods per city ── */}
-      <section className="re-admin-card">
-        <div className="re-admin-head">
-          <div className="re-admin-title-row">
-            <h4 className="re-admin-title">مناطق / محله‌ها</h4>
-            <span className="re-count-pill num">{faNum(cityNeighborhoods.length)}</span>
           </div>
-          <div className="w-full sm:w-56">
-            <select className="field" aria-label="انتخاب شهر" value={adminCityId} onChange={(e) => setAdminCityId(e.target.value)}>
-              {cities.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nameFa} ({c.code})
-                </option>
-              ))}
-            </select>
+
+          <AddForm
+            action={createNeighborhoodAction}
+            title="افزودن محله به این شهر"
+            hiddenFields={[{ name: "cityId", value: adminCityId }]}
+            fields={[
+              { name: "nameFa", label: "نام فارسی", required: true },
+              { name: "nameEn", label: "نام انگلیسی", dir: "ltr", required: true },
+              { name: "code", label: "کد داخلی", dir: "ltr", required: true, placeholder: "KPE" },
+            ]}
+          />
+
+          <div className="re-admin-grid">
+            {filteredNeighborhoods.map((n) => (
+              <div key={n.id} className="re-admin-item">
+                <div className="re-admin-item-id">
+                  <b className="re-admin-item-name">{n.nameFa}</b>
+                  <span className="muted text-[length:var(--fs-xs)]" dir="ltr">
+                    {n.nameEn}
+                  </span>
+                  <Code>{n.code}</Code>
+                </div>
+                <div className="re-admin-item-actions">
+                  <ToggleForm action={setNeighborhoodActiveAction} id={n.id} isActive={n.isActive} />
+                  <RenameForm action={updateNeighborhoodAction} id={n.id} initial={n.nameFa} />
+                </div>
+              </div>
+            ))}
+            {!filteredNeighborhoods.length && (
+              <p className="re-empty-inline sm:col-span-2">
+                {hoodQuery ? "محله‌ای با این نام یافت نشد." : "برای این شهر محله‌ای ثبت نشده است."}
+              </p>
+            )}
           </div>
-        </div>
+        </section>
+      )}
 
-        <AddForm
-          action={createNeighborhoodAction}
-          title="افزودن محله به این شهر"
-          hiddenFields={[{ name: "cityId", value: adminCityId }]}
-          fields={[
-            { name: "nameFa", label: "نام فارسی", required: true },
-            { name: "nameEn", label: "نام انگلیسی", dir: "ltr", required: true },
-            { name: "code", label: "کد داخلی", dir: "ltr", required: true, placeholder: "KPE" },
-          ]}
-        />
-
-        <div className="re-admin-grid">
-          {cityNeighborhoods.map((n) => (
-            <div key={n.id} className="re-admin-item">
-              <div className="re-admin-item-id">
-                <b className="re-admin-item-name">{n.nameFa}</b>
-                <span className="muted text-[length:var(--fs-xs)]" dir="ltr">
-                  {n.nameEn}
-                </span>
-                <Code>{n.code}</Code>
-              </div>
-              <div className="re-admin-item-actions">
-                <ToggleForm action={setNeighborhoodActiveAction} id={n.id} isActive={n.isActive} />
-                <RenameForm action={updateNeighborhoodAction} id={n.id} initial={n.nameFa} />
-              </div>
+      {activeSection === "types" && (
+        <section className="re-admin-card">
+          <div className="re-admin-head">
+            <div className="re-admin-title-row">
+              <h4 className="re-admin-title">انواع ملک</h4>
+              <span className="re-count-pill num">{faNum(filteredTypes.length)}</span>
             </div>
-          ))}
-          {!cityNeighborhoods.length && <p className="re-empty-inline">برای این شهر محله‌ای ثبت نشده است.</p>}
-        </div>
-      </section>
-
-      {/* ── Property types ── */}
-      <section className="re-admin-card">
-        <div className="re-admin-head">
-          <div className="re-admin-title-row">
-            <h4 className="re-admin-title">انواع ملک</h4>
-            <span className="re-count-pill num">{faNum(propertyTypes.length)}</span>
-          </div>
-        </div>
-
-        <AddForm
-          action={createPropertyTypeAction}
-          title="افزودن نوع ملک جدید"
-          fields={[
-            { name: "nameFa", label: "نام فارسی", required: true },
-            { name: "nameEn", label: "نام انگلیسی", dir: "ltr", required: true },
-            { name: "code", label: "کد داخلی", dir: "ltr", required: true, placeholder: "APT" },
-          ]}
-        />
-
-        <div className="re-admin-grid">
-          {propertyTypes.map((p) => (
-            <div key={p.id} className="re-admin-item">
-              <div className="re-admin-item-id">
-                <b className="re-admin-item-name">{p.nameFa}</b>
-                <span className="muted text-[length:var(--fs-xs)]" dir="ltr">
-                  {p.nameEn}
-                </span>
-                <Code>{p.code}</Code>
-              </div>
-              <div className="re-admin-item-actions">
-                <ToggleForm action={setPropertyTypeActiveAction} id={p.id} isActive={p.isActive} />
-                <RenameForm action={updatePropertyTypeAction} id={p.id} initial={p.nameFa} />
-              </div>
+            <div className="re-search-input w-full sm:w-56">
+              <Icon name="search" size={14} />
+              <input
+                type="search"
+                className="field"
+                value={typeQuery}
+                onChange={(e) => setTypeQuery(e.target.value)}
+                placeholder="جستجوی نوع ملک…"
+                aria-label="جستجوی نوع ملک"
+              />
+              {typeQuery && (
+                <button type="button" className="re-search-clear" aria-label="پاک کردن جستجوی نوع ملک" onClick={() => setTypeQuery("")}>
+                  <Icon name="x" size={13} />
+                </button>
+              )}
             </div>
-          ))}
-        </div>
-      </section>
+          </div>
+
+          <AddForm
+            action={createPropertyTypeAction}
+            title="افزودن نوع ملک جدید"
+            fields={[
+              { name: "nameFa", label: "نام فارسی", required: true },
+              { name: "nameEn", label: "نام انگلیسی", dir: "ltr", required: true },
+              { name: "code", label: "کد داخلی", dir: "ltr", required: true, placeholder: "APT" },
+            ]}
+          />
+
+          <div className="re-admin-grid">
+            {filteredTypes.map((p) => (
+              <div key={p.id} className="re-admin-item">
+                <div className="re-admin-item-id">
+                  <b className="re-admin-item-name">{p.nameFa}</b>
+                  <span className="muted text-[length:var(--fs-xs)]" dir="ltr">
+                    {p.nameEn}
+                  </span>
+                  <Code>{p.code}</Code>
+                </div>
+                <div className="re-admin-item-actions">
+                  <ToggleForm action={setPropertyTypeActiveAction} id={p.id} isActive={p.isActive} />
+                  <RenameForm action={updatePropertyTypeAction} id={p.id} initial={p.nameFa} />
+                </div>
+              </div>
+            ))}
+            {!filteredTypes.length && <p className="re-empty-inline sm:col-span-2">نوع ملکی با این نام یافت نشد.</p>}
+          </div>
+        </section>
+      )}
 
       <div className="re-hint-banner">
         <span className="re-hint-icon" aria-hidden="true">
