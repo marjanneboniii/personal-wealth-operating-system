@@ -200,7 +200,7 @@ type SearchItem = { id: string; title: string; subtitle?: string; haystack: stri
 function CatalogSearch({ kind, label, items, emptyText, onAdd }: {
   kind:"vehicle"|"property"; label:string; items:SearchItem[]; emptyText:string; onAdd:(id:string)=>void;
 }) {
-  return <CatalogPicker label={label} options={items.map(item=>({id:item.id,label:toFaDigits(item.title),detail:item.subtitle ? toFaDigits(item.subtitle) : undefined,searchText:item.haystack,mark:<Plate kind={kind} size={28} />}))} onSelect={onAdd} emptyText={emptyText} />;
+  return <CatalogPicker label={label} defaultIcon={kind === "vehicle" ? "car" : "home"} options={items.map(item=>({id:item.id,label:toFaDigits(item.title),detail:item.subtitle ? toFaDigits(item.subtitle) : undefined,searchText:item.haystack,mark:<Plate kind={kind} size={28} />}))} onSelect={onAdd} emptyText={emptyText} />;
 }
 
 /** «معادل دلاری در زمان خرید» — the free-market dollar of the purchase day. */
@@ -376,7 +376,7 @@ function VehicleCard({ row, model, verdict, currentRate, patch, onRemove }: {
         <RemoveButton label={row.label} onClick={onRemove} />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
         <div>
           <label className="label">سال ساخت</label>
           <select className="field num" value={row.manufacturingYear} onChange={(event) => patch({ manufacturingYear: event.target.value })}>
@@ -393,12 +393,14 @@ function VehicleCard({ row, model, verdict, currentRate, patch, onRemove }: {
           <label className="label">کارکرد (کیلومتر، اختیاری)</label>
           <AmountInput className="field num" dir="ltr" inputMode="numeric" unit="none" showWords={false} placeholder="۰" value={row.mileage ?? ""} onChange={(event) => patch({ mileage: digitsOnly(event.target.value) })} />
         </div>
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <label className="label">تاریخ خرید</label>
           <JalaliDatePicker value={row.ownershipDate || undefined} onChange={(iso) => patch({ ownershipDate: iso })} showGregorian={false} yearTo={TODAY_JY} ariaLabel={`تاریخ خرید ${row.label}`} />
         </div>
-        <PriceField value={row.purchasePriceToman} onChange={(v) => patch({ purchasePriceToman: v })} />
-        <div className="sm:col-span-2">
+        <div className="col-span-2 sm:col-span-1">
+          <PriceField value={row.purchasePriceToman} onChange={(v) => patch({ purchasePriceToman: v })} />
+        </div>
+        <div className="col-span-2">
           <PriceField label="ارزش فعلی (تومان)" value={row.currentValueToman} onChange={(v) => patch({ currentValueToman: v })} />
         </div>
       </div>
@@ -496,16 +498,18 @@ export function SetupVehiclesStep({
       )}
       <CatalogStatus catalogs={catalogs} />
 
-      {catalogs?.ok && <>
-        <CatalogPicker label="برند" value={selectedBrand} options={catalogs.brands.filter(b=>b.isActive).map(b=>({id:b.id,label:toFaDigits(b.name)}))} onSelect={setSelectedBrand} placeholder="ابتدا برند را انتخاب کنید"/>
-        {selectedBrand && <CatalogSearch
-          kind="vehicle"
-          label="مدل"
-          items={items}
-          emptyText="مدلی برای این برند در فهرست نیست."
-          onAdd={add}
-        />}
-      </>}
+      {catalogs?.ok && (
+        <div className={showIntro ? "space-y-5" : "re-quick-pickers"}>
+          <CatalogPicker label="برند" defaultIcon="car" value={selectedBrand} options={catalogs.brands.filter(b=>b.isActive).map(b=>({id:b.id,label:toFaDigits(b.name)}))} onSelect={setSelectedBrand} placeholder="ابتدا برند را انتخاب کنید"/>
+          {selectedBrand && <CatalogSearch
+            kind="vehicle"
+            label="مدل"
+            items={items}
+            emptyText="مدلی برای این برند در فهرست نیست."
+            onAdd={add}
+          />}
+        </div>
+      )}
 
       {rows.length > 0 && (
         <ul className="space-y-3">
@@ -554,32 +558,32 @@ function PropertyCard({ row, activeTypes, area, verdict, currentRate, patch, onR
         <RemoveButton label={row.label || "ملک"} onClick={onRemove} />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="sm:col-span-2">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+        <div>
           <label className="label">نوع ملک</label>
           <select className="field" value={row.propertyTypeId} onChange={(event) => patch({ propertyTypeId: event.target.value, label: labelOf(event.target.value, row.neighborhoodId) })}>
             {activeTypes.map((p) => <option key={p.id} value={p.id}>{p.nameFa}</option>)}
           </select>
         </div>
-        <div className="sm:col-span-2">
-          <span className="label">شهر/منطقه</span>
-          <p className="field flex items-center">{area ?? "—"}</p>
-        </div>
         <div>
           <label className="label">متراژ (متر مربع)</label>
           <AmountInput className="field num" inputMode="decimal" placeholder="۰" value={row.sizeSqm} onChange={(event) => patch({ sizeSqm: event.target.value })} showWords={false} unit="none" />
         </div>
-        <div>
-          <PriceField label="ارزش فعلی (تومان)" value={row.currentValueToman} onChange={(v) => patch({ currentValueToman: v })} />
-          {currentPerSqm && <p className="muted text-[length:var(--fs-xs)]">هر متر: <span className="num money-nowrap" dir="rtl">{currentPerSqm}</span></p>}
+        <div className="col-span-2">
+          <span className="label">شهر/منطقه</span>
+          <p className="field flex items-center text-[length:var(--fs-xs)]">{area ?? "—"}</p>
         </div>
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <label className="label">تاریخ خرید</label>
           <JalaliDatePicker value={row.acquisitionDate || undefined} onChange={(iso) => patch({ acquisitionDate: iso })} showGregorian={false} yearTo={TODAY_JY} ariaLabel="تاریخ خرید ملک" />
         </div>
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <PriceField value={row.purchasePriceToman} onChange={(v) => patch({ purchasePriceToman: v })} />
-          {purchasePerSqm && <p className="muted text-[length:var(--fs-xs)]">هر متر: <span className="num money-nowrap" dir="rtl">{purchasePerSqm}</span></p>}
+          {purchasePerSqm && <p className="muted mt-1 text-[length:var(--fs-xs)]">هر متر: <span className="num money-nowrap" dir="rtl">{purchasePerSqm}</span></p>}
+        </div>
+        <div className="col-span-2">
+          <PriceField label="ارزش فعلی (تومان)" value={row.currentValueToman} onChange={(v) => patch({ currentValueToman: v })} />
+          {currentPerSqm && <p className="muted mt-1 text-[length:var(--fs-xs)]">هر متر: <span className="num money-nowrap" dir="rtl">{currentPerSqm}</span></p>}
         </div>
       </div>
 
@@ -683,16 +687,18 @@ export function SetupPropertiesStep({
       )}
       <CatalogStatus catalogs={catalogs} />
 
-      {catalogs?.ok && <>
-        <CatalogPicker label="شهر/منطقه" value={selectedCity} options={catalogs.cities.filter(c=>c.isActive).map(c=>({id:c.id,label:c.nameFa}))} onSelect={setSelectedCity} placeholder="همه"/>
-        <CatalogSearch
-          kind="property"
-          label="انتخاب محدودهٔ ملک"
-          items={items}
-          emptyText="پیدا نشد"
-          onAdd={add}
-        />
-      </>}
+      {catalogs?.ok && (
+        <div className={showIntro ? "space-y-5" : "re-quick-pickers"}>
+          <CatalogPicker label="شهر/منطقه" defaultIcon="globe" value={selectedCity} options={catalogs.cities.filter(c=>c.isActive).map(c=>({id:c.id,label:c.nameFa}))} onSelect={setSelectedCity} placeholder="همه"/>
+          <CatalogSearch
+            kind="property"
+            label="انتخاب محدودهٔ ملک"
+            items={items}
+            emptyText="پیدا نشد"
+            onAdd={add}
+          />
+        </div>
+      )}
 
       {rows.length > 0 && (
         <ul className="space-y-3">

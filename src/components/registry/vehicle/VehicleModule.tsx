@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { VehicleDashboardItem, VehiclePortfolioSummary } from "@/features/rwa/vehicle/dto";
 import type { VehicleBrand, VehicleCatalogModel } from "@/features/rwa/vehicle/types";
 import Icon from "@/components/ui/Icon";
 import { AutomobileLogo } from "@/components/ui/IranLogo";
 import type { PickerAccount } from "@/components/ui/AccountPicker";
 import RealAssetQuickAdd from "@/components/registry/RealAssetQuickAdd";
+import { foldPersian } from "@/features/funds/search";
 import CatalogAdmin from "./CatalogAdmin";
 import VehicleCard from "./VehicleCard";
 import VehicleForm from "./VehicleForm";
@@ -14,16 +15,6 @@ import { DeltaPct, DeltaToman, Hint, Toman, Usd, faNum, yearLabel } from "./shar
 
 type Tab = "vehicles" | "add" | "catalog";
 
-/**
- * دارایی واقعی ← خودرو
- *
- * Same shape as «املاک»: one figure strip (value · cost · result), then one
- * row per car. Everything about a car — its result, history and actions —
- * lives inside that car's row, so every figure is stated exactly once.
- *
- * Rule: the dollar rate converts, it never re-values. A car's value changes
- * only with a new valuation snapshot.
- */
 export default function VehicleModule({
   brands,
   models,
@@ -33,19 +24,31 @@ export default function VehicleModule({
   payoutAccounts = [],
   bankAccounts = [],
 }: {
-  /** Toman bank accounts a car bought now may be paid from. */
   bankAccounts?: PickerAccount[];
   brands: VehicleBrand[];
   models: VehicleCatalogModel[];
   dashboard: VehicleDashboardItem[];
   summary: VehiclePortfolioSummary;
   ownerName: string;
-  /** Liquid accounts the sale proceeds may be credited to (unified ledger write). */
   payoutAccounts?: { id: string; name: string; symbol: string | null }[];
 }) {
-  const items = Array.isArray(dashboard) ? dashboard : [];
+  const items = useMemo(() => (Array.isArray(dashboard) ? dashboard : []), [dashboard]);
   const [tab, setTab] = useState<Tab>(items.length ? "vehicles" : "add");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [addMode, setAddMode] = useState<"quick" | "full">("quick");
+
+  const filteredItems = useMemo(() => {
+    const tokens = query.split(/\s+/).map(foldPersian).filter(Boolean);
+    if (!tokens.length) return items;
+    return items.filter((item) => {
+      const { vehicle } = item;
+      const haystack = foldPersian(
+        `${vehicle.brand} ${vehicle.model} ${vehicle.year ?? ""} ${item.holding?.label ?? ""}`,
+      );
+      return tokens.every((t) => haystack.includes(t));
+    });
+  }, [items, query]);
 
   const subtitle =
     summary.count > 0
@@ -123,7 +126,7 @@ export default function VehicleModule({
           )}
 
           {summary.soldCount > 0 && (
-            <p className="muted re-note">
+            <p className="re-realised-note">
               سود / زیان تحقق‌یافتهٔ خودروهای فروخته‌شده: <DeltaToman value={summary.realisedGainToman} />
             </p>
           )}
@@ -134,6 +137,9 @@ export default function VehicleModule({
 
           {items.length === 0 ? (
             <div className="re-empty">
+              <span className="re-empty-icon" aria-hidden="true">
+                <Icon name="car" size={22} />
+              </span>
               <p className="re-empty-title">هنوز خودرویی ثبت نشده است</p>
               <p className="muted">خودرو را جست‌وجو کنید و با + اضافه کنید؛ معادل دلاری خودکار محاسبه می‌شود.</p>
               <button type="button" className="btn btn-primary" onClick={() => setTab("add")}>
@@ -141,74 +147,129 @@ export default function VehicleModule({
               </button>
             </div>
           ) : (
-            <ul className="re-list" aria-label="فهرست خودروها">
-              {items.map((item) => {
-                const { vehicle, valuation, gains } = item;
-                const open = openId === vehicle.id;
-                const sold = vehicle.status === "sold";
-                const value = sold ? vehicle.salePriceToman : valuation.currentValueToman;
-                const valueUsd = sold ? vehicle.saleValueUsd : valuation.currentValueUsd;
-                const meta = [yearLabel(vehicle.year), item.holding?.label, sold ? "فروخته‌شده" : null].filter(Boolean);
-                return (
-                  <li key={vehicle.id} className={open ? "re-row is-open" : "re-row"}>
-                    <button
-                      type="button"
-                      className="re-row-head"
-                      onClick={() => setOpenId(open ? null : vehicle.id)}
-                      aria-expanded={open}
-                      aria-controls={`vehicle-detail-${vehicle.id}`}
-                    >
-                      <AutomobileLogo name={vehicle.brand} size={32} />
-                      <span className="re-row-main">
-                        <span className="re-row-title">{`${vehicle.brand} ${vehicle.model}`}</span>
-                        <span className="re-row-meta">{meta.join(" · ")}</span>
-                      </span>
-                      <span className="re-row-value">
-                        {value ? <Toman value={value} /> : <span className="muted re-row-delta">بدون ارزش‌گذاری</span>}
-                        {valueUsd && (
-                          <span className="re-row-usd muted">
-                            <Usd value={valueUsd} />
-                          </span>
-                        )}
-                        {(gains.roiToman || gains.roiUsd) && (
-                          <span className="re-row-deltas">
-                            {gains.roiToman && (
-                              <span className="re-mini-pill" data-tone={Number(gains.roiToman) > 0 ? "up" : Number(gains.roiToman) < 0 ? "down" : "flat"}>
-                                تومانی <DeltaPct value={gains.roiToman} />
-                              </span>
-                            )}
-                            {gains.roiUsd && (
-                              <span className="re-mini-pill" data-tone={Number(gains.roiUsd) > 0 ? "up" : Number(gains.roiUsd) < 0 ? "down" : "flat"}>
-                                دلاری <DeltaPct value={gains.roiUsd} />
-                              </span>
-                            )}
-                          </span>
-                        )}
-                      </span>
-                      <span className="re-chevron" aria-hidden="true" />
+            <>
+              <div className="re-search-bar">
+                <div className="re-search-input flex-1">
+                  <Icon name="search" size={15} />
+                  <input
+                    type="search"
+                    className="field"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="جستجوی خودرو بر اساس برند، مدل، سال یا پلاک…"
+                    aria-label="جستجوی خودرو"
+                  />
+                  {query && (
+                    <button type="button" className="re-search-clear" aria-label="پاک کردن جستجو" onClick={() => setQuery("")}>
+                      <Icon name="x" size={14} />
                     </button>
-                    {open && (
-                      <div id={`vehicle-detail-${vehicle.id}`} className="re-row-body">
-                        <VehicleCard item={item} payoutAccounts={payoutAccounts} />
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                  )}
+                </div>
+                {query && <span className="re-count-pill num">{faNum(filteredItems.length)} مورد</span>}
+              </div>
+
+              {filteredItems.length === 0 ? (
+                <p className="re-empty-inline mx-4 mb-4">خودرویی با این مشخصات پیدا نشد.</p>
+              ) : (
+                <ul className="re-list" aria-label="فهرست خودروها">
+                  {filteredItems.map((item) => {
+                    const { vehicle, valuation, gains } = item;
+                    const open = openId === vehicle.id;
+                    const sold = vehicle.status === "sold";
+                    const value = sold ? vehicle.salePriceToman : valuation.currentValueToman;
+                    const valueUsd = sold ? vehicle.saleValueUsd : valuation.currentValueUsd;
+                    const meta = [yearLabel(vehicle.year), item.holding?.label, sold ? "فروخته‌شده" : null].filter(Boolean);
+                    return (
+                      <li key={vehicle.id} className={open ? "re-row is-open" : "re-row"}>
+                        <button
+                          type="button"
+                          className="re-row-head"
+                          onClick={() => setOpenId(open ? null : vehicle.id)}
+                          aria-expanded={open}
+                          aria-controls={`vehicle-detail-${vehicle.id}`}
+                        >
+                          <AutomobileLogo name={vehicle.brand} size={32} />
+                          <span className="re-row-main">
+                            <span className="re-row-title">{`${vehicle.brand} ${vehicle.model}`}</span>
+                            <span className="re-row-meta">{meta.join(" · ")}</span>
+                          </span>
+                          <span className="re-row-value">
+                            {value ? <Toman value={value} /> : <span className="muted re-row-delta">بدون ارزش‌گذاری</span>}
+                            {valueUsd && (
+                              <span className="re-row-usd muted">
+                                <Usd value={valueUsd} />
+                              </span>
+                            )}
+                            {(gains.roiToman || gains.roiUsd) && (
+                              <span className="re-row-deltas">
+                                {gains.roiToman && (
+                                  <span className="re-mini-pill" data-tone={Number(gains.roiToman) > 0 ? "up" : Number(gains.roiToman) < 0 ? "down" : "flat"}>
+                                    تومانی <DeltaPct value={gains.roiToman} />
+                                  </span>
+                                )}
+                                {gains.roiUsd && (
+                                  <span className="re-mini-pill" data-tone={Number(gains.roiUsd) > 0 ? "up" : Number(gains.roiUsd) < 0 ? "down" : "flat"}>
+                                    دلاری <DeltaPct value={gains.roiUsd} />
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                          </span>
+                          <span className="re-chevron" aria-hidden="true" />
+                        </button>
+                        {open && (
+                          <div id={`vehicle-detail-${vehicle.id}`} className="re-row-body">
+                            <VehicleCard item={item} payoutAccounts={payoutAccounts} />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
           )}
         </div>
       )}
 
       {tab === "add" && (
-        <div className="re-body">
-          <RealAssetQuickAdd kind="vehicle" bankAccounts={bankAccounts} />
-          <details className="re-specs">
-            <summary>ثبت با جزئیات کامل — مدل خارج از فهرست، پلاک، نرخ دستی</summary>
-            <div>
+        <div className="re-body re-add-body">
+          <div className="re-mode-tabs" role="tablist" aria-label="حالت افزودن خودرو">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={addMode === "quick"}
+              className={addMode === "quick" ? "re-mode-tab is-on" : "re-mode-tab"}
+              onClick={() => setAddMode("quick")}
+            >
+              ثبت سریع
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={addMode === "full"}
+              className={addMode === "full" ? "re-mode-tab is-on" : "re-mode-tab"}
+              onClick={() => setAddMode("full")}
+            >
+              ثبت با جزئیات کامل
+            </button>
+          </div>
+          {addMode === "quick" ? (
+            <RealAssetQuickAdd kind="vehicle" bankAccounts={bankAccounts} />
+          ) : (
+            <div className="re-form-card">
+              <div className="re-form-card-head">
+                <span className="re-form-step" aria-hidden="true">
+                  <Icon name="car" size={14} />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="re-form-card-title">ثبت خودرو با جزئیات کامل</h3>
+                  <p className="re-form-card-sub">انتخاب برند و مدل، پلاک، کارکرد و نرخ دستی ارزش‌گذاری</p>
+                </div>
+              </div>
               <VehicleForm brands={brands} models={models} ownerName={ownerName} bankAccounts={bankAccounts} />
             </div>
-          </details>
+          )}
         </div>
       )}
 

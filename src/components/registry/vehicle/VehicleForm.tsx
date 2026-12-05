@@ -101,119 +101,126 @@ export default function VehicleForm({
   const preview = canPreview ? rateInfo : null;
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} className="re-form-sections">
       <input type="hidden" name="brandId" value={brandId} />
       <input type="hidden" name="catalogId" value={catalogId} />
 
-      <div className="soft flex flex-wrap items-center gap-2 rounded-[var(--r-md)] p-3 text-[length:var(--fs-xs)]">
+      <div className="re-owner-pill">
         <span className="muted">مالک:</span>
         <strong>{ownerName}</strong>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-3">
-        <CatalogPicker label="شرکت سازنده" value={brandId} options={brands.map(b=>({id:b.id,label:b.name,searchText:b.nameEn ?? ""}))} onSelect={id=>{setBrandId(id);setCatalogId("");}}/>
-        <CatalogPicker label="مدل خودرو" value={catalogId} options={brandModels.map(m=>({id:m.id,label:toFaDigits(m.modelName)}))} disabled={!brandId} placeholder={brandId ? "مدل خودرو را انتخاب کنید" : "ابتدا شرکت سازنده را انتخاب کنید"} emptyText="برای این شرکت هنوز مدلی در فهرست ثبت نشده است." onSelect={setCatalogId}/>
-
-        <Labeled label="سال ساخت خودروی شما" required>
-          <select className="field num" name="manufacturingYear" defaultValue="" required>
-            <option value="">— انتخاب سال —</option>
-            <optgroup label="شمسی">
-              {years.jalali.map((y) => (
-                <option key={`j${y}`} value={y}>
-                  {toFaDigits(String(y))}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="میلادی">
-              {years.gregorian.map((y) => (
-                <option key={`g${y}`} value={y}>
-                  {y}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        </Labeled>
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-2">
-        <div>
-          <DualDateInput
-            name="ownershipDate"
-            label="تاریخ تملک *"
-            value={ownershipDate}
-            onChange={setOwnershipDate}
-            required
-          />
+      <section className="re-form-section">
+        <div className="re-form-sec-head">
+          <span className="re-form-step" aria-hidden="true">۱</span>
+          <div>
+            <h3 className="re-form-sec-title">مشخصات خودرو</h3>
+            <p className="re-form-sec-sub">شرکت سازنده، مدل و سال ساخت را انتخاب کنید.</p>
+          </div>
         </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          <CatalogPicker label="شرکت سازنده" defaultIcon="car" value={brandId} options={brands.map((b) => ({ id: b.id, label: b.name, searchText: b.nameEn ?? "" }))} onSelect={(id) => { setBrandId(id); setCatalogId(""); }} />
+          <CatalogPicker label="مدل خودرو" defaultIcon="car" value={catalogId} options={brandModels.map((m) => ({ id: m.id, label: toFaDigits(m.modelName) }))} disabled={!brandId} placeholder={brandId ? "مدل خودرو را انتخاب کنید" : "ابتدا شرکت سازنده را انتخاب کنید"} emptyText="برای این شرکت هنوز مدلی در فهرست ثبت نشده است." onSelect={setCatalogId} />
 
-        <div className="space-y-3">
-          <Labeled label="قیمت خرید (تومان)" required hint="مبلغ واقعی پرداخت‌شده توسط شما — از کاتالوگ گرفته نمی‌شود.">
-            <AmountInput
-              className="field num"
-              name="purchasePriceToman"
-              inputMode="numeric"
-              dir="ltr"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              placeholder="3500000000"
-              unit="toman"
+          <Labeled label="سال ساخت خودروی شما" required>
+            <select className="field num" name="manufacturingYear" defaultValue="" required>
+              <option value="">— انتخاب سال —</option>
+              <optgroup label="شمسی">
+                {years.jalali.map((y) => (
+                  <option key={`j${y}`} value={y}>
+                    {toFaDigits(String(y))}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="میلادی">
+                {years.gregorian.map((y) => (
+                  <option key={`g${y}`} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </Labeled>
+        </div>
+      </section>
+
+      <section className="re-form-section">
+        <div className="re-form-sec-head">
+          <span className="re-form-step" aria-hidden="true">۲</span>
+          <div>
+            <h3 className="re-form-sec-title">مالکیت و مبلغ خرید</h3>
+            <p className="re-form-sec-sub">تاریخ تملک، مبلغ واقعی خرید و در صورت خرید جدید، حساب بانکی پرداخت را مشخص کنید.</p>
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-3">
+            <DualDateInput
+              name="ownershipDate"
+              label="تاریخ تملک *"
+              value={ownershipDate}
+              onChange={setOwnershipDate}
               required
             />
-          </Labeled>
+            <Labeled
+              label="پرداخت از حساب بانکی"
+              hint="اگر خودرو را همین حالا می‌خرید، حساب بانکی را انتخاب کنید تا مبلغ خرید از آن کسر شود. برای خودرویی که از قبل دارید خالی بگذارید."
+            >
+              <AccountPicker
+                name="paymentAccountId"
+                value={paymentAccountId}
+                options={bankAccounts}
+                onChange={setPaymentAccountId}
+                noneLabel="بدون کسر از حساب (خودروی فعلی)"
+                sheetTitle="حساب بانکی تومانی"
+              />
+            </Labeled>
+          </div>
 
-          <div className="rounded-[var(--r-md)] p-3" style={{ background: "var(--action-soft)" }}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-[length:var(--fs-xs)] font-medium">معادل دلاری قیمت خرید (محاسبه خودکار)</span>
-              <strong className="num text-[length:var(--fs-sm)]" dir="rtl" style={{ color: "var(--action)" }}>
-                {canPreview && rateLoading ? "…" : preview ? formatMoney(preview.usd, "USD") : "—"}
-              </strong>
-            </div>
-            <div className="muted mt-1 text-[length:var(--fs-xs)] leading-5">
-              {preview ? (
-                <>
+          <div className="space-y-2.5">
+            <Labeled label="قیمت خرید (تومان)" required hint="مبلغ واقعی پرداخت‌شده توسط شما — از کاتالوگ گرفته نمی‌شود.">
+              <AmountInput
+                className="field num"
+                name="purchasePriceToman"
+                inputMode="numeric"
+                dir="ltr"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                placeholder="3500000000"
+                unit="toman"
+                required
+              />
+            </Labeled>
+
+            <div className="re-usd-preview">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-[length:var(--fs-xs)] font-semibold">معادل دلاری قیمت خرید (محاسبه خودکار)</span>
+                <strong className="num text-[length:var(--fs-sm)]" dir="rtl">
+                  {canPreview && rateLoading ? "…" : preview ? formatMoney(preview.usd, "USD") : "—"}
+                </strong>
+              </div>
+              {preview && (
+                <div className="muted mt-1 text-[length:var(--fs-xs)] leading-5">
                   نرخ دلار استفاده‌شده: <span className="num">{formatMoney(preview.rate, "IRT")}</span> ·{" "}
                   {RATE_SOURCE_LABEL[preview.source] ?? preview.source}
                   {!preview.isExact && " — تاریخ مبنای نرخ نمایش داده شده است."}
-                </>
-              ) : (
-                null
+                </div>
               )}
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <Labeled
-        label="پرداخت از حساب بانکی"
-        hint="اگر خودرو را همین حالا می‌خرید، حساب بانکی را انتخاب کنید تا مبلغ خرید از آن کسر شود. برای خودرویی که از قبل دارید خالی بگذارید."
-      >
-        <AccountPicker
-          name="paymentAccountId"
-          value={paymentAccountId}
-          options={bankAccounts}
-          onChange={setPaymentAccountId}
-          noneLabel="بدون کسر از حساب (خودروی فعلی)"
-          sheetTitle="حساب بانکی تومانی"
-        />
-      </Labeled>
-
-      <div className="grid gap-3 md:grid-cols-3">
-        <Labeled label="پلاک (اختیاری)">
-          <PlateInput name="plate" />
-        </Labeled>
-        <Labeled label="کارکرد (اختیاری) — کیلومتر">
-          <AmountInput className="field num" name="mileage" inputMode="numeric" placeholder="۳۲٬۵۰۰" showWords={false} unit="none" />
-        </Labeled>
-        <Labeled label="یادداشت (اختیاری)">
-          <input className="field" name="notes" placeholder="رنگ، وضعیت بدنه، توضیحات…" />
-        </Labeled>
-      </div>
-
-      <div className="rounded-[var(--r-lg)] border p-3" style={{ borderColor: "var(--border)" }}>
-        <p className="text-[length:var(--fs-xs)] font-medium">ارزش فعلی (اجباری)</p>
+      <section className="re-form-section">
+        <div className="re-form-sec-head">
+          <span className="re-form-step" aria-hidden="true">۳</span>
+          <div>
+            <h3 className="re-form-sec-title">ارزش فعلی (اجباری)</h3>
+            <p className="re-form-sec-sub">ارزش روز خودرو برای محاسبهٔ دقیق سود و زیان تومانی و دلاری.</p>
+          </div>
+        </div>
         {withValuation && (
-          <div className="mt-3 grid gap-3 md:grid-cols-3">
-            <Labeled label="ارزش فعلی (تومان)">
+          <div className="grid gap-3 md:grid-cols-3">
+            <Labeled label="ارزش فعلی (تومان)" required>
               <AmountInput className="field num" name="initialValuation" inputMode="numeric" dir="ltr" placeholder="۰" unit="toman" required />
             </Labeled>
             <Labeled label="تاریخ ارزش‌گذاری">
@@ -228,10 +235,27 @@ export default function VehicleForm({
             </Labeled>
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" disabled={pending}>
+      <details className="re-optional-box">
+        <summary>مشخصات تکمیلی (اختیاری — پلاک، کارکرد، یادداشت)</summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+          <Labeled label="پلاک (اختیاری)">
+            <PlateInput name="plate" />
+          </Labeled>
+          <Labeled label="کارکرد (اختیاری) — کیلومتر">
+            <AmountInput className="field num" name="mileage" inputMode="numeric" placeholder="۳۲٬۵۰۰" showWords={false} unit="none" />
+          </Labeled>
+          <div className="sm:col-span-2 md:col-span-1">
+            <Labeled label="یادداشت (اختیاری)">
+              <input className="field" name="notes" placeholder="رنگ، وضعیت بدنه، توضیحات…" />
+            </Labeled>
+          </div>
+        </div>
+      </details>
+
+      <div className="re-actions">
+        <button className="btn btn-primary w-full sm:w-auto" disabled={pending}>
           {pending ? "در حال ثبت…" : "ثبت خودرو"}
         </button>
       </div>
