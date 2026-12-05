@@ -157,8 +157,15 @@ export default function RealEstateModule({
                 <dd>
                   <DeltaToman value={totals.totalGainToman} />
                 </dd>
-                <dd className="re-sub">
-                  تومانی <DeltaPct value={totals.roiToman} /> · دلاری <DeltaPct value={totals.roiUsd} />
+                <dd className="re-dual-pills">
+                  <span className="re-dual-pill" data-tone={Number(totals.roiToman ?? 0) > 0 ? "up" : Number(totals.roiToman ?? 0) < 0 ? "down" : "flat"}>
+                    <span className="re-dual-lbl">تومانی</span>
+                    <DeltaPct value={totals.roiToman} />
+                  </span>
+                  <span className="re-dual-pill" data-tone={Number(totals.roiUsd ?? 0) > 0 ? "up" : Number(totals.roiUsd ?? 0) < 0 ? "down" : "flat"}>
+                    <span className="re-dual-lbl">دلاری</span>
+                    <DeltaPct value={totals.roiUsd} />
+                  </span>
                 </dd>
               </div>
             </dl>
@@ -218,8 +225,16 @@ export default function RealEstateModule({
                       </span>
                       <span className="re-row-value">
                         <Toman value={item.currentValueToman} />
-                        <span className="re-row-delta">
-                          <DeltaPct value={item.performance.roiToman} />
+                        <span className="re-row-usd muted">
+                          <Usd value={item.currentValueUsd} />
+                        </span>
+                        <span className="re-row-deltas">
+                          <span className="re-mini-pill" data-tone={Number(item.performance.roiToman ?? 0) > 0 ? "up" : Number(item.performance.roiToman ?? 0) < 0 ? "down" : "flat"}>
+                            تومانی <DeltaPct value={item.performance.roiToman} />
+                          </span>
+                          <span className="re-mini-pill" data-tone={Number(item.performance.roiUsd ?? 0) > 0 ? "up" : Number(item.performance.roiUsd ?? 0) < 0 ? "down" : "flat"}>
+                            دلاری <DeltaPct value={item.performance.roiUsd} />
+                          </span>
                         </span>
                       </span>
                       <span className="re-chevron" aria-hidden="true" />
