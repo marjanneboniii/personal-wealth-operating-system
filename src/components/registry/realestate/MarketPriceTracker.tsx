@@ -12,12 +12,6 @@ import type { City, Neighborhood, PropertyType } from "@/features/rwa/realEstate
 import { Labeled, Result } from "./shared";
 import { compactToman, faInt, jalaliDate } from "./marketFormat";
 
-/**
- * «قیمت بازار» — the user records the reference price per m² of the markets of
- * their own properties. One price per neighborhood + type + size band per day,
- * for today or at most 31 days back. Growth is built forward from the first
- * entry of each market.
- */
 export default function MarketPriceTracker({
   cities,
   neighborhoods,
@@ -102,10 +96,14 @@ export default function MarketPriceTracker({
               ))}
             </select>
           </Labeled>
-          <JalaliDateInput name="observedOn" label="تاریخ" required />
-          <Labeled label="قیمت مرجع هر متر (تومان)" required>
-            <AmountInput className="field num" name="pricePerSqmToman" inputMode="numeric" dir="ltr" unit="toman" required />
-          </Labeled>
+          <div className="market-grid-wide">
+            <JalaliDateInput name="observedOn" label="تاریخ" required />
+          </div>
+          <div className="market-grid-wide">
+            <Labeled label="قیمت مرجع هر متر (تومان)" required>
+              <AmountInput className="field num" name="pricePerSqmToman" inputMode="numeric" dir="ltr" unit="toman" required />
+            </Labeled>
+          </div>
         </div>
 
         <details className="re-optional-box">
@@ -144,7 +142,6 @@ export default function MarketPriceTracker({
 
         {segments.length > 0 ? (
           <>
-            {/* PWA mobile cards */}
             <ul className="re-market-cards sm:hidden">
               {segments.map((s) => (
                 <li key={s.key} className="re-market-card">
@@ -194,7 +191,6 @@ export default function MarketPriceTracker({
               ))}
             </ul>
 
-            {/* Web table */}
             <div className="re-table-wrap hidden sm:block">
               <table className="table re-periods">
                 <thead>

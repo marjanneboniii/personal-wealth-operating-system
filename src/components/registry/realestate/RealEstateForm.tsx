@@ -313,22 +313,28 @@ export default function RealEstateForm({
 
       <details className="re-optional-box">
         <summary>مشخصات تکمیلی (اختیاری — نشانی، طبقه، سال ساخت، سند، یادداشت)</summary>
-        <div className="mt-3 grid gap-3 md:grid-cols-3">
-          <Labeled label="نشانی">
-            <input className="field" name="address" placeholder="نشانی دقیق یا پلاک ثبتی" />
-          </Labeled>
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3">
+          <div className="col-span-2 md:col-span-1">
+            <Labeled label="نشانی">
+              <input className="field" name="address" placeholder="نشانی دقیق یا پلاک ثبتی" />
+            </Labeled>
+          </div>
           <Labeled label="طبقه">
             <AmountInput className="field num" name="floor" inputMode="numeric" placeholder="۳" showWords={false} unit="none" grouping={false} />
           </Labeled>
           <Labeled label="سال ساخت">
             <AmountInput className="field num" name="yearBuilt" inputMode="numeric" placeholder="۱۳۹۵" showWords={false} unit="none" grouping={false} />
           </Labeled>
-          <Labeled label="شماره سند">
-            <input className="field" name="deedNumber" placeholder="شماره سند مالکیت" />
-          </Labeled>
-          <Labeled label="یادداشت">
-            <input className="field" name="notes" placeholder="توضیحات تکمیلی" />
-          </Labeled>
+          <div className="col-span-2 sm:col-span-1">
+            <Labeled label="شماره سند">
+              <input className="field" name="deedNumber" placeholder="شماره سند مالکیت" />
+            </Labeled>
+          </div>
+          <div className="col-span-2 sm:col-span-1 md:col-span-2">
+            <Labeled label="یادداشت">
+              <input className="field" name="notes" placeholder="توضیحات تکمیلی" />
+            </Labeled>
+          </div>
         </div>
       </details>
 
