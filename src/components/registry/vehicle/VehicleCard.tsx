@@ -14,7 +14,7 @@ import AmountInput from "@/components/ui/AmountInput";
 import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import { DetailRow } from "@/components/registry/realestate/shared";
 import VehicleChart from "./VehicleChart";
-import { DeltaPct, DeltaToman, DeltaUsd, Hint, JDate, Labeled, Result, Toman, Usd, faNum, yearLabel } from "./shared";
+import { DeltaPct, DeltaToman, DeltaUsd, Hint, JDate, Labeled, PeriodsBreakdown, Result, Toman, Usd, faNum, yearLabel } from "./shared";
 
 type Tab = "summary" | "history";
 type Panel = "none" | "valuation" | "manage";
@@ -112,7 +112,7 @@ function SummaryPanel({ item }: { item: VehicleDashboardItem }) {
   return (
     <div className="re-panel">
       <dl className="metric-strip re-facts">
-        <div>
+        <div className="re-fact-lead">
           <dt>{sold ? "قیمت فروش" : "ارزش فعلی"}</dt>
           <dd>
             {sold ? (
@@ -137,61 +137,40 @@ function SummaryPanel({ item }: { item: VehicleDashboardItem }) {
             <Usd value={vehicle.purchaseValueUsd} /> · <JDate iso={vehicle.ownershipDate} />
           </dd>
         </div>
-        <div>
+        <div data-tone={Number(gains.gainToman ?? 0) > 0 ? "up" : Number(gains.gainToman ?? 0) < 0 ? "down" : "flat"}>
           <dt>{gains.realised ? "سود / زیان نهایی" : "سود / زیان"}</dt>
           <dd>
             <DeltaToman value={gains.gainToman} />
           </dd>
-          <dd className="re-sub">
-            تومانی <DeltaPct value={gains.roiToman} /> · دلاری <DeltaPct value={gains.roiUsd} />
-            {item.cagrToman && (
-              <>
-                {" "}
-                · سالانه <DeltaPct value={item.cagrToman} />
-              </>
-            )}
+          {gains.gainUsd && (
+            <dd className="re-sub">
+              <DeltaUsd value={gains.gainUsd} />
+            </dd>
+          )}
+        </div>
+        <div>
+          <dt>بازده</dt>
+          <dd className="re-dual-pills">
+            <span className="re-dual-pill" data-tone={Number(gains.roiToman ?? 0) > 0 ? "up" : Number(gains.roiToman ?? 0) < 0 ? "down" : "flat"}>
+              <span className="re-dual-lbl">تومانی</span>
+              <DeltaPct value={gains.roiToman} />
+            </span>
+            <span className="re-dual-pill" data-tone={Number(gains.roiUsd ?? 0) > 0 ? "up" : Number(gains.roiUsd ?? 0) < 0 ? "down" : "flat"}>
+              <span className="re-dual-lbl">دلاری</span>
+              <DeltaPct value={gains.roiUsd} />
+            </span>
           </dd>
+          {item.cagrToman && (
+            <dd className="re-sub">
+              سالانه <DeltaPct value={item.cagrToman} />
+            </dd>
+          )}
         </div>
       </dl>
 
       {divergence && <Hint tone="warn">{divergence}</Hint>}
 
-      <div className="overflow-x-auto">
-        <table className="table re-periods">
-          <thead>
-            <tr>
-              <th scope="col">بازه</th>
-              <th scope="col" className="td-num">تغییر تومانی</th>
-              <th scope="col" className="td-num">٪ تومانی</th>
-              <th scope="col" className="td-num">٪ دلاری</th>
-            </tr>
-          </thead>
-          <tbody>
-            {periods.map((row) => (
-              <tr key={row.key}>
-                <td>{row.label}</td>
-                {row.available ? (
-                  <>
-                    <td className="td-num">
-                      <DeltaToman value={row.tomanChange} />
-                    </td>
-                    <td className="td-num">
-                      <DeltaPct value={row.tomanChangePct} />
-                    </td>
-                    <td className="td-num">
-                      <DeltaPct value={row.usdChangePct} />
-                    </td>
-                  </>
-                ) : (
-                  <td colSpan={3} className="muted">
-                    داده کافی نیست
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <PeriodsBreakdown periods={periods} />
 
       <details className="re-specs">
         <summary>مشخصات و نرخ‌های ثبت‌شده</summary>
