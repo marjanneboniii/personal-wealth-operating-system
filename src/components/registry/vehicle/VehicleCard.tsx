@@ -142,15 +142,29 @@ function SummaryPanel({ item }: { item: VehicleDashboardItem }) {
           <dd>
             <DeltaToman value={gains.gainToman} />
           </dd>
-          <dd className="re-sub">
-            تومانی <DeltaPct value={gains.roiToman} /> · دلاری <DeltaPct value={gains.roiUsd} />
-            {item.cagrToman && (
-              <>
-                {" "}
-                · سالانه <DeltaPct value={item.cagrToman} />
-              </>
-            )}
+          {gains.gainUsd && (
+            <dd className="re-sub">
+              <DeltaUsd value={gains.gainUsd} />
+            </dd>
+          )}
+        </div>
+        <div>
+          <dt>بازده</dt>
+          <dd className="re-dual-pills">
+            <span className="re-dual-pill" data-tone={Number(gains.roiToman ?? 0) > 0 ? "up" : Number(gains.roiToman ?? 0) < 0 ? "down" : "flat"}>
+              <span className="re-dual-lbl">تومانی</span>
+              <DeltaPct value={gains.roiToman} />
+            </span>
+            <span className="re-dual-pill" data-tone={Number(gains.roiUsd ?? 0) > 0 ? "up" : Number(gains.roiUsd ?? 0) < 0 ? "down" : "flat"}>
+              <span className="re-dual-lbl">دلاری</span>
+              <DeltaPct value={gains.roiUsd} />
+            </span>
           </dd>
+          {item.cagrToman && (
+            <dd className="re-sub">
+              سالانه <DeltaPct value={item.cagrToman} />
+            </dd>
+          )}
         </div>
       </dl>
 

@@ -7,7 +7,7 @@ import DualDateInput from "@/components/ui/DualDateInput";
 import { FormStatus } from "@/components/ui/FormStatus";
 import Icon from "@/components/ui/Icon";
 
-const SMALL = "btn !min-h-9 !px-3 !py-1.5 text-[length:var(--fs-xs)]";
+const SMALL = "btn !min-h-10 !px-3.5 !py-1.5 text-[length:var(--fs-xs)]";
 
 export type DueView = { id: string; title: string; whenLabel: string; overdue: boolean; repeatLabel: string | null };
 
@@ -71,7 +71,7 @@ export default function VehicleDueDates({ vehicleId, items, today }: { vehicleId
       )}
       <FormStatus state={result} />
       {!adding ? (
-        <button type="button" className={`${SMALL} btn-ghost justify-self-start`} onClick={() => setAdding(true)}>
+        <button type="button" className={`${SMALL} btn-soft justify-self-start`} onClick={() => setAdding(true)}>
           <Icon name="plus" size={13} />
           افزودن سررسید
         </button>

@@ -5277,17 +5277,46 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   }
 }
 
+.mny-page .re-body {
+  min-width: 0;
+  max-width: 100%;
+}
 .mny-page .re-list {
   padding: 0 1rem 1rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.55rem;
+  min-width: 0;
+  max-width: 100%;
 }
 .mny-page .re-row {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   border-radius: 15px;
   border: 1px solid color-mix(in srgb, var(--re-tone) 20%, var(--border));
   border-inline-start: 3.5px solid var(--re-tone);
   background: var(--surface);
   transition: border-color var(--motion-micro) var(--ease), background var(--motion-micro) var(--ease);
+}
+@media (max-width: 639px) {
+  .mny-page .re-head {
+    padding: 0.85rem 0.85rem 0.75rem;
+  }
+  .mny-page .re-head .seg {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mny-page .re-head .seg::-webkit-scrollbar {
+    display: none;
+  }
+  .mny-page .metric-strip.re-summary {
+    padding: 0.75rem 0.85rem 0.55rem;
+  }
+  .mny-page .re-list {
+    padding: 0 0.85rem 0.85rem;
+  }
 }
 .mny-page .re-row:hover {
   border-color: color-mix(in srgb, var(--re-tone) 48%, var(--border));
@@ -5299,6 +5328,77 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   text-overflow: clip;
   overflow-wrap: break-word;
   line-height: 1.55;
+}
+.mny-page .re-row-usd {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  margin-top: 0.08rem;
+}
+.mny-page .re-row-deltas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  margin-top: 0.25rem;
+}
+.mny-page .re-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.mny-page .re-mini-pill[data-tone="up"] {
+  border-color: color-mix(in srgb, var(--positive) 24%, transparent);
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+.mny-page .re-mini-pill[data-tone="down"] {
+  border-color: color-mix(in srgb, var(--negative) 24%, transparent);
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+.mny-page .re-dual-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.15rem;
+}
+.mny-page .re-dual-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.mny-page .re-dual-pill[data-tone="up"] {
+  border-color: color-mix(in srgb, var(--positive) 26%, transparent);
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+.mny-page .re-dual-pill[data-tone="down"] {
+  border-color: color-mix(in srgb, var(--negative) 26%, transparent);
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+.mny-page .re-dual-lbl {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.85;
 }
 
 /* ── 4. سبد دارایی (/portfolio) ── */
@@ -5327,36 +5427,103 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 
 .mny-page .card.holdings-list {
   display: grid;
-  gap: 0.55rem;
-  border: 0;
-  background: transparent;
+  gap: 0;
+  padding: 0;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  background: var(--surface);
   box-shadow: none;
-  overflow: visible;
+  overflow: hidden;
+}
+@media (min-width: 640px) {
+  .mny-page .card.holdings-list {
+    display: none !important;
+  }
 }
 .mny-page .holdings-row {
   --ht-tone: #0f8a7c;
-  gap: 0.75rem;
+  display: grid;
+  gap: 0.55rem;
   padding: 0.85rem 0.95rem;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--ht-tone) 22%, var(--border));
-  border-inline-start: 3.5px solid var(--ht-tone);
-  background:
-    radial-gradient(90% 95% at 100% 0%, color-mix(in srgb, var(--ht-tone) 8%, transparent), transparent 60%),
-    var(--surface);
-  box-shadow: var(--card-lift);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .mny-page .holdings-row + .holdings-row {
-  border-top: 1px solid color-mix(in srgb, var(--ht-tone) 22%, var(--border));
+  border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+}
+.holdings-row-top {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.holdings-row-value {
+  display: grid;
+  justify-items: end;
+  gap: 0.1rem;
+  flex-shrink: 0;
+  text-align: end;
+}
+.holdings-row-pnl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  padding-top: 0.5rem;
+}
+@media (max-width: 339px) {
+  .holdings-row-pnl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.holdings-pnl-chip {
+  display: grid;
+  gap: 0.22rem;
+  min-width: 0;
+  padding: 0.48rem 0.62rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--sunken) 72%, var(--surface));
+}
+.holdings-pnl-chip[data-tone="up"] {
+  border-color: color-mix(in srgb, var(--positive) 26%, var(--border));
+  background: color-mix(in srgb, var(--positive-soft) 58%, var(--surface));
+}
+.holdings-pnl-chip[data-tone="down"] {
+  border-color: color-mix(in srgb, var(--negative) 26%, var(--border));
+  background: color-mix(in srgb, var(--negative-soft) 58%, var(--surface));
+}
+.holdings-pnl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.holdings-pnl-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+.holdings-pnl-val {
+  font-size: clamp(11px, 3vw, 12.5px);
+  font-weight: 800;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .holdings-logo-plate {
   display: inline-grid;
   place-items: center;
-  width: 2.35rem;
-  height: 2.35rem;
+  width: 2.3rem;
+  height: 2.3rem;
   flex-shrink: 0;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--ht-tone, #0f8a7c) 11%, var(--sunken));
-  border: 1px solid color-mix(in srgb, var(--ht-tone, #0f8a7c) 22%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ht-tone, #0f8a7c) 9%, var(--sunken));
+  border: 1px solid color-mix(in srgb, var(--ht-tone, #0f8a7c) 20%, var(--border));
 }
 .holdings-row-title {
   font-size: var(--fs-sm);
@@ -5370,11 +5537,11 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 .holdings-roi-pill {
   display: inline-flex;
   align-items: center;
-  padding: 0.08rem 0.48rem;
+  padding: 0.06rem 0.45rem;
   border-radius: 999px;
   background: var(--sunken);
   color: var(--text-2);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
 }
 .holdings-roi-pill[data-tone="up"] {
@@ -5387,23 +5554,38 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 }
 
 .holdings-table-wrap {
-  border-radius: 18px;
-  border: 1px solid var(--border);
-  box-shadow: var(--card-lift);
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  box-shadow: none;
+}
+.holdings-table-wrap .table th,
+.holdings-table-wrap .table td {
+  padding: 0.62rem 0.5rem;
+}
+.holdings-table-wrap .table th {
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.holdings-table-wrap .table td:first-child {
+  min-width: 8.5rem;
+}
+.holdings-table-wrap .table tbody tr + tr td {
+  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
 }
 .holdings-table-wrap tbody tr {
   --ht-tone: #0f8a7c;
   transition: background var(--motion-micro) var(--ease);
 }
 .holdings-table-wrap tbody tr:hover {
-  background: color-mix(in srgb, var(--ht-tone) 6%, var(--surface));
+  background: color-mix(in srgb, var(--ht-tone) 5%, var(--surface));
 }
 .holdings-share-pill {
   display: inline-flex;
   align-items: center;
-  padding: 0.1rem 0.5rem;
+  padding: 0.08rem 0.48rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--ht-tone, #0f8a7c) 12%, var(--surface));
+  background: color-mix(in srgb, var(--ht-tone, #0f8a7c) 11%, var(--surface));
   color: color-mix(in srgb, var(--ht-tone, #0f8a7c) 82%, var(--text));
   font-size: 11px;
   font-weight: 700;
@@ -5429,4 +5611,287 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--sunken) 75%, var(--surface));
 }
+
+/* ── 5. جزئیات درون ملک و خودرو (/asset-registry) — ظریف، خوانا و بدون کاشی‌های سنگین ── */
+.mny-page .re-row-body {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.9rem 1rem 1.05rem;
+  border-top: 1px dashed color-mix(in srgb, var(--re-tone) 26%, var(--border));
+  background: color-mix(in srgb, var(--re-tone) 2.8%, var(--surface));
+}
+.mny-page .re-detail {
+  min-width: 0;
+  max-width: 100%;
+  gap: 0.85rem;
+  padding-top: 0;
+}
+.mny-page .re-panel {
+  min-width: 0;
+  max-width: 100%;
+}
+.mny-page .re-detail > .seg {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.22rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--re-tone) 18%, var(--border));
+  background: color-mix(in srgb, var(--re-tone) 5%, var(--sunken));
+}
+.mny-page .re-detail > .seg > button {
+  min-height: 2.2rem;
+  padding: 0.25rem 0.85rem;
+  border-radius: 9px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+/* Fix clipping of «تومانی +۴۳۳.۳۳٪ · دلاری -۱.۸۹٪ · سالانه …» and keep strip delicate */
+.mny-page .re-sub {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+  line-height: 1.65;
+}
+.mny-page .metric-strip.re-facts {
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--re-tone) 18%, var(--border));
+  background: color-mix(in srgb, var(--re-tone) 14%, var(--border));
+}
+.mny-page .metric-strip.re-facts > div {
+  min-width: 0;
+  padding: 0.78rem 0.9rem;
+  background: var(--surface);
+}
+@media (max-width: 639px) {
+  .mny-page .re-row-body {
+    padding: 0.75rem 0.8rem 0.9rem;
+  }
+  .mny-page .metric-strip.re-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mny-page .metric-strip.re-facts > div {
+    padding: 0.65rem 0.7rem;
+  }
+}
+@media (max-width: 339px) {
+  .mny-page .metric-strip.re-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Delicate period & history tables inside expanded property/vehicle */
+.mny-page .re-panel > .overflow-x-auto {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.mny-page .re-panel .table {
+  margin: 0;
+  width: 100%;
+}
+.mny-page .re-panel .table th {
+  padding: 0.62rem 0.85rem;
+  background: color-mix(in srgb, var(--re-tone) 4.5%, var(--sunken));
+  border-bottom: 1px solid color-mix(in srgb, var(--re-tone) 16%, var(--border));
+  font-weight: 700;
+  color: var(--text-2);
+}
+.mny-page .re-panel .table td {
+  padding: 0.58rem 0.85rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+}
+@media (max-width: 639px) {
+  .mny-page .re-panel .table.re-periods th,
+  .mny-page .re-panel .table.re-periods td {
+    padding: 0.48rem 0.4rem;
+    font-size: 11px;
+  }
+}
+.mny-page .re-panel .table tbody tr:hover {
+  background: color-mix(in srgb, var(--re-tone) 3.5%, var(--surface));
+}
+.mny-page .re-periods td[colspan] {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-3);
+  opacity: 0.8;
+}
+
+.mny-page .re-specs {
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  background: var(--surface);
+}
+.mny-page .re-specs > summary {
+  padding: 0.62rem 0.9rem;
+  transition: background var(--motion-micro) var(--ease);
+}
+.mny-page .re-specs > summary:hover {
+  background: color-mix(in srgb, var(--re-tone) 4%, var(--surface));
+}
+.mny-page .re-revalue {
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--re-tone) 24%, var(--border));
+  background: var(--surface);
+}
+
+.mny-page .re-actions {
+  gap: 0.5rem;
+  padding-top: 0.15rem;
+}
+.mny-page .re-actions .btn {
+  min-height: 2.5rem;
+  border-radius: 11px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.mny-page .re-actions .btn-soft {
+  border: 1px solid color-mix(in srgb, var(--re-tone) 28%, transparent);
+  background: color-mix(in srgb, var(--re-tone) 11%, var(--surface));
+  color: color-mix(in srgb, var(--re-tone) 84%, var(--text));
+}
+.mny-page .re-actions .btn-soft:hover {
+  background: color-mix(in srgb, var(--re-tone) 18%, var(--surface));
+}
+.dark .mny-page .re-actions .btn-soft {
+  background: color-mix(in srgb, var(--re-tone) 22%, var(--surface));
+  color: #ffffff;
+}
+.mny-page .re-actions .btn-ghost {
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.mny-page .re-actions .btn-ghost:hover {
+  border-color: var(--border-strong);
+  background: var(--hover);
+}
+
+/* ── 6. کارت‌های اجاره و بازده املاک (/properties) و هزینه خودرو (/vehicles) ── */
+.mny-page .rwa-card {
+  --rwa-tone: #2d64b3;
+  position: relative;
+  overflow: hidden;
+  padding: 1.05rem 1.1rem;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--rwa-tone) 20%, var(--border));
+  background:
+    radial-gradient(90% 90% at 100% 0%, color-mix(in srgb, var(--rwa-tone) 5.5%, transparent), transparent 58%),
+    var(--surface);
+  box-shadow: none;
+}
+.mny-page .rwa-card[data-kind="vehicle"] {
+  --rwa-tone: #b87a1a;
+}
+.mny-page .rwa-card::before {
+  content: "";
+  position: absolute;
+  inset-inline: 1rem;
+  top: 0;
+  height: 2.5px;
+  border-radius: 0 0 999px 999px;
+  background: color-mix(in srgb, var(--rwa-tone) 75%, transparent);
+}
+.mny-page .rwa-card-icon {
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--rwa-tone) 12%, var(--surface));
+  color: color-mix(in srgb, var(--rwa-tone) 82%, var(--text));
+}
+.dark .mny-page .rwa-card-icon {
+  background: color-mix(in srgb, var(--rwa-tone) 22%, var(--surface));
+  color: #93c5fd;
+}
+.dark .mny-page .rwa-card[data-kind="vehicle"] .rwa-card-icon {
+  color: #fcd34d;
+}
+.mny-page .rwa-yield {
+  padding: 0.35rem 0.72rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--positive-soft) 72%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--positive) 22%, var(--border));
+}
+.mny-page .rwa-yield[data-neg] {
+  background: color-mix(in srgb, var(--negative-soft) 72%, var(--surface));
+  border-color: color-mix(in srgb, var(--negative) 22%, var(--border));
+}
+.mny-page .rwa-figs {
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  background: color-mix(in srgb, var(--sunken) 40%, var(--surface));
+}
+.mny-page .rwa-figs > div {
+  padding: 0.7rem 0.85rem;
+}
+.mny-page .rwa-figs > div + div {
+  border-color: color-mix(in srgb, var(--border) 62%, transparent);
+}
+.mny-page .rwa-figs dd {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.mny-page .rwa-chip {
+  border: 1px solid color-mix(in srgb, var(--rwa-tone) 18%, var(--border));
+  background: color-mix(in srgb, var(--rwa-tone) 6%, var(--surface));
+}
+.mny-page .rwa-cover-pill {
+  padding: 0.2rem 0.72rem;
+  border: 1px solid transparent;
+}
+.mny-page .rwa-cover-pill[data-tone="ok"] {
+  border-color: color-mix(in srgb, var(--positive) 24%, transparent);
+}
+.mny-page .rwa-cover-pill[data-tone="neg"] {
+  border-color: color-mix(in srgb, var(--negative) 24%, transparent);
+}
+.mny-page .rwa-dues > ul {
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: var(--surface);
+}
+.mny-page .rwa-due + .rwa-due {
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+.mny-page .rwa-due-icon {
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--rwa-tone) 10%, var(--sunken));
+  color: color-mix(in srgb, var(--rwa-tone) 80%, var(--text));
+}
+.mny-page .rwa-dues-empty {
+  padding: 0.7rem 0.9rem;
+  border: 1px dashed color-mix(in srgb, var(--rwa-tone) 26%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--sunken) 55%, var(--surface));
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.mny-page .rwa-actions {
+  border-top: 1px dashed color-mix(in srgb, var(--border) 80%, transparent);
+  padding-top: 0.75rem;
+}
+.mny-page .rwa-actions .btn {
+  min-height: 2.5rem;
+  border-radius: 11px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.mny-page .rwa-actions .btn-soft {
+  border: 1px solid color-mix(in srgb, var(--rwa-tone) 26%, transparent);
+  background: color-mix(in srgb, var(--rwa-tone) 10%, var(--surface));
+  color: color-mix(in srgb, var(--rwa-tone) 82%, var(--text));
+}
+.mny-page .rwa-actions .btn-soft:hover {
+  background: color-mix(in srgb, var(--rwa-tone) 17%, var(--surface));
+}
+.dark .mny-page .rwa-actions .btn-soft {
+  background: color-mix(in srgb, var(--rwa-tone) 20%, var(--surface));
+  color: #ffffff;
+}
+
 

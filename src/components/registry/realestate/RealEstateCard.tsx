@@ -186,18 +186,21 @@ function SummaryPanel({ item }: { item: RealEstateDashboardItem }) {
         </div>
         <div>
           <dt>بازده</dt>
-          <dd>
-            <DeltaPct value={p.roiToman} />
+          <dd className="re-dual-pills">
+            <span className="re-dual-pill" data-tone={Number(p.roiToman ?? 0) > 0 ? "up" : Number(p.roiToman ?? 0) < 0 ? "down" : "flat"}>
+              <span className="re-dual-lbl">تومانی</span>
+              <DeltaPct value={p.roiToman} />
+            </span>
+            <span className="re-dual-pill" data-tone={Number(p.roiUsd ?? 0) > 0 ? "up" : Number(p.roiUsd ?? 0) < 0 ? "down" : "flat"}>
+              <span className="re-dual-lbl">دلاری</span>
+              <DeltaPct value={p.roiUsd} />
+            </span>
           </dd>
-          <dd className="re-sub">
-            دلاری <DeltaPct value={p.roiUsd} />
-            {item.cagrToman && (
-              <>
-                {" "}
-                · سالانه <DeltaPct value={item.cagrToman} />
-              </>
-            )}
-          </dd>
+          {item.cagrToman && (
+            <dd className="re-sub">
+              سالانه <DeltaPct value={item.cagrToman} />
+            </dd>
+          )}
         </div>
       </dl>
 
