@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { RealEstateDashboardItem, RealEstatePortfolioSummary } from "@/features/rwa/realEstate/service";
 import type { MarketSegmentSummary, PropertyMarketView } from "@/features/rwa/realEstate/market/service";
 import type { City, Neighborhood, PropertyType } from "@/features/rwa/realEstate/types";
+import Icon from "@/components/ui/Icon";
 import { RealEstateLogo } from "@/components/ui/IranLogo";
 import type { PickerAccount } from "@/components/ui/AccountPicker";
 import RealAssetQuickAdd from "@/components/registry/RealAssetQuickAdd";
@@ -98,13 +99,18 @@ export default function RealEstateModule({
   const [openId, setOpenId] = useState<string | null>(null);
 
   return (
-    <section className="card re-module" aria-labelledby="re-module-title">
+    <section className="card re-module" data-kind="property" aria-labelledby="re-module-title">
       <header className="re-head">
-        <div className="min-w-0">
-          <h2 id="re-module-title" className="re-title">
-            املاک
-          </h2>
-          {totals.count > 0 && <p className="re-subtitle">{`${faNum(totals.count)} ملک ثبت‌شده`}</p>}
+        <div className="re-head-id min-w-0">
+          <span className="re-head-icon" aria-hidden="true">
+            <Icon name="home" size={18} />
+          </span>
+          <div className="min-w-0">
+            <h2 id="re-module-title" className="re-title">
+              املاک
+            </h2>
+            {totals.count > 0 && <p className="re-subtitle">{`${faNum(totals.count)} ملک ثبت‌شده`}</p>}
+          </div>
         </div>
         <div className="seg" role="group" aria-label="بخش املاک">
           <button type="button" onClick={() => setTab("list")} className={tab === "list" ? "seg-on" : ""} aria-pressed={tab === "list"}>

@@ -24,7 +24,7 @@ function PropertyCard({ p }: { p: PropertyEconomics }) {
   const q = (params: Record<string, string>) => `/new?${new URLSearchParams(params).toString()}`;
   const negYield = p.netYield != null && D(p.netYield).isNegative();
   return (
-    <li className="card rwa-card">
+    <li className="card rwa-card" data-kind="property">
       <header className="rwa-card-head">
         <span className="rwa-card-icon" aria-hidden="true">
           <Icon name="home" size={18} />
@@ -133,8 +133,18 @@ export default async function PropertiesPage() {
               period={`${faCount(list.length)} ملک`}
               value={<FormattedMoney value={formatSignedMoney(net.toFixed(0), "IRT")} />}
             />
-            <StatCard icon="arrow-down" label="اجاره‌ی ۱۲ ماه" value={<FormattedMoney value={formatMoney(rent.toFixed(0), "IRT")} />} />
-            <StatCard icon="arrow-up" label="هزینه‌ی ۱۲ ماه" value={<FormattedMoney value={formatMoney(costs.toFixed(0), "IRT")} />} />
+            <StatCard
+              tone="positive"
+              icon="arrow-down"
+              label="اجاره‌ی ۱۲ ماه"
+              value={<FormattedMoney value={formatMoney(rent.toFixed(0), "IRT")} />}
+            />
+            <StatCard
+              tone="negative"
+              icon="arrow-up"
+              label="هزینه‌ی ۱۲ ماه"
+              value={<FormattedMoney value={formatMoney(costs.toFixed(0), "IRT")} />}
+            />
           </section>
           <Section title="املاک">
             <ul className="rwa-list">

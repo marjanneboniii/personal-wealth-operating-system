@@ -1,8 +1,22 @@
 import Link from "next/link";
 import AssetLogo from "@/components/ui/AssetLogo";
 import { Section } from "@/components/ui/Card";
-import { faCount } from "@/lib/format";
+import Icon from "@/components/ui/Icon";
+import { faCount, persianAssetName } from "@/lib/format";
 import type { UnheldRegistration } from "@/features/portfolio/service";
+
+const CLASS_TONE: Record<string, string> = {
+  "طلا": "#b87a1a",
+  Gold: "#b87a1a",
+  "رمزارز": "#0f889e",
+  Crypto: "#0f889e",
+  "صندوق سرمایه‌گذاری": "#0f8a7c",
+  Fund: "#0f8a7c",
+  ETF: "#0f8a7c",
+  "سهام": "#2d64b3",
+  Stock: "#2d64b3",
+  "سهام توکنیزه": "#5b5bd6",
+};
 
 /**
  * «ثبت‌شده، بدون خرید» — registered assets that carry no position yet.
@@ -24,23 +38,38 @@ export default function UnheldRegistrations({
   if (rows.length === 0) return null;
 
   return (
-    <Section title={title} action={<span className="muted num text-[length:var(--fs-xs)]">{faCount(rows.length)}</span>}>
-      <ul className="card unheld-list">
-        {rows.map((row) => (
-          <li key={row.assetId} className="unheld-row">
-            <AssetLogo symbol={row.symbol} name={row.name} size={30} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[length:var(--fs-sm)] font-semibold">{row.name}</p>
-              <p className="muted truncate text-[length:var(--fs-xs)]">{row.className}</p>
-            </div>
-            <Link
-              href={`/new?type=buy&assetId=${row.assetId}`}
-              className="btn btn-soft !min-h-9 !px-3.5 !py-1.5 text-[length:var(--fs-xs)]"
+    <Section title={title} action={<span className="section-count num">{faCount(rows.length)}</span>}>
+      <ul className="unheld-grid">
+        {rows.map((row) => {
+          const displayName = persianAssetName(row.symbol, row.name);
+          const tone = row.classColor || CLASS_TONE[row.className] || "#0f8a7c";
+          return (
+            <li
+              key={row.assetId}
+              className="unheld-card"
+              style={{ ["--uh-tone" as string]: tone }}
             >
-              ثبت خرید
-            </Link>
-          </li>
-        ))}
+              <span className="unheld-logo-plate">
+                <AssetLogo symbol={row.symbol} name={displayName} size={34} radius={10} />
+              </span>
+              <div className="unheld-info">
+                <p className="unheld-title" dir="rtl" title={row.name}>
+                  {displayName}
+                </p>
+                <div className="unheld-meta">
+                  <span className="unheld-class-pill">{row.className}</span>
+                </div>
+              </div>
+              <Link
+                href={`/new?type=buy&assetId=${row.assetId}`}
+                className="unheld-buy-btn"
+              >
+                <Icon name="plus" size={14} />
+                ثبت خرید
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </Section>
   );
