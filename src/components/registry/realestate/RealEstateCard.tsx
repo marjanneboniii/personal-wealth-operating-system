@@ -12,7 +12,7 @@ import type { RealEstateDashboardItem } from "@/features/rwa/realEstate/service"
 import type { PropertyMarketView } from "@/features/rwa/realEstate/market/service";
 import { yearLabel } from "@/components/registry/vehicle/shared";
 import MarketPanel from "./MarketPanel";
-import { DeltaPct, DeltaToman, DeltaUsd, DetailRow, FxRateInfo, Hint, JDate, Labeled, Result, Toman, Usd, faNum } from "./shared";
+import { DeltaPct, DeltaToman, DeltaUsd, DetailRow, FxRateInfo, Hint, JDate, Labeled, PeriodsBreakdown, Result, Toman, Usd, faNum } from "./shared";
 
 type Tab = "summary" | "market" | "history";
 
@@ -157,7 +157,7 @@ function SummaryPanel({ item }: { item: RealEstateDashboardItem }) {
   return (
     <div className="re-panel">
       <dl className="metric-strip re-facts">
-        <div>
+        <div className="re-fact-lead">
           <dt>ارزش فعلی</dt>
           <dd>
             <Toman value={a.currentValueToman} />
@@ -175,7 +175,7 @@ function SummaryPanel({ item }: { item: RealEstateDashboardItem }) {
             <Usd value={a.purchaseValueUsd} /> · <JDate iso={a.acquisitionDate} />
           </dd>
         </div>
-        <div>
+        <div data-tone={Number(p.gainToman ?? 0) > 0 ? "up" : Number(p.gainToman ?? 0) < 0 ? "down" : "flat"}>
           <dt>سود / زیان</dt>
           <dd>
             <DeltaToman value={p.gainToman} />
@@ -206,42 +206,7 @@ function SummaryPanel({ item }: { item: RealEstateDashboardItem }) {
 
       {divergence && <Hint tone="warn">{divergence}</Hint>}
 
-      <div className="overflow-x-auto">
-        <table className="table re-periods">
-          <thead>
-            <tr>
-              <th scope="col">بازه</th>
-              <th scope="col" className="td-num">تغییر تومانی</th>
-              <th scope="col" className="td-num">٪ تومانی</th>
-              <th scope="col" className="td-num">٪ دلاری</th>
-            </tr>
-          </thead>
-          <tbody>
-            {item.periods.map((row) => (
-              <tr key={row.key}>
-                <td>{row.label}</td>
-                {row.available ? (
-                  <>
-                    <td className="td-num">
-                      <DeltaToman value={row.tomanChange} />
-                    </td>
-                    <td className="td-num">
-                      <DeltaPct value={row.tomanChangePct} />
-                    </td>
-                    <td className="td-num">
-                      <DeltaPct value={row.usdChangePct} />
-                    </td>
-                  </>
-                ) : (
-                  <td colSpan={3} className="muted">
-                    داده کافی نیست
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <PeriodsBreakdown periods={item.periods} />
 
       <details className="re-specs">
         <summary>مشخصات و نرخ‌های ثبت‌شده</summary>

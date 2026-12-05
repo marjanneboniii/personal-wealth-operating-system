@@ -166,3 +166,99 @@ export function yearLabel(year: number | null | undefined): string {
   if (!year) return "—";
   return year < 1700 ? `${toFaDigits(String(year))} شمسی` : `${year} میلادی`;
 }
+
+export interface PeriodBreakdownRow {
+  key: string;
+  label: string;
+  available: boolean;
+  tomanChange?: string | number | null;
+  tomanChangePct?: string | number | null;
+  usdChangePct?: string | number | null;
+}
+
+function pctTone(value: string | number | null | undefined): "up" | "down" | "flat" {
+  const n = Number(value ?? 0);
+  if (!Number.isFinite(n) || n === 0) return "flat";
+  return n > 0 ? "up" : "down";
+}
+
+export function PeriodsBreakdown({ periods }: { periods: PeriodBreakdownRow[] }) {
+  return (
+    <div className="re-periods-wrap">
+      <div className="re-periods-head">
+        <span className="re-periods-title">تغییرات دوره‌ای</span>
+        <span className="re-periods-sub">مقایسه بازده تومانی و دلاری</span>
+      </div>
+
+      {/* Mobile / PWA: compact 2-line cards — zero horizontal clipping */}
+      <ul className="re-periods-cards sm:hidden" aria-label="تغییرات دوره‌ای">
+        {periods.map((row) => (
+          <li key={row.key} className="re-period-card" data-available={row.available ? "true" : "false"}>
+            <div className="re-period-top">
+              <span className="re-period-label">{row.label}</span>
+              {row.available ? (
+                <span className="re-period-toman">
+                  <DeltaToman value={row.tomanChange} />
+                </span>
+              ) : (
+                <span className="re-period-na">داده کافی نیست</span>
+              )}
+            </div>
+            {row.available && (
+              <div className="re-period-pills">
+                <span className="re-mini-pill" data-tone={pctTone(row.tomanChangePct)}>
+                  تومانی <DeltaPct value={row.tomanChangePct} />
+                </span>
+                <span className="re-mini-pill" data-tone={pctTone(row.usdChangePct)}>
+                  دلاری <DeltaPct value={row.usdChangePct} />
+                </span>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {/* Web / Tablet+: crisp 4-column table */}
+      <div className="hidden overflow-x-auto sm:block">
+        <table className="table re-periods">
+          <thead>
+            <tr>
+              <th scope="col">بازه</th>
+              <th scope="col" className="td-num">تغییر تومانی</th>
+              <th scope="col" className="td-num">٪ تومانی</th>
+              <th scope="col" className="td-num">٪ دلاری</th>
+            </tr>
+          </thead>
+          <tbody>
+            {periods.map((row) => (
+              <tr key={row.key}>
+                <td className="font-medium">{row.label}</td>
+                {row.available ? (
+                  <>
+                    <td className="td-num">
+                      <DeltaToman value={row.tomanChange} />
+                    </td>
+                    <td className="td-num">
+                      <span className="re-mini-pill" data-tone={pctTone(row.tomanChangePct)}>
+                        <DeltaPct value={row.tomanChangePct} />
+                      </span>
+                    </td>
+                    <td className="td-num">
+                      <span className="re-mini-pill" data-tone={pctTone(row.usdChangePct)}>
+                        <DeltaPct value={row.usdChangePct} />
+                      </span>
+                    </td>
+                  </>
+                ) : (
+                  <td colSpan={3} className="muted">
+                    داده کافی نیست
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
