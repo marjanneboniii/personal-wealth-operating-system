@@ -308,8 +308,13 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
               <div className="nw-fx-eq">
                 <div className="nw-fx-eq-head">
                   <span>چرا تغییر اسمی تومانی با تغییر واقعی متفاوت است؟</span>
-                  <span className="expense-sub num" dir="rtl">
-                    دلار {formatMoney(baseRate.rate, "IRT")} ({formatJalaliIso(baseRate.effectiveDate)}) ← {formatMoney(fx.rate, "IRT")} امروز
+                  <span className="expense-sub flex flex-wrap items-center gap-x-1" dir="rtl">
+                    <span>دلار</span>
+                    <span className="num">{formatMoney(baseRate.rate, "IRT")}</span>
+                    <span className="num">({formatJalaliIso(baseRate.effectiveDate)})</span>
+                    <span>←</span>
+                    <span className="num">{formatMoney(fx.rate, "IRT")}</span>
+                    <span>امروز</span>
                   </span>
                 </div>
                 <div className="nw-fx-eq-pills">
