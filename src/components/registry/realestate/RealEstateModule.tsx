@@ -193,6 +193,9 @@ export default function RealEstateModule({
 
           {items.length === 0 ? (
             <div className="re-empty">
+              <span className="re-empty-icon" aria-hidden="true">
+                <Icon name="home" size={22} />
+              </span>
               <p className="re-empty-title">هنوز ملکی ثبت نشده است</p>
               <p className="muted">محله را جست‌وجو کنید و با + اضافه کنید؛ معادل دلاری خودکار محاسبه می‌شود.</p>
               <button className="btn btn-primary" onClick={() => setTab("add")}>

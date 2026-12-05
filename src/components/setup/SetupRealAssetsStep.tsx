@@ -200,7 +200,7 @@ type SearchItem = { id: string; title: string; subtitle?: string; haystack: stri
 function CatalogSearch({ kind, label, items, emptyText, onAdd }: {
   kind:"vehicle"|"property"; label:string; items:SearchItem[]; emptyText:string; onAdd:(id:string)=>void;
 }) {
-  return <CatalogPicker label={label} options={items.map(item=>({id:item.id,label:toFaDigits(item.title),detail:item.subtitle ? toFaDigits(item.subtitle) : undefined,searchText:item.haystack,mark:<Plate kind={kind} size={28} />}))} onSelect={onAdd} emptyText={emptyText} />;
+  return <CatalogPicker label={label} defaultIcon={kind === "vehicle" ? "car" : "home"} options={items.map(item=>({id:item.id,label:toFaDigits(item.title),detail:item.subtitle ? toFaDigits(item.subtitle) : undefined,searchText:item.haystack,mark:<Plate kind={kind} size={28} />}))} onSelect={onAdd} emptyText={emptyText} />;
 }
 
 /** «معادل دلاری در زمان خرید» — the free-market dollar of the purchase day. */
@@ -496,16 +496,18 @@ export function SetupVehiclesStep({
       )}
       <CatalogStatus catalogs={catalogs} />
 
-      {catalogs?.ok && <>
-        <CatalogPicker label="برند" value={selectedBrand} options={catalogs.brands.filter(b=>b.isActive).map(b=>({id:b.id,label:toFaDigits(b.name)}))} onSelect={setSelectedBrand} placeholder="ابتدا برند را انتخاب کنید"/>
-        {selectedBrand && <CatalogSearch
-          kind="vehicle"
-          label="مدل"
-          items={items}
-          emptyText="مدلی برای این برند در فهرست نیست."
-          onAdd={add}
-        />}
-      </>}
+      {catalogs?.ok && (
+        <div className={showIntro ? "space-y-5" : "re-quick-pickers"}>
+          <CatalogPicker label="برند" defaultIcon="car" value={selectedBrand} options={catalogs.brands.filter(b=>b.isActive).map(b=>({id:b.id,label:toFaDigits(b.name)}))} onSelect={setSelectedBrand} placeholder="ابتدا برند را انتخاب کنید"/>
+          {selectedBrand && <CatalogSearch
+            kind="vehicle"
+            label="مدل"
+            items={items}
+            emptyText="مدلی برای این برند در فهرست نیست."
+            onAdd={add}
+          />}
+        </div>
+      )}
 
       {rows.length > 0 && (
         <ul className="space-y-3">
@@ -683,16 +685,18 @@ export function SetupPropertiesStep({
       )}
       <CatalogStatus catalogs={catalogs} />
 
-      {catalogs?.ok && <>
-        <CatalogPicker label="شهر/منطقه" value={selectedCity} options={catalogs.cities.filter(c=>c.isActive).map(c=>({id:c.id,label:c.nameFa}))} onSelect={setSelectedCity} placeholder="همه"/>
-        <CatalogSearch
-          kind="property"
-          label="انتخاب محدودهٔ ملک"
-          items={items}
-          emptyText="پیدا نشد"
-          onAdd={add}
-        />
-      </>}
+      {catalogs?.ok && (
+        <div className={showIntro ? "space-y-5" : "re-quick-pickers"}>
+          <CatalogPicker label="شهر/منطقه" defaultIcon="globe" value={selectedCity} options={catalogs.cities.filter(c=>c.isActive).map(c=>({id:c.id,label:c.nameFa}))} onSelect={setSelectedCity} placeholder="همه"/>
+          <CatalogSearch
+            kind="property"
+            label="انتخاب محدودهٔ ملک"
+            items={items}
+            emptyText="پیدا نشد"
+            onAdd={add}
+          />
+        </div>
+      )}
 
       {rows.length > 0 && (
         <ul className="space-y-3">

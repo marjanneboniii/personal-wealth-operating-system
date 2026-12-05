@@ -123,7 +123,7 @@ export default function VehicleModule({
           )}
 
           {summary.soldCount > 0 && (
-            <p className="muted re-note">
+            <p className="re-realised-note">
               سود / زیان تحقق‌یافتهٔ خودروهای فروخته‌شده: <DeltaToman value={summary.realisedGainToman} />
             </p>
           )}
@@ -134,6 +134,9 @@ export default function VehicleModule({
 
           {items.length === 0 ? (
             <div className="re-empty">
+              <span className="re-empty-icon" aria-hidden="true">
+                <Icon name="car" size={22} />
+              </span>
               <p className="re-empty-title">هنوز خودرویی ثبت نشده است</p>
               <p className="muted">خودرو را جست‌وجو کنید و با + اضافه کنید؛ معادل دلاری خودکار محاسبه می‌شود.</p>
               <button type="button" className="btn btn-primary" onClick={() => setTab("add")}>

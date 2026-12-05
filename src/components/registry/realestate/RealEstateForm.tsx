@@ -12,7 +12,7 @@ import JalaliDateInput from "@/components/ui/JalaliDateInput";
 import AmountInput from "@/components/ui/AmountInput";
 import { formatMoney, toFaDigits } from "@/lib/format";
 import type { City, Neighborhood, PropertyType } from "@/features/rwa/realEstate/types";
-import { Hint, Labeled, Result } from "./shared";
+import { Labeled, Result } from "./shared";
 
 type UsdPreview = { usd: string; rate: string; effectiveDate: string; source: string; isExact: boolean } | null;
 
@@ -58,7 +58,7 @@ export default function RealEstateForm({
   const [neighborhoodId, setNeighborhoodId] = useState("");
   const [propertyTypeId, setPropertyTypeId] = useState("");
 
-  const cityNeighborhoods = useMemo(() => neighborhoods.filter(n => n.cityId === cityId && n.isActive), [neighborhoods,cityId]);
+  const cityNeighborhoods = useMemo(() => neighborhoods.filter((n) => n.cityId === cityId && n.isActive), [neighborhoods, cityId]);
 
   const [acquisitionIso, setAcquisitionIso] = useState("");
   const [valuationIso, setValuationIso] = useState("");
@@ -146,167 +146,173 @@ export default function RealEstateForm({
   const purchaseUsdPreview = canPreviewPurchase ? purchasePreview : null;
   const valuationUsdPreview = canPreviewValuation ? valuationPreview : null;
 
-  const ptype = propertyTypes.find((p) => p.id === propertyTypeId && p.isActive);
-
   return (
-    <form action={action} className="space-y-6">
-      <section className="space-y-3">
-        <h3 className="type-section-title">اطلاعات اصلی</h3>
-      {/* ── Explorer: دارایی واقعی ← ملک ← شهر ← محله ← نوع ملک ── */}
-      <input type="hidden" name="cityId" value={cityId}/>
-      <input type="hidden" name="neighborhoodId" value={neighborhoodId}/>
-      <input type="hidden" name="propertyTypeId" value={propertyTypeId}/>
-      <div className="grid gap-3 lg:grid-cols-3">
-        <CatalogPicker label="شهر" value={cityId} options={activeCities.map(c=>({id:c.id,label:c.nameFa}))} onSelect={id=>{setCityId(id);setNeighborhoodId("");}}/>
-        <CatalogPicker label="محله" value={neighborhoodId} options={cityNeighborhoods.map(n=>({id:n.id,label:n.nameFa}))} disabled={!cityId} onSelect={setNeighborhoodId}/>
-        <CatalogPicker label="نوع ملک" value={propertyTypeId} options={propertyTypes.filter(p=>p.isActive).map(p=>({id:p.id,label:p.nameFa}))} onSelect={setPropertyTypeId}/>
-      </div>
+    <form action={action} className="re-form-sections">
+      <input type="hidden" name="cityId" value={cityId} />
+      <input type="hidden" name="neighborhoodId" value={neighborhoodId} />
+      <input type="hidden" name="propertyTypeId" value={propertyTypeId} />
 
-      </section>
-
-      {/* ── شناسه عددی ملک — تولید خودکار ── */}
-      <div className="rounded-[var(--r-md)] p-3" style={{ background: "var(--action-soft)" }}>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <div className="min-w-0">
-            <div className="mt-0.5 text-[length:var(--fs-xs)] font-semibold" style={{ color: "var(--action)" }}>
-              شناسه ملک: <span className="num font-bold text-[length:var(--fs-sm)]">{loadingIdentity ? "…" : toFaDigits(identityPreview?.label ?? "—")}</span>
-            </div>
+      <section className="re-form-section">
+        <div className="re-form-sec-head">
+          <span className="re-form-step" aria-hidden="true">۱</span>
+          <div>
+            <h3 className="re-form-sec-title">موقعیت و نوع ملک</h3>
+            <p className="re-form-sec-sub">شهر، محله و نوع ملک را از فهرست استاندارد انتخاب کنید.</p>
           </div>
+        </div>
+        <div className="grid gap-3 lg:grid-cols-3">
+          <CatalogPicker label="شهر" defaultIcon="globe" value={cityId} options={activeCities.map((c) => ({ id: c.id, label: c.nameFa }))} onSelect={(id) => { setCityId(id); setNeighborhoodId(""); }} />
+          <CatalogPicker label="محله" defaultIcon="home" value={neighborhoodId} options={cityNeighborhoods.map((n) => ({ id: n.id, label: n.nameFa }))} disabled={!cityId} onSelect={setNeighborhoodId} />
+          <CatalogPicker label="نوع ملک" defaultIcon="layers" value={propertyTypeId} options={propertyTypes.filter((p) => p.isActive).map((p) => ({ id: p.id, label: p.nameFa }))} onSelect={setPropertyTypeId} />
+        </div>
+
+        <div className="re-id-banner">
+          <span className="text-[length:var(--fs-xs)] font-semibold">
+            شناسه ملک: <span className="num font-bold text-[length:var(--fs-sm)]">{loadingIdentity ? "…" : toFaDigits(identityPreview?.label ?? "—")}</span>
+          </span>
           {identityPreview?.sequence && identityPreview.sequence > 1 && (
-            <span className="rounded-full px-2 py-0.5 text-[length:var(--fs-xs)]" style={{ background: "var(--sunken)" }}>
+            <span className="re-id-seq">
               {toFaDigits(String(identityPreview.sequence))}مین ملک مشابه در این محله
             </span>
           )}
         </div>
-      </div>
+      </section>
 
-      <section className="space-y-3">
-        <h3 className="type-section-title">مالکیت</h3>
-      {/* ── تاریخ‌ها — ورودی شمسی، میلادی خودکار ── */}
-      <div className="grid gap-3 md:grid-cols-2">
-        <JalaliDateInput
-          name="acquisitionDate"
-          label="تاریخ تملک (شمسی)"
-          value={acquisitionIso}
-          onChange={setAcquisitionIso}
-          required
-        />
-        <Labeled
-          label="پرداخت از حساب بانکی"
-          hint="اگر ملک را همین حالا می‌خرید، حساب بانکی را انتخاب کنید تا قیمت خرید از آن کسر شود. برای ملکی که از قبل دارید خالی بگذارید."
-        >
-          <AccountPicker
-            name="paymentAccountId"
-            value={paymentAccountId}
-            options={bankAccounts}
-            onChange={setPaymentAccountId}
-            noneLabel="بدون کسر از حساب (ملک فعلی)"
-            sheetTitle="حساب بانکی تومانی"
+      <section className="re-form-section">
+        <div className="re-form-sec-head">
+          <span className="re-form-step" aria-hidden="true">۲</span>
+          <div>
+            <h3 className="re-form-sec-title">مالکیت و زمان خرید</h3>
+            <p className="re-form-sec-sub">تاریخ تملک شمسی و در صورت خرید جدید، حساب بانکی پرداخت را مشخص کنید.</p>
+          </div>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <JalaliDateInput
+            name="acquisitionDate"
+            label="تاریخ تملک (شمسی)"
+            value={acquisitionIso}
+            onChange={setAcquisitionIso}
+            required
           />
-        </Labeled>
-      </div>
-      </section>
-
-      <section className="space-y-3">
-        <h3 className="type-section-title">ارزش‌گذاری</h3>
-        <JalaliDateInput
-          name="valuationDate"
-          label="تاریخ ارزش‌گذاری (شمسی)"
-          value={valuationIso}
-          onChange={setValuationIso}
-          required
-        />
-
-      {/* ── مبالغ ── */}
-      <div className="grid gap-3 md:grid-cols-1 lg:grid-cols-2">
-        <div className="space-y-3">
-          <Labeled label="قیمت خرید (تومان)" required>
-            <AmountInput
-              className="field num"
-              name="purchasePriceToman"
-              inputMode="numeric"
-              dir="ltr"
-              value={purchasePrice}
-              onChange={(e) => setPurchasePrice(e.target.value)}
-              placeholder="4500000000"
-              unit="toman"
-              required
+          <Labeled
+            label="پرداخت از حساب بانکی"
+            hint="اگر ملک را همین حالا می‌خرید، حساب بانکی را انتخاب کنید تا قیمت خرید از آن کسر شود. برای ملکی که از قبل دارید خالی بگذارید."
+          >
+            <AccountPicker
+              name="paymentAccountId"
+              value={paymentAccountId}
+              options={bankAccounts}
+              onChange={setPaymentAccountId}
+              noneLabel="بدون کسر از حساب (ملک فعلی)"
+              sheetTitle="حساب بانکی تومانی"
             />
           </Labeled>
-          <div className="rounded-[var(--r-md)] p-3" style={{ background: "var(--action-soft)" }}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-[length:var(--fs-xs)] font-medium">معادل دلاری قیمت خرید (نرخ تاریخ تملک)</span>
-              <strong className="num text-[length:var(--fs-sm)]" dir="rtl" style={{ color: "var(--action)" }}>
-                {canPreviewPurchase && loadingPurchase ? "…" : purchaseUsdPreview ? formatMoney(purchaseUsdPreview.usd, "USD") : "—"}
-              </strong>
+        </div>
+      </section>
+
+      <section className="re-form-section">
+        <div className="re-form-sec-head">
+          <span className="re-form-step" aria-hidden="true">۳</span>
+          <div>
+            <h3 className="re-form-sec-title">ارزش‌گذاری و متراژ</h3>
+            <p className="re-form-sec-sub">معادل دلاری هر مبلغ با نرخ آزادِ همان تاریخ به‌صورت خودکار محاسبه می‌شود.</p>
+          </div>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <JalaliDateInput
+            name="valuationDate"
+            label="تاریخ ارزش‌گذاری (شمسی)"
+            value={valuationIso}
+            onChange={setValuationIso}
+            required
+          />
+          <Labeled label="متراژ (متر مربع، اجباری)">
+            <AmountInput className="field num" name="sizeSqm" inputMode="numeric" placeholder="۰" showWords={false} unit="none" required />
+          </Labeled>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-2.5">
+            <Labeled label="قیمت خرید (تومان)" required>
+              <AmountInput
+                className="field num"
+                name="purchasePriceToman"
+                inputMode="numeric"
+                dir="ltr"
+                value={purchasePrice}
+                onChange={(e) => setPurchasePrice(e.target.value)}
+                placeholder="4500000000"
+                unit="toman"
+                required
+              />
+            </Labeled>
+            <div className="re-usd-preview">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-[length:var(--fs-xs)] font-semibold">معادل دلاری قیمت خرید</span>
+                <strong className="num text-[length:var(--fs-sm)]" dir="rtl">
+                  {canPreviewPurchase && loadingPurchase ? "…" : purchaseUsdPreview ? formatMoney(purchaseUsdPreview.usd, "USD") : "—"}
+                </strong>
+              </div>
+              <div className="muted mt-1 text-[length:var(--fs-xs)] leading-5">
+                {purchaseUsdPreview ? (
+                  <>
+                    نرخ: <span className="num">{formatMoney(purchaseUsdPreview.rate, "IRT")}</span> ·{" "}
+                    {RATE_SOURCE_LABEL[purchaseUsdPreview.source] ?? purchaseUsdPreview.source}
+                  </>
+                ) : (
+                  "قیمت خرید و تاریخ تملک را وارد کنید."
+                )}
+              </div>
             </div>
-            <div className="muted mt-1 text-[length:var(--fs-xs)] leading-5">
-              {purchaseUsdPreview ? (
-                <>
-                  نرخ: <span className="num">{formatMoney(purchaseUsdPreview.rate, "IRT")}</span> ·{" "}
-                  {RATE_SOURCE_LABEL[purchaseUsdPreview.source] ?? purchaseUsdPreview.source}
-                </>
-              ) : (
-                "قیمت خرید و تاریخ تملک را وارد کنید."
-              )}
+          </div>
+
+          <div className="space-y-2.5">
+            <Labeled label="ارزش فعلی (تومان)" required>
+              <AmountInput
+                className="field num"
+                name="currentValueToman"
+                inputMode="numeric"
+                dir="ltr"
+                value={currentValue}
+                onChange={(e) => setCurrentValue(e.target.value)}
+                placeholder="7000000000"
+                unit="toman"
+                required
+              />
+            </Labeled>
+            <div className="re-usd-preview">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-[length:var(--fs-xs)] font-semibold">معادل دلاری ارزش فعلی</span>
+                <strong className="num text-[length:var(--fs-sm)]" dir="rtl">
+                  {canPreviewValuation && loadingValuation ? "…" : valuationUsdPreview ? formatMoney(valuationUsdPreview.usd, "USD") : "—"}
+                </strong>
+              </div>
+              <div className="muted mt-1 text-[length:var(--fs-xs)] leading-5">
+                {valuationUsdPreview ? (
+                  <>
+                    نرخ: <span className="num">{formatMoney(valuationUsdPreview.rate, "IRT")}</span> ·{" "}
+                    {RATE_SOURCE_LABEL[valuationUsdPreview.source] ?? valuationUsdPreview.source}
+                  </>
+                ) : (
+                  "ارزش فعلی و تاریخ ارزش‌گذاری را وارد کنید."
+                )}
+              </div>
+              <AmountInput
+                className="field num mt-2"
+                inputMode="numeric"
+                value={manualValuationRate}
+                onChange={(e) => setManualValuationRate(e.target.value)}
+                placeholder="نرخ دلار تاریخ ارزش‌گذاری (اختیاری)"
+                showWords={false}
+              />
+              <input type="hidden" name="valuationFxRate" value={digitsOnly(manualValuationRate)} />
             </div>
           </div>
         </div>
-
-        <div className="space-y-3">
-          <Labeled label="ارزش فعلی (تومان)" required>
-            <AmountInput
-              className="field num"
-              name="currentValueToman"
-              inputMode="numeric"
-              dir="ltr"
-              value={currentValue}
-              onChange={(e) => setCurrentValue(e.target.value)}
-              placeholder="7000000000"
-              unit="toman"
-              required
-            />
-          </Labeled>
-          <div className="rounded-[var(--r-md)] p-3" style={{ background: "var(--action-soft)" }}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-[length:var(--fs-xs)] font-medium">معادل دلاری ارزش فعلی (نرخ تاریخ ارزش‌گذاری)</span>
-              <strong className="num text-[length:var(--fs-sm)]" dir="rtl" style={{ color: "var(--action)" }}>
-                {canPreviewValuation && loadingValuation ? "…" : valuationUsdPreview ? formatMoney(valuationUsdPreview.usd, "USD") : "—"}
-              </strong>
-            </div>
-            <div className="muted mt-1 text-[length:var(--fs-xs)] leading-5">
-              {valuationUsdPreview ? (
-                <>
-                  نرخ: <span className="num">{formatMoney(valuationUsdPreview.rate, "IRT")}</span> ·{" "}
-                  {RATE_SOURCE_LABEL[valuationUsdPreview.source] ?? valuationUsdPreview.source}
-                </>
-              ) : (
-                "ارزش فعلی و تاریخ ارزش‌گذاری را وارد کنید."
-              )}
-            </div>
-            <AmountInput
-              className="field num mt-2"
-              inputMode="numeric"
-              value={manualValuationRate}
-              onChange={(e) => setManualValuationRate(e.target.value)}
-              placeholder="نرخ دلار تاریخ ارزش‌گذاری (اختیاری)"
-              showWords={false}
-            />
-            <input type="hidden" name="valuationFxRate" value={digitsOnly(manualValuationRate)} />
-          </div>
-        </div>
-      </div>
       </section>
 
-      <Labeled label="متراژ (متر مربع، اجباری)">
-        <AmountInput className="field num" name="sizeSqm" inputMode="numeric" placeholder="۰" showWords={false} unit="none" required />
-      </Labeled>
-
-      {/* ── مشخصات فیزیکی (اختیاری) ── */}
-      <details className="rounded-[var(--r-md)] border p-3" style={{ borderColor: "var(--border)" }}>
-        <summary className="type-section-title cursor-pointer list-none marker:hidden [&::-webkit-details-marker]:hidden">
-          مشخصات تکمیلی
-        </summary>
+      <details className="re-optional-box">
+        <summary>مشخصات تکمیلی (اختیاری — نشانی، طبقه، سال ساخت، سند، یادداشت)</summary>
         <div className="mt-3 grid gap-3 md:grid-cols-3">
           <Labeled label="نشانی">
             <input className="field" name="address" placeholder="نشانی دقیق یا پلاک ثبتی" />
@@ -326,8 +332,8 @@ export default function RealEstateForm({
         </div>
       </details>
 
-      <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" disabled={pending}>
+      <div className="re-actions">
+        <button className="btn btn-primary w-full sm:w-auto" disabled={pending}>
           {pending ? "در حال ثبت…" : "تأیید نهایی و ثبت ملک"}
         </button>
       </div>
