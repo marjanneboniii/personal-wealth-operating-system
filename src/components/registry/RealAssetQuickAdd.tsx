@@ -82,34 +82,50 @@ export default function RealAssetQuickAdd({
   };
 
   return (
-    <div className="re-quick">
-      {kind === "property" ? (
-        <SetupPropertiesStep rows={propertyRows} onChange={setPropertyRows} showIntro={false} />
-      ) : (
-        <SetupVehiclesStep rows={vehicleRows} onChange={setVehicleRows} showIntro={false} />
-      )}
-
-      {rowCount > 0 && (
-        <div className="re-quick-foot">
-          {bankAccounts.length > 0 && (
-            <div className="min-w-0">
-              <AccountPicker
-                label="پرداخت از"
-                value={paymentAccountId}
-                options={bankAccounts}
-                onChange={setPaymentAccountId}
-                noneLabel="بدون پرداخت — تملک قبلی"
-                sheetTitle="حساب بانکی تومانی"
-              />
-            </div>
-          )}
-          <button type="button" className="btn btn-primary" disabled={pending || readyCount === 0} onClick={submit}>
-            {pending ? "در حال ثبت…" : readyCount > 0 ? `ثبت ${faCount(readyCount)} ${noun}` : `ثبت ${noun}`}
-          </button>
+    <div className="re-form-card">
+      <div className="re-form-card-head">
+        <span className="re-form-step" aria-hidden="true">
+          +
+        </span>
+        <div className="min-w-0">
+          <h3 className="re-form-card-title">{kind === "property" ? "ثبت سریع ملک" : "ثبت سریع خودرو"}</h3>
+          <p className="re-form-card-sub">
+            {kind === "property"
+              ? "شهر و محدوده را انتخاب کنید، سپس متراژ، تاریخ و قیمت را وارد کنید."
+              : "برند و مدل را از کاتالوگ انتخاب کنید؛ معادل دلاری خودکار محاسبه می‌شود."}
+          </p>
         </div>
-      )}
+      </div>
 
-      <Result state={result} />
+      <div className="re-quick">
+        {kind === "property" ? (
+          <SetupPropertiesStep rows={propertyRows} onChange={setPropertyRows} showIntro={false} />
+        ) : (
+          <SetupVehiclesStep rows={vehicleRows} onChange={setVehicleRows} showIntro={false} />
+        )}
+
+        {rowCount > 0 && (
+          <div className="re-quick-foot">
+            {bankAccounts.length > 0 && (
+              <div className="min-w-0">
+                <AccountPicker
+                  label="پرداخت از"
+                  value={paymentAccountId}
+                  options={bankAccounts}
+                  onChange={setPaymentAccountId}
+                  noneLabel="بدون پرداخت — تملک قبلی"
+                  sheetTitle="حساب بانکی تومانی"
+                />
+              </div>
+            )}
+            <button type="button" className="btn btn-primary w-full sm:w-auto" disabled={pending || readyCount === 0} onClick={submit}>
+              {pending ? "در حال ثبت…" : readyCount > 0 ? `ثبت ${faCount(readyCount)} ${noun}` : `ثبت ${noun}`}
+            </button>
+          </div>
+        )}
+
+        <Result state={result} />
+      </div>
     </div>
   );
 }

@@ -2,16 +2,16 @@
 
 import { useId, useMemo, useState, type ReactNode } from "react";
 import Sheet from "./Sheet";
-import Icon from "./Icon";
+import Icon, { type IconName } from "./Icon";
 import { foldPersian } from "@/features/funds/search";
 import { faCount } from "@/lib/format";
 
 export type CatalogOption = { id: string; label: string; detail?: string; searchText?: string; mark?: ReactNode };
 
 /** Catalogue selection only. Search narrows existing options; it never creates a name. */
-export default function CatalogPicker({ label, options, value, onSelect, disabled = false, emptyText = "گزینه‌ای در فهرست موجود نیست.", placeholder, showAll = false }: {
+export default function CatalogPicker({ label, options, value, onSelect, disabled = false, emptyText = "گزینه‌ای در فهرست موجود نیست.", placeholder, showAll = false, defaultIcon = "wallet" }: {
   label: string; options: CatalogOption[]; value?: string; onSelect: (id: string) => void;
-  disabled?: boolean; emptyText?: string; placeholder?: string; showAll?: boolean;
+  disabled?: boolean; emptyText?: string; placeholder?: string; showAll?: boolean; defaultIcon?: IconName;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -25,7 +25,7 @@ export default function CatalogPicker({ label, options, value, onSelect, disable
   return <div className="catalog-control">
     <span className="label" id={`${id}-label`}>{label}</span>
     <button type="button" className="catalog-trigger" disabled={disabled} aria-labelledby={`${id}-label ${id}-value`} aria-haspopup="dialog" aria-expanded={open} onClick={() => {setQuery("");setLimit(24);setOpen(true);}}>
-      <span className="catalog-mark">{selected?.mark ?? <Icon name="wallet" size={20} />}</span>
+      <span className="catalog-mark">{selected?.mark ?? <Icon name={defaultIcon} size={20} />}</span>
       <span className="catalog-copy"><b id={`${id}-value`}>{selected?.label ?? placeholder ?? "انتخاب از فهرست"}</b><small>{selected?.detail ?? "فهرست را باز کنید و انتخاب کنید"}</small></span>
       <Icon name="chevronDown" size={18} />
     </button>

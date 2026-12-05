@@ -1,10 +1,11 @@
 "use client";
 
 import AmountInput from "@/components/ui/AmountInput";
+import Icon from "@/components/ui/Icon";
 import { useActionState, useMemo, useState } from "react";
 import { createVehicleBrandAction, createVehicleModelAction } from "@/app/actions/registry";
 import type { VehicleBrand, VehicleCatalogModel } from "@/features/rwa/vehicle/types";
-import { Hint, Labeled, Result, faNum } from "./shared";
+import { Labeled, Result, faNum } from "./shared";
 
 /**
  * کاتالوگ خودرو — کاملاً Dynamic.
@@ -34,10 +35,16 @@ export default function CatalogAdmin({
   }, [models, filter]);
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-2">
-        <form action={modelAction} className="space-y-3">
-          <h4 className="text-[length:var(--fs-sm)] font-semibold">افزودن خودروی جدید به کاتالوگ</h4>
+    <div className="re-admin-sections">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <form action={modelAction} className="re-admin-card">
+          <div className="re-form-card-head">
+            <span className="re-form-step" aria-hidden="true">+</span>
+            <div>
+              <h4 className="re-form-sec-title">افزودن خودروی جدید به کاتالوگ</h4>
+              <p className="re-form-sec-sub">پیش از ثبت، تکراری نبودن برند و نام مدل بررسی می‌شود.</p>
+            </div>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Labeled label="برند / شرکت سازنده" required>
               <select className="field" name="brandId" required defaultValue="">
@@ -77,18 +84,24 @@ export default function CatalogAdmin({
               <input className="field" name="description" placeholder="توضیح کوتاه" />
             </Labeled>
           </div>
-          <Hint>
-            اگر خودرویی با همین برند و نام قبلاً ثبت شده باشد، سیستم پیش از ایجاد رکورد جدید هشدار می‌دهد و رکورد تکراری
-            ساخته نمی‌شود.
-          </Hint>
-          <button className="btn btn-primary" disabled={modelPending}>
-            {modelPending ? "در حال ثبت…" : "افزودن به کاتالوگ"}
-          </button>
+          <div className="re-actions">
+            <button className="btn btn-primary w-full sm:w-auto" disabled={modelPending}>
+              {modelPending ? "در حال ثبت…" : "افزودن به کاتالوگ"}
+            </button>
+          </div>
           <Result state={modelState} />
         </form>
 
-        <form action={brandAction} className="space-y-3">
-          <h4 className="text-[length:var(--fs-sm)] font-semibold">افزودن برند / شرکت سازنده جدید</h4>
+        <form action={brandAction} className="re-admin-card">
+          <div className="re-form-card-head">
+            <span className="re-form-step" aria-hidden="true">
+              <Icon name="car" size={14} />
+            </span>
+            <div>
+              <h4 className="re-form-sec-title">افزودن برند / شرکت سازنده جدید</h4>
+              <p className="re-form-sec-sub">برندهایی با ورود دستی مدل، مدل جدید کاربر را به کاتالوگ اضافه می‌کنند.</p>
+            </div>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Labeled label="نام برند" required>
               <input className="field" name="name" placeholder="مثلاً چری" required />
@@ -102,42 +115,65 @@ export default function CatalogAdmin({
                 <option value="imported">وارداتی</option>
               </select>
             </Labeled>
-            <label className="mt-6 flex items-center gap-2 text-[length:var(--fs-xs)]">
+            <label className="flex items-center gap-2 self-end pb-1 text-[length:var(--fs-xs)]">
               <input type="checkbox" name="allowsCustomModel" />
               اجازه ورود دستی نام مدل توسط کاربر
             </label>
           </div>
-          <Hint>
-            برندهایی مانند تویوتا، رنو، رووی، سوزوکی، مرسدس بنز و هوندا با این گزینه ثبت شده‌اند: کاربر نام مدل را وارد
-            می‌کند و مدل بلافاصله به کاتالوگ اضافه می‌شود.
-          </Hint>
-          <button className="btn" disabled={brandPending}>
-            {brandPending ? "در حال ثبت…" : "افزودن برند"}
-          </button>
+          <div className="re-actions">
+            <button className="btn btn-soft w-full sm:w-auto" disabled={brandPending}>
+              {brandPending ? "در حال ثبت…" : "افزودن برند"}
+            </button>
+          </div>
           <Result state={brandState} />
         </form>
       </div>
 
-      <div>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-[length:var(--fs-sm)] font-semibold">
-            فهرست کاتالوگ · {faNum(brands.length)} برند · {faNum(models.length)} خودرو
-          </h4>
-          <input
-            className="field !w-56"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="جستجوی برند یا خودرو…"
-          />
+      <section className="re-admin-card">
+        <div className="re-admin-head">
+          <div className="re-admin-title-row">
+            <h4 className="re-admin-title">فهرست کاتالوگ</h4>
+            <span className="re-count-pill num">{faNum(brands.length)} برند</span>
+            <span className="re-count-pill num">{faNum(models.length)} خودرو</span>
+          </div>
+          <div className="re-search-input w-full sm:w-64">
+            <Icon name="search" size={14} />
+            <input
+              className="field"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="جستجوی برند یا خودرو…"
+            />
+          </div>
         </div>
-        <div className="max-h-80 overflow-auto rounded-[var(--r-md)] border" style={{ borderColor: "var(--border)" }}>
+
+        {/* PWA mobile cards */}
+        <ul className="re-catalog-cards sm:hidden">
+          {filtered.slice(0, 200).map((m) => (
+            <li key={m.id} className="re-catalog-card">
+              <div className="min-w-0 flex-1">
+                <b className="re-catalog-model">{m.modelName}</b>
+                {(m.manufacturer || m.category) && (
+                  <span className="re-catalog-meta">
+                    {[m.manufacturer, m.category].filter(Boolean).join(" · ")}
+                  </span>
+                )}
+              </div>
+              <span className="re-brand-pill">{m.brandName}</span>
+            </li>
+          ))}
+          {!filtered.length && <li className="re-empty-inline">موردی یافت نشد.</li>}
+        </ul>
+
+        {/* Web table */}
+        <div className="re-table-wrap hidden sm:block max-h-80 overflow-auto">
           <table className="table">
             <thead>
               <tr>
                 <th scope="col">برند</th>
                 <th scope="col">نام خودرو</th>
-                <th scope="col" className="hidden sm:table-cell">سازنده / مونتاژکننده</th>
-                <th scope="col" className="hidden sm:table-cell">دسته</th>
+                <th scope="col">سازنده / مونتاژکننده</th>
+                <th scope="col">دسته</th>
               </tr>
             </thead>
             <tbody>
@@ -145,8 +181,8 @@ export default function CatalogAdmin({
                 <tr key={m.id}>
                   <td className="whitespace-nowrap text-[length:var(--fs-xs)]">{m.brandName}</td>
                   <td className="text-[length:var(--fs-xs)] font-medium">{m.modelName}</td>
-                  <td className="muted hidden text-[length:var(--fs-xs)] sm:table-cell">{m.manufacturer ?? "—"}</td>
-                  <td className="muted hidden text-[length:var(--fs-xs)] sm:table-cell">{m.category ?? "—"}</td>
+                  <td className="muted text-[length:var(--fs-xs)]">{m.manufacturer ?? "—"}</td>
+                  <td className="muted text-[length:var(--fs-xs)]">{m.category ?? "—"}</td>
                 </tr>
               ))}
               {!filtered.length && (
@@ -159,7 +195,7 @@ export default function CatalogAdmin({
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
