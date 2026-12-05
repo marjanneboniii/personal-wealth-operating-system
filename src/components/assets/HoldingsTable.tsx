@@ -120,23 +120,27 @@ export default function HoldingsTable({
                 </div>
               </div>
               <div className="holdings-row-pnl" dir="rtl">
-                <div className="holdings-pnl-item">
-                  <span className="holdings-pnl-label">تومانی</span>
-                  <span className="num money-nowrap text-[11.5px] font-semibold" style={{ color: trendColor(pnl.toString()) }}>
+                <div className="holdings-pnl-chip" data-tone={pnlTone}>
+                  <div className="holdings-pnl-head">
+                    <span className="holdings-pnl-label">تومانی</span>
+                    <span className="holdings-roi-pill num money-nowrap" data-tone={pnlTone}>
+                      {trendArrow(roi)} {formatPct(D(roi).abs().toString(), 1)}
+                    </span>
+                  </div>
+                  <div className="holdings-pnl-val num money-nowrap" style={{ color: trendColor(pnl.toString()) }}>
                     {formatSignedMoney(pnl.toString(), "IRT")}
-                  </span>
-                  <span className="holdings-roi-pill num money-nowrap" data-tone={pnlTone}>
-                    {trendArrow(roi)} {formatPct(D(roi).abs().toString(), 1)}
-                  </span>
+                  </div>
                 </div>
-                <div className="holdings-pnl-item">
-                  <span className="holdings-pnl-label">دلاری</span>
-                  <span className="num money-nowrap text-[11.5px] font-semibold" style={{ color: trendColor(pnlUsd.toString()) }}>
+                <div className="holdings-pnl-chip" data-tone={pnlUsdTone}>
+                  <div className="holdings-pnl-head">
+                    <span className="holdings-pnl-label">دلاری</span>
+                    <span className="holdings-roi-pill num money-nowrap" data-tone={pnlUsdTone}>
+                      {trendArrow(roiUsd)} {formatPct(D(roiUsd).abs().toString(), 1)}
+                    </span>
+                  </div>
+                  <div className="holdings-pnl-val num money-nowrap" style={{ color: trendColor(pnlUsd.toString()) }}>
                     {formatSignedMoney(pnlUsd.toString(), "USD")}
-                  </span>
-                  <span className="holdings-roi-pill num money-nowrap" data-tone={pnlUsdTone}>
-                    {trendArrow(roiUsd)} {formatPct(D(roiUsd).abs().toString(), 1)}
-                  </span>
+                  </div>
                 </div>
               </div>
             </li>
@@ -152,8 +156,8 @@ export default function HoldingsTable({
               <th scope="col" className="td-num hidden lg:table-cell">بهای تمام‌شده</th>
               <th scope="col" className="td-num hidden lg:table-cell">میانگین خرید</th>
               <th scope="col" className="td-num">ارزش روز</th>
-              <th scope="col" className="td-num">سود/زیان</th>
-              <th scope="col" className="td-num">دلاری</th>
+              <th scope="col" className="td-num">سود/زیان تومانی</th>
+              <th scope="col" className="td-num">سود/زیان دلاری</th>
               <th scope="col" className="td-num hidden sm:table-cell">سهم</th>
             </tr>
           </thead>

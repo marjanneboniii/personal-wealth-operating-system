@@ -108,8 +108,15 @@ export default function VehicleModule({
                 <dd>
                   <DeltaToman value={summary.totalGainToman} />
                 </dd>
-                <dd className="re-sub">
-                  تومانی <DeltaPct value={summary.roiToman} /> · دلاری <DeltaPct value={summary.roiUsd} />
+                <dd className="re-dual-pills">
+                  <span className="re-dual-pill" data-tone={Number(summary.roiToman ?? 0) > 0 ? "up" : Number(summary.roiToman ?? 0) < 0 ? "down" : "flat"}>
+                    <span className="re-dual-lbl">تومانی</span>
+                    <DeltaPct value={summary.roiToman} />
+                  </span>
+                  <span className="re-dual-pill" data-tone={Number(summary.roiUsd ?? 0) > 0 ? "up" : Number(summary.roiUsd ?? 0) < 0 ? "down" : "flat"}>
+                    <span className="re-dual-lbl">دلاری</span>
+                    <DeltaPct value={summary.roiUsd} />
+                  </span>
                 </dd>
               </div>
             </dl>
@@ -140,6 +147,7 @@ export default function VehicleModule({
                 const open = openId === vehicle.id;
                 const sold = vehicle.status === "sold";
                 const value = sold ? vehicle.salePriceToman : valuation.currentValueToman;
+                const valueUsd = sold ? vehicle.saleValueUsd : valuation.currentValueUsd;
                 const meta = [yearLabel(vehicle.year), item.holding?.label, sold ? "فروخته‌شده" : null].filter(Boolean);
                 return (
                   <li key={vehicle.id} className={open ? "re-row is-open" : "re-row"}>
@@ -157,9 +165,23 @@ export default function VehicleModule({
                       </span>
                       <span className="re-row-value">
                         {value ? <Toman value={value} /> : <span className="muted re-row-delta">بدون ارزش‌گذاری</span>}
-                        {gains.roiToman && (
-                          <span className="re-row-delta">
-                            <DeltaPct value={gains.roiToman} />
+                        {valueUsd && (
+                          <span className="re-row-usd muted">
+                            <Usd value={valueUsd} />
+                          </span>
+                        )}
+                        {(gains.roiToman || gains.roiUsd) && (
+                          <span className="re-row-deltas">
+                            {gains.roiToman && (
+                              <span className="re-mini-pill" data-tone={Number(gains.roiToman) > 0 ? "up" : Number(gains.roiToman) < 0 ? "down" : "flat"}>
+                                تومانی <DeltaPct value={gains.roiToman} />
+                              </span>
+                            )}
+                            {gains.roiUsd && (
+                              <span className="re-mini-pill" data-tone={Number(gains.roiUsd) > 0 ? "up" : Number(gains.roiUsd) < 0 ? "down" : "flat"}>
+                                دلاری <DeltaPct value={gains.roiUsd} />
+                              </span>
+                            )}
                           </span>
                         )}
                       </span>
