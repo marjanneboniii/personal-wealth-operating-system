@@ -83,38 +83,59 @@ export default function HoldingsTable({
           const pnl = D(a.unrealizedPnlToman);
           const costToman = D(a.costBasisToman ?? a.currentValueToman);
           const roi = costToman.isZero() || costToman.isNegative() ? "0" : pnl.div(costToman).mul("100").toFixed(2);
+          const pnlUsd = D(a.unrealizedPnl);
+          const costUsd = D(a.costBasis);
+          const roiUsd = costUsd.isZero() || costUsd.isNegative() ? "0" : pnlUsd.div(costUsd).mul("100").toFixed(2);
           const tone = a.classColor || CLASS_TONE[a.className] || "#0f8a7c";
           const pnlTone = pnl.gt(0) ? "up" : pnl.lt(0) ? "down" : "flat";
+          const pnlUsdTone = pnlUsd.gt(0) ? "up" : pnlUsd.lt(0) ? "down" : "flat";
           return (
             <li
               key={a.assetId}
               className="holdings-row"
               style={{ ["--ht-tone" as string]: tone }}
             >
-              <span className="holdings-logo-plate">
-                <AssetLogo symbol={a.symbol} name={displayName} logoUrl={a.logoUrl} assetClassName={a.className} size={36} radius={10} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="holdings-row-title" dir="rtl" title={a.name}>
-                  {displayName}
+              <div className="holdings-row-top">
+                <span className="holdings-logo-plate">
+                  <AssetLogo symbol={a.symbol} name={displayName} logoUrl={a.logoUrl} assetClassName={a.className} size={34} radius={10} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="holdings-row-title" dir="rtl" title={a.name}>
+                    {displayName}
+                  </div>
+                  <div className="muted mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[length:var(--fs-xs)] leading-5" dir="rtl">
+                    <span className="num">{formatQty(a.quantity, a.decimals)}</span>
+                    {unitLabel && unitLabel !== displayName && <bdi>{unitLabel}</bdi>}
+                    {a.priceFreshness === "stale" && <span className="badge badge-warn">قیمت قدیمی</span>}
+                    {a.priceFreshness === "unavailable" && <span className="badge badge-neg">بدون قیمت</span>}
+                  </div>
                 </div>
-                <div className="muted mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[length:var(--fs-xs)] leading-5" dir="rtl">
-                  <span className="num">{formatQty(a.quantity, a.decimals)}</span>
-                  {unitLabel && unitLabel !== displayName && <bdi>{unitLabel}</bdi>}
-                  {a.priceFreshness === "stale" && <span className="badge badge-warn">قیمت قدیمی</span>}
-                  {a.priceFreshness === "unavailable" && <span className="badge badge-neg">بدون قیمت</span>}
+                <div className="holdings-row-value">
+                  <div className="num money-nowrap text-[length:var(--fs-sm)] font-bold" dir="rtl">
+                    {formatMoney(a.currentValueToman, "IRT")}
+                  </div>
+                  <div className="muted num money-nowrap text-[11px]" dir="rtl">
+                    ≈ {formatMoney(a.currentValue)}
+                  </div>
                 </div>
               </div>
-              <div className="holdings-row-money">
-                <div className="num money-nowrap text-[length:var(--fs-sm)] font-bold" dir="rtl">
-                  {formatMoney(a.currentValueToman, "IRT")}
-                </div>
-                <div className="mt-0.5 flex items-center justify-end gap-1.5" dir="rtl">
-                  <span className="num money-nowrap text-[11px] font-semibold" style={{ color: trendColor(pnl.toString()) }}>
+              <div className="holdings-row-pnl" dir="rtl">
+                <div className="holdings-pnl-item">
+                  <span className="holdings-pnl-label">تومانی</span>
+                  <span className="num money-nowrap text-[11.5px] font-semibold" style={{ color: trendColor(pnl.toString()) }}>
                     {formatSignedMoney(pnl.toString(), "IRT")}
                   </span>
                   <span className="holdings-roi-pill num money-nowrap" data-tone={pnlTone}>
                     {trendArrow(roi)} {formatPct(D(roi).abs().toString(), 1)}
+                  </span>
+                </div>
+                <div className="holdings-pnl-item">
+                  <span className="holdings-pnl-label">دلاری</span>
+                  <span className="num money-nowrap text-[11.5px] font-semibold" style={{ color: trendColor(pnlUsd.toString()) }}>
+                    {formatSignedMoney(pnlUsd.toString(), "USD")}
+                  </span>
+                  <span className="holdings-roi-pill num money-nowrap" data-tone={pnlUsdTone}>
+                    {trendArrow(roiUsd)} {formatPct(D(roiUsd).abs().toString(), 1)}
                   </span>
                 </div>
               </div>

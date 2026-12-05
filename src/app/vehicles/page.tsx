@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { ensureAuth } from "@/lib/authGuard";
-import { listVehicleOverview, VEHICLE_DUE_HORIZON_DAYS, type VehicleOverview } from "@/features/vehicles/service";
+import { listVehicleOverview, type VehicleOverview } from "@/features/vehicles/service";
 import { listPolicies } from "@/features/insurance/service";
 import { EmptyState, PageHeader, Section } from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import { ASSET_TABS } from "@/components/ui/ModuleTabs";
 import ModuleHeader from "@/components/money/ModuleHeader";
+import StatCard from "@/components/money/StatCard";
+import FormattedMoney from "@/components/ui/FormattedMoney";
 import VehicleDueDates from "@/components/vehicles/VehicleDueDates";
-import { D } from "@/domain/decimal";
+import { D, Decimal } from "@/domain/decimal";
 import { faCount, formatDaysUntil, formatJalaliIso, formatMoney, formatSignedMoney, todayIso } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +41,7 @@ function VehicleCard({ v, today, cover }: { v: VehicleOverview; today: string; c
   const addCost = `/new?${new URLSearchParams({ type: "expense", tags: `#${v.tag}` }).toString()}`;
   const sold = v.status === "sold";
   return (
-    <li id={`vehicle-${v.id}`} className="card rwa-card" data-muted={sold || undefined}>
+    <li id={`vehicle-${v.id}`} className="card rwa-card" data-kind="vehicle" data-muted={sold || undefined}>
       <header className="rwa-card-head">
         <span className="rwa-card-icon" aria-hidden="true">
           <Icon name="car" size={18} />
@@ -155,6 +157,10 @@ export default async function VehiclesPage() {
   const active = cars.filter((c) => c.status === "active");
   const sold = cars.filter((c) => c.status === "sold");
 
+  const totalVehicleValue = Decimal.sum(active.map((v) => v.currentToman ?? "0"));
+  const totalCost12 = Decimal.sum(active.map((v) => v.costs.last12Months));
+  const upcomingCount = active.reduce((sum, v) => sum + v.dueDates.length, 0);
+
   return (
     <div className="mny-page">
       <ModuleHeader title="هزینه و سررسید خودرو" tabs={ASSET_TABS} active="/asset-registry" label="بخش‌های دارایی" />
@@ -173,6 +179,31 @@ export default async function VehiclesPage() {
         </div>
       ) : (
         <>
+          {active.length > 0 && (
+            <section className="mny-stats" style={{ ["--mny-cols" as string]: 4 }} aria-label="خلاصهٔ خودروهای فعال">
+              <StatCard
+                tone="ink"
+                className="mny-stat-lead"
+                icon="car"
+                label="ارزش کل خودروهای فعال"
+                period={`${faCount(active.length)} خودرو`}
+                value={<FormattedMoney value={formatMoney(totalVehicleValue.toFixed(0), "IRT")} />}
+              />
+              <StatCard
+                tone="negative"
+                icon="arrow-up"
+                label="هزینه‌ی ۱۲ ماه اخیر"
+                value={<FormattedMoney value={formatMoney(totalCost12.toFixed(0), "IRT")} />}
+              />
+              <StatCard
+                className="mny-stat-next"
+                icon="calendar"
+                label="سررسیدهای پیش‌رو"
+                period={upcomingCount > 0 ? "نیاز به پیگیری" : "همه به‌روز"}
+                value={<span className="num">{faCount(upcomingCount)} مورد</span>}
+              />
+            </section>
+          )}
           <Section title="خودروهای فعلی">
             <ul className="rwa-list">
               {active.map((v) => (
