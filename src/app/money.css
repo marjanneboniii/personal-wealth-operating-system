@@ -5277,17 +5277,46 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   }
 }
 
+.mny-page .re-body {
+  min-width: 0;
+  max-width: 100%;
+}
 .mny-page .re-list {
   padding: 0 1rem 1rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.55rem;
+  min-width: 0;
+  max-width: 100%;
 }
 .mny-page .re-row {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   border-radius: 15px;
   border: 1px solid color-mix(in srgb, var(--re-tone) 20%, var(--border));
   border-inline-start: 3.5px solid var(--re-tone);
   background: var(--surface);
   transition: border-color var(--motion-micro) var(--ease), background var(--motion-micro) var(--ease);
+}
+@media (max-width: 639px) {
+  .mny-page .re-head {
+    padding: 0.85rem 0.85rem 0.75rem;
+  }
+  .mny-page .re-head .seg {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mny-page .re-head .seg::-webkit-scrollbar {
+    display: none;
+  }
+  .mny-page .metric-strip.re-summary {
+    padding: 0.75rem 0.85rem 0.55rem;
+  }
+  .mny-page .re-list {
+    padding: 0 0.85rem 0.85rem;
+  }
 }
 .mny-page .re-row:hover {
   border-color: color-mix(in srgb, var(--re-tone) 48%, var(--border));
@@ -5299,6 +5328,77 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   text-overflow: clip;
   overflow-wrap: break-word;
   line-height: 1.55;
+}
+.mny-page .re-row-usd {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  margin-top: 0.08rem;
+}
+.mny-page .re-row-deltas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  margin-top: 0.25rem;
+}
+.mny-page .re-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.mny-page .re-mini-pill[data-tone="up"] {
+  border-color: color-mix(in srgb, var(--positive) 24%, transparent);
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+.mny-page .re-mini-pill[data-tone="down"] {
+  border-color: color-mix(in srgb, var(--negative) 24%, transparent);
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+.mny-page .re-dual-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.15rem;
+}
+.mny-page .re-dual-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.mny-page .re-dual-pill[data-tone="up"] {
+  border-color: color-mix(in srgb, var(--positive) 26%, transparent);
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+.mny-page .re-dual-pill[data-tone="down"] {
+  border-color: color-mix(in srgb, var(--negative) 26%, transparent);
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+.mny-page .re-dual-lbl {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.85;
 }
 
 /* ── 4. سبد دارایی (/portfolio) ── */
@@ -5370,18 +5470,34 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.45rem;
-  padding-top: 0.55rem;
-  border-top: 1px dashed color-mix(in srgb, var(--border) 75%, transparent);
+  padding-top: 0.5rem;
 }
-@media (max-width: 379px) {
+@media (max-width: 339px) {
   .holdings-row-pnl {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.holdings-pnl-item {
+.holdings-pnl-chip {
+  display: grid;
+  gap: 0.22rem;
+  min-width: 0;
+  padding: 0.48rem 0.62rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--sunken) 72%, var(--surface));
+}
+.holdings-pnl-chip[data-tone="up"] {
+  border-color: color-mix(in srgb, var(--positive) 26%, var(--border));
+  background: color-mix(in srgb, var(--positive-soft) 58%, var(--surface));
+}
+.holdings-pnl-chip[data-tone="down"] {
+  border-color: color-mix(in srgb, var(--negative) 26%, var(--border));
+  background: color-mix(in srgb, var(--negative-soft) 58%, var(--surface));
+}
+.holdings-pnl-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 0.3rem;
   min-width: 0;
 }
@@ -5389,6 +5505,15 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   font-size: 10.5px;
   font-weight: 700;
   color: var(--text-3);
+}
+.holdings-pnl-val {
+  font-size: clamp(11px, 3vw, 12.5px);
+  font-weight: 800;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .holdings-logo-plate {
   display: inline-grid;
@@ -5489,13 +5614,21 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 
 /* ── 5. جزئیات درون ملک و خودرو (/asset-registry) — ظریف، خوانا و بدون کاشی‌های سنگین ── */
 .mny-page .re-row-body {
+  min-width: 0;
+  max-width: 100%;
   padding: 0.9rem 1rem 1.05rem;
   border-top: 1px dashed color-mix(in srgb, var(--re-tone) 26%, var(--border));
   background: color-mix(in srgb, var(--re-tone) 2.8%, var(--surface));
 }
 .mny-page .re-detail {
+  min-width: 0;
+  max-width: 100%;
   gap: 0.85rem;
   padding-top: 0;
+}
+.mny-page .re-panel {
+  min-width: 0;
+  max-width: 100%;
 }
 .mny-page .re-detail > .seg {
   align-self: flex-start;
@@ -5522,20 +5655,29 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   line-height: 1.65;
 }
 .mny-page .metric-strip.re-facts {
+  min-width: 0;
+  max-width: 100%;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--re-tone) 18%, var(--border));
   background: color-mix(in srgb, var(--re-tone) 14%, var(--border));
 }
 .mny-page .metric-strip.re-facts > div {
+  min-width: 0;
   padding: 0.78rem 0.9rem;
   background: var(--surface);
 }
 @media (max-width: 639px) {
+  .mny-page .re-row-body {
+    padding: 0.75rem 0.8rem 0.9rem;
+  }
   .mny-page .metric-strip.re-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .mny-page .metric-strip.re-facts > div {
+    padding: 0.65rem 0.7rem;
+  }
 }
-@media (max-width: 419px) {
+@media (max-width: 339px) {
   .mny-page .metric-strip.re-facts {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -5543,12 +5685,16 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 
 /* Delicate period & history tables inside expanded property/vehicle */
 .mny-page .re-panel > .overflow-x-auto {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
   border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
   border-radius: 14px;
   background: var(--surface);
 }
 .mny-page .re-panel .table {
   margin: 0;
+  width: 100%;
 }
 .mny-page .re-panel .table th {
   padding: 0.62rem 0.85rem;
@@ -5560,6 +5706,13 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 .mny-page .re-panel .table td {
   padding: 0.58rem 0.85rem;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+}
+@media (max-width: 639px) {
+  .mny-page .re-panel .table.re-periods th,
+  .mny-page .re-panel .table.re-periods td {
+    padding: 0.48rem 0.4rem;
+    font-size: 11px;
+  }
 }
 .mny-page .re-panel .table tbody tr:hover {
   background: color-mix(in srgb, var(--re-tone) 3.5%, var(--surface));
