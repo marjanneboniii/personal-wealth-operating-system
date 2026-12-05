@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { VehicleDashboardItem, VehiclePortfolioSummary } from "@/features/rwa/vehicle/dto";
 import type { VehicleBrand, VehicleCatalogModel } from "@/features/rwa/vehicle/types";
+import Icon from "@/components/ui/Icon";
 import { AutomobileLogo } from "@/components/ui/IranLogo";
 import type { PickerAccount } from "@/components/ui/AccountPicker";
 import RealAssetQuickAdd from "@/components/registry/RealAssetQuickAdd";
@@ -54,13 +55,18 @@ export default function VehicleModule({
       : null;
 
   return (
-    <section className="card re-module" aria-labelledby="vehicle-module-title">
+    <section className="card re-module" data-kind="vehicle" aria-labelledby="vehicle-module-title">
       <header className="re-head">
-        <div className="min-w-0">
-          <h2 id="vehicle-module-title" className="re-title">
-            خودرو
-          </h2>
-          {subtitle && <p className="re-subtitle">{subtitle}</p>}
+        <div className="re-head-id min-w-0">
+          <span className="re-head-icon" aria-hidden="true">
+            <Icon name="car" size={18} />
+          </span>
+          <div className="min-w-0">
+            <h2 id="vehicle-module-title" className="re-title">
+              خودرو
+            </h2>
+            {subtitle && <p className="re-subtitle">{subtitle}</p>}
+          </div>
         </div>
         <div className="seg" role="group" aria-label="بخش خودرو">
           <button type="button" onClick={() => setTab("vehicles")} className={tab === "vehicles" ? "seg-on" : ""} aria-pressed={tab === "vehicles"}>
