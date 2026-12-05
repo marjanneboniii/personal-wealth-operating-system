@@ -48,12 +48,12 @@ export default async function AssetRegistryPage() {
       )}
 
       <nav className="rwa-jump" aria-label="بخش‌های دارایی واقعی">
-        <a href="#real-estate" className="rwa-jump-link">
+        <a href="#real-estate" className="rwa-jump-link" data-tone="property">
           <Icon name="home" size={15} />
           املاک
           {data.realEstateDashboard.length > 0 && <span className="num">{faCount(data.realEstateDashboard.length)}</span>}
         </a>
-        <a href="#vehicle" className="rwa-jump-link">
+        <a href="#vehicle" className="rwa-jump-link" data-tone="vehicle">
           <Icon name="car" size={15} />
           خودرو
           {data.vehicleDashboard.length > 0 && <span className="num">{faCount(data.vehicleDashboard.length)}</span>}

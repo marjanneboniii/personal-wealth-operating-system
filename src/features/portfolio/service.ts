@@ -462,7 +462,11 @@ export async function listRegisteredWithoutHoldings(
     name: string;
     className: string;
     classColor: string | null;
-  }>).map((row) => ({ ...row, classColor: row.classColor ?? null }));
+  }>).map((row) => ({
+    ...row,
+    name: persianAssetName(row.symbol, row.name),
+    classColor: row.classColor ?? null,
+  }));
 }
 
 /**

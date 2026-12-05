@@ -117,6 +117,12 @@ export function currencyLabel(currency: string | null | undefined): string {
 
 const PERSIAN_LETTER = /[؀-ۿ]/;
 
+const ASSET_NAME_ALIASES: Record<string, string> = {
+  "TETHER GOLD": "تتر گلد",
+  "صندوق بازنشستگی تکمیلی آتیه مفید": "صندوق آتیه مفید",
+  "آتیه مفید": "صندوق آتیه مفید",
+};
+
 /**
  * The Persian name an asset is shown by in lists: the supported coin's Persian
  * name when the symbol has one, otherwise the stored name without a trailing
@@ -127,7 +133,11 @@ export function persianAssetName(symbol: string | null | undefined, name: string
   const code = String(symbol ?? "").trim().toUpperCase();
   const coin = code ? COIN_LABELS[code] ?? (code === "ETH" ? CURRENCY_LABELS.ETH : undefined) : undefined;
   if (coin) return coin;
+  const codeAlias = code ? ASSET_NAME_ALIASES[code] : undefined;
+  if (codeAlias) return codeAlias;
   const stripped = name.replace(/\s*\([A-Za-z0-9.\-]+\)\s*$/, "").trim() || name;
+  const nameAlias = ASSET_NAME_ALIASES[stripped.toUpperCase()] ?? ASSET_NAME_ALIASES[stripped];
+  if (nameAlias) return nameAlias;
   if (PERSIAN_LETTER.test(stripped)) return stripped;
   return fallback && PERSIAN_LETTER.test(fallback) ? fallback : stripped;
 }

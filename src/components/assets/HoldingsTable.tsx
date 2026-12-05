@@ -13,6 +13,24 @@ import AssetLogo from "@/components/ui/AssetLogo";
 import { vehicleDisplayLabel } from "@/features/rwa/vehicle/display";
 import type { AssetValuation } from "@/features/portfolio/types";
 
+const CLASS_TONE: Record<string, string> = {
+  "نقد و بانک": "#0f8a7c",
+  Cash: "#0f8a7c",
+  "استیبل‌کوین": "#0e7490",
+  Stablecoin: "#0e7490",
+  "رمزارز": "#2d64b3",
+  Crypto: "#2d64b3",
+  "سهام": "#5b5bd6",
+  Stock: "#5b5bd6",
+  "صندوق سرمایه‌گذاری": "#0f889e",
+  Fund: "#0f889e",
+  ETF: "#0f889e",
+  "طلا": "#b87a1a",
+  Gold: "#b87a1a",
+  "املاک": "#0f8a7c",
+  "خودرو": "#d97706",
+};
+
 /** A money cell: the Toman figure, with its USD equivalent as a quiet second line. */
 function MoneyCell({ primary, usd, strong = false }: { primary: string; usd?: string | null; strong?: boolean }) {
   return (
@@ -33,25 +51,22 @@ function MoneyCell({ primary, usd, strong = false }: { primary: string; usd?: st
 function PnlCell({ pnl, cost, currency }: { pnl: string; cost: string; currency: "IRT" | "USD" }) {
   const costD = D(cost);
   const roi = costD.isZero() || costD.isNegative() ? "0" : D(pnl).div(costD).mul("100").toFixed(2);
+  const tone = D(pnl).gt(0) ? "up" : D(pnl).lt(0) ? "down" : "flat";
   return (
     <td className="td-num" dir="rtl" style={{ color: trendColor(pnl) }}>
       <div className="num money-nowrap text-[length:var(--fs-sm)] font-semibold">{formatSignedMoney(pnl, currency)}</div>
-      <div className="num money-nowrap text-[length:var(--fs-xs)]">
-        {trendArrow(roi)} {formatPct(D(roi).abs().toString(), 2)}
+      <div className="mt-0.5 flex justify-end">
+        <span className="holdings-roi-pill num money-nowrap" data-tone={tone}>
+          {trendArrow(roi)} {formatPct(D(roi).abs().toString(), 2)}
+        </span>
       </div>
     </td>
   );
 }
 
 /**
- * Holdings valuation table — Toman-canonical. On a phone it shows the columns
- * a balance is read from (asset · value · P&L in Toman and in dollars); price,
- * share, cost and average buy price join as the screen widens. The dollar P&L
- * is the USD figure the valuation already carries (value − USD cost basis) —
- * never the Toman P&L divided by today's rate.
- *
- * Below `sm` the table becomes a list: four money columns never fit a phone,
- * and a sideways-scrolling table hid the P&L off the edge of the screen.
+ * Holdings valuation table — Toman-canonical, styled with Kashi 2.0 color accents
+ * for both mobile (PWA) cards and desktop tables.
  */
 export default function HoldingsTable({
   rows,
@@ -68,35 +83,46 @@ export default function HoldingsTable({
           const pnl = D(a.unrealizedPnlToman);
           const costToman = D(a.costBasisToman ?? a.currentValueToman);
           const roi = costToman.isZero() || costToman.isNegative() ? "0" : pnl.div(costToman).mul("100").toFixed(2);
+          const tone = a.classColor || CLASS_TONE[a.className] || "#0f8a7c";
+          const pnlTone = pnl.gt(0) ? "up" : pnl.lt(0) ? "down" : "flat";
           return (
-            <li key={a.assetId} className="holdings-row">
-              <AssetLogo symbol={a.symbol} name={a.name} logoUrl={a.logoUrl} assetClassName={a.className} size={36} radius={10} />
+            <li
+              key={a.assetId}
+              className="holdings-row"
+              style={{ ["--ht-tone" as string]: tone }}
+            >
+              <span className="holdings-logo-plate">
+                <AssetLogo symbol={a.symbol} name={displayName} logoUrl={a.logoUrl} assetClassName={a.className} size={36} radius={10} />
+              </span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[length:var(--fs-sm)] font-semibold leading-6" dir="rtl" title={a.name}>
+                <div className="holdings-row-title" dir="rtl" title={a.name}>
                   {displayName}
                 </div>
-                <div className="muted truncate text-[length:var(--fs-xs)] leading-5" dir="rtl">
+                <div className="muted mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[length:var(--fs-xs)] leading-5" dir="rtl">
                   <span className="num">{formatQty(a.quantity, a.decimals)}</span>
-                  {unitLabel && unitLabel !== displayName && <> <bdi>{unitLabel}</bdi></>}
-                  {a.priceFreshness === "stale" && <span className="badge badge-warn ms-1.5">قیمت قدیمی</span>}
-                  {a.priceFreshness === "unavailable" && <span className="badge badge-neg ms-1.5">بدون قیمت</span>}
+                  {unitLabel && unitLabel !== displayName && <bdi>{unitLabel}</bdi>}
+                  {a.priceFreshness === "stale" && <span className="badge badge-warn">قیمت قدیمی</span>}
+                  {a.priceFreshness === "unavailable" && <span className="badge badge-neg">بدون قیمت</span>}
                 </div>
               </div>
               <div className="holdings-row-money">
-                <div className="num money-nowrap text-[length:var(--fs-sm)] font-semibold" dir="rtl">
+                <div className="num money-nowrap text-[length:var(--fs-sm)] font-bold" dir="rtl">
                   {formatMoney(a.currentValueToman, "IRT")}
                 </div>
-                {/* Gap, not «·»: next to Persian digits a middle dot reads as «۰». */}
-                <div className="num money-nowrap flex justify-end gap-2 text-[length:var(--fs-xs)] font-medium" dir="rtl" style={{ color: trendColor(pnl.toString()) }}>
-                  <span>{formatSignedMoney(pnl.toString(), "IRT")}</span>
-                  <span>{trendArrow(roi)} {formatPct(D(roi).abs().toString(), 1)}</span>
+                <div className="mt-0.5 flex items-center justify-end gap-1.5" dir="rtl">
+                  <span className="num money-nowrap text-[11px] font-semibold" style={{ color: trendColor(pnl.toString()) }}>
+                    {formatSignedMoney(pnl.toString(), "IRT")}
+                  </span>
+                  <span className="holdings-roi-pill num money-nowrap" data-tone={pnlTone}>
+                    {trendArrow(roi)} {formatPct(D(roi).abs().toString(), 1)}
+                  </span>
                 </div>
               </div>
             </li>
           );
         })}
       </ul>
-      <div className="card hidden overflow-x-auto sm:block">
+      <div className="card holdings-table-wrap hidden overflow-x-auto sm:block">
         <table className="table table-sticky">
           <thead>
             <tr>
@@ -112,11 +138,6 @@ export default function HoldingsTable({
           </thead>
           <tbody>
             {rows.map((a) => {
-              // Presentation-layer Toman figures. For inherently-Toman assets
-              // (ملک/خودرو/نقد تومانی) the market price is the asset's own static
-              // Toman value — never a frozen USD figure re-scaled by today's rate.
-              // The unit is printed only when it adds something: «۴» under
-              // «اتریوم» needs no second «اتریوم».
               const displayName = persianAssetName(a.symbol, vehicleDisplayLabel(a.name));
               const unitLabel = currencyLabel(a.symbol) || null;
               const showUnit = unitLabel != null && unitLabel !== displayName;
@@ -124,29 +145,28 @@ export default function HoldingsTable({
               const qtyD = D(a.quantity);
               const priceToman = qtyD.isZero() ? D(a.currentValueToman) : D(a.currentValueToman).div(qtyD);
               const costToman = D(a.costBasisToman ?? a.currentValueToman);
-              // Mixed-currency DCA: Σ(qty × unit cost × FX frozen at the buy) over
-              // the lots still held.
               const dca = a.dca;
               const dcaUsable = !!dca && D(dca.quantityHeld).gt(0);
+              const tone = a.classColor || CLASS_TONE[a.className] || "#0f8a7c";
               return (
-                <tr key={a.assetId}>
+                <tr key={a.assetId} style={{ ["--ht-tone" as string]: tone }}>
                   <td className="min-w-0">
                     <div className="flex items-center gap-2.5">
-                      <AssetLogo
-                        symbol={a.symbol}
-                        name={a.name}
-                        logoUrl={a.logoUrl}
-                        assetClassName={a.className}
-                        size={32}
-                        radius={9}
-                      />
+                      <span className="holdings-logo-plate">
+                        <AssetLogo
+                          symbol={a.symbol}
+                          name={displayName}
+                          logoUrl={a.logoUrl}
+                          assetClassName={a.className}
+                          size={32}
+                          radius={9}
+                        />
+                      </span>
                       <div className="min-w-0">
-                        {/* The short vehicle label drops the year and the repeated
-                            assembler prefix; `title` keeps the full stored name. */}
-                        <div className="truncate text-[length:var(--fs-sm)] font-semibold leading-6" dir="rtl" title={a.name}>
+                        <div className="text-[length:var(--fs-sm)] font-semibold leading-6" dir="rtl" title={a.name}>
                           {displayName}
                         </div>
-                        <div className="muted truncate text-[length:var(--fs-xs)] leading-5" dir="rtl">
+                        <div className="muted text-[length:var(--fs-xs)] leading-5" dir="rtl">
                           <span className="num">{formatQty(a.quantity, a.decimals)}</span>
                           {showUnit && (
                             <>
@@ -155,7 +175,6 @@ export default function HoldingsTable({
                             </>
                           )}
                         </div>
-                        {/* Only a real price PROBLEM is surfaced; a current price is the normal case. */}
                         {a.priceFreshness === "stale" && (
                           <span className="badge badge-warn mt-1" title="قیمت این دارایی قدیمی است و باید تازه‌سازی شود">
                             قیمت قدیمی
@@ -206,7 +225,7 @@ export default function HoldingsTable({
                   <PnlCell pnl={D(a.unrealizedPnlToman).toString()} cost={costToman.toString()} currency="IRT" />
                   <PnlCell pnl={a.unrealizedPnl} cost={a.costBasis} currency="USD" />
                   <td className="td-num hidden sm:table-cell" dir="rtl">
-                    <span className="num text-[length:var(--fs-xs)]">{formatPct(a.sharePercentage, 1)}</span>
+                    <span className="holdings-share-pill num text-[length:var(--fs-xs)]">{formatPct(a.sharePercentage, 1)}</span>
                   </td>
                 </tr>
               );

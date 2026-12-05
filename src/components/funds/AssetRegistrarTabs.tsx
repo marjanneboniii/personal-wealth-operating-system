@@ -3,57 +3,75 @@
 import { useState } from "react";
 import InstrumentRegistrar from "@/components/funds/InstrumentRegistrar";
 import WallexAssetPicker from "@/components/assets/WallexAssetPicker";
+import Icon from "@/components/ui/Icon";
 
 type Source = "instrument" | "market";
 
 /**
  * The two registration SOURCES, kept visibly apart.
  *
- * They are not two styles of the same list — they differ in where the identity
- * comes from and, more importantly, in how the thing gets priced:
- *
- *   صندوق و سهام بورسی — a hand-maintained Tehran-exchange catalogue, and the
- *     price is entered by hand, because no reachable feed publishes NAV or a
- *     TSE last trade from where this runs. Saying so on the screen is the
- *     honest alternative to a «live» badge that would be a lie.
- *
- *   رمزارز و فلز توکنیزه — the والکس feed: Persian names published by the
- *     source itself, and BOTH quotes, تومانی and تتری, read from the two
- *     markets that actually quote them.
- *
- * A single merged list would have had to pick one of those two price shapes
- * and misrepresent the other half of its rows.
+ *   صندوق و سهام بورسی — a hand-maintained Tehran-exchange catalogue.
+ *   رمزارز، سهام، شاخص و کامودیتی توکنیزه — the والکس feed with live quotes.
  */
 export default function AssetRegistrarTabs() {
   const [source, setSource] = useState<Source>("instrument");
 
   return (
     <div className="space-y-4">
-      <div className="seg flex-wrap" role="group" aria-label="نوع دارایی برای ثبت">
+      <div className="reg-source-grid" role="group" aria-label="نوع دارایی برای ثبت">
         <button
           type="button"
           aria-pressed={source === "instrument"}
-          className={source === "instrument" ? "seg-on" : ""}
+          data-on={source === "instrument" ? "true" : undefined}
+          className="reg-source-card"
+          style={{ ["--rs-tone" as string]: "#0f8a7c" }}
           onClick={() => setSource("instrument")}
         >
-          صندوق و سهام بورسی
+          <span className="reg-source-icon" aria-hidden="true">
+            <Icon name="chart" size={18} />
+          </span>
+          <span className="reg-source-copy">
+            <b>صندوق و سهام بورسی</b>
+            <small>طلا، درآمد ثابت، اهرمی، آتیه مفید و نمادهای بورس تهران</small>
+          </span>
+          {source === "instrument" && (
+            <span className="reg-source-check" aria-hidden="true">
+              <Icon name="check" size={12} />
+            </span>
+          )}
         </button>
+
         <button
           type="button"
           aria-pressed={source === "market"}
-          className={source === "market" ? "seg-on" : ""}
+          data-on={source === "market" ? "true" : undefined}
+          className="reg-source-card"
+          style={{ ["--rs-tone" as string]: "#2d64b3" }}
           onClick={() => setSource("market")}
         >
-          رمزارز، سهام، شاخص و کامودیتی توکنیزه
+          <span className="reg-source-icon" aria-hidden="true">
+            <Icon name="coins" size={18} />
+          </span>
+          <span className="reg-source-copy">
+            <b>رمزارز، سهام، شاخص و کامودیتی توکنیزه</b>
+            <small>تتر گلد، رمزارزها، میم‌کوین و دارایی‌های توکنیزه با قیمت لحظه‌ای</small>
+          </span>
+          {source === "market" && (
+            <span className="reg-source-check" aria-hidden="true">
+              <Icon name="check" size={12} />
+            </span>
+          )}
         </button>
       </div>
 
       {source === "instrument" ? (
         <InstrumentRegistrar />
       ) : (
-        <div className="card space-y-3 p-4 sm:p-5">
+        <div className="reg-market-panel space-y-3">
           <div>
-            <h2 className="text-[length:var(--fs-sm)] font-bold">رمزارز، میم‌کوین، سهام، شاخص، کامودیتی و اوراق توکنیزه</h2>
+            <h2 className="text-[length:var(--fs-sm)] font-bold">
+              رمزارز، میم‌کوین، سهام، شاخص، کامودیتی و اوراق توکنیزه
+            </h2>
             <p className="muted mt-1 text-[length:var(--fs-xs)] leading-6">
               هر نماد با نام فارسی و دو قیمت مستقل نمایش داده می‌شود: <strong>قیمت تومانی</strong> و{" "}
               <strong>قیمت تتری</strong>. هیچ‌کدام از روی دیگری محاسبه نمی‌شود.
