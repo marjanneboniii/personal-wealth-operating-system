@@ -309,7 +309,7 @@ export default function TransactionsView({
     const open = expanded === e.id;
     const isVoid = e.status === "void";
     const flow = moneyFlowLabel(h.from, h.to);
-    const category = e.categoryName ? `${e.categoryParentName ? `${e.categoryParentName} › ` : ""}${e.categoryName}` : null;
+    const category = e.categoryName ?? null;
     const compactCategory = e.categoryName ?? null;
     const rowTitle = compactRowTitle(e.description, e.type);
     // A buy / sell / swap is recorded with its frozen quantity and unit prices.
@@ -391,263 +391,267 @@ export default function TransactionsView({
 
         {open && (
           <div className="tx-detail fade-in">
-            <dl className="tx-detail-grid">
-              <div>
-                <dt>تاریخ</dt>
-                <dd className="num">{formatJalaliIso(e.entryDate)}</dd>
-              </div>
-              <div>
-                <dt>نوع</dt>
-                <dd>{h.typeLabel}</dd>
-              </div>
-              {flow && (
-                <div>
-                  <dt>جریان</dt>
-                  <dd>{flow}</dd>
+            <div className="tx-detail-card">
+              <dl className="tx-detail-facts">
+                <div className="tx-detail-fact">
+                  <dt>تاریخ</dt>
+                  <dd className="num">{formatJalaliIso(e.entryDate)}</dd>
                 </div>
-              )}
-              {(h.feeToman || (h.feeBase && (e.fx?.fxRate || rate))) && (
-                <>
-                  {h.grossToman && (
-                    <div>
-                      <dt>{e.type === "fx" || e.type === "sell" ? "فروش ناخالص" : "برداشت از مبدأ"}</dt>
-                      <dd className="num" dir="rtl">
-                        {formatMoney(h.grossToman, "IRT")}
-                      </dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt>کارمزد کسرشده</dt>
-                    <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>
-                      {formatMoney(
-                        h.feeToman ?? D(h.feeBase!).mul(e.fx?.fxRate || rate).toFixed(0),
-                        "IRT",
-                      )}
-                    </dd>
-                  </div>
-                </>
-              )}
-              {category && (
-                <div>
-                  <dt>دسته</dt>
-                  <dd>
-                    {category}
-                    {e.categoryNonCash ? " · غیرنقدی" : ""}
-                  </dd>
+                <div className="tx-detail-fact">
+                  <dt>نوع</dt>
+                  <dd>{h.typeLabel}</dd>
                 </div>
-              )}
-              {trade ? (
-                <>
-                  <div>
-                    <dt>{trade.priceMode === "registry" ? "دارایی فروخته‌شده" : "مقدار"}</dt>
-                    <dd className="num" dir="rtl">
-                      {tradeQty}
+                {flow && (
+                  <div className="tx-detail-fact tx-detail-fact-wide">
+                    <dt>جریان</dt>
+                    <dd>{flow}</dd>
+                  </div>
+                )}
+                {category && (
+                  <div className="tx-detail-fact">
+                    <dt>دسته</dt>
+                    <dd>
+                      <span className="tx-detail-cat-pill">
+                        {category}
+                        {e.categoryNonCash ? " · غیرنقدی" : ""}
+                      </span>
                     </dd>
                   </div>
-                  {trade.settleSymbol && trade.settleQuantity && (
-                    <div>
-                      <dt>تسویه با</dt>
-                      <dd className="num" dir="rtl">
-                        {trade.settleSymbol === "IRT"
-                          ? formatMoney(D(trade.settleQuantity).toFixed(0), "IRT")
-                          : `${formatQty(trade.settleQuantity, 6)} ${currencyLabel(trade.settleSymbol)}`}
+                )}
+                {(h.feeToman || (h.feeBase && (e.fx?.fxRate || rate))) && (
+                  <>
+                    {h.grossToman && (
+                      <div className="tx-detail-fact">
+                        <dt>{e.type === "fx" || e.type === "sell" ? "فروش ناخالص" : "برداشت از مبدأ"}</dt>
+                        <dd className="num" dir="rtl">
+                          {formatMoney(h.grossToman, "IRT")}
+                        </dd>
+                      </div>
+                    )}
+                    <div className="tx-detail-fact">
+                      <dt>کارمزد کسرشده</dt>
+                      <dd className="num" dir="rtl" style={{ color: "var(--negative)" }}>
+                        {formatMoney(
+                          h.feeToman ?? D(h.feeBase!).mul(e.fx?.fxRate || rate).toFixed(0),
+                          "IRT",
+                        )}
                       </dd>
                     </div>
-                  )}
-                  {trade.unitPriceIrt && (
-                    <div>
-                      <dt>قیمت هر واحد (تومان)</dt>
+                  </>
+                )}
+                {trade ? (
+                  <>
+                    <div className="tx-detail-fact">
+                      <dt>{trade.priceMode === "registry" ? "دارایی فروخته‌شده" : "مقدار"}</dt>
                       <dd className="num" dir="rtl">
-                        {formatMoney(D(trade.unitPriceIrt).toFixed(0), "IRT")}
+                        {tradeQty}
                       </dd>
                     </div>
-                  )}
-                  {trade.unitPriceUsdt && (
-                    <div>
-                      <dt>قیمت هر واحد (تتر)</dt>
+                    {trade.settleSymbol && trade.settleQuantity && (
+                      <div className="tx-detail-fact">
+                        <dt>تسویه با</dt>
+                        <dd className="num" dir="rtl">
+                          {trade.settleSymbol === "IRT"
+                            ? formatMoney(D(trade.settleQuantity).toFixed(0), "IRT")
+                            : `${formatQty(trade.settleQuantity, 6)} ${currencyLabel(trade.settleSymbol)}`}
+                        </dd>
+                      </div>
+                    )}
+                    {trade.unitPriceIrt && (
+                      <div className="tx-detail-fact">
+                        <dt>قیمت هر واحد (تومان)</dt>
+                        <dd className="num" dir="rtl">
+                          {formatMoney(D(trade.unitPriceIrt).toFixed(0), "IRT")}
+                        </dd>
+                      </div>
+                    )}
+                    {trade.unitPriceUsdt && (
+                      <div className="tx-detail-fact">
+                        <dt>قیمت هر واحد (تتر)</dt>
+                        <dd className="num" dir="rtl">
+                          {formatQty(trade.unitPriceUsdt, 6)} تتر
+                        </dd>
+                      </div>
+                    )}
+                    {trade.usdtRateIrt && (
+                      <div className="tx-detail-fact">
+                        <dt>نرخ تتر زمان ثبت</dt>
+                        <dd className="num" dir="rtl">
+                          {formatMoney(D(trade.usdtRateIrt).toFixed(0), "IRT")}
+                        </dd>
+                      </div>
+                    )}
+                    {trade.priceMode && trade.priceMode !== "registry" && (
+                      <div className="tx-detail-fact">
+                        <dt>نوع قیمت</dt>
+                        <dd>{trade.priceMode === "limit" ? "لیمیت (دلخواه)" : "بازار"}</dd>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  h.qtyLabel && (
+                    <div className="tx-detail-fact">
+                      <dt>مقدار</dt>
                       <dd className="num" dir="rtl">
-                        {formatQty(trade.unitPriceUsdt, 6)} تتر
+                        {h.qtyLabel}
                       </dd>
                     </div>
-                  )}
-                  {trade.usdtRateIrt && (
-                    <div>
-                      <dt>نرخ تتر زمان ثبت</dt>
-                      <dd className="num" dir="rtl">
-                        {formatMoney(D(trade.usdtRateIrt).toFixed(0), "IRT")}
-                      </dd>
-                    </div>
-                  )}
-                  {trade.priceMode && trade.priceMode !== "registry" && (
-                    <div>
-                      <dt>نوع قیمت</dt>
-                      <dd>{trade.priceMode === "limit" ? "لیمیت (دلخواه)" : "بازار"}</dd>
-                    </div>
-                  )}
-                </>
-              ) : (
-                h.qtyLabel && (
-                  <div>
-                    <dt>مقدار</dt>
-                    <dd className="num" dir="rtl">
-                      {h.qtyLabel}
-                    </dd>
-                  </div>
-                )
-              )}
-              <div>
-                <dt>معادل دلاری</dt>
-                <dd className="num" dir="rtl">
-                  {formatMoney(h.amount)}
-                </dd>
-              </div>
-              <div>
-                <dt>منبع</dt>
-                <dd>{SOURCE_LABEL[e.source] ?? e.source}</dd>
-              </div>
-              {e.fx && pro && (
-                <div>
-                  <dt>نرخ زمان ثبت</dt>
+                  )
+                )}
+                <div className="tx-detail-fact">
+                  <dt>معادل دلاری</dt>
                   <dd className="num" dir="rtl">
-                    {formatMoney(e.fx.fxRate, "IRT")}
+                    {formatMoney(h.amount)}
                   </dd>
                 </div>
-              )}
-            </dl>
-
-            {e.linkedInstallment && (
-              <p className="mt-3 text-[length:var(--fs-xs)]" style={{ color: "var(--positive)" }}>
-                پرداخت قسط {faCount(e.linkedInstallment.seq)} «{e.linkedInstallment.title}»
-              </p>
-            )}
-
-            {tagEdit?.id === e.id ? (
-              <form
-                className="mt-3 space-y-2"
-                onSubmit={(ev) => {
-                  ev.preventDefault();
-                  saveTags(e.id, tagEdit.text);
-                }}
-              >
-                <label className="label" htmlFor={`tags-${e.id}`}>برچسب‌ها</label>
-                <TagInput id={`tags-${e.id}`} value={tagEdit.text} onChange={(text) => setTagEdit({ id: e.id, text })} suggestions={tagNames} autoFocus />
-                <div className="flex gap-2">
-                  <button type="submit" disabled={pending} className="btn btn-primary !min-h-9 !px-3.5 !py-1.5 text-[length:var(--fs-xs)]">
-                    ذخیره برچسب‌ها
-                  </button>
-                  <button type="button" className="btn btn-ghost !min-h-9 !px-3 !py-1.5 text-[length:var(--fs-xs)]" onClick={() => setTagEdit(null)}>
-                    انصراف
-                  </button>
+                <div className="tx-detail-fact">
+                  <dt>منبع</dt>
+                  <dd>{SOURCE_LABEL[e.source] ?? e.source}</dd>
                 </div>
-              </form>
-            ) : (
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                {e.tags.map((t) => (
-                  <button key={t} type="button" className="tag-chip" onClick={() => apply({ tag: t })} title={`همه تراکنش‌های #${t}`}>
-                    #{t}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className="btn btn-ghost !min-h-8 !px-2.5 !py-1 text-[length:var(--fs-xs)]"
-                  onClick={() => {
-                    setTagMsg(null);
-                    setTagEdit({ id: e.id, text: e.tags.map((t) => `#${t}`).join(" ") });
+                {e.fx && pro && (
+                  <div className="tx-detail-fact">
+                    <dt>نرخ زمان ثبت</dt>
+                    <dd className="num" dir="rtl">
+                      {formatMoney(e.fx.fxRate, "IRT")}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+
+              {e.linkedInstallment && (
+                <p className="tx-detail-installment">
+                  <Icon name="installments" size={14} />
+                  پرداخت قسط {faCount(e.linkedInstallment.seq)} «{e.linkedInstallment.title}»
+                </p>
+              )}
+
+              {tagEdit?.id === e.id ? (
+                <form
+                  className="tx-detail-tag-form"
+                  onSubmit={(ev) => {
+                    ev.preventDefault();
+                    saveTags(e.id, tagEdit.text);
                   }}
                 >
-                  <Icon name="plus" size={13} />
-                  {e.tags.length ? "ویرایش برچسب" : "افزودن برچسب"}
-                </button>
-              </div>
-            )}
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() =>
-                  startTransition(async () => {
-                    await markReviewedAction(e.id, !e.reviewed);
-                  })
-                }
-                className={`btn ${e.reviewed ? "btn-soft" : "btn-primary"} !min-h-9 !px-3.5 !py-1.5 text-[length:var(--fs-xs)]`}
-              >
-                <Icon name={e.reviewed ? "undo" : "check"} size={14} />
-                {e.reviewed ? "برگشت به بررسی‌نشده" : "تأیید"}
-              </button>
-              <a href={`/transactions/receipt?id=${e.id}`} className="btn btn-soft !min-h-9 !px-3 !py-1.5 text-[length:var(--fs-xs)]">
-                <Icon name="receipt" size={14} />
-                رسید
-              </a>
-              {!isVoid && REPEATABLE.has(e.type) && (
-                <a href={`/new?repeat=${e.id}`} className="btn btn-soft !min-h-9 !px-3 !py-1.5 text-[length:var(--fs-xs)]">
-                  <Icon name="refresh" size={14} />
-                  تکرار
-                </a>
+                  <label className="label" htmlFor={`tags-${e.id}`}>برچسب‌ها</label>
+                  <TagInput id={`tags-${e.id}`} value={tagEdit.text} onChange={(text) => setTagEdit({ id: e.id, text })} suggestions={tagNames} autoFocus />
+                  <div className="flex gap-2">
+                    <button type="submit" disabled={pending} className="btn btn-primary !min-h-9 !px-3.5 !py-1.5 text-[length:var(--fs-xs)]">
+                      ذخیره برچسب‌ها
+                    </button>
+                    <button type="button" className="btn btn-ghost !min-h-9 !px-3 !py-1.5 text-[length:var(--fs-xs)]" onClick={() => setTagEdit(null)}>
+                      انصراف
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="tx-detail-tags">
+                  {e.tags.map((t) => (
+                    <button key={t} type="button" className="tag-chip" onClick={() => apply({ tag: t })} title={`همه تراکنش‌های #${t}`}>
+                      #{t}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="tx-detail-add-tag"
+                    onClick={() => {
+                      setTagMsg(null);
+                      setTagEdit({ id: e.id, text: e.tags.map((t) => `#${t}`).join(" ") });
+                    }}
+                  >
+                    <Icon name="plus" size={13} />
+                    {e.tags.length ? "ویرایش برچسب" : "افزودن برچسب"}
+                  </button>
+                </div>
               )}
-              {!isVoid && REPEATABLE.has(e.type) && (
+
+              <div className="tx-detail-actions">
                 <button
                   type="button"
-                  className="btn btn-ghost !min-h-9 !px-3 !py-1.5 text-[length:var(--fs-xs)]"
-                  aria-expanded={shortcut?.id === e.id}
-                  onClick={() => setShortcut(shortcut?.id === e.id ? null : { id: e.id, label: e.description.slice(0, 40), keepAmount: true })}
+                  disabled={pending}
+                  onClick={() =>
+                    startTransition(async () => {
+                      await markReviewedAction(e.id, !e.reviewed);
+                    })
+                  }
+                  className={`btn ${e.reviewed ? "btn-soft" : "btn-primary"} !min-h-9 !px-3.5 !py-1.5 text-[length:var(--fs-xs)]`}
                 >
-                  <Icon name="plus" size={14} />
-                  میان‌بر
+                  <Icon name={e.reviewed ? "undo" : "check"} size={14} />
+                  {e.reviewed ? "برگشت به بررسی‌نشده" : "تأیید"}
                 </button>
-              )}
-              {!isVoid && (
-                <RowAction
-                  kind="reverse"
-                  id={e.id}
-                  label="ابطال با سند معکوس"
-                  confirmText="برای اصلاح، یک سند معکوس در سوابق مالی ثبت می‌شود. سند اصلی حذف نمی‌شود. ادامه می‌دهید؟"
-                />
-              )}
-              {pro && (
-                <a href="/financial-records" className="btn btn-ghost !min-h-9 !px-3 !py-1.5 text-[length:var(--fs-xs)]">
-                  سوابق مالی
+                <a href={`/transactions/receipt?id=${e.id}`} className="btn btn-soft !min-h-9 !px-3 !py-1.5 text-[length:var(--fs-xs)]">
+                  <Icon name="receipt" size={14} />
+                  رسید
                 </a>
+                {!isVoid && REPEATABLE.has(e.type) && (
+                  <a href={`/new?repeat=${e.id}`} className="btn btn-soft !min-h-9 !px-3 !py-1.5 text-[length:var(--fs-xs)]">
+                    <Icon name="refresh" size={14} />
+                    تکرار
+                  </a>
+                )}
+                {!isVoid && REPEATABLE.has(e.type) && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost !min-h-9 !px-3 !py-1.5 text-[length:var(--fs-xs)]"
+                    aria-expanded={shortcut?.id === e.id}
+                    onClick={() => setShortcut(shortcut?.id === e.id ? null : { id: e.id, label: e.description.slice(0, 40), keepAmount: true })}
+                  >
+                    <Icon name="plus" size={14} />
+                    میان‌بر
+                  </button>
+                )}
+                {!isVoid && (
+                  <RowAction
+                    kind="reverse"
+                    id={e.id}
+                    label="ابطال با سند معکوس"
+                    confirmText="برای اصلاح، یک سند معکوس در سوابق مالی ثبت می‌شود. سند اصلی حذف نمی‌شود. ادامه می‌دهید؟"
+                  />
+                )}
+                {pro && (
+                  <a href="/financial-records" className="btn btn-ghost !min-h-9 !px-3 !py-1.5 text-[length:var(--fs-xs)]">
+                    سوابق مالی
+                  </a>
+                )}
+              </div>
+              {shortcut?.id === e.id && (
+                <form
+                  className="tx-detail-shortcut-form"
+                  onSubmit={(ev) => {
+                    ev.preventDefault();
+                    const s = shortcut;
+                    startTransition(async () => {
+                      const res = await saveTemplateAction(s.id, s.label, s.keepAmount);
+                      setShortcut(res.ok ? null : { ...s, message: res.message, ok: false });
+                      if (res.ok) router.refresh();
+                    });
+                  }}
+                >
+                  <label className="label" htmlFor={`shortcut-${e.id}`}>
+                    نام میان‌بر در صفحه‌ی اصلی
+                  </label>
+                  <input
+                    id={`shortcut-${e.id}`}
+                    className="field"
+                    maxLength={40}
+                    value={shortcut.label}
+                    onChange={(ev) => setShortcut({ ...shortcut, label: ev.target.value })}
+                  />
+                  <label className="flex items-center gap-2 text-[length:var(--fs-xs)]">
+                    <input type="checkbox" checked={shortcut.keepAmount} onChange={(ev) => setShortcut({ ...shortcut, keepAmount: ev.target.checked })} />
+                    مبلغ ثابت است (برای قبض با مبلغ متغیر، تیک را بردارید)
+                  </label>
+                  {shortcut.message && (
+                    <p className="text-[length:var(--fs-xs)]" role="alert" style={{ color: "var(--negative)" }}>
+                      {shortcut.message}
+                    </p>
+                  )}
+                  <button type="submit" className="btn btn-primary !min-h-9 text-[length:var(--fs-xs)]" disabled={pending || !shortcut.label.trim()}>
+                    ذخیره‌ی میان‌بر
+                  </button>
+                </form>
               )}
             </div>
-            {shortcut?.id === e.id && (
-              <form
-                className="mt-3 grid gap-2 rounded-[var(--r-md)] p-3"
-                style={{ background: "var(--sunken)" }}
-                onSubmit={(ev) => {
-                  ev.preventDefault();
-                  const s = shortcut;
-                  startTransition(async () => {
-                    const res = await saveTemplateAction(s.id, s.label, s.keepAmount);
-                    setShortcut(res.ok ? null : { ...s, message: res.message, ok: false });
-                    if (res.ok) router.refresh();
-                  });
-                }}
-              >
-                <label className="label" htmlFor={`shortcut-${e.id}`}>
-                  نام میان‌بر در صفحه‌ی اصلی
-                </label>
-                <input
-                  id={`shortcut-${e.id}`}
-                  className="field"
-                  maxLength={40}
-                  value={shortcut.label}
-                  onChange={(ev) => setShortcut({ ...shortcut, label: ev.target.value })}
-                />
-                <label className="flex items-center gap-2 text-[length:var(--fs-xs)]">
-                  <input type="checkbox" checked={shortcut.keepAmount} onChange={(ev) => setShortcut({ ...shortcut, keepAmount: ev.target.checked })} />
-                  مبلغ ثابت است (برای قبض با مبلغ متغیر، تیک را بردارید)
-                </label>
-                {shortcut.message && (
-                  <p className="text-[length:var(--fs-xs)]" role="alert" style={{ color: "var(--negative)" }}>
-                    {shortcut.message}
-                  </p>
-                )}
-                <button type="submit" className="btn btn-primary !min-h-9 text-[length:var(--fs-xs)]" disabled={pending || !shortcut.label.trim()}>
-                  ذخیره‌ی میان‌بر
-                </button>
-              </form>
-            )}
           </div>
         )}
       </li>

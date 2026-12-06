@@ -26,6 +26,8 @@ import {
 } from "../src/features/categories/catalog";
 import {
   addCustomCategory,
+  addCustomGroup,
+  deleteCategoryLeaf,
   ensureCategoryCatalog,
   ensureReserveAccount,
   getCategoryByCode,
@@ -33,6 +35,12 @@ import {
   listCategoryTree,
   RESERVE_ACCOUNT_CODE,
 } from "../src/features/categories/service";
+import {
+  buildCustomGroupCode,
+  CUSTOM_GROUP_COLORS,
+  heuristicCategoryAppearance,
+} from "../src/features/categories/aiLogo";
+import { EXPENSE_GROUP_LOOK, resolveExpenseGroupLook } from "../src/components/forms/txKit";
 import { postEntry, recordExpense } from "../src/features/ledger/service";
 import { getAccountBalances, getCashflow, getFlowByAccount, getTransactions } from "../src/features/ledger/queries";
 import { todayIso } from "../src/lib/format";
@@ -92,12 +100,12 @@ async function fixture() {
 
 /* ------------------------------------------------------------------ */
 
-test("standard catalog — 17 parents, hierarchical, unique codes/names, non-cash flag", async () => {
+test("standard catalog — 21 parents (with split مسکن and قبوض), hierarchical, unique codes/names, non-cash flag", async () => {
   await resetDb();
   await ensureCategoryCatalog();
 
   // Static taxonomy invariants
-  assert.equal(EXPENSE_CATEGORY_CATALOG.length, 17, "17 top-level categories");
+  assert.equal(EXPENSE_CATEGORY_CATALOG.length, 21, "21 top-level categories");
   assert.ok(
     EXPENSE_CATEGORY_LEAVES.every((l) => !/[0-9۰-۹]{3}|تومان/.test(l.name)),
     "no category name carries an amount",
@@ -112,7 +120,15 @@ test("standard catalog — 17 parents, hierarchical, unique codes/names, non-cas
 
   // DB bootstrap
   const tree = await listCategoryTree();
-  assert.equal(tree.length, 17);
+  assert.equal(tree.length, 21);
+  const hsg = tree.find((g) => g.code === "HSG");
+  const bil = tree.find((g) => g.code === "BIL");
+  assert.equal(hsg?.name, "مسکن");
+  assert.equal(bil?.name, "قبوض");
+  assert.deepEqual(
+    bil?.children.map((c) => c.code).sort(),
+    ["HSG-ELEC", "HSG-GAS", "HSG-INT", "HSG-PHONE", "HSG-WATER"],
+  );
   const totalNodes = tree.length + tree.reduce((s, p) => s + p.children.length, 0);
   assert.equal(totalNodes, EXPENSE_CATEGORY_NODE_COUNT);
   const allCodes = await db.select({ code: expenseCategories.code }).from(expenseCategories);
@@ -198,7 +214,7 @@ test("expense entry carries its category and feeds the category report", async (
   assert.equal(Number(fuelRow!.total), 30);
   assert.equal(Number(rentRow!.total), 70);
   assert.equal(fuelRow!.parentCode, "TRN");
-  assert.equal(rentRow!.parentName, "مسکن و قبوض");
+  assert.equal(rentRow!.parentName, "مسکن");
 
   // Cash expense shows up in the cash-flow outflow
   const flow = await getCashflow(6, user.id);
@@ -367,4 +383,41 @@ test("expenses from Tejarat and Shahr display their saved categories while the s
   const flows = await getFlowByCategory(6, user.id);
   assert.equal(Number(flows.find((flow) => flow.code === "TRN-FUEL")!.total), 30);
   assert.equal(Number(flows.find((flow) => flow.code === "HSG-RENT")!.total), 70);
+});
+
+test("custom expense group creation, subcategory deletion, AI appearance & color constraints", async () => {
+  const { user } = await fixture();
+
+  // Heuristic / AI appearance & custom group code round-trip
+  const petLook = heuristicCategoryAppearance("حیوانات خانگی");
+  assert.equal(petLook.icon, "cat-pet");
+  assert.ok(petLook.suggestions.length >= 2);
+  const encoded = buildCustomGroupCode(petLook.icon, petLook.color);
+  const decoded = resolveExpenseGroupLook(encoded);
+  assert.equal(decoded.icon, petLook.icon);
+  assert.equal(decoded.color, petLook.color);
+
+  // Ensure no orange, purple, or pink hues are present in expense group palettes
+  const forbiddenHex = new Set(["#f97316", "#ea580c", "#f76b15", "#8e4ec6", "#a855f7", "#9333ea", "#ec4899", "#d6409f", "#db2777"]);
+  for (const hex of [...CUSTOM_GROUP_COLORS, ...Object.values(EXPENSE_GROUP_LOOK).map((l) => l.color)]) {
+    assert.ok(!forbiddenHex.has(hex.toLowerCase()), `forbidden color ${hex} found in expense palette`);
+  }
+
+  // Create custom group with starter subcategories
+  const createdGroup = await addCustomGroup(user.id, {
+    name: "حیوانات خانگی",
+    initialSubcategories: ["غذای گربه", "دامپزشکی"],
+    icon: petLook.icon,
+    color: petLook.color,
+  });
+  assert.equal(createdGroup.children.length, 2);
+  assert.ok(createdGroup.code.startsWith("USRGRP__cat-pet__"));
+
+  // Delete one subcategory
+  const toDelete = createdGroup.children[0]!;
+  await deleteCategoryLeaf(user.id, toDelete.id);
+  const treeAfterDelete = await listCategoryTree(user.id);
+  const grpAfterDelete = treeAfterDelete.find((g) => g.id === createdGroup.id)!;
+  assert.equal(grpAfterDelete.children.length, 1);
+  assert.ok(!grpAfterDelete.children.some((c) => c.id === toDelete.id));
 });

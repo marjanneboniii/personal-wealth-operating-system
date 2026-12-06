@@ -35,28 +35,49 @@ export const TX_KINDS = [
   { key: "debt_repayment", label: "پرداخت بدهی", hint: "قسط و وام", icon: "debts" },
 ] as const satisfies ReadonlyArray<{ key: string; label: string; hint: string; icon: IconName }>;
 
-/** Expense groups: an icon and a colour per standard group code. */
+/** Expense groups: a dedicated non-duplicate icon and a refined color (no orange, purple, or pink) per group code. */
 export const EXPENSE_GROUP_LOOK: Record<string, { icon: IconName; color: string }> = {
-  FOD: { icon: "food", color: "#f76b15" },
-  HSG: { icon: "home", color: "#3e63dd" },
-  TRN: { icon: "car", color: "#0090ff" },
-  HYG: { icon: "bag", color: "#ab4aba" },
-  BTY: { icon: "sparkle", color: "#d6409f" },
-  CLT: { icon: "shirt", color: "#8e4ec6" },
-  HLT: { icon: "heart", color: "#e5484d" },
-  ENT: { icon: "plane", color: "#e93d82" },
-  COM: { icon: "phone", color: "#00a2c7" },
-  FAM: { icon: "users", color: "#12a594" },
-  INS: { icon: "shield", color: "#6e56cf" },
-  FIN: { icon: "card", color: "#5b5bd6" },
-  EDU: { icon: "book", color: "#3e9b4f" },
-  WRK: { icon: "briefcase", color: "#0d74ce" },
-  TAX: { icon: "receipt", color: "#978365" },
-  SOC: { icon: "gift", color: "#ca244d" },
-  MSC: { icon: "more", color: "#8b8d98" },
+  FOD: { icon: "food", color: "#059669" },
+  HSG: { icon: "home", color: "#2563eb" },
+  BIL: { icon: "cat-bills", color: "#0891b2" },
+  KTC: { icon: "cat-kitchen", color: "#0d9488" },
+  ELC: { icon: "cat-electric", color: "#0284c7" },
+  DIG: { icon: "cat-digital", color: "#1d4ed8" },
+  TRN: { icon: "car", color: "#0369a1" },
+  HYG: { icon: "cat-hygiene", color: "#0891b2" },
+  BTY: { icon: "cat-beauty", color: "#0f766e" },
+  CLT: { icon: "shirt", color: "#1e40af" },
+  HLT: { icon: "cat-health", color: "#dc2626" },
+  ENT: { icon: "plane", color: "#0e7490" },
+  COM: { icon: "cat-telecom", color: "#0284c7" },
+  FAM: { icon: "users", color: "#15803d" },
+  INS: { icon: "shield", color: "#1d4ed8" },
+  FIN: { icon: "cat-finance", color: "#334155" },
+  EDU: { icon: "cat-education", color: "#047857" },
+  WRK: { icon: "briefcase", color: "#1e3a8a" },
+  TAX: { icon: "receipt", color: "#854d0e" },
+  SOC: { icon: "gift", color: "#10b981" },
+  MSC: { icon: "cat-misc", color: "#475569" },
   // Retired group — still named in past entries and reports.
-  PUR: { icon: "bag", color: "#8b8d98" },
+  PUR: { icon: "bag", color: "#475569" },
 };
+
+/**
+ * Resolves a custom group's icon & color encoded inside its `code`
+ * (`USRGRP__<icon>__<hex6>__<ts>`) or falls back to `EXPENSE_GROUP_LOOK`.
+ */
+export function resolveExpenseGroupLook(code: string): { icon: IconName; color: string } {
+  if (EXPENSE_GROUP_LOOK[code]) return EXPENSE_GROUP_LOOK[code];
+  if (code.startsWith("USRGRP__")) {
+    const parts = code.split("__");
+    const icon = parts[1] as IconName | undefined;
+    const hex = parts[2];
+    if (icon && hex && /^[0-9a-fA-F]{6}$/.test(hex)) {
+      return { icon, color: `#${hex}` };
+    }
+  }
+  return FALLBACK_LOOK;
+}
 
 /** Income groups, the same way. */
 export const INCOME_GROUP_LOOK: Record<string, { icon: IconName; color: string }> = {

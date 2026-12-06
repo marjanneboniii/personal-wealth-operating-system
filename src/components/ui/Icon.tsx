@@ -88,6 +88,150 @@ const PATHS: Record<string, JSX.Element> = {
       <path d="m11.5 5.5 3-2 6 6-2 3Z" />
     </>
   ),
+  // Dedicated non-duplicate logos for expense category groups
+  "cat-kitchen": (
+    <>
+      <path d="M5 10.5h14v6a3.5 3.5 0 0 1-3.5 3.5h-7A3.5 3.5 0 0 1 5 16.5z" />
+      <path d="M3.5 12h1.5M19 12h1.5M4.5 8h15" />
+      <path d="M10 8V6.2a2 2 0 0 1 4 0V8" />
+    </>
+  ),
+  "cat-electric": (
+    <>
+      <path d="M9 17.5h6M9.8 20h4.4" />
+      <path d="M12 3.5a5.5 5.5 0 0 0-3.5 9.75c.65.55 1 1.25 1 2h5c0-.75.35-1.45 1-2A5.5 5.5 0 0 0 12 3.5z" />
+      <path d="M12.3 7.5 10.8 10h2.4l-1.5 2.5" />
+    </>
+  ),
+  "cat-digital": (
+    <>
+      <rect x="4.5" y="5" width="15" height="10.5" rx="1.8" />
+      <path d="M2.8 18.5h18.4" />
+      <path d="M9.5 10.2h5" />
+    </>
+  ),
+  "cat-hygiene": (
+    <>
+      <path d="M10 4.5h4.5M12 4.5V7" />
+      <rect x="7.5" y="9" width="9" height="11" rx="2.5" />
+      <path d="M9.5 9V7.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V9M10 14h4M12 12v4" />
+    </>
+  ),
+  "cat-beauty": (
+    <>
+      <circle cx="7" cy="17" r="2.3" />
+      <circle cx="17" cy="17" r="2.3" />
+      <path d="M8.5 15.2 16 5M15.5 15.2 8 5" />
+    </>
+  ),
+  "cat-health": (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="4" />
+      <path d="M12 8v8M8 12h8" />
+    </>
+  ),
+  "cat-telecom": (
+    <>
+      <rect x="6" y="4.5" width="9" height="15.5" rx="2" />
+      <path d="M9.8 17h1.4" />
+      <path d="M17 7.5a4.5 4.5 0 0 1 0 6M19.2 5.5a7.5 7.5 0 0 1 0 10" />
+    </>
+  ),
+  "cat-finance": (
+    <>
+      <circle cx="12" cy="12" r="8.2" />
+      <path d="m9 15 6-6" />
+      <circle cx="9.2" cy="9.2" r="1" fill="currentColor" stroke="none" />
+      <circle cx="14.8" cy="14.8" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  "cat-education": (
+    <>
+      <path d="m3.5 9.5 8.5-4 8.5 4-8.5 4z" />
+      <path d="M6.5 11.2v4.3c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-4.3" />
+      <path d="M20.5 9.5v5" />
+    </>
+  ),
+  "cat-misc": (
+    <>
+      <rect x="4.5" y="4.5" width="6" height="6" rx="1.5" />
+      <rect x="13.5" y="4.5" width="6" height="6" rx="1.5" />
+      <rect x="4.5" y="13.5" width="6" height="6" rx="1.5" />
+      <circle cx="16.5" cy="16.5" r="3" />
+    </>
+  ),
+  "cat-bills": (
+    <>
+      <path d="M5.5 3.5h13v17l-2.2-1.4-2.1 1.4-2.2-1.4-2.2 1.4-2.1-1.4-2.2 1.4z" />
+      <path d="M9 8.5h6M9 12h4.5M12.5 15l1.5-2h-2l1.5-2" />
+    </>
+  ),
+  "cat-pet": (
+    <>
+      <circle cx="7.2" cy="8.2" r="1.5" />
+      <circle cx="12" cy="6.5" r="1.5" />
+      <circle cx="16.8" cy="8.2" r="1.5" />
+      <path d="M7.5 14.5c0-2.1 2-3.5 4.5-3.5s4.5 1.4 4.5 3.5c0 1.8-1.3 3-2.8 3-.7 0-1.2-.3-1.7-.3s-1 .3-1.7.3c-1.5 0-2.8-1.2-2.8-3Z" />
+    </>
+  ),
+  "cat-sport": (
+    <>
+      <path d="M6 9.5v5M18 9.5v5M8.5 7.5v9M15.5 7.5v9M8.5 12h7M3.5 12h2.5M18 12h2.5" />
+    </>
+  ),
+  "cat-coffee": (
+    <>
+      <path d="M5 9.5h11v5.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" />
+      <path d="M16 11h1.8a2.2 2.2 0 0 1 0 4.4H16" />
+      <path d="M8.5 4.5c0 1.2 1 1.5 1 2.7M12.5 4.5c0 1.2 1 1.5 1 2.7" />
+    </>
+  ),
+  "cat-baby": (
+    <>
+      <circle cx="12" cy="11.5" r="6.2" />
+      <path d="M10.5 5.5c.3-1.2 1.2-2 2.2-2 .8 0 1.3.5 1.3 1.2" />
+      <path d="M9.5 11.2h.2M14.3 11.2h.2M10 14.2a2.5 2.5 0 0 0 4 0" />
+    </>
+  ),
+  "cat-garden": (
+    <>
+      <path d="M12 20v-7" />
+      <path d="M12 13c0-4 3.2-7 7.5-7 0 4.3-3 7-7.5 7Z" />
+      <path d="M12 15c0-3.2-2.6-5.8-6.2-5.8 0 3.5 2.4 5.8 6.2 5.8Z" />
+    </>
+  ),
+  "cat-music": (
+    <>
+      <circle cx="8" cy="17.5" r="2.5" />
+      <circle cx="17" cy="15.5" r="2.5" />
+      <path d="M10.5 17.5V6.5l9-2v11" />
+    </>
+  ),
+  "cat-travel": (
+    <>
+      <rect x="6" y="7" width="12" height="12.5" rx="2" />
+      <path d="M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2" />
+      <path d="M10 11v5M14 11v5" />
+    </>
+  ),
+  "cat-jewelry": (
+    <>
+      <path d="m6.5 5.5 5.5-2 5.5 2 3 4.5-8.5 10.5L3.5 10z" />
+      <path d="M3.5 10h17M8 5.5l4 15 4-15" />
+    </>
+  ),
+  "cat-camera": (
+    <>
+      <rect x="3.5" y="7" width="17" height="12.5" rx="2.5" />
+      <path d="M8.5 7 9.8 4.5h4.4L15.5 7" />
+      <circle cx="12" cy="13.2" r="3.2" />
+    </>
+  ),
+  "cat-tools": (
+    <>
+      <path d="M14.5 6.5a4 4 0 0 0-5.2 5.2L4.5 16.5a1.8 1.8 0 0 0 2.5 2.5l4.8-4.8a4 4 0 0 0 5.2-5.2l-2.2 2.2-2.5-.5-.5-2.5z" />
+    </>
+  ),
   // Navigation
   overview: (
     <>
