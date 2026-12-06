@@ -4112,6 +4112,9 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   gap: 0.45rem;
   min-width: 0;
 }
+@media (max-width: 359px) {
+  .exp-cat-groups { grid-template-columns: minmax(0, 1fr); }
+}
 @media (min-width: 720px) {
   .exp-cat-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -4119,9 +4122,10 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   --tile-c: var(--tile, var(--tx));
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.45rem;
   min-width: 0;
-  padding: 0.55rem 0.65rem;
+  min-height: 3.7rem;
+  padding: 0.55rem 0.58rem;
   text-align: start;
   border-radius: var(--r-md);
   border: 1px solid var(--border);
@@ -4139,17 +4143,17 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 }
 .exp-cat-group-copy {
   display: grid;
-  gap: 0.05rem;
+  gap: 0.12rem;
   flex: 1;
   min-width: 0;
 }
 .exp-cat-group-copy > b {
   font-size: var(--fs-xs);
   font-weight: 700;
+  line-height: 1.42;
   color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .exp-cat-group-copy > small {
   font-size: 10.5px;
@@ -4195,6 +4199,11 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   min-width: 0;
   font-size: var(--fs-sm);
   color: var(--text);
+}
+.exp-cat-group-badge > b {
+  white-space: normal;
+  line-height: 1.4;
+  overflow-wrap: break-word;
 }
 .exp-cat-sublist {
   display: grid;
@@ -4250,6 +4259,8 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   font-weight: 600;
   color: var(--text);
   line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .exp-cat-row[data-on="true"] .exp-cat-row-name {
   font-weight: 800;
@@ -13380,4 +13391,218 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   white-space: nowrap;
   word-break: keep-all;
   overflow-wrap: normal;
+}
+
+/* ─── Redesigned Transaction Detail Panel (Kashi 2.0) ──────────────────────── */
+.tx-detail {
+  padding: 0.35rem 0.75rem 0.85rem;
+}
+
+.tx-detail-card {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-elev) 92%, var(--sunken)), var(--surface-elev));
+  padding: 0.9rem;
+  display: grid;
+  gap: 0.75rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.tx-detail-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.tx-detail-fact {
+  display: grid;
+  gap: 0.22rem;
+  padding: 0.52rem 0.68rem;
+  border-radius: 11px;
+  background: var(--sunken);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  min-width: 0;
+}
+
+.tx-detail-fact-wide {
+  grid-column: span 2;
+}
+
+@media (max-width: 560px) {
+  .tx-detail-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tx-detail-fact-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.tx-detail-fact dt {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.tx-detail-fact dd {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.tx-detail-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-ink, var(--ink));
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.tx-detail-installment {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  margin: 0;
+  padding: 0.42rem 0.7rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--positive) 10%, transparent);
+  color: var(--positive);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.tx-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tx-detail-add-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.26rem 0.62rem;
+  border-radius: 999px;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms, color 140ms, background 140ms;
+}
+
+.tx-detail-add-tag:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: var(--sunken);
+}
+
+.tx-detail-tag-form,
+.tx-detail-shortcut-form {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+}
+
+.tx-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+/* ─── Expense Category Management (Add/Delete Subcategory + AI Group) ───── */
+.exp-cat-leaf-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding-inline-end: 0.45rem;
+  border-bottom: 1px solid var(--border);
+}
+
+@media (min-width: 640px) {
+  .exp-cat-leaf-row:nth-child(odd) {
+    border-inline-end: 1px solid var(--border);
+  }
+}
+
+.exp-cat-leaf-row > .exp-cat-leaf {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+  border-inline-end: 0 !important;
+}
+
+.exp-cat-leaf-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color 140ms, border-color 140ms, background 140ms;
+  flex-shrink: 0;
+}
+
+.exp-cat-leaf-del:hover:not(:disabled) {
+  color: var(--negative);
+  border-color: color-mix(in srgb, var(--negative) 45%, var(--border));
+  background: color-mix(in srgb, var(--negative) 8%, var(--surface));
+}
+
+.exp-cat-leaf-del:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.exp-cat-ai-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--ai-color, #0d9488) 32%, var(--border));
+  background: color-mix(in srgb, var(--ai-color, #0d9488) 8%, var(--surface));
+}
+
+.exp-cat-ai-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ai-color, #0d9488) 16%, var(--surface));
+  color: var(--ai-color, #0d9488);
+  flex-shrink: 0;
+}
+
+.exp-cat-add-group {
+  border-style: dashed !important;
+  border-color: var(--border-strong) !important;
+  background: transparent !important;
+}
+
+.exp-cat-add-group:hover {
+  border-color: #0d9488 !important;
+  background: color-mix(in srgb, #0d9488 6%, transparent) !important;
 }

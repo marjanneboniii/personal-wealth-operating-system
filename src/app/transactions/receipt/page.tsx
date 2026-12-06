@@ -123,7 +123,7 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
           ? "پرداخت شد"
           : null;
 
-  const category = entry.categoryName ? `${entry.categoryParentName ? `${entry.categoryParentName} › ` : ""}${entry.categoryName}` : null;
+  const category = entry.categoryName ?? null;
   const numericCode = toNumericTrackingCode(entry.reference, entry.id);
   const faCode = toFaDigits(numericCode);
   const time = tehranTime(entry.createdAt);
@@ -153,7 +153,7 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
   }
   if (entry.type === "expense" || entry.type === "installment" || entry.type === "debt_repayment") {
     add("بابت", entry.description || entry.categoryName || null);
-    if (entry.categoryParentName) add("گروه", entry.categoryParentName);
+    if (entry.categoryName) add("دسته", entry.categoryName);
   } else {
     if (h.to) {
       const toName = plainAccountName(h.to);

@@ -14,7 +14,9 @@
  */
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { accounts, expenseCategories, journalEntries } from "@/db/schema";
+import { accounts, expenseCategories, journalEntries, settings } from "@/db/schema";
+import { buildCustomGroupCode, CUSTOM_GROUP_COLORS, CUSTOM_GROUP_ICONS, guessCategoryAppearanceWithAI } from "./aiLogo";
+import type { IconName } from "@/components/ui/Icon";
 import { D } from "@/domain/decimal";
 import { hasMultipleUsers, isBudgetPlannedPurchaseEntry, resolveQueryUserId } from "@/features/ledger/queries";
 import {
@@ -275,9 +277,30 @@ async function backfillLegacyCategories(client: any): Promise<void> {
   }
 }
 
+function hiddenSettingsKey(userId: string) {
+  return `hidden_expense_categories:${userId}`;
+}
+
+async function hiddenCategoryIdsFor(userId?: string): Promise<Set<string>> {
+  if (!userId) return new Set();
+  try {
+    const [row] = await db
+      .select({ value: settings.value })
+      .from(settings)
+      .where(eq(settings.key, hiddenSettingsKey(userId)))
+      .limit(1);
+    if (!row?.value) return new Set();
+    const parsed = JSON.parse(row.value);
+    return Array.isArray(parsed) ? new Set(parsed.filter((x): x is string => typeof x === "string")) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
 /** The full active tree of one kind visible to a tenant: parents with their children. */
 export async function listCategoryTree(userId?: string, kind: CategoryKind = "expense"): Promise<CategoryTreeNode[]> {
   await ensureCategoryCatalog();
+  const hiddenIds = kind === "expense" ? await hiddenCategoryIdsFor(userId) : new Set<string>();
   const rows: CategoryRow[] = await db
     .select()
     .from(expenseCategories)
@@ -302,6 +325,7 @@ export async function listCategoryTree(userId?: string, kind: CategoryKind = "ex
   const keptByCode = new Map<string, string>();
   const alias = new Map<string, string>();
   const unique = rows.filter((row) => {
+    if (hiddenIds.has(row.id)) return false;
     if (row.userId) return true;
     const kept = keptByCode.get(row.code);
     if (kept) {
@@ -430,6 +454,141 @@ export async function addCustomCategory(
     })
     .returning();
   return created;
+}
+
+/**
+ * Adds a user-defined top-level expense group and its starter subcategories.
+ * Uses the AI Agent (with semantic fallback) to pick a dedicated custom icon
+ * and non-orange/purple/pink color encoded into `code`.
+ */
+export async function addCustomGroup(
+  userId: string | null,
+  input: { name: string; initialSubcategories?: string[]; icon?: string; color?: string },
+): Promise<CategoryTreeNode> {
+  await ensureCategoryCatalog();
+  const name = input.name.trim();
+  if (name.length < 2) throw new Error("نام گروه هزینه را وارد کنید (حداقل ۲ حرف).");
+  if (name.length > 60) throw new Error("نام گروه هزینه خیلی طولانی است (حداکثر ۶۰ حرف).");
+
+  const existingParents = await db
+    .select({ id: expenseCategories.id, name: expenseCategories.name })
+    .from(expenseCategories)
+    .where(
+      and(
+        eq(expenseCategories.level, 0),
+        eq(expenseCategories.kind, "expense"),
+        isNull(expenseCategories.deletedAt),
+        eq(expenseCategories.isActive, true),
+        tenantScope(userId ?? undefined),
+      ),
+    );
+  const normalized = name.replace(/\s+/g, " ").toLowerCase();
+  if (existingParents.some((p) => p.name.replace(/\s+/g, " ").toLowerCase() === normalized)) {
+    throw new Error("گروه هزینه‌ای با همین نام از قبل وجود دارد.");
+  }
+
+  const guessed = await guessCategoryAppearanceWithAI(name);
+  const icon = CUSTOM_GROUP_ICONS.includes(input.icon as IconName) ? (input.icon as IconName) : guessed.icon;
+  const color = CUSTOM_GROUP_COLORS.includes(input.color ?? "") ? (input.color as string) : guessed.color;
+  const code = buildCustomGroupCode(icon, color);
+
+  const [createdGroup] = await db
+    .insert(expenseCategories)
+    .values({
+      userId: userId ?? null,
+      code,
+      name,
+      nameEn: null,
+      parentId: null,
+      level: 0,
+      sortOrder: 100 + existingParents.length,
+      nature: "cash",
+      description: null,
+      isSystem: false,
+      isActive: true,
+      kind: "expense",
+    })
+    .returning();
+
+  const rawSubs = (input.initialSubcategories?.length ? input.initialSubcategories : guessed.suggestions)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2 && s.length <= 80);
+  const uniqueSubs = Array.from(new Set(rawSubs.length ? rawSubs : [name])).slice(0, 6);
+
+  const children: CategoryRow[] = [];
+  for (const [idx, subName] of uniqueSubs.entries()) {
+    const leafCode = `USR-${createdGroup.id.slice(0, 8)}-${idx}-${Date.now().toString(36).toUpperCase()}`;
+    const [leaf] = await db
+      .insert(expenseCategories)
+      .values({
+        userId: userId ?? null,
+        code: leafCode,
+        name: subName,
+        nameEn: null,
+        parentId: createdGroup.id,
+        level: 1,
+        sortOrder: idx,
+        nature: "cash",
+        description: null,
+        isSystem: false,
+        isActive: true,
+        kind: "expense",
+      })
+      .returning();
+    children.push(leaf);
+  }
+
+  return { ...createdGroup, children };
+}
+
+/**
+ * Deletes (or hides for this tenant) a leaf expense subcategory.
+ * Past ledger entries keep their category_id intact for historical reports.
+ */
+export async function deleteCategoryLeaf(
+  userId: string | null,
+  categoryId: string,
+): Promise<{ hiddenOnly: boolean }> {
+  await ensureCategoryCatalog();
+  const [cat] = await db
+    .select()
+    .from(expenseCategories)
+    .where(
+      and(
+        eq(expenseCategories.id, categoryId),
+        isNull(expenseCategories.deletedAt),
+        eq(expenseCategories.isActive, true),
+        tenantScope(userId ?? undefined),
+      ),
+    )
+    .limit(1);
+
+  if (!cat) throw new Error("زیردسته یافت نشد یا دسترسی به آن وجود ندارد.");
+  if (cat.level !== 1) throw new Error("فقط زیردسته‌ها قابل حذف هستند.");
+  if (cat.code === MISC_CATEGORY_CODE) throw new Error("زیردستهٔ «هزینه متفرقه» قابل حذف نیست.");
+
+  const canSoftDelete = cat.userId !== null || !userId || !(await hasMultipleUsers());
+  if (canSoftDelete) {
+    await db
+      .update(expenseCategories)
+      .set({ deletedAt: new Date(), isActive: false })
+      .where(eq(expenseCategories.id, cat.id));
+    return { hiddenOnly: false };
+  }
+
+  // Multi-tenant shared system leaf: hide per user without affecting other tenants.
+  const key = hiddenSettingsKey(userId);
+  const current = await hiddenCategoryIdsFor(userId);
+  current.add(cat.id);
+  const serialized = JSON.stringify([...current]);
+  await db
+    .insert(settings)
+    .values({ key, value: serialized })
+    .onConflictDoUpdate({
+      target: settings.key,
+      set: { value: serialized, updatedAt: new Date() },
+    });
+  return { hiddenOnly: true };
 }
 
 /* ------------------------------------------------------------------ */

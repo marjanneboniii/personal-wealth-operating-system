@@ -16,8 +16,9 @@
  * Writes through `createCategoryAction` (expense and income trees alike); the
  * caller adds the returned leaf to its list.
  */
-import { useState, useTransition } from "react";
-import { createCategoryAction } from "@/app/actions";
+import { useEffect, useState, useTransition } from "react";
+import { createCategoryAction, createExpenseGroupAction, guessCategoryLookAction } from "@/app/actions";
+import type { GuessedCategoryAppearance } from "@/features/categories/aiLogo";
 import { solidFor } from "@/lib/toneColors";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
@@ -30,6 +31,7 @@ const MAX = 40;
 const SUGGESTIONS: Record<string, string[]> = {
   FOD: ["لبنیات", "شیرینی و دسر", "قهوه و چای", "غذای آماده"],
   HSG: ["ودیعه و کمیسیون", "اسباب‌کشی", "سمپاشی", "بیمه ساختمان"],
+  BIL: ["بسته اینترنت ثابت", "قبض تلفن", "شارژ فاضلاب", "عوارض پسماند"],
   KTC: ["اسپرسوساز", "سرویس چاقو", "کتری و قوری", "تخته گوشت و نظم‌دهنده"],
   ELC: ["چراغ مطالعه", "ریسه و نور مخفی", "سه راهی برق", "کلید لمسی"],
   DIG: ["کابل شارژ تایپ‌سی", "هارد اکسترنال", "کیبورد و ماوس", "گلس و قاب گوشی"],
@@ -212,6 +214,264 @@ export default function NewCategorySheet({
           </button>
           <button type="button" className="txr-cta ncat-save" disabled={!canSave} onClick={save}>
             {saving ? "در حال افزودن…" : `افزودن و انتخاب`}
+          </button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+const DEFAULT_GROUP_ICON: IconName = "cat-misc";
+const DEFAULT_GROUP_COLOR = "#0d9488";
+
+export function NewExpenseGroupSheet({
+  open,
+  onClose,
+  existingGroups,
+  onCreated,
+  onPickExistingGroup,
+}: {
+  open: boolean;
+  onClose: () => void;
+  existingGroups: CategoryGroupOption[];
+  onCreated: (group: CategoryGroupOption) => void;
+  onPickExistingGroup: (groupId: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [look, setLook] = useState<GuessedCategoryAppearance | null>(null);
+  const [guessing, setGuessing] = useState(false);
+  const [selectedSubs, setSelectedSubs] = useState<string[]>([]);
+  const [customSub, setCustomSub] = useState("");
+  const [error, setError] = useState("");
+  const [saving, startSaving] = useTransition();
+
+  const trimmed = name.trim();
+  const existing = trimmed ? existingGroups.find((g) => norm(g.name) === norm(trimmed)) ?? null : null;
+  const canSave = !!trimmed && !existing && !saving;
+
+  useEffect(() => {
+    if (!open || trimmed.length < 2 || existing) {
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      setGuessing(true);
+      void guessCategoryLookAction(trimmed)
+        .then((res) => {
+          if (cancelled || !res.ok || !res.look) return;
+          setLook(res.look);
+          setSelectedSubs(res.look.suggestions);
+        })
+        .catch(() => {
+          /* fallback preview remains active */
+        })
+        .finally(() => {
+          if (!cancelled) setGuessing(false);
+        });
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, trimmed, existing]);
+
+  const close = () => {
+    setName("");
+    setLook(null);
+    setGuessing(false);
+    setSelectedSubs([]);
+    setCustomSub("");
+    setError("");
+    onClose();
+  };
+
+  const toggleSub = (sub: string) => {
+    setSelectedSubs((prev) =>
+      prev.some((x) => norm(x) === norm(sub))
+        ? prev.filter((x) => norm(x) !== norm(sub))
+        : [...prev, sub],
+    );
+  };
+
+  const addCustomSub = () => {
+    const clean = customSub.trim();
+    if (!clean) return;
+    if (!selectedSubs.some((x) => norm(x) === norm(clean))) {
+      setSelectedSubs((prev) => [...prev, clean]);
+    }
+    setCustomSub("");
+  };
+
+  const previewIcon = look?.icon ?? DEFAULT_GROUP_ICON;
+  const previewColor = look?.color ?? DEFAULT_GROUP_COLOR;
+  const { solid, on } = solidFor(previewColor);
+
+  const save = () => {
+    if (!canSave) return;
+    const pendingCustom = customSub.trim();
+    const initialSubs =
+      pendingCustom && !selectedSubs.some((x) => norm(x) === norm(pendingCustom))
+        ? [...selectedSubs, pendingCustom]
+        : selectedSubs;
+
+    startSaving(async () => {
+      const res = await createExpenseGroupAction({
+        name: trimmed,
+        initialSubcategories: initialSubs,
+        icon: previewIcon,
+        color: previewColor,
+      });
+      if (!res.ok || !res.group) {
+        setError(res.message || "افزودن گروه هزینه انجام نشد");
+        return;
+      }
+      onCreated(res.group);
+      close();
+    });
+  };
+
+  const allIdeaChips = Array.from(
+    new Set([...(look?.suggestions ?? []), ...selectedSubs]),
+  );
+
+  return (
+    <Sheet open={open} onClose={close} title="گروه هزینه جدید">
+      <div
+        className="ncat"
+        style={
+          {
+            "--tile": previewColor,
+            "--tx": previewColor,
+            "--tx-solid": solid,
+            "--tx-on": on,
+            "--ai-color": previewColor,
+          } as React.CSSProperties
+        }
+      >
+        <div className="exp-cat-ai-preview">
+          <span className="exp-cat-ai-badge" aria-hidden="true">
+            <Icon name={previewIcon} size={22} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <b className="block truncate text-[length:var(--fs-sm)] text-[color:var(--text)]">
+              {trimmed || "نام گروه هزینه جدید"}
+            </b>
+            <span className="txr-sub block">
+              {guessing
+                ? "هوش مصنوعی در حال انتخاب لوگو و رنگ اختصاصی…"
+                : look?.byAi
+                  ? "لوگو و رنگ اختصاصی با هوش مصنوعی انتخاب شد"
+                  : "لوگو و رنگ اختصاصی بر اساس نام گروه"}
+            </span>
+          </div>
+        </div>
+
+        <label className="ncat-field">
+          <span className="ncat-label">
+            نام گروه هزینه
+            <span className="num">
+              {faCount(name.length)} از {faCount(MAX)}
+            </span>
+          </span>
+          <input
+            className="field"
+            value={name}
+            maxLength={MAX}
+            autoComplete="off"
+            enterKeyHint="done"
+            placeholder="مثلاً: حیوانات خانگی، باشگاه و ورزش، کافه…"
+            onChange={(e) => {
+              setName(e.target.value);
+              setError("");
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                save();
+              }
+            }}
+          />
+        </label>
+
+        {allIdeaChips.length > 0 && (
+          <div className="ncat-ideas">
+            <span className="txr-sub">زیرمجموعه‌های پیشنهادی (با لمس انتخاب یا حذف کنید)</span>
+            <div className="txr-tags" role="group" aria-label="زیرمجموعه‌های پیشنهادی">
+              {allIdeaChips.map((s) => {
+                const isOn = selectedSubs.some((x) => norm(x) === norm(s));
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    className="txr-tag"
+                    data-on={isOn || undefined}
+                    onClick={() => toggleSub(s)}
+                  >
+                    {s}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="ncat-field">
+          <span className="ncat-label">افزودن زیرمجموعه دلخواه (اختیاری)</span>
+          <div className="flex gap-2">
+            <input
+              className="field min-w-0 flex-1"
+              value={customSub}
+              maxLength={MAX}
+              autoComplete="off"
+              placeholder="مثلاً: شهریه ماهانه"
+              onChange={(e) => setCustomSub(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustomSub();
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-soft shrink-0"
+              disabled={!customSub.trim()}
+              onClick={addCustomSub}
+            >
+              افزودن
+            </button>
+          </div>
+        </div>
+
+        {existing && (
+          <div className="txr-note ncat-exists" role="status">
+            <span>گروه «{existing.name}» از قبل وجود دارد.</span>
+            <button
+              type="button"
+              className="txr-link"
+              onClick={() => {
+                onPickExistingGroup(existing.id);
+                close();
+              }}
+            >
+              انتخاب همان
+            </button>
+          </div>
+        )}
+
+        {error && (
+          <p className="txr-note txr-note-warn" role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className="ncat-actions">
+          <button type="button" className="btn btn-ghost" onClick={close}>
+            انصراف
+          </button>
+          <button type="button" className="txr-cta ncat-save" disabled={!canSave} onClick={save}>
+            {saving ? "در حال ساخت گروه…" : "ساخت گروه و باز کردن"}
           </button>
         </div>
       </div>
