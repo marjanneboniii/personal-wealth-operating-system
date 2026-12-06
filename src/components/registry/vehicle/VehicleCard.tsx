@@ -212,7 +212,59 @@ function HistoryPanel({ item, points }: { item: VehicleDashboardItem; points: Sn
   return (
     <div className="re-panel">
       <VehicleChart points={points} purchasePoint={purchasePoint} />
-      <div className="overflow-x-auto">
+      <ul className="re-hist-list sm:hidden">
+        {purchasePoint && (
+          <li className="re-hist-row">
+            <div className="re-hist-top">
+              <span className="re-hist-date">
+                <JDate iso={purchasePoint.date} />
+                <span className="re-hist-tag">خرید</span>
+              </span>
+              <span className="re-hist-vals">
+                <b>
+                  <Toman value={purchasePoint.valueToman} />
+                </b>
+                <small>
+                  <Usd value={purchasePoint.valueUsd} />
+                </small>
+              </span>
+            </div>
+          </li>
+        )}
+        {history.map((row) => (
+          <li key={row.date} className="re-hist-row">
+            <div className="re-hist-top">
+              <span className="re-hist-date">
+                <JDate iso={row.date} />
+              </span>
+              <span className="re-hist-vals">
+                <b>
+                  <Toman value={row.valueToman} />
+                </b>
+                <small>
+                  <Usd value={row.valueUsd} />
+                </small>
+              </span>
+            </div>
+            {(row.tomanChangePct || row.usdChangePct) && (
+              <div className="re-hist-deltas">
+                {row.tomanChangePct && (
+                  <span className="re-mini-pill" data-tone={Number(row.tomanChangePct) > 0 ? "up" : Number(row.tomanChangePct) < 0 ? "down" : "flat"}>
+                    تومانی <DeltaPct value={row.tomanChangePct} />
+                  </span>
+                )}
+                {row.usdChangePct && (
+                  <span className="re-mini-pill" data-tone={Number(row.usdChangePct) > 0 ? "up" : Number(row.usdChangePct) < 0 ? "down" : "flat"}>
+                    دلاری <DeltaPct value={row.usdChangePct} />
+                  </span>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden sm:block overflow-x-auto">
         <table className="table">
           <thead>
             <tr>

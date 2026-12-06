@@ -68,7 +68,75 @@ export default function MarketPanel({
         بازار مشابه: {view.propertyTypeLabel ?? "همین نوع"} · {view.neighborhoodLabel ?? "همین محله"} · {view.areaBandLabel}
       </p>
 
-      <div className="overflow-x-auto">
+      <div className="re-mkt-wrap sm:hidden">
+        <p className="market-caption">رشد بازار مشابه از شروع پیگیری ({jalaliDate(g.baseline.date)})</p>
+        <ul className="re-mkt-list">
+          {g.horizons.map((h) => (
+            <li key={h.months} className="re-mkt-row">
+              <div className="re-mkt-top">
+                <span className="re-mkt-title">{horizonLabel(h.months)}</span>
+                <span className="re-mkt-date num">{jalaliDate(h.status === "available" ? h.to.date : h.targetDate)}</span>
+              </div>
+              {h.status === "available" ? (
+                <div className="re-mkt-vals">
+                  <span
+                    className="re-mini-pill num"
+                    data-tone={h.tomanPct !== null && h.tomanPct > 0 ? "up" : h.tomanPct !== null && h.tomanPct < 0 ? "down" : undefined}
+                  >
+                    <span className="re-hist-tag">تومانی</span> {signedPct(h.tomanPct)}
+                  </span>
+                  <span
+                    className="re-mini-pill num"
+                    data-tone={h.usdPct !== null && h.usdPct > 0 ? "up" : h.usdPct !== null && h.usdPct < 0 ? "down" : undefined}
+                  >
+                    <span className="re-hist-tag">دلاری</span> {signedPct(h.usdPct)}
+                  </span>
+                </div>
+              ) : (
+                <p className="re-mkt-pending">
+                  {h.status === "pending" ? "در انتظار این تاریخ" : "ثبتی نزدیک این تاریخ نیست"}
+                </p>
+              )}
+            </li>
+          ))}
+          {g.sinceStart && (
+            <li className="re-mkt-row is-own">
+              <div className="re-mkt-top">
+                <span className="re-mkt-title">از شروع پیگیری</span>
+                <span className="re-mkt-date num">{jalaliDate(g.sinceStart.to.date)}</span>
+              </div>
+              <div className="re-mkt-vals">
+                <span
+                  className="re-mini-pill num"
+                  data-tone={
+                    g.sinceStart.tomanPct !== null && g.sinceStart.tomanPct > 0
+                      ? "up"
+                      : g.sinceStart.tomanPct !== null && g.sinceStart.tomanPct < 0
+                        ? "down"
+                        : undefined
+                  }
+                >
+                  <span className="re-hist-tag">تومانی</span> {signedPct(g.sinceStart.tomanPct)}
+                </span>
+                <span
+                  className="re-mini-pill num"
+                  data-tone={
+                    g.sinceStart.usdPct !== null && g.sinceStart.usdPct > 0
+                      ? "up"
+                      : g.sinceStart.usdPct !== null && g.sinceStart.usdPct < 0
+                        ? "down"
+                        : undefined
+                  }
+                >
+                  <span className="re-hist-tag">دلاری</span> {signedPct(g.sinceStart.usdPct)}
+                </span>
+              </div>
+            </li>
+          )}
+        </ul>
+      </div>
+
+      <div className="hidden sm:block overflow-x-auto">
         <table className="table">
           <caption className="market-caption">رشد بازار مشابه از شروع پیگیری ({jalaliDate(g.baseline.date)})</caption>
           <thead>
@@ -132,7 +200,50 @@ export default function MarketPanel({
 
       {view.neighborhoods.length > 1 && (
         <div className="market-hoods">
-          <div className="overflow-x-auto">
+          <div className="re-mkt-wrap sm:hidden">
+            <p className="market-caption">بازارهای شما در {view.cityLabel ?? "همین شهر"} — همین نوع و متراژ</p>
+            <ul className="re-mkt-list">
+              {view.neighborhoods.map((row) => (
+                <li key={row.neighborhoodId} className={row.isOwn ? "re-mkt-row is-own" : "re-mkt-row"}>
+                  <div className="re-mkt-top">
+                    <span className="re-mkt-title">
+                      {row.label}
+                      {row.isOwn && <span className="muted"> · ملک شما</span>}
+                    </span>
+                    <span className="re-mkt-price num">{compactToman(row.latestPpsqmToman)}</span>
+                  </div>
+                  <div className="re-mkt-vals">
+                    <span
+                      className="re-mini-pill num"
+                      data-tone={
+                        row.sinceStartTomanPct !== null && row.sinceStartTomanPct > 0
+                          ? "up"
+                          : row.sinceStartTomanPct !== null && row.sinceStartTomanPct < 0
+                            ? "down"
+                            : undefined
+                      }
+                    >
+                      <span className="re-hist-tag">تومانی</span> {signedPct(row.sinceStartTomanPct)}
+                    </span>
+                    <span
+                      className="re-mini-pill num"
+                      data-tone={
+                        row.sinceStartUsdPct !== null && row.sinceStartUsdPct > 0
+                          ? "up"
+                          : row.sinceStartUsdPct !== null && row.sinceStartUsdPct < 0
+                            ? "down"
+                            : undefined
+                      }
+                    >
+                      <span className="re-hist-tag">دلاری</span> {signedPct(row.sinceStartUsdPct)}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="hidden sm:block overflow-x-auto">
             <table className="table">
               <caption className="market-caption">بازارهای شما در {view.cityLabel ?? "همین شهر"} — همین نوع و متراژ</caption>
               <thead>
