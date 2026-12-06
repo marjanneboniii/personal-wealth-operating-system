@@ -181,7 +181,7 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       type: tx.type,
       typeLabel: h.typeLabel,
       description: tx.description,
-      category: leaf ? (tx.categoryParentName ? `${tx.categoryParentName} › ${leaf}` : leaf) : null,
+      category: leaf,
       flow: moneyFlowLabel(h.from, tx.type === "expense" ? null : h.to),
       sign: h.sign,
       toman: toman ? toman.toFixed(0) : null,

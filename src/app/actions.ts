@@ -101,6 +101,9 @@ import {
 } from "@/features/ledger/service";
 import {
   addCustomCategory,
+  addCustomGroup,
+  type CategoryTreeNode,
+  deleteCategoryLeaf,
   ensureCategoryCatalog,
   ensureReserveAccount,
   getCategoryById,
@@ -123,6 +126,7 @@ import {
 import { createPortfolioSnapshot, getCurrentNetWorth, getPortfolioValuation } from "@/features/portfolio/service";
 import { getAnalyticsSummary, recordAnalyticsRun } from "@/features/analytics/service";
 import { formatMoney, todayIso } from "@/lib/format";
+import { guessCategoryAppearanceWithAI, type GuessedCategoryAppearance } from "@/features/categories/aiLogo";
 
 export type ActionResult = { ok: boolean; message: string; /** The recorded entry — its receipt is linked after a save. */ entryId?: string };
 
@@ -1901,6 +1905,75 @@ export async function createCategoryAction(input: {
     revalidatePath("/transactions");
     revalidatePath("/cash-flow");
     return { ok: true, message: "زیردسته جدید با موفقیت ایجاد شد.", id: created.id };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "خطا" };
+  }
+}
+
+export async function guessCategoryLookAction(
+  groupName: string,
+): Promise<{ ok: boolean; look?: GuessedCategoryAppearance; message?: string }> {
+  try {
+    const ctx = await getAuthContext();
+    if (ctx.hasAuth && !ctx.user) return { ok: false, message: loginRequiredMessage() };
+    const look = await guessCategoryAppearanceWithAI(groupName);
+    return { ok: true, look };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "خطا" };
+  }
+}
+
+export async function createExpenseGroupAction(input: {
+  name: string;
+  initialSubcategories?: string[];
+  icon?: string;
+  color?: string;
+}): Promise<ActionResult & { group?: CategoryTreeNode }> {
+  let user: any = null;
+  try {
+    const ctx = await getAuthContext();
+    if (ctx.hasAuth && !ctx.user) return { ok: false, message: loginRequiredMessage() };
+    user = ctx.user;
+  } catch (e: any) {
+    if (e?.message?.includes("Authentication/Database error")) {
+      return { ok: false, message: "خطای احراز هویت/پایگاه داده: دسترسی رد شد" };
+    }
+    if (e instanceof Error && e.message.includes("وارد شوید")) return { ok: false, message: e.message };
+    return { ok: false, message: "خطای احراز هویت: دسترسی رد شد" };
+  }
+
+  try {
+    const group = await addCustomGroup(user?.id ?? null, input);
+    revalidatePath("/new");
+    revalidatePath("/transactions");
+    revalidatePath("/cash-flow");
+    revalidatePath("/budgets");
+    return { ok: true, message: `گروه هزینه «${group.name}» با لوگوی اختصاصی ساخته شد.`, group };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "خطا" };
+  }
+}
+
+export async function deleteCategoryAction(categoryId: string): Promise<ActionResult> {
+  let user: any = null;
+  try {
+    const ctx = await getAuthContext();
+    if (ctx.hasAuth && !ctx.user) return { ok: false, message: loginRequiredMessage() };
+    user = ctx.user;
+  } catch (e: any) {
+    if (e?.message?.includes("Authentication/Database error")) {
+      return { ok: false, message: "خطای احراز هویت/پایگاه داده: دسترسی رد شد" };
+    }
+    if (e instanceof Error && e.message.includes("وارد شوید")) return { ok: false, message: e.message };
+    return { ok: false, message: "خطای احراز هویت: دسترسی رد شد" };
+  }
+
+  try {
+    await deleteCategoryLeaf(user?.id ?? null, categoryId);
+    revalidatePath("/new");
+    revalidatePath("/transactions");
+    revalidatePath("/cash-flow");
+    return { ok: true, message: "زیردسته حذف شد." };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "خطا" };
   }

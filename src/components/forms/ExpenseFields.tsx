@@ -27,8 +27,8 @@ import { formatMoney } from "@/lib/format";
 import { D } from "@/domain/decimal";
 import AmountInput from "@/components/ui/AmountInput";
 import Icon from "@/components/ui/Icon";
-import NewCategorySheet, { norm } from "./NewCategorySheet";
-import { AccountTiles, AmountHero, DateChips, EXPENSE_GROUP_LOOK, FALLBACK_LOOK, Presets, Tile, TxCard } from "./txKit";
+import NewCategorySheet, { NewExpenseGroupSheet, norm } from "./NewCategorySheet";
+import { AccountTiles, AmountHero, DateChips, Presets, resolveExpenseGroupLook, TxCard } from "./txKit";
 import type { AccountOption, CategoryGroupOption } from "./TransactionForm";
 
 const PRESET_AMOUNTS = [
@@ -47,7 +47,7 @@ const SEARCH_LIMIT = 12;
 
 type Leaf = CategoryGroupOption["children"][number] & { group: CategoryGroupOption };
 
-const lookOf = (g: CategoryGroupOption) => EXPENSE_GROUP_LOOK[g.code] ?? FALLBACK_LOOK;
+const lookOf = (g: CategoryGroupOption) => resolveExpenseGroupLook(g.code);
 
 type Props = {
   groups: CategoryGroupOption[];
@@ -56,6 +56,8 @@ type Props = {
   onPick: (parentId: string, categoryId: string) => void;
   /** A category made in «دسته جدید» — added to the group and selected. */
   onCreate: (parentId: string, leaf: CategoryGroupOption["children"][number]) => void;
+  onDeleteCategory: (parentId: string, categoryId: string) => Promise<string | null>;
+  onCreateGroup: (group: CategoryGroupOption) => void;
   recentCategoryIds: string[];
   amount: string;
   setAmount: (value: string) => void;
@@ -78,6 +80,8 @@ export default function ExpenseFields({
   categoryId,
   onPick,
   onCreate,
+  onDeleteCategory,
+  onCreateGroup,
   recentCategoryIds,
   amount,
   setAmount,
@@ -96,6 +100,9 @@ export default function ExpenseFields({
   const [browsing, setBrowsing] = useState(!categoryId);
   const [openGroupId, setOpenGroupId] = useState(parentId);
   const [adding, setAdding] = useState(false);
+  const [addingGroup, setAddingGroup] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState("");
   const [query, setQuery] = useState("");
 
   const leaves = useMemo<Leaf[]>(() => groups.flatMap((g) => g.children.map((c) => ({ ...c, group: g }))), [groups]);
@@ -208,35 +215,62 @@ export default function ExpenseFields({
                 <span className="exp-cat-ico exp-cat-ico-sm" aria-hidden="true">
                   <Icon name={lookOf(openGroup).icon} size={15} />
                 </span>
-                <b className="truncate">{openGroup.name}</b>
+                <b>{openGroup.name}</b>
               </div>
             </div>
 
             {openGroup.description && <p className="txr-sub">{openGroup.description}</p>}
+            {deleteError && (
+              <p className="txr-note txr-note-warn" role="alert">
+                {deleteError}
+              </p>
+            )}
 
             <div className="exp-cat-sublist" role="radiogroup" aria-label={`زیردسته‌های ${openGroup.name}`}>
               {openGroup.children.map((c) => {
                 const isOn = c.id === categoryId;
                 return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={isOn}
-                    data-on={isOn ? "true" : undefined}
-                    style={{ "--tile": lookOf(openGroup).color } as React.CSSProperties}
-                    onClick={() => pick({ ...c, group: openGroup })}
-                    className="exp-cat-row"
-                  >
-                    <span className="exp-cat-row-dot" aria-hidden="true" />
-                    <span className="exp-cat-row-copy">
-                      <span className="exp-cat-row-name">{c.name}</span>
-                      {c.nature === "non_cash" && <span className="exp-cat-row-badge">غیرنقدی</span>}
-                    </span>
-                    <span className="exp-cat-row-check" aria-hidden="true">
-                      {isOn && <Icon name="check" size={12} strokeWidth={3} />}
-                    </span>
-                  </button>
+                  <div key={c.id} className="exp-cat-leaf-row">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={isOn}
+                      data-on={isOn ? "true" : undefined}
+                      style={{ "--tile": lookOf(openGroup).color } as React.CSSProperties}
+                      onClick={() => pick({ ...c, group: openGroup })}
+                      className="exp-cat-row exp-cat-leaf"
+                    >
+                      <span className="exp-cat-row-dot" aria-hidden="true" />
+                      <span className="exp-cat-row-copy">
+                        <span className="exp-cat-row-name">{c.name}</span>
+                        {c.nature === "non_cash" && <span className="exp-cat-row-badge">غیرنقدی</span>}
+                      </span>
+                      <span className="exp-cat-row-check" aria-hidden="true">
+                        {isOn && <Icon name="check" size={12} strokeWidth={3} />}
+                      </span>
+                    </button>
+                    {c.code !== "MSC-MISC" && (
+                      <button
+                        type="button"
+                        className="exp-cat-leaf-del"
+                        disabled={deletingId === c.id}
+                        aria-label={`حذف ${c.name}`}
+                        title={`حذف ${c.name}`}
+                        onClick={async () => {
+                          setDeleteError("");
+                          setDeletingId(c.id);
+                          try {
+                            const err = await onDeleteCategory(openGroup.id, c.id);
+                            if (err) setDeleteError(err);
+                          } finally {
+                            setDeletingId(null);
+                          }
+                        }}
+                      >
+                        <Icon name="trash" size={14} />
+                      </button>
+                    )}
+                  </div>
                 );
               })}
 
@@ -360,7 +394,10 @@ export default function ExpenseFields({
                         <button
                           key={g.id}
                           type="button"
-                          onClick={() => setOpenGroupId(g.id)}
+                          onClick={() => {
+                            setDeleteError("");
+                            setOpenGroupId(g.id);
+                          }}
                           data-on={isGroupSelected ? "true" : undefined}
                           style={{ "--tile": lookOf(g).color } as React.CSSProperties}
                           className="exp-cat-group-btn"
@@ -378,12 +415,43 @@ export default function ExpenseFields({
                         </button>
                       );
                     })}
+                    <button
+                      type="button"
+                      onClick={() => setAddingGroup(true)}
+                      className="exp-cat-group-btn exp-cat-add-group"
+                    >
+                      <span className="exp-cat-ico exp-cat-ico-sm" aria-hidden="true">
+                        <Icon name="plus" size={16} />
+                      </span>
+                      <span className="exp-cat-group-copy">
+                        <b>گروه هزینه جدید</b>
+                        <small>با لوگو و رنگ هوشمند</small>
+                      </span>
+                    </button>
                   </div>
                 </div>
               </>
             )}
           </div>
         )}
+
+        <NewExpenseGroupSheet
+          open={addingGroup}
+          onClose={() => setAddingGroup(false)}
+          existingGroups={groups}
+          onCreated={(group) => {
+            onCreateGroup(group);
+            setOpenGroupId(group.id);
+            if (group.children.length > 0) {
+              onPick(group.id, group.children[0].id);
+            }
+            setBrowsing(true);
+          }}
+          onPickExistingGroup={(groupId) => {
+            setOpenGroupId(groupId);
+            setBrowsing(true);
+          }}
+        />
 
         {selected?.description && !browsing && <p className="txr-sub">{selected.description}</p>}
         {isNonCash && (

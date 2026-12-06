@@ -33,7 +33,7 @@ import {getUsdRateForDateAction} from "@/app/actions/registry";
 import { displayAccountName } from "@/lib/assetDisplay";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { parseTags } from "@/features/tags/normalize";
-import { createTransactionAction, createTransferDestinationAction, type ActionResult } from "@/app/actions";
+import { createTransactionAction, createTransferDestinationAction, deleteCategoryAction, type ActionResult } from "@/app/actions";
 import { KNOWN_WALLETS } from "@/features/setup/holdingWallets";
 import { currencyLabel, faCount, formatMoney, formatMoneyWithSign, formatQty, formatQtyWithSign, getDualDate } from "@/lib/format";
 import { useLatestRate } from "@/components/ui/SmartPreview";
@@ -934,6 +934,22 @@ export default function TransactionForm({
           }}
           onCreate={(parentId, leaf) =>
             setCategoryGroups((current) => current.map((g) => (g.id === parentId ? { ...g, children: [...g.children, leaf] } : g)))
+          }
+          onDeleteCategory={async (parentId, leafId) => {
+            const res = await deleteCategoryAction(leafId);
+            if (!res.ok) return res.message || "حذف زیرمجموعه انجام نشد";
+            setCategoryGroups((current) =>
+              current.map((g) =>
+                g.id === parentId ? { ...g, children: g.children.filter((c) => c.id !== leafId) } : g,
+              ),
+            );
+            if (categoryId === leafId) setCategoryId("");
+            return null;
+          }}
+          onCreateGroup={(group) =>
+            setCategoryGroups((current) =>
+              current.some((g) => g.id === group.id) ? current : [...current, group],
+            )
           }
           recentCategoryIds={expenseRecentCategoryIds}
           amount={irtAmount}
