@@ -27,7 +27,7 @@ import { formatMoney } from "@/lib/format";
 import { D } from "@/domain/decimal";
 import AmountInput from "@/components/ui/AmountInput";
 import Icon from "@/components/ui/Icon";
-import NewCategorySheet, { NewCategoryTile, norm } from "./NewCategorySheet";
+import NewCategorySheet, { norm } from "./NewCategorySheet";
 import { AccountTiles, AmountHero, DateChips, EXPENSE_GROUP_LOOK, FALLBACK_LOOK, Presets, Tile, TxCard } from "./txKit";
 import type { AccountOption, CategoryGroupOption } from "./TransactionForm";
 
@@ -151,49 +151,103 @@ export default function ExpenseFields({
         aside={
           selected && (
             <button type="button" className="txr-link" onClick={() => setBrowsing((v) => !v)}>
-              {browsing ? "انصراف" : "تغییر"}
+              {browsing ? "بستن فهرست" : "تغییر دسته"}
             </button>
           )
         }
       >
         {selected && !browsing ? (
-          <div className="txr-picked" style={{ "--tile": lookOf(selected.group).color } as React.CSSProperties}>
-            <span className="txr-tile-icon" aria-hidden="true">
-              <Icon name={lookOf(selected.group).icon} size={18} />
-            </span>
-            <span className="txr-picked-text">
-              <b>{selected.name}</b>
-              <span className="txr-sub">{selected.group.name}</span>
-            </span>
-            <span className="txr-tick txr-tick-static" aria-hidden="true">
-              <Icon name="check" size={10} strokeWidth={3} />
-            </span>
+          <div className="exp-cat-picked-wrap">
+            <button
+              type="button"
+              onClick={() => setBrowsing(true)}
+              className="exp-cat-picked"
+              style={{ "--tile": lookOf(selected.group).color } as React.CSSProperties}
+            >
+              <span className="exp-cat-ico" aria-hidden="true">
+                <Icon name={lookOf(selected.group).icon} size={18} />
+              </span>
+              <span className="exp-cat-picked-copy">
+                <b>{selected.name}</b>
+                <span className="exp-cat-picked-group">{selected.group.name}</span>
+              </span>
+              <span className="exp-cat-picked-action">
+                <Icon name="check" size={13} strokeWidth={2.5} />
+                <span>تغییر</span>
+              </span>
+            </button>
+
+            {recent.length > 1 && (
+              <div className="exp-cat-quick-strip" role="group" aria-label="انتخاب سریع از پرکاربردها">
+                {recent
+                  .filter((l) => l.id !== selected.id)
+                  .slice(0, 5)
+                  .map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => pick(l)}
+                      className="exp-cat-chip"
+                      style={{ "--tile": lookOf(l.group).color } as React.CSSProperties}
+                    >
+                      <span className="exp-cat-chip-dot" aria-hidden="true" />
+                      <span>{l.name}</span>
+                    </button>
+                  ))}
+              </div>
+            )}
           </div>
         ) : openGroup ? (
-          /* One group's subcategories replace the group tiles. */
-          <>
-            <div className="txr-crumb">
-              <button type="button" className="txr-link" onClick={() => setOpenGroupId("")}>
-                <Icon name="arrow-start" size={16} />
-                همه گروه‌ها
+          <div className="exp-cat-browser">
+            <div className="exp-cat-group-bar" style={{ "--tile": lookOf(openGroup).color } as React.CSSProperties}>
+              <button type="button" className="exp-cat-back-btn" onClick={() => setOpenGroupId("")}>
+                <Icon name="arrow-start" size={15} />
+                <span>همه گروه‌ها</span>
               </button>
-              <b className="min-w-0 truncate">{openGroup.name}</b>
+              <div className="exp-cat-group-badge">
+                <span className="exp-cat-ico exp-cat-ico-sm" aria-hidden="true">
+                  <Icon name={lookOf(openGroup).icon} size={15} />
+                </span>
+                <b className="truncate">{openGroup.name}</b>
+              </div>
             </div>
+
             {openGroup.description && <p className="txr-sub">{openGroup.description}</p>}
-            <div className="txr-tiles" role="radiogroup" aria-label={`زیردسته‌های ${openGroup.name}`}>
-              {openGroup.children.map((c) => (
-                <Tile
-                  key={c.id}
-                  on={c.id === categoryId}
-                  onClick={() => pick({ ...c, group: openGroup })}
-                  label={c.name}
-                  meta={c.nature === "non_cash" ? "غیرنقدی" : undefined}
-                  icon={lookOf(openGroup).icon}
-                  color={lookOf(openGroup).color}
-                />
-              ))}
-              <NewCategoryTile onClick={() => setAdding(true)} />
+
+            <div className="exp-cat-sublist" role="radiogroup" aria-label={`زیردسته‌های ${openGroup.name}`}>
+              {openGroup.children.map((c) => {
+                const isOn = c.id === categoryId;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isOn}
+                    data-on={isOn ? "true" : undefined}
+                    style={{ "--tile": lookOf(openGroup).color } as React.CSSProperties}
+                    onClick={() => pick({ ...c, group: openGroup })}
+                    className="exp-cat-row"
+                  >
+                    <span className="exp-cat-row-dot" aria-hidden="true" />
+                    <span className="exp-cat-row-copy">
+                      <span className="exp-cat-row-name">{c.name}</span>
+                      {c.nature === "non_cash" && <span className="exp-cat-row-badge">غیرنقدی</span>}
+                    </span>
+                    <span className="exp-cat-row-check" aria-hidden="true">
+                      {isOn && <Icon name="check" size={12} strokeWidth={3} />}
+                    </span>
+                  </button>
+                );
+              })}
+
+              <button type="button" onClick={() => setAdding(true)} className="exp-cat-add-row">
+                <span className="exp-cat-add-ico" aria-hidden="true">
+                  <Icon name="plus" size={15} />
+                </span>
+                <span>افزودن دسته جدید در «{openGroup.name}»</span>
+              </button>
             </div>
+
             <NewCategorySheet
               open={adding}
               onClose={() => setAdding(false)}
@@ -208,71 +262,127 @@ export default function ExpenseFields({
                 if (leaf) pick({ ...leaf, group: openGroup });
               }}
             />
-          </>
+          </div>
         ) : (
-          <>
-            <label className="catalog-search">
-              <Icon name="search" size={18} />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="جست‌وجو: بنزین، شارژ، کراتین…"
-                aria-label="جست‌وجوی دستهٔ هزینه"
-              />
-            </label>
+          <div className="exp-cat-browser">
+            <div className="exp-cat-search-wrap">
+              <label className="catalog-search flex-1">
+                <Icon name="search" size={17} />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="جست‌وجو: بنزین، سوپرمارکت، شارژ، کافه…"
+                  aria-label="جست‌وجوی دستهٔ هزینه"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="catalog-search-clear"
+                    aria-label="پاک کردن جست‌وجو"
+                    onClick={() => setQuery("")}
+                  >
+                    <Icon name="x" size={13} />
+                  </button>
+                )}
+              </label>
+            </div>
+
             {q ? (
               matches.length > 0 ? (
-                <div className="txr-tiles" role="radiogroup" aria-label="نتیجهٔ جست‌وجو">
-                  {matches.map((l) => (
-                    <Tile
-                      key={l.id}
-                      on={l.id === categoryId}
-                      onClick={() => pick(l)}
-                      label={l.name}
-                      meta={l.group.name}
-                      icon={lookOf(l.group).icon}
-                      color={lookOf(l.group).color}
-                    />
-                  ))}
+                <div className="exp-cat-sublist" role="radiogroup" aria-label="نتیجهٔ جست‌وجو">
+                  {matches.map((l) => {
+                    const isOn = l.id === categoryId;
+                    return (
+                      <button
+                        key={l.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={isOn}
+                        data-on={isOn ? "true" : undefined}
+                        style={{ "--tile": lookOf(l.group).color } as React.CSSProperties}
+                        onClick={() => pick(l)}
+                        className="exp-cat-row"
+                      >
+                        <span className="exp-cat-ico exp-cat-ico-sm" aria-hidden="true">
+                          <Icon name={lookOf(l.group).icon} size={15} />
+                        </span>
+                        <span className="exp-cat-row-copy">
+                          <span className="exp-cat-row-name">{l.name}</span>
+                          <span className="exp-cat-row-meta">{l.group.name}</span>
+                        </span>
+                        <span className="exp-cat-row-check" aria-hidden="true">
+                          {isOn && <Icon name="check" size={12} strokeWidth={3} />}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="txr-empty">
-                  دسته‌ای با این نام نیست؛ یک گروه را باز کنید و «+ دسته جدید» را بزنید.{" "}
+                  دسته‌ای با این نام نیست؛ یک گروه را باز کنید و «افزودن دسته جدید» را بزنید.{" "}
                   <button type="button" className="txr-link" onClick={() => setQuery("")}>
-                    همه گروه‌ها
+                    پاک کردن جست‌وجو
                   </button>
                 </p>
               )
             ) : (
               <>
                 {recent.length > 0 && (
-                  <>
-                    <p className="txr-sub">پرکاربرد شما</p>
-                    <div className="txr-tiles" role="radiogroup" aria-label="دسته‌های پرکاربرد">
+                  <div className="exp-cat-section">
+                    <p className="exp-cat-kicker">پرکاربرد شما</p>
+                    <div className="exp-cat-quick-strip" role="radiogroup" aria-label="دسته‌های پرکاربرد">
                       {recent.map((l) => (
-                        <Tile key={l.id} on={l.id === categoryId} onClick={() => pick(l)} label={l.name} icon={lookOf(l.group).icon} color={lookOf(l.group).color} />
+                        <button
+                          key={l.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={l.id === categoryId}
+                          data-on={l.id === categoryId ? "true" : undefined}
+                          onClick={() => pick(l)}
+                          className="exp-cat-chip"
+                          style={{ "--tile": lookOf(l.group).color } as React.CSSProperties}
+                        >
+                          <span className="exp-cat-chip-dot" aria-hidden="true" />
+                          <span>{l.name}</span>
+                        </button>
                       ))}
                     </div>
-                    <p className="txr-sub">همه گروه‌ها</p>
-                  </>
+                  </div>
                 )}
-                <div className="txr-tiles" role="list" aria-label="گروه‌های هزینه">
-                  {groups.map((g) => (
-                    <Tile
-                      key={g.id}
-                      role="button"
-                      on={g.id === selected?.group.id}
-                      onClick={() => setOpenGroupId(g.id)}
-                      label={g.name}
-                      icon={lookOf(g).icon}
-                      color={lookOf(g).color}
-                    />
-                  ))}
+
+                <div className="exp-cat-section">
+                  <p className="exp-cat-kicker">همه گروه‌های هزینه</p>
+                  <div className="exp-cat-groups" role="list" aria-label="گروه‌های هزینه">
+                    {groups.map((g) => {
+                      const isGroupSelected = g.id === selected?.group.id;
+                      return (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => setOpenGroupId(g.id)}
+                          data-on={isGroupSelected ? "true" : undefined}
+                          style={{ "--tile": lookOf(g).color } as React.CSSProperties}
+                          className="exp-cat-group-btn"
+                        >
+                          <span className="exp-cat-ico exp-cat-ico-sm" aria-hidden="true">
+                            <Icon name={lookOf(g).icon} size={16} />
+                          </span>
+                          <span className="exp-cat-group-copy">
+                            <b>{g.name}</b>
+                            <small className="num">{g.children.length.toLocaleString("fa-IR")} زیرمجموعه</small>
+                          </span>
+                          <span className="exp-cat-group-chev" aria-hidden="true">
+                            <Icon name="chevronLeft" size={14} />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </>
             )}
-          </>
+          </div>
         )}
 
         {selected?.description && !browsing && <p className="txr-sub">{selected.description}</p>}

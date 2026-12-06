@@ -92,12 +92,12 @@ async function fixture() {
 
 /* ------------------------------------------------------------------ */
 
-test("standard catalog — 17 parents, hierarchical, unique codes/names, non-cash flag", async () => {
+test("standard catalog — 20 parents, hierarchical, unique codes/names, non-cash flag", async () => {
   await resetDb();
   await ensureCategoryCatalog();
 
   // Static taxonomy invariants
-  assert.equal(EXPENSE_CATEGORY_CATALOG.length, 17, "17 top-level categories");
+  assert.equal(EXPENSE_CATEGORY_CATALOG.length, 20, "20 top-level categories");
   assert.ok(
     EXPENSE_CATEGORY_LEAVES.every((l) => !/[0-9۰-۹]{3}|تومان/.test(l.name)),
     "no category name carries an amount",
@@ -112,7 +112,7 @@ test("standard catalog — 17 parents, hierarchical, unique codes/names, non-cas
 
   // DB bootstrap
   const tree = await listCategoryTree();
-  assert.equal(tree.length, 17);
+  assert.equal(tree.length, 20);
   const totalNodes = tree.length + tree.reduce((s, p) => s + p.children.length, 0);
   assert.equal(totalNodes, EXPENSE_CATEGORY_NODE_COUNT);
   const allCodes = await db.select({ code: expenseCategories.code }).from(expenseCategories);
