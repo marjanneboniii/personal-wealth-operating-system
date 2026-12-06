@@ -2,6 +2,7 @@
 
 import { useActionState, useMemo, useState, useTransition } from "react";
 import { deleteMarketPriceAction, recordMarketPriceAction } from "@/app/actions/marketPrices";
+import CatalogPicker from "@/components/ui/CatalogPicker";
 import Icon from "@/components/ui/Icon";
 import JalaliDateInput from "@/components/ui/JalaliDateInput";
 import AmountInput from "@/components/ui/AmountInput";
@@ -24,9 +25,20 @@ export default function MarketPriceTracker({
   segments: MarketSegmentSummary[];
 }) {
   const [state, action, pending] = useActionState(recordMarketPriceAction, null);
-  const activeCities = cities.filter((c) => c.isActive);
+  const activeCities = useMemo(() => cities.filter((c) => c.isActive), [cities]);
+  const activeTypes = useMemo(() => propertyTypes.filter((t) => t.isActive), [propertyTypes]);
+
   const [cityId, setCityId] = useState(activeCities[0]?.id ?? "");
-  const cityHoods = useMemo(() => neighborhoods.filter((n) => n.cityId === cityId && n.isActive), [neighborhoods, cityId]);
+  const [neighborhoodId, setNeighborhoodId] = useState("");
+  const [propertyTypeId, setPropertyTypeId] = useState("");
+  const [areaBand, setAreaBand] = useState("all");
+  const [formHint, setFormHint] = useState<string | null>(null);
+
+  const cityHoods = useMemo(
+    () => neighborhoods.filter((n) => n.cityId === cityId && n.isActive),
+    [neighborhoods, cityId],
+  );
+
   const [deleting, startDelete] = useTransition();
   const [deleteMessage, setDeleteMessage] = useState<string | null>(null);
 
@@ -42,9 +54,27 @@ export default function MarketPriceTracker({
         </p>
       </div>
 
-      <form action={action} className="re-form-card">
+      <form
+        action={action}
+        className="re-form-card"
+        onSubmit={(e) => {
+          if (!cityId || !neighborhoodId || !propertyTypeId) {
+            e.preventDefault();
+            setFormHint("لطفاً شهر، محله و نوع ملک را انتخاب کنید.");
+            return;
+          }
+          setFormHint(null);
+        }}
+      >
+        <input type="hidden" name="cityId" value={cityId} />
+        <input type="hidden" name="neighborhoodId" value={neighborhoodId} />
+        <input type="hidden" name="propertyTypeId" value={propertyTypeId} />
+        <input type="hidden" name="areaBand" value={areaBand} />
+
         <div className="re-form-card-head">
-          <span className="re-form-step" aria-hidden="true">+</span>
+          <span className="re-form-step" aria-hidden="true">
+            +
+          </span>
           <div>
             <p className="re-form-sec-title">ثبت قیمت بازار</p>
             <p className="re-form-sec-sub">نرخ روز هر متر مربع برای محله و نوع ملک</p>
@@ -52,50 +82,77 @@ export default function MarketPriceTracker({
         </div>
 
         <div className="market-form-grid">
-          <Labeled label="شهر" required>
-            <select className="field" name="cityId" value={cityId} onChange={(e) => setCityId(e.target.value)} required>
-              {activeCities.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nameFa}
-                </option>
-              ))}
-            </select>
-          </Labeled>
-          <Labeled label="محله" required>
-            <select className="field" name="neighborhoodId" defaultValue="" key={cityId} required>
-              <option value="" disabled>
-                انتخاب محله
-              </option>
-              {cityHoods.map((n) => (
-                <option key={n.id} value={n.id}>
-                  {n.nameFa}
-                </option>
-              ))}
-            </select>
-          </Labeled>
-          <Labeled label="نوع ملک" required>
-            <select className="field" name="propertyTypeId" defaultValue="" required>
-              <option value="" disabled>
-                انتخاب نوع
-              </option>
-              {propertyTypes
-                .filter((t) => t.isActive)
-                .map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.nameFa}
-                  </option>
-                ))}
-            </select>
-          </Labeled>
-          <Labeled label="متراژ">
-            <select className="field" name="areaBand" defaultValue="all">
-              {AREA_BANDS.map((b) => (
-                <option key={b.key} value={b.key}>
-                  {b.label}
-                </option>
-              ))}
-            </select>
-          </Labeled>
+          <CatalogPicker
+            label="شهر"
+            defaultIcon="globe"
+            required
+            value={cityId}
+            placeholder="انتخاب شهر"
+            options={activeCities.map((c) => ({
+              id: c.id,
+              label: c.nameFa,
+              detail: c.code,
+              searchText: `${c.nameEn} ${c.code}`,
+            }))}
+            onSelect={(id) => {
+              setCityId(id);
+              setNeighborhoodId("");
+              setFormHint(null);
+            }}
+          />
+
+          <CatalogPicker
+            label="محله"
+            defaultIcon="home"
+            required
+            disabled={!cityId}
+            value={neighborhoodId}
+            placeholder={cityId ? "انتخاب محله" : "ابتدا شهر را انتخاب کنید"}
+            emptyText="برای این شهر محله‌ای ثبت نشده است."
+            options={cityHoods.map((n) => ({
+              id: n.id,
+              label: n.nameFa,
+              detail: n.code,
+              searchText: `${n.nameEn} ${n.code}`,
+            }))}
+            onSelect={(id) => {
+              setNeighborhoodId(id);
+              setFormHint(null);
+            }}
+          />
+
+          <CatalogPicker
+            label="نوع ملک"
+            defaultIcon="layers"
+            required
+            showAll
+            value={propertyTypeId}
+            placeholder="انتخاب نوع ملک"
+            options={activeTypes.map((t) => ({
+              id: t.id,
+              label: t.nameFa,
+              detail: t.code,
+              searchText: `${t.nameEn} ${t.code}`,
+            }))}
+            onSelect={(id) => {
+              setPropertyTypeId(id);
+              setFormHint(null);
+            }}
+          />
+
+          <CatalogPicker
+            label="متراژ"
+            defaultIcon="sliders"
+            showAll
+            value={areaBand}
+            placeholder="همهٔ متراژها"
+            options={AREA_BANDS.map((b) => ({
+              id: b.key,
+              label: b.label,
+            }))}
+            onSelect={setAreaBand}
+          />
+
           <div className="market-grid-wide">
             <JalaliDateInput name="observedOn" label="تاریخ" required />
           </div>
@@ -123,6 +180,12 @@ export default function MarketPriceTracker({
             </Labeled>
           </div>
         </details>
+
+        {formHint && (
+          <p className="text-[length:var(--fs-xs)] font-semibold" role="alert" style={{ color: "var(--warning)" }}>
+            {formHint}
+          </p>
+        )}
 
         <div className="re-actions">
           <button className="btn btn-primary w-full sm:w-auto" disabled={pending}>
@@ -154,9 +217,7 @@ export default function MarketPriceTracker({
                         {s.cityLabel} · {s.areaBandLabel}
                       </span>
                     </div>
-                    {s.daysSinceLatest >= MARKET_REMINDER_DAYS && (
-                      <span className="market-chip is-low shrink-0">زمان ثبت ماهانه</span>
-                    )}
+                    {s.daysSinceLatest >= MARKET_REMINDER_DAYS && <span className="market-chip is-low shrink-0">زمان ثبت ماهانه</span>}
                   </div>
                   <dl className="re-market-card-stats">
                     <div>
@@ -196,10 +257,18 @@ export default function MarketPriceTracker({
                 <thead>
                   <tr>
                     <th scope="col">بازار</th>
-                    <th scope="col" className="td-num">آخرین قیمت هر متر</th>
-                    <th scope="col" className="td-num">آخرین ثبت</th>
-                    <th scope="col" className="td-num">شروع</th>
-                    <th scope="col" className="td-num">ثبت‌ها</th>
+                    <th scope="col" className="td-num">
+                      آخرین قیمت هر متر
+                    </th>
+                    <th scope="col" className="td-num">
+                      آخرین ثبت
+                    </th>
+                    <th scope="col" className="td-num">
+                      شروع
+                    </th>
+                    <th scope="col" className="td-num">
+                      ثبت‌ها
+                    </th>
                     <th scope="col" />
                   </tr>
                 </thead>

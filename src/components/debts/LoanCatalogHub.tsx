@@ -16,6 +16,7 @@ import {
   type LoanProviderType,
 } from "@/features/loans/types";
 import { faCount, formatMoney, getDualDate, toFaDigits } from "@/lib/format";
+import CatalogPicker, { type CatalogOption } from "@/components/ui/CatalogPicker";
 import Icon from "@/components/ui/Icon";
 import LoanComparisonPanel from "./LoanComparisonPanel";
 import LoanRegisterSheet, { type BankAccountLite } from "./LoanRegisterSheet";
@@ -184,6 +185,53 @@ export default function LoanCatalogHub({
 
   const providerTypeBadge = (type: LoanProviderType) => LOAN_PROVIDER_TYPE_LABELS[type];
 
+  const guaranteeFilterOptions = useMemo<CatalogOption[]>(
+    () => [
+      {
+        id: "all",
+        label: "همه نوع ضمانت‌ها",
+        detail: "نمایش طرح‌ها بدون محدودیت ضمانت",
+        mark: <Icon name="shield" size={16} />,
+      },
+      ...Object.entries(LOAN_GUARANTEE_LABELS).map(([k, label]) => ({
+        id: k,
+        label,
+        detail: "فیلتر بر اساس این نوع ضمانت",
+        mark: <Icon name="shield" size={16} />,
+      })),
+    ],
+    [],
+  );
+
+  const maxRateFilterOptions = useMemo<CatalogOption[]>(
+    () => [
+      { id: "all", label: "همه نرخ‌های سود", detail: "بدون محدودیت نرخ سالانه", mark: <Icon name="trend-down" size={16} /> },
+      { id: "4", label: "حداکثر ۴٪ (قرض‌الحسنه)", detail: "کارمزد قرض‌الحسنه بدون سود بانکی", mark: <Icon name="trend-down" size={16} /> },
+      { id: "18", label: "حداکثر ۱۸٪ سالانه", detail: "طرح‌های کم‌بهره و ترجیحی", mark: <Icon name="trend-down" size={16} /> },
+      { id: "20", label: "حداکثر ۲۰٪ سالانه", detail: "نرخ متعادل بانکی", mark: <Icon name="trend-down" size={16} /> },
+      { id: "23", label: "حداکثر ۲۳٪ سالانه", detail: "نرخ مصوب متداول شبکه بانکی", mark: <Icon name="trend-down" size={16} /> },
+    ],
+    [],
+  );
+
+  const minAmountFilterOptions = useMemo<CatalogOption[]>(
+    () => [
+      { id: "all", label: "همه مبالغ سقف وام", detail: "بدون محدودیت حداقل سقف تسهیلات", mark: <Icon name="coins" size={16} /> },
+      { id: "100", label: "بالای ۱۰۰ میلیون تومان", detail: "حداقل سقف ۱۰۰ میلیون تومان", mark: <Icon name="coins" size={16} /> },
+      { id: "300", label: "بالای ۳۰۰ میلیون تومان", detail: "حداقل سقف ۳۰۰ میلیون تومان", mark: <Icon name="coins" size={16} /> },
+      { id: "500", label: "بالای ۵۰۰ میلیون تومان", detail: "حداقل سقف ۵۰۰ میلیون تومان", mark: <Icon name="coins" size={16} /> },
+      { id: "1000", label: "بالای ۱ میلیارد تومان", detail: "تسهیلات کلان یک میلیارد به بالا", mark: <Icon name="coins" size={16} /> },
+    ],
+    [],
+  );
+
+  const hasActiveSchemeFilters =
+    selectedCategory !== "all" ||
+    selectedGuarantee !== "all" ||
+    maxRateFilter !== "" ||
+    minAmountFilter !== "" ||
+    schemeSearch.trim() !== "";
+
   const resetSchemeFilters = () => {
     setSelectedBankCode(null);
     setProviderGroup("all");
@@ -319,24 +367,7 @@ export default function LoanCatalogHub({
           SUB-MODULE 1: User's Registered Loans & Debts Management
          ════════════════════════════════════════════════════════════════ */}
       {subModule === "my_loans" ? (
-        <div className="loan-panel-stack">
-          {children}
-          <div className="loan-spotlight" style={brandStyle("#0f766e")}>
-            <div className="min-w-0 flex-1">
-              <p className="text-[length:var(--fs-sm)] font-bold">قصد دریافت وام جدید دارید؟</p>
-              <p className="muted mt-0.5 text-[length:var(--fs-xs)] leading-relaxed">
-                کاشی بانک‌ها و ارائه‌دهندگان را ببینید، نرخ تمام‌شده واقعی و ضمانت طرح‌های فعال را کنار هم مقایسه کنید و مستقیم در بدهی‌های خود ثبت کنید.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSubModule("explorer")}
-              className="btn btn-primary text-[length:var(--fs-xs)] shrink-0"
-            >
-              مشاهده بانک‌ها و مقایسه
-            </button>
-          </div>
-        </div>
+        <div className="loan-panel-stack">{children}</div>
       ) : (
         /* ════════════════════════════════════════════════════════════════
            SUB-MODULE 2: Smart Bank Loan Catalog & Economic Comparison
@@ -485,6 +516,25 @@ export default function LoanCatalogHub({
 
               {/* ── Section B: Categories (Swipeable on PWA) & Quick Filters ── */}
               <section className="loan-filter-card" aria-label="فیلتر و دسته‌بندی وام‌ها">
+                <div className="loan-filter-head">
+                  <div className="loan-filter-title">
+                    <span className="loan-filter-title-icon" aria-hidden="true">
+                      <Icon name="filter" size={15} />
+                    </span>
+                    <span>فیلتر و دسته‌بندی طرح‌ها</span>
+                  </div>
+                  {hasActiveSchemeFilters && (
+                    <button
+                      type="button"
+                      onClick={resetSchemeFilters}
+                      className="loan-filter-reset"
+                    >
+                      <Icon name="x" size={13} />
+                      <span>پاک‌کردن فیلترها</span>
+                    </button>
+                  )}
+                </div>
+
                 <div className="loan-cat-strip" role="group" aria-label="دسته‌بندی انواع وام">
                   <button
                     type="button"
@@ -508,52 +558,57 @@ export default function LoanCatalogHub({
                 </div>
 
                 <div className="loan-filter-fields">
-                  <div className="loan-search-box">
-                    <Icon name="search" size={15} />
+                  <div className="loan-search-box loan-filter-search">
+                    <Icon name="search" size={16} />
                     <input
                       type="search"
                       value={schemeSearch}
                       onChange={(e) => setSchemeSearch(e.target.value)}
-                      placeholder="جست‌وجوی نام طرح یا شرط..."
+                      placeholder="جست‌وجوی نام طرح، بانک یا شرط..."
+                      aria-label="جست‌وجوی نام طرح یا شرط"
                       className="field"
                     />
+                    {schemeSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setSchemeSearch("")}
+                        className="loan-search-clear"
+                        aria-label="پاک کردن جست‌وجو"
+                      >
+                        <Icon name="x" size={13} />
+                      </button>
+                    )}
                   </div>
-                  <select
+
+                  <CatalogPicker
+                    variant="filter"
+                    label="نوع ضمانت"
+                    defaultIcon="shield"
+                    options={guaranteeFilterOptions}
                     value={selectedGuarantee}
-                    onChange={(e) => setSelectedGuarantee(e.target.value as LoanGuaranteeType | "all")}
-                    className="field !py-1.5 text-[length:var(--fs-xs)]"
-                    aria-label="فیلتر نوع ضمانت"
-                  >
-                    <option value="all">همه نوع ضمانت‌ها</option>
-                    {Object.entries(LOAN_GUARANTEE_LABELS).map(([k, label]) => (
-                      <option key={k} value={k}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={maxRateFilter}
-                    onChange={(e) => setMaxRateFilter(e.target.value)}
-                    className="field !py-1.5 text-[length:var(--fs-xs)]"
-                    aria-label="حداکثر نرخ سود"
-                  >
-                    <option value="">حداکثر نرخ سود (همه)</option>
-                    <option value="4">حداکثر ۴٪ (قرض‌الحسنه)</option>
-                    <option value="20">حداکثر ۲۰٪</option>
-                    <option value="23">حداکثر ۲۳٪</option>
-                  </select>
-                  <select
-                    value={minAmountFilter}
-                    onChange={(e) => setMinAmountFilter(e.target.value)}
-                    className="field !py-1.5 text-[length:var(--fs-xs)]"
-                    aria-label="حداقل سقف وام"
-                  >
-                    <option value="">حداقل سقف وام (همه)</option>
-                    <option value="100">بالای ۱۰۰ میلیون تومان</option>
-                    <option value="300">بالای ۳۰۰ میلیون تومان</option>
-                    <option value="500">بالای ۵۰۰ میلیون تومان</option>
-                    <option value="1000">بالای ۱ میلیارد تومان</option>
-                  </select>
+                    onSelect={(v) => setSelectedGuarantee(v as LoanGuaranteeType | "all")}
+                    showAll
+                  />
+
+                  <CatalogPicker
+                    variant="filter"
+                    label="حداکثر نرخ سود"
+                    defaultIcon="trend-down"
+                    options={maxRateFilterOptions}
+                    value={maxRateFilter || "all"}
+                    onSelect={(v) => setMaxRateFilter(v === "all" ? "" : v)}
+                    showAll
+                  />
+
+                  <CatalogPicker
+                    variant="filter"
+                    label="حداقل سقف وام"
+                    defaultIcon="coins"
+                    options={minAmountFilterOptions}
+                    value={minAmountFilter || "all"}
+                    onSelect={(v) => setMinAmountFilter(v === "all" ? "" : v)}
+                    showAll
+                  />
                 </div>
               </section>
 
@@ -635,7 +690,7 @@ export default function LoanCatalogHub({
                           style={brandStyle(p.providerBrandColor)}
                           data-compare={inCompare ? "true" : undefined}
                         >
-                          <div className="space-y-3">
+                          <div className="loan-card-body">
                             {/* Header */}
                             <div className="loan-card-head">
                               <div className="loan-card-identity">
@@ -676,25 +731,57 @@ export default function LoanCatalogHub({
                               </div>
                             </dl>
 
-                            {/* Guarantee, Deposit & EAC Preview Pills */}
-                            <div className="loan-card-tags">
-                              <span className="loan-info-pill">
-                                ضمانت: <b>{guaranteeSummary}</b>
-                              </span>
-                              <span className="loan-info-pill">
-                                سپرده:{" "}
-                                <b>
-                                  {p.requiresDeposit === true
-                                    ? p.depositSleepMonths
-                                      ? `${toFaDigits(String(p.depositSleepMonths))} ماه خواب`
-                                      : "لازم دارد"
-                                    : fmtBool(p.requiresDeposit)}
-                                </b>
-                              </span>
-                              {econ.effectiveAnnualCostPct != null && (
-                                <span className="loan-info-pill num" data-tone="eac">
-                                  نرخ تمام‌شده واقعی: {fmtPct(econ.effectiveAnnualCostPct)}
+                            {/* Guarantee, Deposit & EAC Structured Conditions Panel */}
+                            <div className="loan-card-conditions">
+                              <div className="loan-cond-row">
+                                <span className="loan-cond-key">
+                                  <span className="loan-cond-ico" data-tone="shield" aria-hidden="true">
+                                    <Icon name="shield" size={14} />
+                                  </span>
+                                  <span>ضمانت</span>
                                 </span>
+                                <span className="loan-cond-val">
+                                  {guaranteeSummary}
+                                  {p.guaranteeTypes.length > 2 ? ` (+${faCount(p.guaranteeTypes.length - 2)})` : ""}
+                                </span>
+                              </div>
+
+                              <div className="loan-cond-row">
+                                <span className="loan-cond-key">
+                                  <span className="loan-cond-ico" data-tone="deposit" aria-hidden="true">
+                                    <Icon name="lock" size={14} />
+                                  </span>
+                                  <span>سپرده</span>
+                                </span>
+                                {p.requiresDeposit === false ? (
+                                  <span className="loan-cond-pill" data-tone="pos">
+                                    بدون نیاز به سپرده
+                                  </span>
+                                ) : p.requiresDeposit === true ? (
+                                  <span className="loan-cond-pill" data-tone="warn">
+                                    {p.depositSleepMonths
+                                      ? `لازم دارد · ${toFaDigits(String(p.depositSleepMonths))} ماه خواب`
+                                      : "نیاز به سپرده"}
+                                  </span>
+                                ) : (
+                                  <span className="loan-cond-pill" data-tone="muted">
+                                    نامشخص
+                                  </span>
+                                )}
+                              </div>
+
+                              {econ.effectiveAnnualCostPct != null && (
+                                <div className="loan-cond-row loan-cond-row-eac">
+                                  <span className="loan-cond-key">
+                                    <span className="loan-cond-ico" data-tone="eac" aria-hidden="true">
+                                      <Icon name="trend-up" size={14} />
+                                    </span>
+                                    <span>نرخ تمام‌شده واقعی</span>
+                                  </span>
+                                  <span className="loan-cond-pill num" data-tone="eac">
+                                    {fmtPct(econ.effectiveAnnualCostPct)}
+                                  </span>
+                                </div>
                               )}
                             </div>
                           </div>
