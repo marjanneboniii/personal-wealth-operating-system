@@ -52,28 +52,41 @@ export default function VehicleForm({
 
   const [brandId, setBrandId] = useState("");
   const [catalogId, setCatalogId] = useState("");
+  const [manufacturingYear, setManufacturingYear] = useState("");
   const [ownershipDate, setOwnershipDate] = useState(today);
   const [price, setPrice] = useState("");
   const [rateInfo, setRateInfo] = useState<RateInfo>(null);
   const [rateLoading, setRateLoading] = useState(false);
+  const [formHint, setFormHint] = useState<string | null>(null);
   // «ارزش فعلی» is required: without it the car would show a fake zero gain.
   const withValuation = true;
 
   const brandModels = useMemo(() => models.filter((m) => m.brandId === brandId), [models, brandId]);
 
-  const years = useMemo(() => {
+  const yearOptions = useMemo(() => {
     const jNow = toJalali(today).y;
     const gNow = Number(today.slice(0, 4));
-    const jalali: number[] = [];
-    for (let y = jNow + 1; y >= 1360; y--) jalali.push(y);
-    const gregorian: number[] = [];
-    for (let y = gNow + 1; y >= 1980; y--) gregorian.push(y);
-    return { jalali, gregorian };
+    const opts: { id: string; label: string; detail: string; searchText: string }[] = [];
+    for (let y = jNow + 1; y >= 1360; y--) {
+      opts.push({
+        id: String(y),
+        label: toFaDigits(String(y)),
+        detail: "شمسی",
+        searchText: `${y} شمسی`,
+      });
+    }
+    for (let y = gNow + 1; y >= 1980; y--) {
+      opts.push({
+        id: String(y),
+        label: String(y),
+        detail: "میلادی",
+        searchText: `${y} ${toFaDigits(String(y))} میلادی`,
+      });
+    }
+    return opts;
   }, [today]);
 
   // معادل دلاری قیمت خرید — محاسبه خودکار با نرخ همان تاریخ تملک.
-  // مقدار قبلی هرگز نمایش داده نمی‌شود: تا وقتی ورودی کامل نباشد `preview`
-  // خودش null است، پس نیازی به پاک‌کردن state داخل افکت نیست.
   const cleanPrice = digitsOnly(price);
   const canPreview = !!cleanPrice && !!ownershipDate;
 
@@ -101,9 +114,21 @@ export default function VehicleForm({
   const preview = canPreview ? rateInfo : null;
 
   return (
-    <form action={action} className="re-form-sections">
+    <form
+      action={action}
+      className="re-form-sections"
+      onSubmit={(e) => {
+        if (!brandId || !catalogId || !manufacturingYear) {
+          e.preventDefault();
+          setFormHint("لطفاً شرکت سازنده، مدل خودرو و سال ساخت را انتخاب کنید.");
+          return;
+        }
+        setFormHint(null);
+      }}
+    >
       <input type="hidden" name="brandId" value={brandId} />
       <input type="hidden" name="catalogId" value={catalogId} />
+      <input type="hidden" name="manufacturingYear" value={manufacturingYear} />
 
       <div className="re-owner-pill">
         <span className="muted">مالک:</span>
@@ -112,41 +137,72 @@ export default function VehicleForm({
 
       <section className="re-form-section">
         <div className="re-form-sec-head">
-          <span className="re-form-step" aria-hidden="true">۱</span>
+          <span className="re-form-step" aria-hidden="true">
+            ۱
+          </span>
           <div>
             <h3 className="re-form-sec-title">مشخصات خودرو</h3>
             <p className="re-form-sec-sub">شرکت سازنده، مدل و سال ساخت را انتخاب کنید.</p>
           </div>
         </div>
         <div className="grid gap-3 md:grid-cols-3">
-          <CatalogPicker label="شرکت سازنده" defaultIcon="car" value={brandId} options={brands.map((b) => ({ id: b.id, label: b.name, searchText: b.nameEn ?? "" }))} onSelect={(id) => { setBrandId(id); setCatalogId(""); }} />
-          <CatalogPicker label="مدل خودرو" defaultIcon="car" value={catalogId} options={brandModels.map((m) => ({ id: m.id, label: toFaDigits(m.modelName) }))} disabled={!brandId} placeholder={brandId ? "مدل خودرو را انتخاب کنید" : "ابتدا شرکت سازنده را انتخاب کنید"} emptyText="برای این شرکت هنوز مدلی در فهرست ثبت نشده است." onSelect={setCatalogId} />
-
-          <Labeled label="سال ساخت خودروی شما" required>
-            <select className="field num" name="manufacturingYear" defaultValue="" required>
-              <option value="">— انتخاب سال —</option>
-              <optgroup label="شمسی">
-                {years.jalali.map((y) => (
-                  <option key={`j${y}`} value={y}>
-                    {toFaDigits(String(y))}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="میلادی">
-                {years.gregorian.map((y) => (
-                  <option key={`g${y}`} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          </Labeled>
+          <CatalogPicker
+            label="شرکت سازنده"
+            defaultIcon="car"
+            required
+            value={brandId}
+            placeholder="انتخاب شرکت سازنده"
+            options={brands.map((b) => ({
+              id: b.id,
+              label: b.name,
+              detail: b.nameEn ?? undefined,
+              searchText: b.nameEn ?? "",
+            }))}
+            onSelect={(id) => {
+              setBrandId(id);
+              setCatalogId("");
+              setFormHint(null);
+            }}
+          />
+          <CatalogPicker
+            label="مدل خودرو"
+            defaultIcon="car"
+            required
+            value={catalogId}
+            options={brandModels.map((m) => ({
+              id: m.id,
+              label: toFaDigits(m.modelName),
+              detail: m.category ?? undefined,
+              searchText: `${m.manufacturer ?? ""} ${m.category ?? ""}`,
+            }))}
+            disabled={!brandId}
+            placeholder={brandId ? "مدل خودرو را انتخاب کنید" : "ابتدا شرکت سازنده را انتخاب کنید"}
+            emptyText="برای این شرکت هنوز مدلی در فهرست ثبت نشده است."
+            onSelect={(id) => {
+              setCatalogId(id);
+              setFormHint(null);
+            }}
+          />
+          <CatalogPicker
+            label="سال ساخت خودروی شما"
+            defaultIcon="calendar"
+            required
+            value={manufacturingYear}
+            placeholder="انتخاب سال ساخت"
+            options={yearOptions}
+            onSelect={(id) => {
+              setManufacturingYear(id);
+              setFormHint(null);
+            }}
+          />
         </div>
       </section>
 
       <section className="re-form-section">
         <div className="re-form-sec-head">
-          <span className="re-form-step" aria-hidden="true">۲</span>
+          <span className="re-form-step" aria-hidden="true">
+            ۲
+          </span>
           <div>
             <h3 className="re-form-sec-title">مالکیت و مبلغ خرید</h3>
             <p className="re-form-sec-sub">تاریخ تملک، مبلغ واقعی خرید و در صورت خرید جدید، حساب بانکی پرداخت را مشخص کنید.</p>
@@ -154,13 +210,7 @@ export default function VehicleForm({
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-3">
-            <DualDateInput
-              name="ownershipDate"
-              label="تاریخ تملک *"
-              value={ownershipDate}
-              onChange={setOwnershipDate}
-              required
-            />
+            <DualDateInput name="ownershipDate" label="تاریخ تملک *" value={ownershipDate} onChange={setOwnershipDate} required />
             <Labeled
               label="پرداخت از حساب بانکی"
               hint="اگر خودرو را همین حالا می‌خرید، حساب بانکی را انتخاب کنید تا مبلغ خرید از آن کسر شود. برای خودرویی که از قبل دارید خالی بگذارید."
@@ -212,7 +262,9 @@ export default function VehicleForm({
 
       <section className="re-form-section">
         <div className="re-form-sec-head">
-          <span className="re-form-step" aria-hidden="true">۳</span>
+          <span className="re-form-step" aria-hidden="true">
+            ۳
+          </span>
           <div>
             <h3 className="re-form-sec-title">ارزش فعلی (اجباری)</h3>
             <p className="re-form-sec-sub">ارزش روز خودرو برای محاسبهٔ دقیق سود و زیان تومانی و دلاری.</p>
@@ -224,11 +276,7 @@ export default function VehicleForm({
               <AmountInput className="field num" name="initialValuation" inputMode="numeric" dir="ltr" placeholder="۰" unit="toman" required />
             </Labeled>
             <Labeled label="تاریخ ارزش‌گذاری">
-              <JalaliDatePicker
-                name="initialValuationDate"
-                defaultValue={today}
-                ariaLabel="تاریخ ارزش‌گذاری"
-              />
+              <JalaliDatePicker name="initialValuationDate" defaultValue={today} ariaLabel="تاریخ ارزش‌گذاری" />
             </Labeled>
             <Labeled label="نرخ دلار (اختیاری)" hint="خالی بماند: نرخ همان تاریخ از سیستم نرخ ارز خوانده می‌شود.">
               <AmountInput className="field num" name="initialValuationRate" inputMode="numeric" placeholder="۱۹۰٬۰۰۰" showWords={false} />
@@ -253,6 +301,12 @@ export default function VehicleForm({
           </div>
         </div>
       </details>
+
+      {formHint && (
+        <p className="text-[length:var(--fs-xs)] font-semibold" role="alert" style={{ color: "var(--warning)" }}>
+          {formHint}
+        </p>
+      )}
 
       <div className="re-actions">
         <button className="btn btn-primary w-full sm:w-auto" disabled={pending}>

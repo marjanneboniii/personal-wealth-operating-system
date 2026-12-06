@@ -1,6 +1,7 @@
 "use client";
 
 import AmountInput from "@/components/ui/AmountInput";
+import CatalogPicker from "@/components/ui/CatalogPicker";
 import Icon from "@/components/ui/Icon";
 import { useActionState, useMemo, useState } from "react";
 import { createVehicleBrandAction, createVehicleModelAction } from "@/app/actions/registry";
@@ -9,6 +10,19 @@ import type { VehicleBrand, VehicleCatalogModel } from "@/features/rwa/vehicle/t
 import { Labeled, Result, faNum } from "./shared";
 
 type OriginFilter = "all" | "domestic" | "imported";
+
+const CATEGORY_OPTIONS = [
+  { id: "", label: "بدون دسته", detail: "اختیاری" },
+  { id: "sedan", label: "سدان", detail: "Sedan" },
+  { id: "suv", label: "شاسی‌بلند / SUV", detail: "SUV" },
+  { id: "crossover", label: "کراس‌اوور", detail: "Crossover" },
+  { id: "hatchback", label: "هاچ‌بک", detail: "Hatchback" },
+  { id: "pickup", label: "وانت / پیکاپ", detail: "Pickup" },
+  { id: "van", label: "ون", detail: "Van" },
+  { id: "ev", label: "برقی", detail: "EV" },
+  { id: "hybrid", label: "هیبریدی", detail: "Hybrid" },
+  { id: "other", label: "سایر", detail: "Other" },
+];
 
 export default function CatalogAdmin({
   brands,
@@ -19,6 +33,12 @@ export default function CatalogAdmin({
 }) {
   const [brandState, brandAction, brandPending] = useActionState(createVehicleBrandAction, null);
   const [modelState, modelAction, modelPending] = useActionState(createVehicleModelAction, null);
+
+  const [newModelBrandId, setNewModelBrandId] = useState("");
+  const [newModelCategory, setNewModelCategory] = useState("");
+  const [modelHint, setModelHint] = useState<string | null>(null);
+  const [brandOrigin, setBrandOrigin] = useState<"domestic" | "imported">("imported");
+
   const [filter, setFilter] = useState("");
   const [originFilter, setOriginFilter] = useState<OriginFilter>("all");
 
@@ -37,25 +57,44 @@ export default function CatalogAdmin({
   return (
     <div className="re-admin-sections">
       <div className="grid gap-3 lg:grid-cols-2">
-        <details className="re-admin-add">
+        <details className="re-admin-add" open>
           <summary>
             <Icon name="plus" size={14} />
             <span>افزودن خودروی جدید به کاتالوگ</span>
           </summary>
-          <form action={modelAction} className="re-admin-add-body">
+          <form
+            action={modelAction}
+            className="re-admin-add-body"
+            onSubmit={(e) => {
+              if (!newModelBrandId) {
+                e.preventDefault();
+                setModelHint("لطفاً برند / شرکت سازنده را انتخاب کنید.");
+                return;
+              }
+              setModelHint(null);
+            }}
+          >
+            <input type="hidden" name="brandId" value={newModelBrandId} />
+            <input type="hidden" name="category" value={newModelCategory} />
             <p className="re-form-sec-sub">پیش از ثبت، تکراری نبودن برند و نام مدل بررسی می‌شود.</p>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Labeled label="برند / شرکت سازنده" required>
-                <select className="field" name="brandId" required defaultValue="">
-                  <option value="">— انتخاب برند —</option>
-                  {brands.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                      {b.nameEn ? ` · ${b.nameEn}` : ""}
-                    </option>
-                  ))}
-                </select>
-              </Labeled>
+              <CatalogPicker
+                label="برند / شرکت سازنده"
+                defaultIcon="car"
+                required
+                value={newModelBrandId}
+                placeholder="انتخاب برند"
+                options={brands.map((b) => ({
+                  id: b.id,
+                  label: b.name,
+                  detail: b.nameEn ?? (b.origin === "domestic" ? "داخلی / مونتاژی" : "وارداتی"),
+                  searchText: b.nameEn ?? "",
+                }))}
+                onSelect={(id) => {
+                  setNewModelBrandId(id);
+                  setModelHint(null);
+                }}
+              />
               <Labeled label="نام خودرو" required>
                 <input className="field" name="modelName" placeholder="مثلاً تیگو 8 پرومکس F8" required />
               </Labeled>
@@ -65,24 +104,24 @@ export default function CatalogAdmin({
               <Labeled label="سال مدل کاتالوگ (اختیاری)">
                 <AmountInput className="field num" name="modelYear" inputMode="numeric" placeholder="۲۰۲۵" showWords={false} unit="none" grouping={false} />
               </Labeled>
-              <Labeled label="دسته‌بندی خودرو">
-                <select className="field" name="category" defaultValue="">
-                  <option value="">بدون دسته</option>
-                  <option value="sedan">سدان</option>
-                  <option value="suv">شاسی‌بلند / SUV</option>
-                  <option value="crossover">کراس‌اوور</option>
-                  <option value="hatchback">هاچ‌بک</option>
-                  <option value="pickup">وانت / پیکاپ</option>
-                  <option value="van">ون</option>
-                  <option value="ev">برقی</option>
-                  <option value="hybrid">هیبریدی</option>
-                  <option value="other">سایر</option>
-                </select>
-              </Labeled>
+              <CatalogPicker
+                label="دسته‌بندی خودرو"
+                defaultIcon="layers"
+                showAll
+                value={newModelCategory}
+                placeholder="انتخاب دسته‌بندی"
+                options={CATEGORY_OPTIONS}
+                onSelect={setNewModelCategory}
+              />
               <Labeled label="توضیحات (اختیاری)">
                 <input className="field" name="description" placeholder="توضیح کوتاه" />
               </Labeled>
             </div>
+            {modelHint && (
+              <p className="text-[length:var(--fs-xs)] font-semibold" role="alert" style={{ color: "var(--warning)" }}>
+                {modelHint}
+              </p>
+            )}
             <div className="re-actions">
               <button className="btn btn-primary w-full sm:w-auto" disabled={modelPending}>
                 {modelPending ? "در حال ثبت…" : "افزودن به کاتالوگ"}
@@ -98,6 +137,7 @@ export default function CatalogAdmin({
             <span>افزودن برند / شرکت سازنده جدید</span>
           </summary>
           <form action={brandAction} className="re-admin-add-body">
+            <input type="hidden" name="origin" value={brandOrigin} />
             <p className="re-form-sec-sub">برندهایی با ورود دستی مدل، مدل جدید کاربر را به کاتالوگ اضافه می‌کنند.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Labeled label="نام برند" required>
@@ -106,15 +146,28 @@ export default function CatalogAdmin({
               <Labeled label="نام لاتین (اختیاری)">
                 <input className="field" name="nameEn" dir="ltr" placeholder="Chery" />
               </Labeled>
-              <Labeled label="نوع">
-                <select className="field" name="origin" defaultValue="imported">
-                  <option value="domestic">تولید داخل / مونتاژی</option>
-                  <option value="imported">وارداتی</option>
-                </select>
-              </Labeled>
-              <label className="flex items-center gap-2 self-end pb-1 text-[length:var(--fs-xs)]">
+              <div>
+                <span className="label">نوع ساخت</span>
+                <div className="re-origin-seg" role="group" aria-label="نوع ساخت برند">
+                  <button
+                    type="button"
+                    className={brandOrigin === "domestic" ? "is-on" : ""}
+                    onClick={() => setBrandOrigin("domestic")}
+                  >
+                    داخلی / مونتاژی
+                  </button>
+                  <button
+                    type="button"
+                    className={brandOrigin === "imported" ? "is-on" : ""}
+                    onClick={() => setBrandOrigin("imported")}
+                  >
+                    وارداتی
+                  </button>
+                </div>
+              </div>
+              <label className="re-check-row self-end">
                 <input type="checkbox" name="allowsCustomModel" />
-                اجازه ورود دستی نام مدل توسط کاربر
+                <span>اجازه ورود دستی نام مدل توسط کاربر</span>
               </label>
             </div>
             <div className="re-actions">
@@ -170,9 +223,7 @@ export default function CatalogAdmin({
               <div className="min-w-0 flex-1">
                 <b className="re-catalog-model">{m.modelName}</b>
                 {(m.manufacturer || m.category) && (
-                  <span className="re-catalog-meta">
-                    {[m.manufacturer, m.category].filter(Boolean).join(" · ")}
-                  </span>
+                  <span className="re-catalog-meta">{[m.manufacturer, m.category].filter(Boolean).join(" · ")}</span>
                 )}
               </div>
               <span className="re-brand-pill">{m.brandName}</span>

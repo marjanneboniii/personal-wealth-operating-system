@@ -13,6 +13,7 @@ import {
   updateNeighborhoodAction,
   updatePropertyTypeAction,
 } from "@/app/actions/realEstate";
+import CatalogPicker from "@/components/ui/CatalogPicker";
 import Icon from "@/components/ui/Icon";
 import { foldPersian } from "@/features/funds/search";
 import type { City, Neighborhood, PropertyType } from "@/features/rwa/realEstate/types";
@@ -260,14 +261,25 @@ export default function MasterDataAdmin({
               <h4 className="re-admin-title">مناطق / محله‌ها</h4>
               <span className="re-count-pill num">{faNum(filteredNeighborhoods.length)}</span>
             </div>
-            <div className="grid w-full gap-2 sm:flex sm:w-auto sm:items-center">
-              <select className="field sm:w-48" aria-label="انتخاب شهر" value={adminCityId} onChange={(e) => { setAdminCityId(e.target.value); setHoodQuery(""); }}>
-                {cities.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nameFa} ({c.code})
-                  </option>
-                ))}
-              </select>
+            <div className="grid w-full gap-2.5 sm:flex sm:w-auto sm:items-end">
+              <div className="w-full sm:w-56">
+                <CatalogPicker
+                  label="شهر"
+                  defaultIcon="globe"
+                  value={adminCityId}
+                  placeholder="انتخاب شهر"
+                  options={cities.map((c) => ({
+                    id: c.id,
+                    label: c.nameFa,
+                    detail: c.code,
+                    searchText: `${c.nameEn} ${c.code}`,
+                  }))}
+                  onSelect={(id) => {
+                    setAdminCityId(id);
+                    setHoodQuery("");
+                  }}
+                />
+              </div>
               <div className="re-search-input w-full sm:w-52">
                 <Icon name="search" size={14} />
                 <input

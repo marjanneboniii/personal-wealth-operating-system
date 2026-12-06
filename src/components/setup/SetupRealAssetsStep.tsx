@@ -378,16 +378,28 @@ function VehicleCard({ row, model, verdict, currentRate, patch, onRemove }: {
 
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
         <div>
-          <label className="label">سال ساخت</label>
-          <select className="field num" value={row.manufacturingYear} onChange={(event) => patch({ manufacturingYear: event.target.value })}>
-            <option value="">انتخاب کنید</option>
-            <optgroup label="شمسی">
-              {JALALI_YEARS.map((y) => <option key={`j${y}`} value={y}>{toFaDigits(String(y))}</option>)}
-            </optgroup>
-            <optgroup label="میلادی">
-              {GREGORIAN_YEARS.map((y) => <option key={`g${y}`} value={y}>{y}</option>)}
-            </optgroup>
-          </select>
+          <CatalogPicker
+            label="سال ساخت"
+            defaultIcon="calendar"
+            required
+            value={row.manufacturingYear}
+            placeholder="انتخاب سال"
+            options={[
+              ...JALALI_YEARS.map((y) => ({
+                id: String(y),
+                label: toFaDigits(String(y)),
+                detail: "شمسی",
+                searchText: `${y} شمسی`,
+              })),
+              ...GREGORIAN_YEARS.map((y) => ({
+                id: String(y),
+                label: String(y),
+                detail: "میلادی",
+                searchText: `${y} ${toFaDigits(String(y))} میلادی`,
+              })),
+            ]}
+            onSelect={(id) => patch({ manufacturingYear: id })}
+          />
         </div>
         <div>
           <label className="label">کارکرد (کیلومتر، اختیاری)</label>
@@ -560,10 +572,20 @@ function PropertyCard({ row, activeTypes, area, verdict, currentRate, patch, onR
 
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
         <div>
-          <label className="label">نوع ملک</label>
-          <select className="field" value={row.propertyTypeId} onChange={(event) => patch({ propertyTypeId: event.target.value, label: labelOf(event.target.value, row.neighborhoodId) })}>
-            {activeTypes.map((p) => <option key={p.id} value={p.id}>{p.nameFa}</option>)}
-          </select>
+          <CatalogPicker
+            label="نوع ملک"
+            defaultIcon="layers"
+            showAll
+            value={row.propertyTypeId}
+            placeholder="انتخاب نوع ملک"
+            options={activeTypes.map((p) => ({
+              id: p.id,
+              label: p.nameFa,
+              detail: p.code,
+              searchText: `${p.nameEn} ${p.code}`,
+            }))}
+            onSelect={(id) => patch({ propertyTypeId: id, label: labelOf(id, row.neighborhoodId) })}
+          />
         </div>
         <div>
           <label className="label">متراژ (متر مربع)</label>

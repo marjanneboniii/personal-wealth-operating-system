@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { compareLoans, DEFAULT_OPPORTUNITY_RATE_PCT } from "@/features/loans/economics";
 import {
   LOAN_GUARANTEE_LABELS,
@@ -139,25 +139,49 @@ export default function LoanComparisonPanel({
           i.product.guaranteeTypes.length
             ? i.product.guaranteeTypes.map((g) => LOAN_GUARANTEE_LABELS[g]).join("، ")
             : "نامشخص",
+        render: (i: (typeof result.items)[number]): ReactNode =>
+          i.product.guaranteeTypes.length ? (
+            <span className="loan-cmp-pills">
+              {i.product.guaranteeTypes.map((g) => (
+                <span key={g} className="loan-cond-pill" data-tone="shield">
+                  {LOAN_GUARANTEE_LABELS[g]}
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span className="loan-cond-pill" data-tone="muted">نامشخص</span>
+          ),
       },
       {
         label: "نیاز به سپرده",
         numeric: false,
         winnerId: null as string | null,
-        cell: (i: (typeof result.items)[number]) => fmtBool(i.product.requiresDeposit),
+        cell: (i: (typeof result.items)[number]) =>
+          i.product.requiresDeposit === false ? "بدون نیاز به سپرده" : i.product.requiresDeposit === true ? "لازم دارد" : "نامشخص",
+        render: (i: (typeof result.items)[number]): ReactNode =>
+          i.product.requiresDeposit === false ? (
+            <span className="loan-cond-pill" data-tone="pos">بدون نیاز به سپرده</span>
+          ) : i.product.requiresDeposit === true ? (
+            <span className="loan-cond-pill" data-tone="warn">لازم دارد</span>
+          ) : (
+            <span className="loan-cond-pill" data-tone="muted">نامشخص</span>
+          ),
       },
       {
         label: "میزان سپرده مسدودی",
         numeric: true,
         winnerId: null as string | null,
         cell: (i: (typeof result.items)[number]) =>
-          i.product.requiresDepositBlock === false ? "ندارد" : fmtToman(i.economics.blockedDepositToman),
+          i.product.requiresDeposit === false || i.product.requiresDepositBlock === false
+            ? "ندارد"
+            : fmtToman(i.economics.blockedDepositToman),
       },
       {
         label: "مدت خواب سپرده",
         numeric: true,
         winnerId: null as string | null,
-        cell: (i: (typeof result.items)[number]) => fmtMonths(i.product.depositSleepMonths),
+        cell: (i: (typeof result.items)[number]) =>
+          i.product.requiresDeposit === false ? "ندارد" : fmtMonths(i.product.depositSleepMonths),
       },
       {
         label: "امکان تسویه زودتر",
@@ -441,7 +465,7 @@ export default function LoanComparisonPanel({
                         <span className="loan-cmp-metric-loan-name">{item.product.nameFa}</span>
                       </span>
                       <span className={`loan-cmp-metric-val${row.numeric ? " num" : ""}`}>
-                        {valText}
+                        {"render" in row && row.render ? row.render(item) : valText}
                       </span>
                     </li>
                   );
@@ -514,7 +538,7 @@ export default function LoanComparisonPanel({
                         className={`loan-cmp-col-item${row.numeric ? " num" : ""}`}
                         data-winner={isRowWinner ? "true" : undefined}
                       >
-                        {row.cell(item)}
+                        {"render" in row && row.render ? row.render(item) : row.cell(item)}
                       </td>
                     );
                   })}
