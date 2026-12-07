@@ -30,7 +30,7 @@ export async function runProactiveCheckForUser(userId: string): Promise<Proactiv
 
   const [overview, upcomingInsts, upcomingCheques, smsDrafts] = await Promise.all([
     getLiquidityOverview(userId).catch(() => null),
-    upcomingInstallments(10, userId).catch(() => []),
+    upcomingInstallments(20, userId).catch(() => []),
     db
       .select()
       .from(cheques)
@@ -39,7 +39,6 @@ export async function runProactiveCheckForUser(userId: string): Promise<Proactiv
           eq(cheques.userId, userId),
           eq(cheques.direction, "issued"),
           eq(cheques.status, "pending"),
-          gte(cheques.dueDate, today),
           lte(cheques.dueDate, horizonDate),
         ),
       )
@@ -53,26 +52,30 @@ export async function runProactiveCheckForUser(userId: string): Promise<Proactiv
   let installmentAlerts = 0;
   let smsDraftAlerts = 0;
 
-  const freeBank = overview ? Number(overview.freeBankToman || 0) : 0;
+  let remainingBank = overview ? Number(overview.freeBankToman || 0) : 0;
   const rate = overview && Number(overview.rateIrtPerUsd) > 0 ? Number(overview.rateIrtPerUsd) : 100_000;
   const defaultSource = overview?.stablecoinAccounts[0]?.id ?? null;
   const defaultExch = overview?.exchangeTomanAccounts[0]?.id ?? null;
   const defaultBank = overview?.bankAccounts[0]?.id ?? null;
 
-  // 1) Upcoming issued cheques within 7 days lacking liquidity flow
+  // 1) Overdue + upcoming issued cheques within 7 days lacking liquidity flow
   for (const c of upcomingCheques) {
     if (c.liquidityFlowId) continue;
     const amount = Number(c.amountToman || 0);
     if (amount <= 0) continue;
-    const shortfall = Math.max(0, amount - freeBank);
-    if (shortfall <= 0) continue;
+    const isOverdue = c.dueDate < today;
+    const shortfall = Math.max(0, amount - remainingBank);
+    remainingBank = Math.max(0, remainingBank - amount);
+    if (shortfall <= 0 && !isOverdue) continue;
 
     const idempotencyKey = `proactive:cheque:${c.id}:${c.dueDate}`;
     await createAgentProposal({
       userId,
       actionType: "create_liquidity_flow",
-      title: `تأمین نقدینگی چک ${c.counterparty}`,
-      summary: `چک ${Math.round(amount).toLocaleString("fa-IR")} تومانی در سررسید ${formatShortDate(c.dueDate)} نزدیک است و موجودی آزاد بانکی کسری ${Math.round(shortfall).toLocaleString("fa-IR")} تومانی دارد.`,
+      title: isOverdue ? `پیگیری چک سررسیدگذشته ${c.counterparty}` : `تأمین نقدینگی چک ${c.counterparty}`,
+      summary: isOverdue
+        ? `چک ${Math.round(amount).toLocaleString("fa-IR")} تومانی در تاریخ ${formatShortDate(c.dueDate)} سررسید گذشته و هنوز در انتظار است (کسری تجمعی: ${Math.round(shortfall).toLocaleString("fa-IR")} تومان).`
+        : `چک ${Math.round(amount).toLocaleString("fa-IR")} تومانی در سررسید ${formatShortDate(c.dueDate)} نزدیک است و موجودی آزاد بانکی کسری تجمعی ${Math.round(shortfall).toLocaleString("fa-IR")} تومانی دارد.`,
       payload: {
         title: `تأمین چک ${c.counterparty}`,
         targetToman: String(Math.round(amount)),
@@ -83,12 +86,13 @@ export async function runProactiveCheckForUser(userId: string): Promise<Proactiv
         exchangeTomanAccountId: defaultExch,
         destBankAccountId: c.accountId ?? defaultBank,
         exchangeRateToman: String(Math.round(rate)),
-        plannedSellQty: rate > 0 ? D(shortfall).div(rate).toFixed(2) : null,
+        plannedSellQty: rate > 0 && shortfall > 0 ? D(shortfall).div(rate).toFixed(2) : null,
       },
       impactPreview: {
         shortfallToman: Math.round(shortfall),
         dueDate: c.dueDate,
-        freeBankToman: Math.round(freeBank),
+        freeBankToman: Math.round(remainingBank),
+        overdue: isOverdue,
       },
       idempotencyKey,
     });
@@ -96,21 +100,25 @@ export async function runProactiveCheckForUser(userId: string): Promise<Proactiv
     chequeAlerts += 1;
   }
 
-  // 2) Upcoming installments within 7 days exceeding freeBankToman
+  // 2) Overdue + upcoming installments within 7 days exceeding remaining freeBankToman
   for (const inst of upcomingInsts) {
-    if (!inst.dueDate || inst.dueDate < today || inst.dueDate > horizonDate) continue;
+    if (!inst.dueDate || inst.dueDate > horizonDate) continue;
     if (inst.direction === "receivable") continue;
     const dueToman = Number(inst.dueToman ?? inst.amountToman ?? 0);
     if (dueToman <= 0) continue;
 
-    const shortfall = Math.max(0, dueToman - freeBank);
-    if (shortfall > 0) {
+    const isOverdue = inst.dueDate < today;
+    const shortfall = Math.max(0, dueToman - remainingBank);
+    remainingBank = Math.max(0, remainingBank - dueToman);
+    if (shortfall > 0 || isOverdue) {
       const idempotencyKey = `proactive:inst:${inst.id}:${inst.dueDate}`;
       await createAgentProposal({
         userId,
         actionType: "create_liquidity_flow",
-        title: `تأمین نقدینگی قسط ${inst.debtTitle}`,
-        summary: `قسط ${inst.seq} از «${inst.debtTitle}» به مبلغ ${Math.round(dueToman).toLocaleString("fa-IR")} تومان در ${formatShortDate(inst.dueDate)} سررسید می‌شود و با موجودی آزاد بانک کسری ${Math.round(shortfall).toLocaleString("fa-IR")} تومانی دارد.`,
+        title: isOverdue ? `قسط معوق ${inst.debtTitle}` : `تأمین نقدینگی قسط ${inst.debtTitle}`,
+        summary: isOverdue
+          ? `قسط ${inst.seq} از «${inst.debtTitle}» به مبلغ ${Math.round(dueToman).toLocaleString("fa-IR")} تومان در ${formatShortDate(inst.dueDate)} سررسید گذشته است (کسری تجمعی: ${Math.round(shortfall).toLocaleString("fa-IR")} تومان).`
+          : `قسط ${inst.seq} از «${inst.debtTitle}» به مبلغ ${Math.round(dueToman).toLocaleString("fa-IR")} تومان در ${formatShortDate(inst.dueDate)} سررسید می‌شود و کسری تجمعی ${Math.round(shortfall).toLocaleString("fa-IR")} تومانی دارد.`,
         payload: {
           title: `تأمین قسط ${inst.seq} ${inst.debtTitle}`,
           targetToman: String(Math.round(dueToman)),
@@ -121,12 +129,13 @@ export async function runProactiveCheckForUser(userId: string): Promise<Proactiv
           exchangeTomanAccountId: defaultExch,
           destBankAccountId: defaultBank,
           exchangeRateToman: String(Math.round(rate)),
-          plannedSellQty: rate > 0 ? D(shortfall).div(rate).toFixed(2) : null,
+          plannedSellQty: rate > 0 && shortfall > 0 ? D(shortfall).div(rate).toFixed(2) : null,
         },
         impactPreview: {
           shortfallToman: Math.round(shortfall),
           dueDate: inst.dueDate,
-          freeBankToman: Math.round(freeBank),
+          freeBankToman: Math.round(remainingBank),
+          overdue: isOverdue,
         },
         idempotencyKey,
       });

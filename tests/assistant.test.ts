@@ -330,3 +330,276 @@ test("the snapshot and every read tool run against a real database for a fresh u
   assert.equal(ctx.proposals.length, 0);
   cookie = null;
 });
+
+test("Markdown renders safe clickable links and blocks unsafe protocols", () => {
+  const html = renderToStaticMarkup(
+    createElement(Markdown, {
+      text: "ببینید [بودجه‌ها](/budgets) و [مستندات](https://example.com) و [خطرناک](javascript:alert(1))",
+    }),
+  );
+  assert.match(html, /href="\/budgets"/);
+  assert.match(html, /href="https:\/\/example\.com"/);
+  assert.doesNotMatch(html, /javascript:/);
+});
+
+test("new agent read tools and action proposal validation work cleanly", async () => {
+  const { db } = await import("../src/db");
+  const { createSchemaIfNotExists } = await import("../src/db/init-schema");
+  const { buildFinancialSnapshot } = await import("../src/features/assistant/snapshot");
+  const { runTool } = await import("../src/features/assistant/tools");
+  type ToolCtx = import("../src/features/assistant/tools").ToolContext;
+  const { decideAgentProposal } = await import("../src/features/assistant/proposals");
+  await createSchemaIfNotExists();
+  const [u] = await db.insert(users).values({ name: "t", username: `ai-t-${Math.random().toString(36).slice(2, 8)}`, role: "user" } as any).returning();
+  const snap = await buildFinancialSnapshot(u.id, { fresh: true });
+  const ctx: ToolCtx = { userId: u.id, snapshot: snap, proposals: [], actionProposals: [], memoryChanged: false };
+
+  for (const [name, args] of [
+    ["list_accounts", {}],
+    ["get_recurring_payments", {}],
+    ["get_reconciliation_status", {}],
+    ["get_inflation_summary", { months: 6 }],
+    ["simulate_what_if", { monthly_expense_delta_toman: 1_000_000, horizon_months: 6 }],
+  ] as const) {
+    const out = await runTool(name, args, ctx);
+    assert.equal(out.error, undefined, `${name} should succeed`);
+  }
+
+  // Invalid payload for create_budget is rejected before creating a proposal
+  const invalid = await runTool(
+    "propose_financial_action",
+    { action_type: "create_budget", title: "ناقص", summary: "تست", payload: {} },
+    ctx,
+  );
+  assert.equal(invalid.proposed, false);
+
+  // Valid create_budget proposal creates a pending proposal, and approval creates a real budget once
+  const valid = await runTool(
+    "propose_financial_action",
+    {
+      action_type: "create_budget",
+      title: "بودجه تست",
+      summary: "ایجاد بودجه ماهانه تست",
+      payload: { name: "خوراک تست", amountToman: 5_000_000 },
+    },
+    ctx,
+  );
+  assert.equal(valid.proposed, true);
+  assert.equal(ctx.actionProposals!.length, 1);
+
+  const approved = await decideAgentProposal(u.id, ctx.actionProposals![0].id, "approve");
+  assert.equal(approved.status, "executed");
+  assert.equal(approved.executedEntityType, "budget");
+
+  // Re-deciding an executed proposal is idempotent and does not re-execute
+  const replayed = await decideAgentProposal(u.id, ctx.actionProposals![0].id, "reject");
+  assert.equal(replayed.status, "executed");
+});
+
+test("proactive check detects overdue cheques and cumulative bank shortfalls", async () => {
+  const { db } = await import("../src/db");
+  const { createSchemaIfNotExists } = await import("../src/db/init-schema");
+  const { cheques } = await import("../src/db/schema");
+  const { runProactiveCheckForUser } = await import("../src/features/assistant/proactive");
+  const { listPendingAgentProposals } = await import("../src/features/assistant/proposals");
+  await createSchemaIfNotExists();
+  const [u] = await db.insert(users).values({ name: "p", username: `ai-p-${Math.random().toString(36).slice(2, 8)}`, role: "user" } as any).returning();
+
+  await db.insert(cheques).values({
+    userId: u.id,
+    direction: "issued",
+    status: "pending",
+    counterparty: "فروشنده تست",
+    amountToman: "4000000",
+    dueDate: "2020-01-01",
+  } as any);
+
+  const res = await runProactiveCheckForUser(u.id);
+  assert.equal(res.chequeAlerts, 1);
+  assert.ok(res.createdCount >= 1);
+
+  const pending = await listPendingAgentProposals(u.id);
+  assert.ok(pending.some((p) => p.title.includes("سررسیدگذشته")));
+});
+
+test("get_physical_assets, upgraded simulate_what_if, and update_budget proposal work end-to-end", async () => {
+  const { db } = await import("../src/db");
+  const { createSchemaIfNotExists } = await import("../src/db/init-schema");
+  const { budgets } = await import("../src/db/schema");
+  const { eq } = await import("drizzle-orm");
+  const { buildFinancialSnapshot } = await import("../src/features/assistant/snapshot");
+  const { runTool } = await import("../src/features/assistant/tools");
+  type ToolCtx = import("../src/features/assistant/tools").ToolContext;
+  const { decideAgentProposal } = await import("../src/features/assistant/proposals");
+  await createSchemaIfNotExists();
+
+  const [u] = await db.insert(users).values({ name: "u3", username: `ai-u3-${Math.random().toString(36).slice(2, 8)}`, role: "user" } as any).returning();
+  const snap = await buildFinancialSnapshot(u.id, { fresh: true });
+  const ctx: ToolCtx = { userId: u.id, snapshot: snap, proposals: [], actionProposals: [], memoryChanged: false };
+
+  const phys = await runTool("get_physical_assets", {}, ctx);
+  assert.equal(phys.error, undefined);
+  assert.equal(phys.propertyCount, 0);
+  assert.equal(phys.vehicleCount, 0);
+
+  // Simulate selling a 600M asset into a 24% deposit (+12M/month) + taking a 120M 0% 12-month loan (-10M/month)
+  const sim = await runTool(
+    "simulate_what_if",
+    {
+      sell_asset_toman: 600_000_000,
+      convert_proceeds_to: "deposit",
+      deposit_annual_rate_pct: 24,
+      new_loan_amount_toman: 120_000_000,
+      new_loan_annual_rate_pct: 0,
+      new_loan_term_months: 12,
+      horizon_months: 6,
+    },
+    ctx,
+  );
+  const simulated = sim.simulated as Record<string, number>;
+  assert.equal(simulated.depositMonthlyIncomeToman, 12_000_000);
+  assert.equal(simulated.newLoanMonthlyInstallmentToman, 10_000_000);
+  assert.equal(simulated.newLoanTotalRepaymentToman, 120_000_000);
+
+  // Create a budget, then propose and approve update_budget
+  const [b] = await db
+    .insert(budgets)
+    .values({
+      userId: u.id,
+      name: "بودجه اولیه",
+      tag: "تست",
+      amountBase: "2000000",
+      periodStart: "2026-11-01",
+      periodEnd: "2026-12-01",
+      template: "custom",
+    })
+    .returning();
+
+  const badUpdate = await runTool(
+    "propose_financial_action",
+    { action_type: "update_budget", title: "ویرایش ناقص", summary: "بدون فیلد", payload: { budgetId: b.id } },
+    ctx,
+  );
+  assert.equal(badUpdate.proposed, false);
+
+  const okUpdate = await runTool(
+    "propose_financial_action",
+    {
+      action_type: "update_budget",
+      title: "افزایش سقف بودجه",
+      summary: "تغییر نام و سقف بودجه تست",
+      payload: { budgetId: b.id, name: "بودجه جدید", amountToman: 4_500_000, priority: "urgent" },
+    },
+    ctx,
+  );
+  assert.equal(okUpdate.proposed, true);
+
+  const propId = ctx.actionProposals![ctx.actionProposals!.length - 1].id;
+  const executed = await decideAgentProposal(u.id, propId, "approve");
+  assert.equal(executed.status, "executed");
+  assert.equal(executed.executedEntityId, b.id);
+
+  const [updated] = await db.select().from(budgets).where(eq(budgets.id, b.id));
+  assert.equal(updated.name, "بودجه جدید");
+  assert.equal(Number(updated.amountBase), 4_500_000);
+  assert.equal(updated.priority, "urgent");
+});
+
+test("get_market_rates, update_financial_profile, and proposal status sync in messages work end-to-end", async () => {
+  const { db } = await import("../src/db");
+  const { createSchemaIfNotExists } = await import("../src/db/init-schema");
+  const { marketReferenceQuotes, wallexAssetCatalog } = await import("../src/db/schema");
+  const { buildFinancialSnapshot } = await import("../src/features/assistant/snapshot");
+  const { runTool } = await import("../src/features/assistant/tools");
+  const store = await import("../src/features/assistant/store");
+  const { decideAgentProposal } = await import("../src/features/assistant/proposals");
+  const { getFinancialProfile } = await import("../src/features/preferences/service");
+  type ToolCtx = import("../src/features/assistant/tools").ToolContext;
+  await createSchemaIfNotExists();
+
+  const [u] = await db.insert(users).values({ name: "u4", username: `ai-u4-${Math.random().toString(36).slice(2, 8)}`, role: "user" } as any).returning();
+  const snap = await buildFinancialSnapshot(u.id, { fresh: true });
+  const ctx: ToolCtx = { userId: u.id, snapshot: snap, proposals: [], actionProposals: [], memoryChanged: false };
+
+  // Seed a sample market quote & wallex catalog entry and verify get_market_rates
+  const sym = `T${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  await db
+    .insert(wallexAssetCatalog)
+    .values({
+      symbol: sym,
+      displayName: "تست کوین",
+      latinName: "TestCoin",
+      kind: "crypto",
+      priceTmn: "120000",
+      priceUsdt: "1.5",
+      isActive: true,
+      source: "wallex",
+    })
+    .onConflictDoNothing();
+
+  await db
+    .insert(marketReferenceQuotes)
+    .values({
+      source: "brsapi",
+      ref: `test:${sym}`,
+      instrumentId: `USD_${sym}`,
+      price: "85000",
+      currency: "IRT",
+      quantityUnit: "1",
+      sourceUnitQuantity: "1",
+      basis: "spot",
+      observedAt: new Date(),
+      fetchedAt: new Date(),
+    })
+    .onConflictDoNothing();
+
+  const rates = await runTool("get_market_rates", { query: sym }, ctx);
+  assert.equal(rates.error, undefined);
+  assert.ok((rates.catalogCount as number) >= 1);
+  assert.ok((rates.referenceQuoteCount as number) >= 1);
+
+  // Update structured financial profile and verify persistence in DB and FinancialSnapshot
+  const profRes = await runTool(
+    "update_financial_profile",
+    {
+      emergency_cash_floor_toman: 50_000_000,
+      risk_tolerance: "conservative",
+      liquidation_priority: ["bank_cash", "stablecoin", "gold"],
+    },
+    ctx,
+  );
+  assert.equal(profRes.updated, true);
+  const storedProf = await getFinancialProfile(u.id);
+  assert.equal(storedProf.emergencyCashFloorToman, 50_000_000);
+  assert.equal(storedProf.riskTolerance, "conservative");
+  assert.deepEqual(storedProf.liquidationPriority, ["bank_cash", "stablecoin", "gold"]);
+
+  const freshSnap = await buildFinancialSnapshot(u.id, { fresh: true });
+  assert.equal(freshSnap.financialProfile?.emergencyCashFloorToman, 50_000_000);
+  assert.equal(freshSnap.financialProfile?.riskTolerance, "conservative");
+
+  // Verify decideAgentProposal syncs actionProposals status inside assistant_messages.meta
+  const convId = await store.createConversation(u.id, "تست همگام‌سازی کارت");
+  ctx.conversationId = convId;
+  const propRes = await runTool(
+    "propose_financial_action",
+    {
+      action_type: "create_budget",
+      title: "بودجه همگام‌سازی",
+      summary: "تست وضعیت در تاریخچه پیام",
+      payload: { name: "تست", amountToman: 1_000_000 },
+    },
+    ctx,
+  );
+  assert.equal(propRes.proposed, true);
+  const proposal = ctx.actionProposals![ctx.actionProposals!.length - 1];
+  await store.appendMessage(u.id, convId, "model", "پیشنهاد ثبت شد", { actionProposals: [proposal] });
+
+  const rejected = await decideAgentProposal(u.id, proposal.id, "reject");
+  assert.equal(rejected.status, "rejected");
+
+  const msgs = await store.listMessages(u.id, convId);
+  assert.equal(msgs[0].meta.actionProposals?.[0]?.status, "rejected");
+});
+
+

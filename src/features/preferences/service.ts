@@ -206,3 +206,120 @@ export async function setEmploymentProfile(
     .where(eq(userPreferences.userId, userId));
   return { status, activeMonthlyIncomeToman: incomeNum, verifiedAt: now.toISOString() };
 }
+
+/*
+ * ──────────────────────────────────────────────────────────────────────────
+ * Structured Financial Profile — emergency cash floor, risk tolerance, and
+ * preferred asset liquidation order used by the AI advisor.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+
+export type RiskTolerance = "conservative" | "moderate" | "aggressive" | "unknown";
+
+export type FinancialProfile = {
+  emergencyCashFloorToman: number | null;
+  riskTolerance: RiskTolerance;
+  liquidationPriority: string[];
+};
+
+const VALID_RISK: ReadonlySet<string> = new Set(["conservative", "moderate", "aggressive", "unknown"]);
+export const DEFAULT_LIQUIDATION_PRIORITY = [
+  "bank_cash",
+  "exchange_toman",
+  "stablecoin",
+  "gold",
+  "crypto",
+  "deposit",
+  "property_vehicle",
+];
+const VALID_LIQUIDATION_STEPS: ReadonlySet<string> = new Set(DEFAULT_LIQUIDATION_PRIORITY);
+
+function normalizeLiquidationPriority(input: unknown): string[] {
+  if (!Array.isArray(input)) return [...DEFAULT_LIQUIDATION_PRIORITY];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of input) {
+    const s = typeof item === "string" ? item.trim() : "";
+    if (s && VALID_LIQUIDATION_STEPS.has(s) && !seen.has(s)) {
+      seen.add(s);
+      out.push(s);
+    }
+  }
+  return out.length ? out : [...DEFAULT_LIQUIDATION_PRIORITY];
+}
+
+export async function getFinancialProfile(userId: string | null | undefined): Promise<FinancialProfile> {
+  if (!userId) {
+    return {
+      emergencyCashFloorToman: null,
+      riskTolerance: "unknown",
+      liquidationPriority: [...DEFAULT_LIQUIDATION_PRIORITY],
+    };
+  }
+  try {
+    const [row] = await db
+      .select({
+        emergencyCashFloorToman: userPreferences.emergencyCashFloorToman,
+        riskTolerance: userPreferences.riskTolerance,
+        liquidationPriority: userPreferences.liquidationPriority,
+      })
+      .from(userPreferences)
+      .where(eq(userPreferences.userId, userId))
+      .limit(1);
+    const floor = row?.emergencyCashFloorToman != null ? Math.round(Number(row.emergencyCashFloorToman)) : null;
+    const riskTolerance: RiskTolerance =
+      row?.riskTolerance && VALID_RISK.has(row.riskTolerance) ? (row.riskTolerance as RiskTolerance) : "unknown";
+    return {
+      emergencyCashFloorToman: floor != null && Number.isFinite(floor) && floor >= 0 ? floor : null,
+      riskTolerance,
+      liquidationPriority: normalizeLiquidationPriority(row?.liquidationPriority),
+    };
+  } catch {
+    return {
+      emergencyCashFloorToman: null,
+      riskTolerance: "unknown",
+      liquidationPriority: [...DEFAULT_LIQUIDATION_PRIORITY],
+    };
+  }
+}
+
+export async function setFinancialProfile(
+  userId: string,
+  input: {
+    emergencyCashFloorToman?: number | null;
+    riskTolerance?: RiskTolerance;
+    liquidationPriority?: string[] | null;
+  },
+): Promise<FinancialProfile> {
+  const existing = await getFinancialProfile(userId);
+  const emergencyCashFloorToman =
+    input.emergencyCashFloorToman !== undefined
+      ? input.emergencyCashFloorToman != null && Number.isFinite(input.emergencyCashFloorToman) && input.emergencyCashFloorToman >= 0
+        ? Math.round(input.emergencyCashFloorToman)
+        : null
+      : existing.emergencyCashFloorToman;
+  const riskTolerance: RiskTolerance =
+    input.riskTolerance !== undefined
+      ? VALID_RISK.has(input.riskTolerance)
+        ? input.riskTolerance
+        : "unknown"
+      : existing.riskTolerance;
+  const liquidationPriority =
+    input.liquidationPriority !== undefined
+      ? normalizeLiquidationPriority(input.liquidationPriority)
+      : existing.liquidationPriority;
+
+  const now = new Date();
+  await db.insert(userPreferences).values({ userId }).onConflictDoNothing();
+  await db
+    .update(userPreferences)
+    .set({
+      emergencyCashFloorToman: emergencyCashFloorToman != null ? String(emergencyCashFloorToman) : null,
+      riskTolerance,
+      liquidationPriority,
+      updatedAt: now,
+    })
+    .where(eq(userPreferences.userId, userId));
+
+  return { emergencyCashFloorToman, riskTolerance, liquidationPriority };
+}

@@ -14,7 +14,7 @@ import { pendingChequesForForecast } from "@/features/cheques/service";
 import { listPolicies } from "@/features/insurance/service";
 import { listRecurringPayments } from "@/features/recurring/service";
 import { reconcileMismatches } from "@/features/reconcile/service";
-import { getEmploymentProfile, type EmploymentProfile } from "@/features/preferences/service";
+import { DEFAULT_LIQUIDATION_PRIORITY, getEmploymentProfile, getFinancialProfile, type EmploymentProfile, type FinancialProfile } from "@/features/preferences/service";
 import { getLatestUsdIrtRateForUser, isPlaceholderRate } from "@/lib/fx";
 import { isStablecoinSymbol } from "@/lib/stablecoins";
 import { JALALI_MONTHS, recentJalaliMonths, todayIso, toJalali } from "@/lib/format";
@@ -97,6 +97,7 @@ export type FinancialSnapshot = {
     isStale: boolean;
   };
   employment?: EmploymentProfile;
+  financialProfile?: FinancialProfile;
   netWorth: {
     totalAssetsToman: number;
     accountingLiabilitiesToman: number;
@@ -249,6 +250,7 @@ async function build(userId: string): Promise<FinancialSnapshot> {
     policies,
     fxSnap,
     employment,
+    financialProfile,
     fundsList,
     eventsList,
     plannedList,
@@ -287,6 +289,7 @@ async function build(userId: string): Promise<FinancialSnapshot> {
     safe(listPolicies(userId), []),
     safe(getLatestUsdIrtRateForUser(userId), null),
     safe(getEmploymentProfile(userId), { status: "unknown" as const, activeMonthlyIncomeToman: null, verifiedAt: null }),
+    safe(getFinancialProfile(userId), { emergencyCashFloorToman: null, riskTolerance: "unknown" as const, liquidationPriority: [...DEFAULT_LIQUIDATION_PRIORITY] }),
     safe(listFunds(userId), []),
     safe(listEvents(userId), []),
     safe(listPlanned(userId), []),
@@ -624,6 +627,7 @@ async function build(userId: string): Promise<FinancialSnapshot> {
     usdToToman: Math.round(rate),
     fx: fxMeta,
     employment,
+    financialProfile,
     netWorth: {
       totalAssetsToman,
       accountingLiabilitiesToman: n(nw.totalLiabilitiesToman),

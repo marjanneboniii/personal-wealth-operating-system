@@ -262,3 +262,109 @@ test("the whole balance moves at a real rate, from a setup bank account with no 
   assert.equal(await qtyOf(f.user.id, f.bank.id), "0");
   assert.equal(await qtyOf(f.user.id, f.broker.id), "80000000");
 });
+
+test("100% exchange/bank transfer with feeDeducted='1' deducts fee from gross and leaves zero balance", async () => {
+  await modulesReady;
+  const f = await fixture();
+
+  // Move 30,000,000 from bank to exchange first so exchange has 30,000,000
+  const seedEx = await createTransactionAction(
+    null,
+    transferForm({ description: "شارژ صرافی", primaryAccountId: f.bank.id, counterAccountId: f.exchange.id, irtAmount: "30000000" }),
+  );
+  assert.equal(seedEx.ok, true, seedEx.message);
+  assert.equal(await qtyOf(f.user.id, f.exchange.id), "30000000");
+  assert.equal(await qtyOf(f.user.id, f.bank.id), "20000000");
+
+  // Transfer 100% (30,000,000) from exchange to bank with 5,000 Toman fee deducted
+  const allWithFee = await createTransactionAction(
+    null,
+    transferForm({
+      description: "انتقال کل موجودی صرافی با کارمزد",
+      primaryAccountId: f.exchange.id,
+      counterAccountId: f.bank.id,
+      irtAmount: "30000000",
+      fee: "5000",
+      feeDeducted: "1",
+    }),
+  );
+  assert.equal(allWithFee.ok, true, allWithFee.message);
+  assert.equal(await qtyOf(f.user.id, f.exchange.id), "0");
+  assert.equal(await qtyOf(f.user.id, f.bank.id), "49995000");
+
+  // Partial transfer with feeDeducted='1' (10,000,000 gross, 4,000 fee -> 9,996,000 net)
+  const partialWithFee = await createTransactionAction(
+    null,
+    transferForm({
+      description: "انتقال جزئی با کسر کارمزد",
+      primaryAccountId: f.broker.id,
+      counterAccountId: f.bank.id,
+      irtAmount: "10000000",
+      fee: "4000",
+      feeDeducted: "1",
+    }),
+  );
+  assert.equal(partialWithFee.ok, true, partialWithFee.message);
+  assert.equal(await qtyOf(f.user.id, f.broker.id), "20000000");
+  assert.equal(await qtyOf(f.user.id, f.bank.id), "59991000");
+
+  // Reject when fee >= gross transfer amount in feeDeducted='1' mode
+  const tooHighFee = await createTransactionAction(
+    null,
+    transferForm({
+      description: "کارمزد مساوی مبلغ",
+      primaryAccountId: f.broker.id,
+      counterAccountId: f.bank.id,
+      irtAmount: "10000",
+      fee: "10000",
+      feeDeducted: "1",
+    }),
+  );
+  assert.equal(tooHighFee.ok, false);
+  assert.match(tooHighFee.message, /کارمزد باید کمتر از مبلغ انتقال باشد/);
+});
+
+test("100% crypto transfer with native fee and feeDeducted='1' deducts fee from quantity", async () => {
+  await modulesReady;
+  const f = await fixture();
+  const { createTransferDestinationAction } = await import("../src/app/actions");
+  const { wallets } = await import("../src/db/schema");
+  const [stable] = await db.insert(assetClasses).values({ code: "stable", name: "استیبل‌کوین" } as any).returning();
+  const [usdc] = await db.insert(assets).values({ symbol: "USDC", name: "USD Coin", classId: stable.id, decimals: 6 } as any).returning();
+  const [rabby] = await db.insert(wallets).values({ userId: f.user.id, name: "ربی والت", kind: "hot" } as any).returning();
+  const [usdcRabby] = await db
+    .insert(accounts)
+    .values({ code: "1210", name: "یو اس دی سی - ربی والت", type: "asset", assetId: usdc.id, walletId: rabby.id, userId: f.user.id } as any)
+    .returning();
+  const [equity] = (await db.execute(sql`select id from accounts where code = '3010' and user_id = ${f.user.id}`)).rows;
+  await postEntry({
+    entryDate: TODAY,
+    type: "opening",
+    description: "افتتاحیه",
+    userId: f.user.id,
+    postings: [
+      { accountId: usdcRabby.id, assetId: usdc.id, quantity: "250", baseValue: "250" },
+      { accountId: equity.id, assetId: usdc.id, quantity: "-250", baseValue: "-250" },
+    ],
+  });
+
+  const dest = await createTransferDestinationAction({ sourceAccountId: usdcRabby.id, placeName: "متامسک" });
+  assert.equal(dest.ok, true, dest.message);
+
+  const moved = await createTransactionAction(
+    null,
+    transferForm({
+      description: "انتقال کل USDC با کسر کارمزد",
+      primaryAccountId: usdcRabby.id,
+      counterAccountId: dest.account!.id,
+      quantity: "250",
+      irtAmount: "25000000",
+      fee: "5",
+      feeMode: "native",
+      feeDeducted: "1",
+    }),
+  );
+  assert.equal(moved.ok, true, moved.message);
+  assert.equal(await qtyOf(f.user.id, usdcRabby.id), "0");
+  assert.equal(await qtyOf(f.user.id, dest.account!.id), "245");
+});

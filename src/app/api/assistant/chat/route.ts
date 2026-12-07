@@ -12,11 +12,21 @@ export const maxDuration = 60;
 
 const bodySchema = z
   .object({
-    message: z.string().trim().min(1).max(MAX_MESSAGE_CHARS),
+    message: z.string().trim().max(MAX_MESSAGE_CHARS),
     conversationId: z.uuid().nullable().optional(),
     editMessageId: z.uuid().nullable().optional(),
+    image: z
+      .object({
+        mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+        data: z.string().min(10).max(4_000_000),
+      })
+      .nullable()
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((b) => b.message.length > 0 || Boolean(b.image), {
+    message: "پیام یا تصویر الزامی است.",
+  });
 
 /**
  * دستیار هوشمند — one chat turn, streamed as newline-delimited JSON events

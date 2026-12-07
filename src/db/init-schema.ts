@@ -1666,6 +1666,9 @@ const PURCHASE_ADVISOR_STATEMENTS = [
   `ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS employment_status text;`,
   `ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS active_monthly_income_toman numeric(38,18);`,
   `ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS income_verified_at timestamptz;`,
+  `ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS emergency_cash_floor_toman numeric(38,18);`,
+  `ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS risk_tolerance text;`,
+  `ALTER TABLE user_preferences ADD COLUMN IF NOT EXISTS liquidation_priority jsonb;`,
   `CREATE TABLE IF NOT EXISTS purchase_decisions (
    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
    created_at timestamptz NOT NULL DEFAULT now(),
