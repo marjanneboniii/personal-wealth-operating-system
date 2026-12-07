@@ -396,7 +396,7 @@ export async function quickEvaluatePurchaseAction(input: {
     conversationId = await createConversation(user.id, conversationTitle);
   }
 
-  const snapshot = await buildFinancialSnapshot(user.id);
+  const snapshot = await buildFinancialSnapshot(user.id, { fresh: true });
 
   const commodityHistory = await lookupCommodityHistory(user.id, cleanTitle);
   const result = evaluatePurchase(

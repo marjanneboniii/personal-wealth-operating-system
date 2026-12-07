@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
+import { useRouter } from "next/navigation";
 import AmountInput from "@/components/ui/AmountInput";
 import Icon from "@/components/ui/Icon";
 import Markdown from "./Markdown";
@@ -12,6 +13,7 @@ import {
   deleteMemoryAction,
   listConversationsAction,
   listMemoriesAction,
+  listPendingAgentProposalsAction,
   loadConversationAction,
   quickEvaluatePurchaseAction,
   renameConversationAction,
@@ -308,11 +310,24 @@ export default function AssistantChat({
   const [pTitle, setPTitle] = useState("");
   const [pAmount, setPAmount] = useState("");
   const [pUrgency, setPUrgency] = useState<"critical" | "high" | "medium" | "low">("medium");
+  const router = useRouter();
   const [starterCategory, setStarterCategory] = useState<StarterCategory>("all");
+  const [pendingProposals, setPendingProposals] = useState<AgentProposalMeta[]>([]);
+  const [decidingIds, setDecidingIds] = useState<Record<string, boolean>>({});
+  const [pendingImage, setPendingImage] = useState<{
+    mimeType: "image/jpeg" | "image/png" | "image/webp";
+    data: string;
+    name: string;
+  } | null>(null);
   const [, startTransition] = useTransition();
   const abortRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
+  const activeIdRef = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  activeIdRef.current = activeId;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -320,30 +335,49 @@ export default function AssistantChat({
 
   const refreshLists = useCallback(() => {
     startTransition(async () => {
-      const [c, m] = await Promise.all([listConversationsAction(), listMemoriesAction()]);
+      const [c, m, p] = await Promise.all([
+        listConversationsAction(),
+        listMemoriesAction(),
+        listPendingAgentProposalsAction(),
+      ]);
       if (c.ok) setConversations(c.data);
       if (m.ok) setMemories(m.data);
+      if (p.ok) setPendingProposals(p.data);
     });
   }, []);
 
+  useEffect(() => {
+    refreshLists();
+  }, [refreshLists]);
+
   const openConversation = useCallback(async (id: string) => {
+    const reqId = ++requestIdRef.current;
     abortRef.current?.abort();
+    activeIdRef.current = id;
     setActiveId(id);
+    setBusy(false);
+    setStatus(null);
     setEditingId(null);
     setShowHistory(false);
     setLoadingConv(true);
     const res = await loadConversationAction(id);
+    if (reqId !== requestIdRef.current) return;
     setLoadingConv(false);
     if (res.ok) setMessages(res.data.map((m: StoredMessage) => ({ id: m.id, role: m.role, content: m.content, meta: m.meta })));
     else setNotice(res.message);
   }, []);
 
   const newConversation = useCallback(() => {
+    requestIdRef.current += 1;
     abortRef.current?.abort();
+    activeIdRef.current = null;
     setActiveId(null);
+    setBusy(false);
+    setStatus(null);
     setMessages([]);
     setEditingId(null);
     setInput("");
+    setPendingImage(null);
     setShowHistory(false);
     inputRef.current?.focus();
   }, []);
@@ -351,31 +385,75 @@ export default function AssistantChat({
   const send = useCallback(
     async (text: string, opts: { editId?: string | null } = {}) => {
       const message = text.trim();
-      if (!message || busy) return;
+      const img = pendingImage;
+      if ((!message && !img) || busy) return;
       if (!configured) {
         setNotice("گفتگو با دستیار فعلاً در دسترس نیست.");
         return;
       }
+      const reqId = ++requestIdRef.current;
       setNotice(null);
       setBusy(true);
       setStatus("در حال ارسال…");
       setInput("");
+      setPendingImage(null);
       setEditingId(null);
       const tempUser = `tmp-u-${Date.now()}`;
       const tempModel = `tmp-m-${Date.now()}`;
+      const displayUserText = message || (img ? `تصویر پیوست‌شده: ${img.name}` : "");
       setMessages((prev) => {
         const base = opts.editId ? prev.slice(0, Math.max(0, prev.findIndex((m) => m.id === opts.editId))) : prev;
-        return [...base, { id: tempUser, role: "user", content: message, meta: {} }, { id: tempModel, role: "model", content: "", meta: {}, pending: true }];
+        return [...base, { id: tempUser, role: "user", content: displayUserText, meta: {} }, { id: tempModel, role: "model", content: "", meta: {}, pending: true }];
       });
 
       const controller = new AbortController();
       abortRef.current = controller;
-      let conversationId = activeId;
+      let conversationId = activeIdRef.current;
+      const handleEvent = (ev: Record<string, any>) => {
+        if (reqId !== requestIdRef.current) return;
+        if (ev.type === "meta") {
+          conversationId = ev.conversationId;
+          activeIdRef.current = ev.conversationId;
+          setActiveId(ev.conversationId);
+        } else if (ev.type === "status") setStatus(ev.label);
+        else if (ev.type === "text") {
+          setStatus(null);
+          setMessages((prev) => prev.map((m) => (m.id === tempModel ? { ...m, content: m.content + ev.delta } : m)));
+        } else if (ev.type === "reset") {
+          setMessages((prev) => prev.map((m) => (m.id === tempModel ? { ...m, content: ev.content } : m)));
+        } else if (ev.type === "done") {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === tempModel
+                ? {
+                    id: ev.messageId,
+                    role: "model",
+                    content: ev.content,
+                    meta: {
+                      suggestions: ev.suggestions,
+                      proposals: ev.proposals,
+                      purchaseCards: ev.purchaseCards,
+                      actionProposals: ev.actionProposals,
+                      model: ev.model,
+                    },
+                  }
+                : m,
+            ),
+          );
+        } else if (ev.type === "error") {
+          setMessages((prev) => prev.map((m) => (m.id === tempModel ? { ...m, pending: false, error: ev.message } : m)));
+        }
+      };
       try {
         const res = await fetch("/api/assistant/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, conversationId: activeId, editMessageId: opts.editId ?? null }),
+          body: JSON.stringify({
+            message,
+            conversationId,
+            editMessageId: opts.editId ?? null,
+            image: img ? { mimeType: img.mimeType, data: img.data } : undefined,
+          }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) {
@@ -387,72 +465,48 @@ export default function AssistantChat({
         let buffer = "";
         for (;;) {
           const { value, done } = await reader.read();
-          if (done) break;
+          if (done || reqId !== requestIdRef.current) break;
           buffer += decoder.decode(value, { stream: true });
           let nl: number;
           while ((nl = buffer.indexOf("\n")) >= 0) {
             const line = buffer.slice(0, nl).trim();
             buffer = buffer.slice(nl + 1);
             if (!line) continue;
-            const ev = JSON.parse(line);
-            if (ev.type === "meta") {
-              conversationId = ev.conversationId;
-              setActiveId(ev.conversationId);
-            } else if (ev.type === "status") setStatus(ev.label);
-            else if (ev.type === "text") {
-              setStatus(null);
-              setMessages((prev) => prev.map((m) => (m.id === tempModel ? { ...m, content: m.content + ev.delta } : m)));
-            } else if (ev.type === "reset") {
-              setMessages((prev) => prev.map((m) => (m.id === tempModel ? { ...m, content: ev.content } : m)));
-            } else if (ev.type === "done") {
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === tempModel
-                    ? {
-                        id: ev.messageId,
-                        role: "model",
-                        content: ev.content,
-                        meta: {
-                          suggestions: ev.suggestions,
-                          proposals: ev.proposals,
-                          purchaseCards: ev.purchaseCards,
-                          actionProposals: ev.actionProposals,
-                          model: ev.model,
-                        },
-                      }
-                    : m,
-                ),
-              );
-            } else if (ev.type === "error") {
-              setMessages((prev) => prev.map((m) => (m.id === tempModel ? { ...m, pending: false, error: ev.message } : m)));
-            }
+            handleEvent(JSON.parse(line));
           }
+        }
+        if (buffer.trim() && reqId === requestIdRef.current) {
+          handleEvent(JSON.parse(buffer.trim()));
         }
       } catch (e) {
-        if (controller.signal.aborted) {
-          setMessages((prev) => prev.map((m) => (m.id === tempModel ? { ...m, pending: false, error: "متوقف شد." } : m)));
-        } else {
-          setMessages((prev) => prev.map((m) => (m.id === tempModel ? { ...m, pending: false, error: e instanceof Error ? e.message : "خطا" } : m)));
-        }
-      } finally {
-        setBusy(false);
-        setStatus(null);
-        abortRef.current = null;
-        // Real ids for the user message (edit needs them) come from the server.
-        if (conversationId) {
-          const fresh = await loadConversationAction(conversationId);
-          if (fresh.ok && fresh.data.length) {
-            setMessages((prev) => {
-              const errors = prev.filter((m) => m.error && m.role === "model" && !fresh.data.some((d) => d.id === m.id));
-              const stored: UiMessage[] = fresh.data.map((m) => ({ id: m.id, role: m.role, content: m.content, meta: m.meta }));
-              return errors.length ? [...stored, ...errors.map((m) => ({ ...m, pending: false }))] : stored;
-            });
+        if (reqId === requestIdRef.current) {
+          if (controller.signal.aborted) {
+            setMessages((prev) => prev.map((m) => (m.id === tempModel ? { ...m, pending: false, error: "متوقف شد." } : m)));
+          } else {
+            setMessages((prev) => prev.map((m) => (m.id === tempModel ? { ...m, pending: false, error: e instanceof Error ? e.message : "خطا" } : m)));
           }
         }
-        refreshLists();
+      } finally {
+        if (reqId === requestIdRef.current) {
+          setBusy(false);
+          setStatus(null);
+          abortRef.current = null;
+          // Real ids for the user message (edit needs them) come from the server.
+          if (conversationId && activeIdRef.current === conversationId) {
+            const fresh = await loadConversationAction(conversationId);
+            if (reqId === requestIdRef.current && activeIdRef.current === conversationId && fresh.ok && fresh.data.length) {
+              setMessages((prev) => {
+                const errors = prev.filter((m) => m.error && m.role === "model" && !fresh.data.some((d) => d.id === m.id));
+                const stored: UiMessage[] = fresh.data.map((m) => ({ id: m.id, role: m.role, content: m.content, meta: m.meta }));
+                return errors.length ? [...stored, ...errors.map((m) => ({ ...m, pending: false }))] : stored;
+              });
+            }
+          }
+          refreshLists();
+        }
       }
     },
-    [activeId, busy, configured, refreshLists],
+    [busy, configured, pendingImage, refreshLists],
   );
 
   // Questions handed over from the dashboard («از دستیار بپرس»).
@@ -465,37 +519,86 @@ export default function AssistantChat({
     return () => window.removeEventListener("assistant:ask", onAsk);
   }, [send]);
 
+  const handleImagePick = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const allowed = ["image/jpeg", "image/png", "image/webp"] as const;
+    if (!allowed.includes(file.type as (typeof allowed)[number])) {
+      setNotice("فقط تصویر با فرمت JPG، PNG یا WebP پشتیبانی می‌شود.");
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setNotice("حجم تصویر نباید بیشتر از ۴ مگابایت باشد.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const base64 = result.includes(",") ? result.split(",")[1] : "";
+      if (!base64) return;
+      setPendingImage({
+        mimeType: file.type as (typeof allowed)[number],
+        data: base64,
+        name: file.name,
+      });
+      setNotice(null);
+    };
+    reader.readAsDataURL(file);
+  };
+
   const decide = async (messageId: string, p: RecategorizeProposal, decision: "apply" | "dismiss") => {
-    const res = await decideProposalAction(messageId, p.id, decision);
-    setNotice(res.message ?? null);
-    if (res.ok) {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === messageId
-            ? { ...m, meta: { ...m.meta, proposals: m.meta.proposals?.map((x) => (x.id === p.id ? { ...x, status: decision === "apply" ? "applied" : "dismissed" } : x)) } }
-            : m,
-        ),
-      );
+    if (decidingIds[p.id]) return;
+    setDecidingIds((prev) => ({ ...prev, [p.id]: true }));
+    try {
+      const res = await decideProposalAction(messageId, p.id, decision);
+      setNotice(res.message ?? null);
+      if (res.ok) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === messageId
+              ? { ...m, meta: { ...m.meta, proposals: m.meta.proposals?.map((x) => (x.id === p.id ? { ...x, status: decision === "apply" ? "applied" : "dismissed" } : x)) } }
+              : m,
+          ),
+        );
+        router.refresh();
+      }
+    } finally {
+      setDecidingIds((prev) => ({ ...prev, [p.id]: false }));
     }
   };
 
-  const decideAction = async (messageId: string, ap: AgentProposalMeta, decision: "approve" | "reject") => {
-    const res = await decideAgentProposalAction(ap.id, decision);
-    setNotice(res.message ?? null);
-    if (res.ok) {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === messageId
-            ? {
-                ...m,
-                meta: {
-                  ...m.meta,
-                  actionProposals: m.meta.actionProposals?.map((x) => (x.id === ap.id ? res.data : x)),
-                },
-              }
-            : m,
-        ),
-      );
+  const decideAction = async (messageId: string | null, ap: AgentProposalMeta, decision: "approve" | "reject") => {
+    if (decidingIds[ap.id]) return;
+    setDecidingIds((prev) => ({ ...prev, [ap.id]: true }));
+    try {
+      const res = await decideAgentProposalAction(ap.id, decision);
+      setNotice(res.message ?? null);
+      if (res.ok) {
+        if (messageId) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === messageId
+                ? {
+                    ...m,
+                    meta: {
+                      ...m.meta,
+                      actionProposals: m.meta.actionProposals?.map((x) => (x.id === ap.id ? res.data : x)),
+                    },
+                  }
+                : m,
+            ),
+          );
+        }
+        setPendingProposals((prev) =>
+          res.data.status === "failed"
+            ? prev.map((x) => (x.id === ap.id ? res.data : x))
+            : prev.filter((x) => x.id !== ap.id),
+        );
+        if (res.data.status === "executed") router.refresh();
+      }
+    } finally {
+      setDecidingIds((prev) => ({ ...prev, [ap.id]: false }));
     }
   };
 
@@ -836,6 +939,43 @@ export default function AssistantChat({
         </div>
       )}
 
+      {pendingProposals.length > 0 && (
+        <div className="card ai-panel ai-proposals" dir="rtl">
+          <p className="text-[length:var(--fs-xs)] font-bold text-[var(--text)]">
+            اقدام‌های پیشنهادی در انتظار تأیید ({fa(pendingProposals.length)})
+          </p>
+          {pendingProposals.map((ap) => (
+            <div key={ap.id} className="ai-proposal">
+              <div className="min-w-0 flex-1">
+                <b className="block truncate text-[length:var(--fs-sm)]" dir="auto">{ap.title}</b>
+                <span className="muted block text-[length:var(--fs-xs)]" dir="auto">{ap.summary}</span>
+                {ap.executionError && (
+                  <span className="block text-[length:var(--fs-xs)] text-[var(--negative)]" dir="auto">{ap.executionError}</span>
+                )}
+              </div>
+              <div className="flex shrink-0 gap-1.5">
+                <button
+                  type="button"
+                  disabled={Boolean(decidingIds[ap.id])}
+                  className="btn btn-primary !min-h-8 !px-3 text-[length:var(--fs-xs)]"
+                  onClick={() => decideAction(null, ap, "approve")}
+                >
+                  {ap.status === "failed" ? "تلاش مجدد" : "تأیید و اجرا"}
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(decidingIds[ap.id])}
+                  className="btn btn-ghost !min-h-8 !px-2 text-[length:var(--fs-xs)]"
+                  onClick={() => decideAction(null, ap, "reject")}
+                >
+                  رد
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="ai-thread" aria-live="polite">
         {loadingConv && <p className="muted text-[length:var(--fs-sm)]">در حال بارگذاری گفتگو…</p>}
         {!loadingConv && messages.length === 0 && (
@@ -984,10 +1124,10 @@ export default function AssistantChat({
                         </div>
                         {p.status === "pending" ? (
                           <div className="flex shrink-0 gap-1.5">
-                            <button type="button" className="btn btn-primary !min-h-8 !px-3 text-[length:var(--fs-xs)]" onClick={() => decide(m.id, p, "apply")}>
+                            <button type="button" disabled={Boolean(decidingIds[p.id])} className="btn btn-primary !min-h-8 !px-3 text-[length:var(--fs-xs)]" onClick={() => decide(m.id, p, "apply")}>
                               اعمال
                             </button>
-                            <button type="button" className="btn btn-ghost !min-h-8 !px-2 text-[length:var(--fs-xs)]" onClick={() => decide(m.id, p, "dismiss")}>
+                            <button type="button" disabled={Boolean(decidingIds[p.id])} className="btn btn-ghost !min-h-8 !px-2 text-[length:var(--fs-xs)]" onClick={() => decide(m.id, p, "dismiss")}>
                               رد
                             </button>
                           </div>
@@ -1010,18 +1150,18 @@ export default function AssistantChat({
                             <span className="block text-[length:var(--fs-xs)] text-[var(--negative)]" dir="auto">{ap.executionError}</span>
                           )}
                         </div>
-                        {ap.status === "pending" ? (
+                        {ap.status === "pending" || ap.status === "failed" ? (
                           <div className="flex shrink-0 gap-1.5">
-                            <button type="button" className="btn btn-primary !min-h-8 !px-3 text-[length:var(--fs-xs)]" onClick={() => decideAction(m.id, ap, "approve")}>
-                              تأیید و اجرا
+                            <button type="button" disabled={Boolean(decidingIds[ap.id])} className="btn btn-primary !min-h-8 !px-3 text-[length:var(--fs-xs)]" onClick={() => decideAction(m.id, ap, "approve")}>
+                              {ap.status === "failed" ? "تلاش مجدد" : "تأیید و اجرا"}
                             </button>
-                            <button type="button" className="btn btn-ghost !min-h-8 !px-2 text-[length:var(--fs-xs)]" onClick={() => decideAction(m.id, ap, "reject")}>
+                            <button type="button" disabled={Boolean(decidingIds[ap.id])} className="btn btn-ghost !min-h-8 !px-2 text-[length:var(--fs-xs)]" onClick={() => decideAction(m.id, ap, "reject")}>
                               رد
                             </button>
                           </div>
                         ) : (
                           <span className="muted shrink-0 text-[length:var(--fs-xs)]">
-                            {ap.status === "executed" ? "اجرا شد ✓" : ap.status === "rejected" ? "رد شد" : ap.status === "failed" ? "ناموفق" : "تأیید شده"}
+                            {ap.status === "executed" ? "اجرا شد ✓" : ap.status === "rejected" ? "رد شد" : "تأیید شده"}
                           </span>
                         )}
                       </div>
@@ -1076,6 +1216,31 @@ export default function AssistantChat({
             </button>
           </div>
         )}
+        {pendingImage && (
+          <div className="ai-editing" dir="rtl">
+            <span className="truncate">تصویر پیوست‌شده: {pendingImage.name}</span>
+            <button type="button" className="ai-link" onClick={() => setPendingImage(null)}>
+              حذف تصویر
+            </button>
+          </div>
+        )}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={handleImagePick}
+        />
+        <button
+          type="button"
+          className="ai-icon-btn shrink-0"
+          disabled={!configured || busy}
+          onClick={() => fileInputRef.current?.click()}
+          aria-label="پیوست تصویر رسید یا اسکرین‌شات"
+          title="پیوست تصویر رسید یا اسکرین‌شات"
+        >
+          <Icon name="snapshot" size={18} />
+        </button>
         <textarea
           ref={inputRef}
           className="ai-input"
@@ -1098,7 +1263,7 @@ export default function AssistantChat({
             <Icon name="x" size={18} />
           </button>
         ) : (
-          <button type="submit" className="ai-send" disabled={!input.trim() || !configured} aria-label="ارسال">
+          <button type="submit" className="ai-send" disabled={(!input.trim() && !pendingImage) || !configured} aria-label="ارسال">
             <Icon name="send" size={18} />
           </button>
         )}

@@ -19,8 +19,21 @@ function inline(text: string, key = 0): ReactNode[] {
     const k = `${key}-${i++}`;
     if (t.startsWith("**") || t.startsWith("__")) out.push(<strong key={k}>{inline(t.slice(2, -2), i)}</strong>);
     else if (t.startsWith("`")) out.push(<code key={k} className="md-code">{t.slice(1, -1)}</code>);
-    else if (t.startsWith("[")) out.push(<span key={k}>{t.slice(1, t.indexOf("]"))}</span>);
-    else out.push(<em key={k}>{inline(t.slice(1, -1), i)}</em>);
+    else if (t.startsWith("[")) {
+      const split = t.indexOf("](");
+      const label = t.slice(1, split);
+      const rawUrl = t.slice(split + 2, -1).trim();
+      const isSafe = rawUrl.startsWith("/") || /^https?:\/\//i.test(rawUrl);
+      out.push(
+        isSafe ? (
+          <a key={k} href={rawUrl} target={rawUrl.startsWith("/") ? undefined : "_blank"} rel={rawUrl.startsWith("/") ? undefined : "noopener noreferrer"} className="text-[var(--action)] underline underline-offset-2 hover:opacity-80">
+            {label}
+          </a>
+        ) : (
+          <span key={k}>{label}</span>
+        ),
+      );
+    } else out.push(<em key={k}>{inline(t.slice(1, -1), i)}</em>);
     last = m.index + t.length;
   }
   if (last < text.length) out.push(text.slice(last));

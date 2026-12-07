@@ -842,6 +842,7 @@ const txSchema = z.object({
    * were 5 Toman, i.e. the fee leg was ~190 000× too small.
    */
   feeMode: z.enum(["irt", "native"]).optional(),
+  feeDeducted: z.enum(["0", "1"]).optional(),
 });
 
 /**
@@ -915,7 +916,7 @@ export async function createTransactionAction(_prev: ActionResult | null, fd: Fo
     }
     // An empty hidden field (e.g. priceMode on a non-trade form) means "not
     // set" — never an invalid enum value that blocks every expense/transfer.
-    for (const key of ["priceMode", "registryKind", "recurring", "feeMode"]) {
+    for (const key of ["priceMode", "registryKind", "recurring", "feeMode", "feeDeducted"]) {
       if (raw[key] === "") delete raw[key];
     }
     const idempotencyKey = String(raw.idempotencyKey || fd.get("idempotencyKey") || "").trim() || undefined;
@@ -1486,7 +1487,14 @@ export async function createTransactionAction(_prev: ActionResult | null, fd: Fo
           // dearer worth more dollars than it ever booked, and «همه» was refused
           // as an overdraft. So: enough QUANTITY is required, and the dollar
           // value leaving is the source's average book cost per unit.
-          const feeQty = D(fee).gt(0) ? D(fee).div(price) : D("0");
+          const feeQty =
+            input.fee && D(input.fee).gt(0)
+              ? sourceUnit === "IRT"
+                ? D(input.fee)
+                : sourceUnit === "IRR"
+                  ? input.feeMode === "native" ? D(input.fee) : D(input.fee).mul(10)
+                  : D(fee).div(price)
+              : D("0");
           const tenantScope = authUser?.id ? sql`and (je.user_id = ${authUser.id} or je.user_id is null)` : sql``;
           const balanceRes = await tx.execute(sql`
             select coalesce(sum(p.quantity), 0)::text as q, coalesce(sum(p.base_value), 0)::text as b
@@ -1495,9 +1503,18 @@ export async function createTransactionAction(_prev: ActionResult | null, fd: Fo
           `);
           const held = D((balanceRes.rows[0] as { q?: string })?.q ?? "0");
           const heldBase = D((balanceRes.rows[0] as { b?: string })?.b ?? "0");
-          if (D(qty).add(feeQty).gt(held)) {
+          const feeDeducted = input.feeDeducted === "1" && feeQty.gt(0);
+          if (feeDeducted) {
+            if (D(qty).gt(held)) {
+              throw new Error("موجودی حساب مبدأ کافی نیست.");
+            }
+            if (feeQty.gte(qty)) {
+              throw new Error("کارمزد باید کمتر از مبلغ انتقال باشد.");
+            }
+          } else if (D(qty).add(feeQty).gt(held)) {
             throw new Error(feeQty.gt(0) ? "موجودی حساب مبدأ برای این مبلغ و کارمزد کافی نیست." : "موجودی حساب مبدأ کافی نیست.");
           }
+          const transferQty = feeDeducted ? D(qty).sub(feeQty).toString() : qty;
           const bookUnit = held.gt(0) && heldBase.gt(0) ? heldBase.div(held).toString() : price;
           entry = await recordTransfer(
             {
@@ -1507,7 +1524,7 @@ export async function createTransactionAction(_prev: ActionResult | null, fd: Fo
               fromAccountId: input.primaryAccountId,
               toAccountId: input.counterAccountId,
               assetId,
-              quantity: qty,
+              quantity: transferQty,
               unitPrice: bookUnit,
               feeBase: feeQty.mul(bookUnit).toString(),
               feeAccountId: (await ensureFeeExpenseAccount(authUser?.id ?? null, tx))?.id,

@@ -24,7 +24,7 @@ import {
 import { clearChequeInTx } from "@/features/cheques/service";
 import { earmarkedToman } from "@/features/planning/planItems";
 import { payInstallment } from "@/features/planning/service";
-import { getLatestUsdIrtRate } from "@/lib/fx";
+import { getLatestUsdIrtRate, getLatestUsdIrtRateForUser } from "@/lib/fx";
 import { todayIso } from "@/lib/format";
 import { STABLECOIN_SYMBOLS } from "@/lib/stablecoins";
 
@@ -217,7 +217,9 @@ export async function getLiquidityOverview(
 ): Promise<LiquidityOverview> {
   let rate = rateOverride && D(rateOverride).gt(0) ? D(rateOverride).toString() : "0";
   if (D(rate).lte(0)) {
-    const fx = await getLatestUsdIrtRate().catch(() => ({ rate: "0" }));
+    const fx = userId
+      ? await getLatestUsdIrtRateForUser(userId).catch(() => ({ rate: "0" }))
+      : await getLatestUsdIrtRate().catch(() => ({ rate: "0" }));
     rate = D(fx.rate || "0").toString();
   }
   if (!userId) {

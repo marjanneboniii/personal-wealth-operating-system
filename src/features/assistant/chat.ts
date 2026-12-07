@@ -59,8 +59,64 @@ const TOOL_STATUS: Record<string, string> = {
   get_debts_and_deposits: "در حال بررسی جزئیات بدهی‌ها و سپرده‌ها…",
   list_pending_sms_drafts: "در حال بررسی پیش‌نویس‌های پیامک بانکی…",
   get_portfolio_analytics: "در حال بررسی تحلیل ریسک و بازدهی سبد دارایی…",
+  list_accounts: "در حال خواندن لیست حساب‌ها و کیف‌پول‌ها…",
+  get_recurring_payments: "در حال بررسی پرداخت‌های تکراری و اشتراک‌ها…",
+  get_reconciliation_status: "در حال بررسی مغایرت‌های بانکی…",
+  get_inflation_summary: "در حال بررسی ردیاب تورم شخصی…",
+  get_physical_assets: "در حال بررسی جزئیات املاک و خودروها…",
+  get_market_rates: "در حال خواندن نرخ لحظه‌ای ارز، طلا و رمزارز…",
+  update_financial_profile: "در حال به‌روزرسانی پروفایل مالی ساختاریافته…",
+  simulate_what_if: "در حال شبیه‌سازی سناریوی مالی…",
   propose_financial_action: "در حال آماده کردن پیشنهاد عملیات مالی (نیازمند تأیید شما)…",
 };
+
+function summarizeMessageMeta(meta: {
+  proposals?: RecategorizeProposal[];
+  purchaseCards?: PurchaseCardMeta[];
+  actionProposals?: AgentProposalMeta[];
+}): string {
+  const parts: string[] = [];
+  if (meta.purchaseCards?.length) {
+    parts.push(
+      meta.purchaseCards
+        .map((c) => `[کارت خرید: «${c.result.title}» — نتیجه: ${c.result.verdictLabel}، وضعیت: ${c.actionStatus}]`)
+        .join(" "),
+    );
+  }
+  if (meta.actionProposals?.length) {
+    parts.push(
+      meta.actionProposals
+        .map((a) => `[پیشنهاد اقدام (${a.actionType}): «${a.title}» — وضعیت: ${a.status}]`)
+        .join(" "),
+    );
+  }
+  if (meta.proposals?.length) {
+    const applied = meta.proposals.filter((p) => p.status === "applied").length;
+    const pending = meta.proposals.filter((p) => p.status === "pending").length;
+    parts.push(`[پیشنهادهای دسته‌بندی: ${meta.proposals.length} مورد (${applied} اعمال‌شده، ${pending} در انتظار)]`);
+  }
+  return parts.length ? `\n\n${parts.join(" ")}` : "";
+}
+
+function runSelfCritique(answer: string, ctx: ToolContext): string {
+  const notes: string[] = [];
+  if (ctx.actionProposals?.length) {
+    const hasMention = /تأیید|تایید|کارت|پیشنهاد/.test(answer);
+    if (!hasMention) {
+      notes.push("💡 **یادآوری تأیید:** کارت پیشنهاد اقدام مالی در پایین پیام قرار داده شد و تا زمان تأیید شما هیچ تغییری در دفترکل ثبت نمی‌شود.");
+    }
+  }
+  const latestCard = ctx.purchaseCards?.[ctx.purchaseCards.length - 1];
+  if (latestCard) {
+    const r = latestCard.result;
+    if ((r.verdict === "do_not_buy" || r.verdict === "defer") && r.fundingPlan.shortfallToman > 0 && !/کسری|کمبود|تبدیل/.test(answer)) {
+      notes.push(
+        `⚠️ **نکته خودنقدی:** برای این خرید حدود ${r.fundingPlan.shortfallToman.toLocaleString("fa-IR")} تومان کسری نقدینگی بانکی وجود دارد که در کارت مشاور خرید لحاظ شده است.`,
+      );
+    }
+  }
+  return notes.length ? `${answer}\n\n${notes.join("\n")}` : answer;
+}
 
 /**
  * Thought signatures are bound to the model that produced them. When a later
@@ -92,6 +148,8 @@ export async function* runChatTurn(input: {
   userId: string;
   conversationId?: string | null;
   message: string;
+  /** Optional receipt/SMS screenshot attached by the user. */
+  image?: { mimeType: "image/jpeg" | "image/png" | "image/webp"; data: string } | null;
   /** Edit-and-resend: replace this user message and everything after it. */
   editMessageId?: string | null;
   signal?: AbortSignal;
@@ -100,7 +158,7 @@ export async function* runChatTurn(input: {
   const message = input.message.trim();
   const deadline = Date.now() + TURN_BUDGET_MS;
   try {
-    if (!message) throw new AssistantError("unknown", 400);
+    if (!message && !input.image) throw new AssistantError("unknown", 400);
     const config = getAssistantConfig();
     if (!config.configured) throw new AssistantError("not_configured", 503);
     await enforceLimits(userId);
@@ -116,22 +174,32 @@ export async function* runChatTurn(input: {
       title = conv.title;
       if (input.editMessageId) await truncateFrom(userId, conversationId, input.editMessageId);
     } else {
-      conversationId = await createConversation(userId, message);
-      title = message.slice(0, 60);
+      conversationId = await createConversation(userId, message || "تحلیل تصویر");
+      title = (message || "تحلیل تصویر").slice(0, 60);
     }
     yield { type: "meta", conversationId, title };
 
     const history = await listMessages(userId, conversationId, HISTORY_MESSAGES);
-    await appendMessage(userId, conversationId, "user", message);
+    const storedUserText = input.image ? (message ? `${message}\n[تصویر پیوست‌شده]` : "[تصویر پیوست‌شده]") : message;
+    await appendMessage(userId, conversationId, "user", storedUserText);
 
     yield { type: "status", label: "در حال خواندن داده‌های مالی شما…" };
-    const [snapshot, memories] = await Promise.all([buildFinancialSnapshot(userId), listMemories(userId)]);
+    let [snapshot, memories] = await Promise.all([buildFinancialSnapshot(userId), listMemories(userId)]);
+
+    const userParts: Part[] = [];
+    if (message) userParts.push({ text: message });
+    if (input.image) {
+      userParts.push({ inlineData: { mimeType: input.image.mimeType, data: input.image.data } });
+    }
 
     const contents: Content[] = [
       ...history
         .filter((m) => m.content && !m.meta.error)
-        .map((m) => ({ role: m.role, parts: [{ text: m.content.slice(0, HISTORY_CHARS_EACH) }] })),
-      { role: "user", parts: [{ text: message }] },
+        .map((m) => ({
+          role: m.role,
+          parts: [{ text: (m.content.slice(0, HISTORY_CHARS_EACH) + (m.role === "model" ? summarizeMessageMeta(m.meta) : "")).slice(0, HISTORY_CHARS_EACH + 600) }],
+        })),
+      { role: "user", parts: userParts },
     ];
     // Gemini requires the conversation to start with a user turn and to
     // alternate; a turn that failed earlier leaves two user messages in a row.
@@ -145,7 +213,7 @@ export async function* runChatTurn(input: {
 
     const ctx: ToolContext = { userId, conversationId, snapshot, proposals: [], purchaseCards: [], actionProposals: [], memoryChanged: false };
     const ai = getGeminiClient();
-    const systemInstruction = buildSystemInstruction(snapshot, memories);
+    let systemInstruction = buildSystemInstruction(snapshot, memories);
     let fullText = "";
     const usage = { input: 0, output: 0 };
 
@@ -234,11 +302,18 @@ export async function* runChatTurn(input: {
 
       // Keep the model's own turn verbatim (thought signatures included) before answering its calls.
       contents.push({ role: "model", parts });
-      const responses: Part[] = [];
-      for (const call of calls) {
-        yield { type: "status", label: TOOL_STATUS[call.name] ?? "در حال بررسی…" };
-        const response = await runTool(call.name, call.args, ctx);
-        responses.push({ functionResponse: { name: call.name, id: call.id, response } });
+      const firstStatus = TOOL_STATUS[calls[0].name] ?? "در حال بررسی…";
+      yield { type: "status", label: calls.length > 1 ? `${firstStatus} (${calls.length} مورد هم‌زمان)` : firstStatus };
+      const prevMemChanged = ctx.memoryChanged;
+      const results = await Promise.all(calls.map((call) => runTool(call.name, call.args, ctx)));
+      const responses: Part[] = calls.map((call, idx) => ({
+        functionResponse: { name: call.name, id: call.id, response: results[idx] },
+      }));
+      if (ctx.memoryChanged && !prevMemChanged) {
+        memories = await listMemories(userId);
+        systemInstruction = buildSystemInstruction(ctx.snapshot, memories);
+      } else if (calls.some((c) => c.name === "update_employment_status" || c.name === "update_financial_profile")) {
+        systemInstruction = buildSystemInstruction(ctx.snapshot, memories);
       }
       contents.push({ role: "user", parts: responses });
       if (fullText && !fullText.endsWith("\n")) {
@@ -248,8 +323,9 @@ export async function* runChatTurn(input: {
       if (round === MAX_TOOL_ROUNDS - 1) throw new AssistantError("timeout", 504);
     }
 
-    const { answer, suggestions } = splitFollowups(fullText);
-    if (!answer) throw new AssistantError("blocked", 422);
+    const { answer: rawAnswer, suggestions } = splitFollowups(fullText);
+    if (!rawAnswer) throw new AssistantError("blocked", 422);
+    const answer = runSelfCritique(rawAnswer, ctx);
     const purchaseCards = ctx.purchaseCards ?? [];
     const actionProposals = ctx.actionProposals ?? [];
     const messageId = await appendMessage(userId, conversationId, "model", answer, {

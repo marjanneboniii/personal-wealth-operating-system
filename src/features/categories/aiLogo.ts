@@ -1,4 +1,4 @@
-import { getAssistantConfig, getGeminiClient } from "@/features/assistant/gemini";
+import { getAssistantConfig, getGeminiClient, thinkingConfigFor, usableModels } from "@/features/assistant/gemini";
 import type { IconName } from "@/components/ui/Icon";
 
 /**
@@ -271,17 +271,17 @@ export function heuristicCategoryAppearance(groupName: string): GuessedCategoryA
  * Gemini is unavailable or times out.
  */
 export async function guessCategoryAppearanceWithAI(groupName: string): Promise<GuessedCategoryAppearance> {
-  const clean = groupName.trim();
+  const clean = groupName.trim().slice(0, 60);
   const fallback = heuristicCategoryAppearance(clean);
   if (!clean) return fallback;
 
   const cfg = getAssistantConfig();
   if (!cfg.configured) return fallback;
 
-  try {
-    const client = getGeminiClient();
-    const prompt = `You are a Persian personal-finance taxonomy assistant.
-Given the new expense group name: "${clean}"
+  const chain = usableModels(cfg.models);
+  const safeName = clean.replace(/["\\\r\n]/g, " ");
+  const prompt = `You are a Persian personal-finance taxonomy assistant.
+Given the new expense group name: "${safeName}"
 Pick the single best matching icon from this exact list:
 ${CUSTOM_GROUP_ICONS.join(", ")}
 
@@ -292,20 +292,24 @@ Also provide 2 or 3 short natural Persian subcategory names for this group.
 Respond ONLY with valid JSON matching:
 {"icon":"<icon>","color":"<hex>","suggestions":["...","..."]}`;
 
+  const client = getGeminiClient();
+  for (const model of chain) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
+    const timer = setTimeout(() => controller.abort(), 5000);
     try {
+      const thinkingConfig = thinkingConfigFor(model);
       const res = await client.models.generateContent({
-        model: cfg.models[0],
+        model,
         contents: prompt,
         config: {
           responseMimeType: "application/json",
           temperature: 0.2,
-          maxOutputTokens: 220,
+          maxOutputTokens: 512,
+          ...(thinkingConfig ? { thinkingConfig } : {}),
           abortSignal: controller.signal,
         },
       });
-      const raw = res.text?.trim() ?? "";
+      const raw = (res.text?.trim() ?? "").replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
       const parsed = JSON.parse(raw) as { icon?: string; color?: string; suggestions?: unknown };
       const icon = CUSTOM_GROUP_ICONS.includes(parsed.icon as IconName)
         ? (parsed.icon as IconName)
@@ -325,12 +329,13 @@ Respond ONLY with valid JSON matching:
         suggestions: suggestions.length > 0 ? suggestions : fallback.suggestions,
         byAi: true,
       };
+    } catch {
+      // Try next full-flash fallback model
     } finally {
       clearTimeout(timer);
     }
-  } catch {
-    return fallback;
   }
+  return fallback;
 }
 
 /**

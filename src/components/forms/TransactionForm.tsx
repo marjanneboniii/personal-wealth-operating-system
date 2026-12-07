@@ -244,6 +244,7 @@ export default function TransactionForm({
   const [registryKey, setRegistryKey] = useState("");
   const [salePrice, setSalePrice] = useState("");
   const [fee, setFee] = useState("");
+  const [transferFeeDeducted, setTransferFeeDeducted] = useState(false);
   const [entryDate, setEntryDate] = useState(initialEntryDate ?? today);
   const [description, setDescription] = useState(initialDescription ?? initialTitle ?? "");
   // Kept after a save: a trip is usually several expenses in a row.
@@ -310,6 +311,7 @@ export default function TransactionForm({
       setIncomeAmount("");
       setRecurring(false);
       setFee("");
+      setTransferFeeDeducted(false);
       setDescription("");
       setSelectedDebt(null);
       setSelectedInst(null);
@@ -629,6 +631,33 @@ export default function TransactionForm({
     : null;
   const feeExceedsProceeds =
     (type === "sell" && !!settleNet && settleNet.lte(0)) || (!!registryNet && registryNet.lte(0));
+  const transferTypedDec =
+    type === "transfer"
+      ? transferIsToman
+        ? amountValue
+        : quantityValue
+      : null;
+  const transferHeldRaw =
+    type === "transfer" && fromId && balances[fromId]
+      ? transferSymbol === "IRR"
+        ? D(balances[fromId]).div(10)
+        : D(balances[fromId])
+      : null;
+  const transferHeldDec =
+    transferHeldRaw && transferIsToman
+      ? D(transferHeldRaw.toString().split(".")[0])
+      : transferHeldRaw;
+  const transferFeeExceedsAmount =
+    type === "transfer" && transferFeeDeducted && !!feeValue && !!transferTypedDec && transferTypedDec.gt(0) && feeValue.gte(transferTypedDec);
+  const transferAdditiveOverBalance =
+    type === "transfer" &&
+    !transferFeeDeducted &&
+    !!feeValue &&
+    !!transferTypedDec &&
+    !!transferHeldDec &&
+    transferTypedDec.gt(0) &&
+    transferTypedDec.lte(transferHeldDec) &&
+    transferTypedDec.add(feeValue).gt(transferHeldDec);
 
   const transferTargetHint = transferIsToman
     ? "حساب بانکی، تومانِ صرافی داخلی یا تومانِ کارگزاری دیگری ندارید."
@@ -679,6 +708,8 @@ export default function TransactionForm({
     if (overHeld) missing.push("مقدار کمتر یا برابر موجودی");
   } else if (!hasAmount) missing.push("مبلغ");
   if (feeExceedsProceeds) missing.push("کارمزد کمتر از مبلغ فروش");
+  if (transferFeeExceedsAmount) missing.push("کارمزد کمتر از مبلغ انتقال");
+  if (transferAdditiveOverBalance) missing.push("کسر کارمزد از مبلغ انتقال یا مبلغ کمتر");
   if (!entryDate) missing.push("تاریخ");
   const ready = missing.length === 0 && (!needsHistoricalPurchase || (datedRate?.date === entryDate && !!datedRate.rate));
 
@@ -831,6 +862,18 @@ export default function TransactionForm({
     if (!transferIsToman && hasQuantity) {
       summary.push(["مقدار", <span key="tq" className="num">{`${formatQty(quantity, transferQtyDecimals)} ${transferUnitLabel}`}</span>]);
     }
+    if (feeValue && transferTypedDec && transferTypedDec.gt(0)) {
+      const outVal = transferFeeDeducted ? transferTypedDec : transferTypedDec.add(feeValue);
+      const inVal = transferFeeDeducted ? transferTypedDec.sub(feeValue) : transferTypedDec;
+      const fmtTransfer = (v: ReturnType<typeof D>) =>
+        transferIsToman ? formatMoney(v.toFixed(0), "IRT") : `${formatQty(v.toString(), transferQtyDecimals)} ${transferUnitLabel}`;
+      if (inVal.gt(0)) {
+        summary.push(
+          [`خروج از ${accountLabel(fromAccount)}`, <b key="to" className="num" style={{ color: "var(--negative)" }}>− {fmtTransfer(outVal)}</b>],
+          [`واریز به ${accountLabel(toAccount)}`, <b key="ti" className="num" style={{ color: "var(--positive)" }}>+ {fmtTransfer(inVal)}</b>],
+        );
+      }
+    }
   } else if (!isNonCash && !isTrade) {
     summary.push([type === "income" ? "واریز به" : "پرداخت از", accountLabel(moneyAccount)]);
   }
@@ -880,6 +923,7 @@ export default function TransactionForm({
       <input type="hidden" name="quantity" value={(isTrade && !isRegistrySale) || (type === "transfer" && !transferIsToman) ? quantity : ""} />
       <input type="hidden" name="fee" value={type === "expense" ? "" : fee} />
       <input type="hidden" name="feeMode" value={feeInToman ? "irt" : "native"} />
+      <input type="hidden" name="feeDeducted" value={type === "transfer" && transferFeeDeducted ? "1" : "0"} />
       <input type="hidden" name="description" value={finalDescription} />
       <input type="hidden" name="tags" value={tagsText} />
       <input type="hidden" name="chequeId" value={cheque && chequeOpen ? cheque.id : ""} />
@@ -1001,7 +1045,10 @@ export default function TransactionForm({
           setFromId={(id) => {
             setFromAccountId(id);
             setToAccountId("");
+            setIrtAmount("");
             setQuantity("");
+            setFee("");
+            setTransferFeeDeducted(false);
           }}
           toId={toId}
           setToId={setToAccountId}
@@ -1021,6 +1068,8 @@ export default function TransactionForm({
           quantityToman={transferQuantityToman}
           fee={fee}
           setFee={setFee}
+          feeDeducted={transferFeeDeducted}
+          setFeeDeducted={setTransferFeeDeducted}
           feeInToman={feeInToman}
           feeSymbol={feeSymbol}
           entryDate={entryDate}

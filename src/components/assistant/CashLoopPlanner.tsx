@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import type { FinancialSnapshot } from "@/features/assistant/snapshot";
 import { fmtToman } from "@/features/assistant/analysis";
-import { daysUntilIso, formatShortDate, toFaDigits, todayIso } from "@/lib/format";
+import { addMonthsIso, daysUntilIso, formatShortDate, toFaDigits, todayIso } from "@/lib/format";
 import Icon from "@/components/ui/Icon";
 import AmountInput from "@/components/ui/AmountInput";
 import { amountToWords } from "@/lib/numberToWords";
@@ -436,6 +437,65 @@ export const GENERAL_QUICK_QUESTIONS = [
 
 export const ASSISTANT_QUICK_QUESTIONS = OWNER_QUICK_QUESTIONS;
 
+const PURCHASES_STORAGE_KEY = "tavazon:cashloop:purchases";
+const INCLUDE_PURCHASES_STORAGE_KEY = "tavazon:cashloop:includePurchases";
+const CASHLOOP_STORAGE_EVENT = "tavazon:cashloop:storage";
+const EMPTY_PURCHASES: PurchaseItem[] = [];
+
+let cachedPurchasesRaw: string | null | undefined = undefined;
+let cachedPurchasesValue: PurchaseItem[] = EMPTY_PURCHASES;
+
+function subscribeCashloopStorage(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (!e.key || e.key === PURCHASES_STORAGE_KEY || e.key === INCLUDE_PURCHASES_STORAGE_KEY) {
+      listener();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(CASHLOOP_STORAGE_EVENT, listener);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(CASHLOOP_STORAGE_EVENT, listener);
+  };
+}
+
+function getPurchasesSnapshot(): PurchaseItem[] {
+  if (typeof window === "undefined") return EMPTY_PURCHASES;
+  try {
+    const raw = window.localStorage.getItem(PURCHASES_STORAGE_KEY);
+    if (raw === cachedPurchasesRaw) return cachedPurchasesValue;
+    cachedPurchasesRaw = raw;
+    if (!raw) {
+      cachedPurchasesValue = EMPTY_PURCHASES;
+      return cachedPurchasesValue;
+    }
+    const parsed = JSON.parse(raw);
+    cachedPurchasesValue = Array.isArray(parsed) ? (parsed as PurchaseItem[]) : EMPTY_PURCHASES;
+    return cachedPurchasesValue;
+  } catch {
+    return EMPTY_PURCHASES;
+  }
+}
+
+function getPurchasesServerSnapshot(): PurchaseItem[] {
+  return EMPTY_PURCHASES;
+}
+
+function getIncludePurchasesSnapshot(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const raw = window.localStorage.getItem(INCLUDE_PURCHASES_STORAGE_KEY);
+    return raw === null ? true : raw === "true";
+  } catch {
+    return true;
+  }
+}
+
+function getIncludePurchasesServerSnapshot(): boolean {
+  return true;
+}
+
 const JOB_SCENARIO_OPTIONS: {
   key: JobScenario;
   title: string;
@@ -486,6 +546,7 @@ export default function CashLoopPlanner({
   purchaseCases = [],
   plannedTransactions = [],
 }: Props) {
+  const router = useRouter();
   // ── Active Planner Sub-Tab ──
   const [activeTab, setActiveTab] = useState<PlannerTab>("coverage");
 
@@ -562,20 +623,76 @@ export default function CashLoopPlanner({
           : avgMonthlyIncome > 0
             ? "stable"
             : "unemployed";
-  const [jobScenario, setJobScenario] = useState<JobScenario>(initialJobScenario);
-  const [contractMonths, setContractMonths] = useState<number>(3);
-  const [monthlySalary, setMonthlySalary] = useState<number>(
+  const liveSalary =
     s?.employment?.activeMonthlyIncomeToman && s.employment.activeMonthlyIncomeToman > 0
       ? s.employment.activeMonthlyIncomeToman
       : avgMonthlyIncome > 0
         ? Math.round(avgMonthlyIncome)
-        : 25_000_000,
-  );
+        : 25_000_000;
+
+  const [jobScenario, setJobScenario] = useState<JobScenario>(initialJobScenario);
+  const [contractMonths, setContractMonths] = useState<number>(3);
+  const [monthlySalary, setMonthlySalary] = useState<number>(liveSalary);
   const [customQuestion, setCustomQuestion] = useState("");
 
-  // ── Future Purchases ──
-  const [purchases, setPurchases] = useState<PurchaseItem[]>([]);
-  const [includePurchases, setIncludePurchases] = useState<boolean>(true);
+  // همگام‌سازی پارامترهای پایه با رفرش داده‌های سرور (بدون setState در useEffect)
+  const [prevDefaultMonthlyExpense, setPrevDefaultMonthlyExpense] = useState<number>(defaultMonthlyExpense);
+  if (defaultMonthlyExpense !== prevDefaultMonthlyExpense) {
+    setPrevDefaultMonthlyExpense(defaultMonthlyExpense);
+    setMonthlyExpense(defaultMonthlyExpense);
+  }
+
+  const [prevBaseRate, setPrevBaseRate] = useState<number>(baseRate);
+  if (baseRate !== prevBaseRate) {
+    setPrevBaseRate(baseRate);
+    setRate(baseRate);
+  }
+
+  const [prevInitialJobScenario, setPrevInitialJobScenario] = useState<JobScenario>(initialJobScenario);
+  if (initialJobScenario !== prevInitialJobScenario) {
+    setPrevInitialJobScenario(initialJobScenario);
+    setJobScenario(initialJobScenario);
+  }
+
+  const [prevLiveSalary, setPrevLiveSalary] = useState<number>(liveSalary);
+  if (liveSalary !== prevLiveSalary) {
+    setPrevLiveSalary(liveSalary);
+    setMonthlySalary(liveSalary);
+  }
+
+  // ── Future Purchases (ذخیره در localStorage با useSyncExternalStore) ──
+  const purchases = useSyncExternalStore(
+    subscribeCashloopStorage,
+    getPurchasesSnapshot,
+    getPurchasesServerSnapshot,
+  );
+  const includePurchases = useSyncExternalStore(
+    subscribeCashloopStorage,
+    getIncludePurchasesSnapshot,
+    getIncludePurchasesServerSnapshot,
+  );
+
+  const setPurchases = (updater: PurchaseItem[] | ((prev: PurchaseItem[]) => PurchaseItem[])) => {
+    if (typeof window === "undefined") return;
+    const current = getPurchasesSnapshot();
+    const next = typeof updater === "function" ? updater(current) : updater;
+    try {
+      window.localStorage.setItem(PURCHASES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // نادیده گرفتن خطای حافظه محلی
+    }
+    window.dispatchEvent(new Event(CASHLOOP_STORAGE_EVENT));
+  };
+
+  const setIncludePurchases = (next: boolean) => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(INCLUDE_PURCHASES_STORAGE_KEY, String(next));
+    } catch {
+      // نادیده گرفتن خطای حافظه محلی
+    }
+    window.dispatchEvent(new Event(CASHLOOP_STORAGE_EVENT));
+  };
   const [purchaseFilter, setPurchaseFilter] = useState<string>("all");
   const [newTitle, setNewTitle] = useState("");
   const [newAmount, setNewAmount] = useState<number>(10_000_000);
@@ -715,15 +832,16 @@ export default function CashLoopPlanner({
     setSelectedPresetTitle(preset.title);
   };
 
-  // ── Obligations within selected horizon ──
+  // ── Obligations within selected horizon (including overdue) ──
   const today = s?.asOf || todayIso();
-  const maxDays = horizon * 30;
+  const horizonEnd = addMonthsIso(today, horizon);
+  const maxDays = daysUntilIso(horizonEnd, today);
   const obligationsInWindow = useMemo(() => {
     const upcoming = Array.isArray(s?.obligations?.upcoming) ? s.obligations.upcoming : [];
     return upcoming.filter((u) => {
       if (!u || !u.date) return false;
       const days = daysUntilIso(u.date, today);
-      return days >= 0 && days <= maxDays;
+      return days <= maxDays;
     });
   }, [s, today, maxDays]);
 
@@ -1359,6 +1477,9 @@ ${question}`;
                       try {
                         const res = await createFundingFlowAction({
                           title: `تأمین نقدینگی ${toFaDigits(String(horizon))} ماهه (${activeJobOption.shortLabel})`,
+                          sourceAccountId: liquidityOverview?.stablecoinAccounts?.[0]?.id ?? null,
+                          exchangeTomanAccountId: liquidityOverview?.exchangeTomanAccounts?.[0]?.id ?? null,
+                          destBankAccountId: liquidityOverview?.bankAccounts?.[0]?.id ?? null,
                           targetToman: String(Math.round(activeDeficitToman)),
                           bankShortfallToman: String(Math.round(activeDeficitToman)),
                           targetKind: debtStrategy === "full" ? "installment" : "expense",
@@ -1366,6 +1487,7 @@ ${question}`;
                           plannedSellQty: activeNeededUsdt > 0 ? String(activeNeededUsdt) : null,
                         });
                         setFlowNotice(res.message);
+                        if (res.ok) router.refresh();
                       } catch {
                         setFlowNotice("خطا در ایجاد جریان تأمین نقدینگی.");
                       } finally {

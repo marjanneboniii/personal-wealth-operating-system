@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { Type, type FunctionDeclaration } from "@google/genai";
 import { and, asc, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { commodityItems, commodityPriceRecords, journalEntries, purchaseDecisions } from "@/db/schema";
+import { commodityItems, commodityPriceRecords, journalEntries, marketReferenceQuotes, purchaseDecisions, wallexAssetCatalog } from "@/db/schema";
 import { getAnalyticsSummary } from "@/features/analytics/service";
 import { listSmsDrafts } from "@/features/bankImport/sms";
 import { listPurchaseCases } from "@/features/budgets/purchaseCaseService";
@@ -12,8 +12,13 @@ import { getTransactions } from "@/features/ledger/queries";
 import { getCategoryById, getFlowByCategory, listCategoryTree, type CategoryRow } from "@/features/categories/service";
 import { getLiquidityOverview, listFundingFlows } from "@/features/liquidity/service";
 import { listDebts, listInstallmentSchedule } from "@/features/planning/service";
-import { setEmploymentProfile, type EmploymentStatus } from "@/features/preferences/service";
-import { recentJalaliMonths, todayIso } from "@/lib/format";
+import { setEmploymentProfile, setFinancialProfile, type EmploymentStatus, type RiskTolerance } from "@/features/preferences/service";
+import { listPropertyEconomics } from "@/features/properties/service";
+import { listRecurringPayments } from "@/features/recurring/service";
+import { reconcileMismatches } from "@/features/reconcile/service";
+import { getInflationDashboard } from "@/features/inflation/service";
+import { listVehicleOverview } from "@/features/vehicles/service";
+import { JALALI_MONTHS, recentJalaliMonths, todayIso, toJalali } from "@/lib/format";
 import { evaluatePurchase, type CommodityPriceHistory, type PurchaseUrgency } from "./purchaseAdvisor";
 import { invalidateSnapshot, txToman, type FinancialSnapshot } from "./snapshot";
 import { createAgentProposal, type AgentActionType } from "./proposals";
@@ -49,6 +54,7 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
         query: { type: Type.STRING, description: "Text that must appear in the description (merchant, keyword)." },
         category: { type: Type.STRING, description: "Category or category-group name to filter by (substring match)." },
         min_toman: { type: Type.NUMBER, description: "Only transactions of at least this many Toman." },
+        max_toman: { type: Type.NUMBER, description: "Only transactions of at most this many Toman." },
         limit: { type: Type.INTEGER, description: "Max rows (1-60). Default 40." },
       },
     },
@@ -206,9 +212,89 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
     parameters: { type: Type.OBJECT, properties: {} },
   },
   {
+    name: "list_accounts",
+    description:
+      "List the user's active bank, cash, exchange, and stablecoin accounts with their exact UUID `accountId`, balances in native units and Toman, and flags (`spendFrom`, `isTradingMargin`, `restrictedToman`). Call this BEFORE proposing actions that need an `accountId`.",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "get_recurring_payments",
+    description:
+      "List recurring bills, detected monthly subscriptions, active insurance premiums, and the 12-month recurring obligations schedule.",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "get_reconciliation_status",
+    description:
+      "List bank/wallet accounts whose latest reported bank balance disagrees with the ledger, including `checkpointId`, `accountId`, `difference`, and `asOf`.",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "get_inflation_summary",
+    description:
+      "Return the user's Personal Inflation Tracker summary (6-month basket inflation, top rising items, and observation count).",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "get_physical_assets",
+    description:
+      "Return real estate properties and vehicles owned by the user: current & purchase values, 12-month rent/maintenance costs, gross/net yields, monthly vehicle cost, and upcoming vehicle due dates.",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "simulate_what_if",
+    description:
+      "Run a deterministic what-if financial simulation (without saving anything) to check the impact of an extra monthly expense/income, a one-time expense, a USD/IRT rate change, selling a physical asset (to cash, stablecoin, or interest-bearing deposit), or taking a new loan (computing monthly PMT installment) on runway, monthly net cashflow, and convertible liquidity.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        extra_monthly_expense_toman: { type: Type.NUMBER, description: "Additional recurring monthly expense in Toman (e.g. new installment or rent hike)." },
+        extra_monthly_income_toman: { type: Type.NUMBER, description: "Additional recurring monthly income in Toman." },
+        one_time_expense_toman: { type: Type.NUMBER, description: "One-time purchase or outflow in Toman." },
+        usd_rate_change_pct: { type: Type.NUMBER, description: "Hypothetical USD/IRT rate change in percent (e.g. 20 for +20%, -10 for -10%)." },
+        sell_asset_toman: { type: Type.NUMBER, description: "Proceeds in Toman from selling a physical/illiquid asset (e.g. car, property, gold)." },
+        convert_proceeds_to: { type: Type.STRING, enum: ["bank_cash", "stablecoin", "deposit"], description: "Where asset sale proceeds go. Default bank_cash." },
+        deposit_annual_rate_pct: { type: Type.NUMBER, description: "Annual deposit interest rate (%) when convert_proceeds_to is 'deposit'." },
+        new_loan_amount_toman: { type: Type.NUMBER, description: "Principal amount of a hypothetical new loan in Toman." },
+        new_loan_annual_rate_pct: { type: Type.NUMBER, description: "Annual interest rate (%) of the new loan (e.g. 23)." },
+        new_loan_term_months: { type: Type.INTEGER, description: "Repayment term in months for the new loan (e.g. 12, 24, 36)." },
+        horizon_months: { type: Type.INTEGER, description: "Simulation horizon in months (1-12). Default 6." },
+      },
+    },
+  },
+  {
+    name: "get_market_rates",
+    description:
+      "Return the user's live USD/IRT rate plus latest market reference quotes (FX, gold, coins) and active crypto/stablecoin/gold catalog prices (both Toman `priceTmn` and Tether `priceUsdt`). Supports optional `query` (e.g. 'USD', 'BTC', 'USDT', 'طلا', 'سکه') and `kind` filter.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        query: { type: Type.STRING, description: "Optional symbol or Persian/Latin name filter (e.g. 'BTC', 'USDT', 'طلا', 'EUR')." },
+        kind: { type: Type.STRING, enum: ["all", "fx", "crypto", "stablecoin", "gold"], description: "Optional category filter. Default 'all'." },
+      },
+    },
+  },
+  {
+    name: "update_financial_profile",
+    description:
+      "Save the user's structured financial profile preferences: minimum emergency bank cash floor in Toman, risk tolerance (`conservative` | `moderate` | `aggressive`), and preferred asset liquidation order (`bank_cash`, `exchange_toman`, `stablecoin`, `gold`, `crypto`, `deposit`, `property_vehicle`).",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        emergency_cash_floor_toman: { type: Type.NUMBER, description: "Minimum bank cash floor in Toman to preserve (0 or positive number)." },
+        risk_tolerance: { type: Type.STRING, enum: ["conservative", "moderate", "aggressive", "unknown"], description: "User risk appetite." },
+        liquidation_priority: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description: "Ordered asset liquidation priority (e.g. ['bank_cash', 'exchange_toman', 'stablecoin', 'gold', 'crypto', 'deposit', 'property_vehicle']).",
+        },
+      },
+    },
+  },
+  {
     name: "propose_financial_action",
     description:
-      "Create a human-in-the-loop financial action proposal for the user to explicitly approve or reject in the UI. NEVER mutates the ledger or database until the user clicks Approve. Use for creating/advancing liquidity funding flows (FX sale -> bank transfer -> expense/installment/cheque), paying an installment, or importing a pending bank SMS draft.",
+      "Create a human-in-the-loop financial action proposal for the user to explicitly approve or reject in the UI. NEVER mutates the ledger or database until the user clicks Approve. Always fetch real UUIDs first (`list_accounts`, `get_liquidity_flows`, `list_cheques`, `get_reconciliation_status`, `list_pending_sms_drafts`).",
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -221,6 +307,11 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
             "execute_liquidity_expense",
             "pay_installment",
             "import_bank_sms",
+            "record_transaction",
+            "create_budget",
+            "update_budget",
+            "clear_cheque",
+            "reconcile_adjust",
           ],
           description: "Type of financial action to propose.",
         },
@@ -228,7 +319,7 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
         summary: { type: Type.STRING, description: "Clear Persian explanation of what will be recorded upon approval (max 600 chars)." },
         payload: {
           type: Type.OBJECT,
-          description: "Structured parameters required for execution (e.g. targetToman, flowId, actualSellQty, exchangeRateToman, installmentId, cashAccountId, etc.).",
+          description: "Structured parameters required for execution (e.g. accountId, amountToman, targetToman, flowId, installmentId, chequeId, checkpointId, budgetId, name, etc.).",
         },
         impact_preview: {
           type: Type.OBJECT,
@@ -302,6 +393,22 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
         return await runListPendingSmsDrafts(ctx);
       case "get_portfolio_analytics":
         return await runGetPortfolioAnalytics(ctx);
+      case "list_accounts":
+        return await runListAccounts(ctx);
+      case "get_recurring_payments":
+        return await runGetRecurringPayments(ctx);
+      case "get_reconciliation_status":
+        return await runGetReconciliationStatus(ctx);
+      case "get_inflation_summary":
+        return await runGetInflationSummary(ctx);
+      case "get_physical_assets":
+        return await runGetPhysicalAssets(ctx);
+      case "get_market_rates":
+        return await runGetMarketRates(args, ctx);
+      case "update_financial_profile":
+        return await runUpdateFinancialProfile(args, ctx);
+      case "simulate_what_if":
+        return runSimulateWhatIf(args, ctx);
       case "propose_financial_action":
         return await runProposeFinancialAction(args, ctx);
       default:
@@ -321,10 +428,14 @@ async function searchTransactions(args: Record<string, unknown>, ctx: ToolContex
   const query = typeof args.query === "string" ? args.query.trim().slice(0, 60) : "";
   const category = typeof args.category === "string" ? args.category.trim() : "";
   const minToman = Number(args.min_toman) || 0;
+  const maxTomanRaw = Number(args.max_toman);
+  const maxToman = Number.isFinite(maxTomanRaw) && maxTomanRaw > 0 ? maxTomanRaw : Infinity;
   const type = typeof args.type === "string" && /^[a-z_]{2,20}$/.test(args.type) ? args.type : undefined;
-  const rows = await getTransactions({ userId: ctx.userId, from, to, type, q: query || undefined, limit: category || minToman ? 500 : limit });
+  const hasClientFilter = Boolean(category || minToman > 0 || maxToman < Infinity);
+  const fetchLimit = hasClientFilter ? 1500 : limit;
+  const rows = await getTransactions({ userId: ctx.userId, from, to, type, q: query || undefined, limit: fetchLimit });
   const rate = ctx.snapshot.usdToToman;
-  const out = rows
+  const filtered = rows
     .map((t) => {
       const assetLeg = t.lines.find((l) => l.accountType === "asset" && Number(l.quantity) < 0) ?? t.lines.find((l) => l.accountType === "asset");
       return {
@@ -340,9 +451,15 @@ async function searchTransactions(args: Record<string, unknown>, ctx: ToolContex
       };
     })
     .filter((t) => !category || `${t.category ?? ""} ${t.group ?? ""}`.includes(category))
-    .filter((t) => t.amountToman >= minToman)
-    .slice(0, limit);
-  return { from, to, count: out.length, transactions: out };
+    .filter((t) => t.amountToman >= minToman && t.amountToman <= maxToman);
+  const out = filtered.slice(0, limit);
+  return {
+    from,
+    to,
+    count: out.length,
+    truncated: filtered.length > limit || (hasClientFilter && rows.length >= fetchLimit),
+    transactions: out,
+  };
 }
 
 async function categoryHistory(args: Record<string, unknown>, ctx: ToolContext) {
@@ -379,14 +496,16 @@ async function installmentSchedule(args: Record<string, unknown>, ctx: ToolConte
   const end = addDays(today, months * 31);
   const { rows } = await listInstallmentSchedule(ctx.userId);
   const open = rows.filter((r) => r.status !== "paid" && r.dueDate <= end && Number(r.dueToman) > 0);
-  const byMonth = new Map<string, { payableToman: number; receivableToman: number; items: unknown[] }>();
+  const byMonth = new Map<string, { label: string; payableToman: number; receivableToman: number; items: unknown[] }>();
   for (const r of open) {
-    const key = String(r.dueDate).slice(0, 7);
-    const b = byMonth.get(key) ?? { payableToman: 0, receivableToman: 0, items: [] };
+    const j = toJalali(r.dueDate);
+    const key = `${j.y}-${String(j.m).padStart(2, "0")}`;
+    const label = `${JALALI_MONTHS[j.m - 1]} ${j.y}`;
+    const b = byMonth.get(key) ?? { label, payableToman: 0, receivableToman: 0, items: [] };
     const toman = Math.round(Number(r.dueToman));
     if (r.direction === "receivable") b.receivableToman += toman;
     else b.payableToman += toman;
-    b.items.push({ date: r.dueDate, title: r.title, toman, direction: r.direction, overdue: r.dueDate < today });
+    b.items.push({ id: r.id, date: r.dueDate, title: r.title, toman, direction: r.direction, overdue: r.dueDate < today });
     byMonth.set(key, b);
   }
   return { horizonEnd: end, months: Object.fromEntries([...byMonth.entries()].sort()) };
@@ -659,6 +778,284 @@ async function runGetPortfolioAnalytics(ctx: ToolContext): Promise<Record<string
   };
 }
 
+async function runListAccounts(ctx: ToolContext): Promise<Record<string, unknown>> {
+  const sources = ctx.snapshot.fundingSources ?? [];
+  return {
+    count: sources.length,
+    accounts: sources.map((a) => ({
+      accountId: a.accountId,
+      name: a.name,
+      walletName: a.walletName,
+      walletKind: a.walletKind,
+      symbol: a.symbol,
+      balance: a.balance,
+      balanceToman: a.balanceToman,
+      spendFrom: a.spendFrom,
+      isTradingMargin: a.isTradingMargin,
+      restrictedToman: a.restrictedToman,
+      lastActivity: a.lastActivity,
+    })),
+  };
+}
+
+async function runGetRecurringPayments(ctx: ToolContext): Promise<Record<string, unknown>> {
+  const overview = await listRecurringPayments(ctx.userId);
+  return {
+    next12Toman: Math.round(Number(overview.next12Toman) || 0),
+    detectedSubscriptions: overview.detected,
+    insurancePremiums: overview.premiums,
+    installments: overview.installments,
+    endingThisMonth: overview.endingThisMonth,
+    startingNextMonth: overview.startingNextMonth,
+    monthlySchedule: overview.months.slice(0, 12),
+  };
+}
+
+async function runGetReconciliationStatus(ctx: ToolContext): Promise<Record<string, unknown>> {
+  const mismatches = await reconcileMismatches(ctx.userId);
+  return {
+    mismatchCount: mismatches.length,
+    mismatches: mismatches.map((m) => ({
+      accountId: m.accountId,
+      name: m.name,
+      symbol: m.symbol,
+      ledgerNow: m.ledgerNow,
+      ledgerAtCheckpoint: m.ledgerAtCheckpoint,
+      difference: m.difference,
+      stale: m.stale,
+      checkpoint: m.checkpoint,
+    })),
+  };
+}
+
+async function runGetInflationSummary(ctx: ToolContext): Promise<Record<string, unknown>> {
+  const dash = await getInflationDashboard(ctx.userId);
+  return {
+    totalItems: dash.totalItems,
+    totalObservations: dash.totalObservations,
+    headline6m: dash.headline,
+    windows: dash.windows,
+    topRisers: dash.topRisers.slice(0, 5),
+    leastRisers: dash.leastRisers.slice(0, 5),
+  };
+}
+
+async function runGetPhysicalAssets(ctx: ToolContext): Promise<Record<string, unknown>> {
+  const [properties, vehicles] = await Promise.all([listPropertyEconomics(ctx.userId), listVehicleOverview(ctx.userId)]);
+  return {
+    propertyCount: properties.length,
+    properties,
+    vehicleCount: vehicles.length,
+    vehicles,
+  };
+}
+
+async function runGetMarketRates(args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
+  const query = typeof args.query === "string" ? args.query.trim().toLowerCase().slice(0, 40) : "";
+  const kind = typeof args.kind === "string" ? args.kind : "all";
+
+  const [refRows, wallexRows] = await Promise.all([
+    kind === "crypto" || kind === "stablecoin"
+      ? Promise.resolve([])
+      : db
+          .select({
+            source: marketReferenceQuotes.source,
+            ref: marketReferenceQuotes.ref,
+            instrumentId: marketReferenceQuotes.instrumentId,
+            price: marketReferenceQuotes.price,
+            currency: marketReferenceQuotes.currency,
+            quantityUnit: marketReferenceQuotes.quantityUnit,
+            basis: marketReferenceQuotes.basis,
+            observedAt: marketReferenceQuotes.observedAt,
+          })
+          .from(marketReferenceQuotes)
+          .orderBy(desc(marketReferenceQuotes.observedAt))
+          .limit(60),
+    kind === "fx"
+      ? Promise.resolve([])
+      : db
+          .select({
+            symbol: wallexAssetCatalog.symbol,
+            displayName: wallexAssetCatalog.displayName,
+            latinName: wallexAssetCatalog.latinName,
+            kind: wallexAssetCatalog.kind,
+            priceTmn: wallexAssetCatalog.priceTmn,
+            priceUsdt: wallexAssetCatalog.priceUsdt,
+            syncedAt: wallexAssetCatalog.syncedAt,
+            source: wallexAssetCatalog.source,
+          })
+          .from(wallexAssetCatalog)
+          .where(
+            kind === "crypto" || kind === "stablecoin" || kind === "gold"
+              ? and(eq(wallexAssetCatalog.isActive, true), eq(wallexAssetCatalog.kind, kind))
+              : eq(wallexAssetCatalog.isActive, true),
+          )
+          .orderBy(desc(wallexAssetCatalog.syncedAt))
+          .limit(80),
+  ]);
+
+  const matches = (text: string | null | undefined) => !query || (text ?? "").toLowerCase().includes(query);
+
+  const referenceQuotes = refRows
+    .filter((r) => {
+      if (kind === "fx" && r.currency === "USD") return true;
+      if (kind === "gold" && !r.instrumentId.toLowerCase().includes("gold") && !r.instrumentId.toLowerCase().includes("xau") && !r.instrumentId.toLowerCase().includes("coin") && !r.instrumentId.toLowerCase().includes("seke")) {
+        return false;
+      }
+      return matches(r.instrumentId) || matches(r.ref) || matches(r.basis);
+    })
+    .slice(0, 30)
+    .map((r) => ({
+      source: r.source,
+      instrumentId: r.instrumentId,
+      price: Number(r.price) || 0,
+      currency: r.currency,
+      quantityUnit: r.quantityUnit,
+      basis: r.basis,
+      observedAt: r.observedAt,
+    }));
+
+  const cryptoAndGoldCatalog = wallexRows
+    .filter((r) => matches(r.symbol) || matches(r.displayName) || matches(r.latinName))
+    .slice(0, 30)
+    .map((r) => ({
+      symbol: r.symbol,
+      displayName: r.displayName,
+      latinName: r.latinName,
+      kind: r.kind,
+      priceTmn: r.priceTmn != null ? Math.round(Number(r.priceTmn) || 0) : null,
+      priceUsdt: r.priceUsdt != null ? Number(r.priceUsdt) || 0 : null,
+      source: r.source,
+      syncedAt: r.syncedAt,
+    }));
+
+  return {
+    userUsdToToman: ctx.snapshot.usdToToman,
+    fx: ctx.snapshot.fx ?? null,
+    referenceQuoteCount: referenceQuotes.length,
+    referenceQuotes,
+    catalogCount: cryptoAndGoldCatalog.length,
+    cryptoAndGoldCatalog,
+  };
+}
+
+async function runUpdateFinancialProfile(args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
+  const input: {
+    emergencyCashFloorToman?: number | null;
+    riskTolerance?: RiskTolerance;
+    liquidationPriority?: string[];
+  } = {};
+
+  if (args.emergency_cash_floor_toman !== undefined) {
+    const n = Number(args.emergency_cash_floor_toman);
+    input.emergencyCashFloorToman = Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+  }
+  if (typeof args.risk_tolerance === "string") {
+    const rt = args.risk_tolerance;
+    if (["conservative", "moderate", "aggressive", "unknown"].includes(rt)) {
+      input.riskTolerance = rt as RiskTolerance;
+    }
+  }
+  if (Array.isArray(args.liquidation_priority)) {
+    input.liquidationPriority = args.liquidation_priority.filter((x): x is string => typeof x === "string" && x.trim().length > 0);
+  }
+
+  const profile = await setFinancialProfile(ctx.userId, input);
+  ctx.snapshot.financialProfile = profile;
+  invalidateSnapshot(ctx.userId);
+  return { updated: true, financialProfile: profile };
+}
+
+function runSimulateWhatIf(args: Record<string, unknown>, ctx: ToolContext): Record<string, unknown> {
+  const s = ctx.snapshot;
+  const extraMonthlyExpense = Math.max(0, Number(args.extra_monthly_expense_toman) || 0);
+  const extraMonthlyIncome = Math.max(0, Number(args.extra_monthly_income_toman) || 0);
+  const oneTimeExpense = Math.max(0, Number(args.one_time_expense_toman) || 0);
+  const fxPct = Number(args.usd_rate_change_pct) || 0;
+  const horizonMonths = clampInt(args.horizon_months, 1, 12, 6);
+
+  const sellAssetToman = Math.max(0, Number(args.sell_asset_toman) || 0);
+  const convertProceedsTo = (["bank_cash", "stablecoin", "deposit"].includes(String(args.convert_proceeds_to ?? "")) ? String(args.convert_proceeds_to) : "bank_cash") as "bank_cash" | "stablecoin" | "deposit";
+  const depositAnnualRatePct = Math.max(0, Number(args.deposit_annual_rate_pct) || 0);
+  const depositMonthlyIncomeToman =
+    sellAssetToman > 0 && convertProceedsTo === "deposit" && depositAnnualRatePct > 0
+      ? Math.round((sellAssetToman * (depositAnnualRatePct / 100)) / 12)
+      : 0;
+
+  const newLoanAmountToman = Math.max(0, Number(args.new_loan_amount_toman) || 0);
+  const newLoanAnnualRatePct = Math.max(0, Number(args.new_loan_annual_rate_pct) || 0);
+  const newLoanTermMonths = newLoanAmountToman > 0 ? clampInt(args.new_loan_term_months, 1, 120, 12) : 0;
+  let newLoanMonthlyInstallmentToman = 0;
+  if (newLoanAmountToman > 0 && newLoanTermMonths > 0) {
+    if (newLoanAnnualRatePct > 0) {
+      const r = newLoanAnnualRatePct / 100 / 12;
+      const factor = Math.pow(1 + r, newLoanTermMonths);
+      newLoanMonthlyInstallmentToman = Math.round((newLoanAmountToman * (r * factor)) / (factor - 1));
+    } else {
+      newLoanMonthlyInstallmentToman = Math.round(newLoanAmountToman / newLoanTermMonths);
+    }
+  }
+
+  const baseIncome =
+    s.employment?.activeMonthlyIncomeToman != null ? s.employment.activeMonthlyIncomeToman : s.cashflow.avgMonthlyIncomeToman;
+  const baseExpense = s.cashflow.avgMonthlyExpenseToman;
+  const newMonthlyIncome = Math.round(baseIncome + extraMonthlyIncome + depositMonthlyIncomeToman);
+  const newMonthlyExpense = Math.round(baseExpense + extraMonthlyExpense + newLoanMonthlyInstallmentToman);
+  const newMonthlyNet = newMonthlyIncome - newMonthlyExpense;
+
+  const baseCash = s.netWorth.availableCashToman;
+  const baseStable = s.netWorth.stablecoinToman;
+  const addedStableToman = sellAssetToman > 0 && convertProceedsTo === "stablecoin" ? sellAssetToman : 0;
+  const addedBankFromAsset = sellAssetToman > 0 && convertProceedsTo === "bank_cash" ? sellAssetToman : 0;
+  const simulatedStable = Math.round((baseStable + addedStableToman) * (1 + fxPct / 100));
+  const simulatedRate = Math.round(s.usdToToman * (1 + fxPct / 100));
+
+  const cashAfterOneTime = baseCash + addedBankFromAsset + newLoanAmountToman - oneTimeExpense;
+  const totalLiquidAfter = cashAfterOneTime + s.netWorth.exchangeTomanToman + simulatedStable;
+  const monthlyBurn = newMonthlyNet < 0 ? Math.abs(newMonthlyNet) : 0;
+  const runwayMonths = monthlyBurn > 0 ? Math.round((Math.max(0, totalLiquidAfter) / monthlyBurn) * 10) / 10 : null;
+  const projectedNetChangeHorizon = newMonthlyNet * horizonMonths - oneTimeExpense;
+
+  return {
+    inputs: {
+      extraMonthlyExpenseToman: extraMonthlyExpense,
+      extraMonthlyIncomeToman: extraMonthlyIncome,
+      oneTimeExpenseToman: oneTimeExpense,
+      usdRateChangePct: fxPct,
+      sellAssetToman,
+      convertProceedsTo,
+      depositAnnualRatePct,
+      newLoanAmountToman,
+      newLoanAnnualRatePct,
+      newLoanTermMonths,
+      horizonMonths,
+    },
+    baseline: {
+      monthlyIncomeToman: baseIncome,
+      monthlyExpenseToman: baseExpense,
+      monthlyNetToman: baseIncome - baseExpense,
+      availableCashToman: baseCash,
+      convertibleToman: s.netWorth.convertibleToman,
+      usdToToman: s.usdToToman,
+    },
+    simulated: {
+      monthlyIncomeToman: newMonthlyIncome,
+      monthlyExpenseToman: newMonthlyExpense,
+      monthlyNetToman: newMonthlyNet,
+      depositMonthlyIncomeToman,
+      newLoanMonthlyInstallmentToman,
+      newLoanTotalRepaymentToman: newLoanMonthlyInstallmentToman * newLoanTermMonths,
+      cashAfterOneTimeToman: cashAfterOneTime,
+      bankShortfallToman: cashAfterOneTime < 0 ? Math.abs(cashAfterOneTime) : 0,
+      simulatedUsdToToman: simulatedRate,
+      simulatedStablecoinToman: simulatedStable,
+      totalLiquidAfterToman: totalLiquidAfter,
+      projectedNetChangeOverHorizonToman: projectedNetChangeHorizon,
+      runwayMonthsIfDeficit: runwayMonths,
+    },
+  };
+}
+
 const ALLOWED_ACTION_TYPES = new Set<AgentActionType>([
   "create_liquidity_flow",
   "execute_liquidity_fx",
@@ -666,7 +1063,72 @@ const ALLOWED_ACTION_TYPES = new Set<AgentActionType>([
   "execute_liquidity_expense",
   "pay_installment",
   "import_bank_sms",
+  "record_transaction",
+  "create_budget",
+  "update_budget",
+  "clear_cheque",
+  "reconcile_adjust",
 ]);
+
+const hasStr = (v: unknown) => typeof v === "string" && v.trim().length > 0;
+const hasPosNum = (v: unknown) => Number.isFinite(Number(v)) && Number(v) > 0;
+
+function validateActionPayload(actionType: AgentActionType, p: Record<string, unknown>): string | null {
+  switch (actionType) {
+    case "create_liquidity_flow":
+      return hasPosNum(p.targetToman ?? p.target_toman) ? null : "payload.targetToman is required and must be > 0";
+    case "execute_liquidity_fx":
+      return hasStr(p.flowId ?? p.flow_id) && hasPosNum(p.actualSellQty ?? p.actual_sell_qty) && hasPosNum(p.exchangeRateToman ?? p.exchange_rate_toman)
+        ? null
+        : "payload.flowId, actualSellQty, and exchangeRateToman are required";
+    case "execute_liquidity_transfer":
+      return hasStr(p.flowId ?? p.flow_id) && hasPosNum(p.actualTransferToman ?? p.actual_transfer_toman)
+        ? null
+        : "payload.flowId and actualTransferToman are required";
+    case "execute_liquidity_expense":
+      return hasStr(p.flowId ?? p.flow_id) && hasPosNum(p.actualExpenseToman ?? p.actual_expense_toman)
+        ? null
+        : "payload.flowId and actualExpenseToman are required";
+    case "pay_installment":
+      return hasStr(p.installmentId ?? p.installment_id) && hasStr(p.cashAccountId ?? p.cash_account_id ?? p.accountId ?? p.account_id)
+        ? null
+        : "payload.installmentId and cashAccountId are required (call get_installment_schedule and list_accounts first)";
+    case "import_bank_sms":
+      return hasStr(p.accountId ?? p.account_id) && hasPosNum(p.amountToman ?? p.amount_toman)
+        ? null
+        : "payload.accountId and amountToman are required (call list_accounts and list_pending_sms_drafts first)";
+    case "record_transaction":
+      return hasStr(p.accountId ?? p.account_id) && hasPosNum(p.amountToman ?? p.amount_toman)
+        ? null
+        : "payload.accountId and amountToman are required (call list_accounts first)";
+    case "create_budget":
+      return hasStr(p.name ?? p.title) && hasPosNum(p.amountToman ?? p.amount_toman ?? p.amountBase)
+        ? null
+        : "payload.name and amountToman are required";
+    case "update_budget": {
+      if (!hasStr(p.budgetId ?? p.budget_id)) return "payload.budgetId is required";
+      const amt = p.amountToman ?? p.amount_toman ?? p.amountBase;
+      if (amt !== undefined && !hasPosNum(amt)) return "payload.amountToman must be > 0";
+      const hasAnyField =
+        hasStr(p.name ?? p.title) ||
+        amt !== undefined ||
+        hasStr(p.periodStart ?? p.period_start) ||
+        hasStr(p.periodEnd ?? p.period_end) ||
+        hasStr(p.priority) ||
+        hasStr(p.itemStatus ?? p.item_status) ||
+        hasStr(p.tag);
+      return hasAnyField ? null : "at least one updatable field (name, amountToman, periodStart, periodEnd, priority, itemStatus, tag) is required";
+    }
+    case "clear_cheque":
+      return hasStr(p.chequeId ?? p.cheque_id)
+        ? null
+        : "payload.chequeId is required (call list_cheques first)";
+    case "reconcile_adjust":
+      return hasStr(p.checkpointId ?? p.checkpoint_id) || (hasStr(p.accountId ?? p.account_id) && p.reportedQty !== undefined)
+        ? null
+        : "payload.checkpointId or (accountId + reportedQty) is required (call get_reconciliation_status first)";
+  }
+}
 
 function parseObj(v: unknown): Record<string, unknown> {
   if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>;
@@ -692,6 +1154,10 @@ async function runProposeFinancialAction(args: Record<string, unknown>, ctx: Too
     return { error: "title and summary are required" };
   }
   const payload = parseObj(args.payload);
+  const validationError = validateActionPayload(actionType, payload);
+  if (validationError) {
+    return { proposed: false, error: validationError };
+  }
   const impactPreview = parseObj(args.impact_preview);
   const idempotencyKey = typeof args.idempotency_key === "string" && args.idempotency_key.trim() ? args.idempotency_key.trim() : null;
 

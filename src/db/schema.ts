@@ -2154,6 +2154,12 @@ export const userPreferences = pgTable(
     activeMonthlyIncomeToman: money("active_monthly_income_toman"),
     /** When the user last confirmed their employment/income state. */
     incomeVerifiedAt: timestamp("income_verified_at", { withTimezone: true }),
+    /** Structured financial profile for the AI advisor: minimum bank cash floor in Toman. */
+    emergencyCashFloorToman: money("emergency_cash_floor_toman"),
+    /** Structured risk tolerance: conservative | moderate | aggressive | unknown. */
+    riskTolerance: text("risk_tolerance"),
+    /** Ordered asset liquidation priority (e.g. ["bank_cash", "exchange_toman", "stablecoin", "gold", "crypto", "deposit", "property_vehicle"]). */
+    liquidationPriority: jsonb("liquidation_priority").$type<string[]>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

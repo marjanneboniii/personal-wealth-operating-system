@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Icon from "@/components/ui/Icon";
 import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import { applyPurchaseDecisionAction, updateEmploymentProfileAction } from "@/app/actions/assistant";
@@ -40,6 +41,7 @@ export default function PurchaseAdvisorCard({
   budgets?: BudgetDetailSnapshot[];
   onUpdated?: (status: "budgeted" | "deferred", message: string) => void;
 }) {
+  const router = useRouter();
   const r = card.result;
   const [actionStatus, setActionStatus] = useState(card.actionStatus);
   const [showBudgetForm, setShowBudgetForm] = useState(false);
@@ -77,6 +79,7 @@ export default function PurchaseAdvisorCard({
         setShowBudgetForm(false);
         setFeedback(res.message ?? null);
         onUpdated?.(res.data.status, res.message ?? "");
+        router.refresh();
       } else {
         setFeedback(res.message);
       }
@@ -92,7 +95,10 @@ export default function PurchaseAdvisorCard({
         activeMonthlyIncomeToman: empStatus === "unemployed" ? 0 : parsed,
       });
       setFeedback(res.message ?? null);
-      if (res.ok) setShowEmpForm(false);
+      if (res.ok) {
+        setShowEmpForm(false);
+        router.refresh();
+      }
     });
   };
 
