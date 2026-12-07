@@ -65,8 +65,6 @@ type Props = {
   /* details */
   fee: string;
   setFee: (value: string) => void;
-  feeDeducted: boolean;
-  setFeeDeducted: (value: boolean) => void;
   feeInToman: boolean;
   feeSymbol: string;
   entryDate: string;
@@ -96,18 +94,9 @@ export default function TransferFields(p: Props) {
   const formatVal = (v: ReturnType<typeof D>) =>
     p.isToman ? formatMoney(v.toFixed(0), "IRT") : `${formatQty(v.toString(), p.qtyDecimals)} ${unit}`;
   const feeVal = p.fee && D(p.fee).gt(0) ? D(p.fee) : null;
-  const feeExceedsAmount = !!feeVal && !!typed && typed.gt(0) && p.feeDeducted && feeVal.gte(typed);
-  const additiveOverBalance =
-    !!feeVal && !!typed && !!held && typed.gt(0) && !p.feeDeducted && typed.lte(held) && typed.add(feeVal).gt(held);
-  const netReceived = typed && typed.gt(0) ? (feeVal && p.feeDeducted ? typed.sub(feeVal) : typed) : null;
-  const totalOutflow = typed && typed.gt(0) ? (feeVal && !p.feeDeducted ? typed.add(feeVal) : typed) : null;
-  const handleFeeChange = (nextFee: string) => {
-    p.setFee(nextFee);
-    const nextFeeDec = nextFee && D(nextFee).gt(0) ? D(nextFee) : null;
-    if (nextFeeDec && typed && held && typed.lte(held) && typed.add(nextFeeDec).gt(held)) {
-      p.setFeeDeducted(true);
-    }
-  };
+  const feeExceedsAmount = !!feeVal && !!typed && typed.gt(0) && feeVal.gte(typed);
+  const netReceived = typed && typed.gt(0) ? (feeVal ? typed.sub(feeVal) : typed) : null;
+  const totalOutflow = typed && typed.gt(0) ? typed : null;
   const shares = held?.gt(0)
     ? SHARES.map(([label, share]) => ({
         label,
@@ -236,8 +225,6 @@ export default function TransferFields(p: Props) {
               onPick={(v) => {
                 if (p.isToman) p.setAmount(v);
                 else p.setQuantity(v);
-                const picked = shares.find((s) => s.value === v);
-                p.setFeeDeducted(!!picked?.isAll);
               }}
               label="بخشی از موجودی"
             />
@@ -256,43 +243,24 @@ export default function TransferFields(p: Props) {
         <input type="hidden" name="entryDate" value={p.entryDate} />
         <FeeToggle
           fee={p.fee}
-          setFee={handleFeeChange}
+          setFee={p.setFee}
           feeInToman={p.feeInToman}
           feeSymbol={p.feeSymbol}
           foot={
             feeVal ? (
-              <div className="mt-2 space-y-2">
-                <div className="txr-seg" role="group" aria-label="نحوه محاسبه کارمزد انتقال">
-                  <button
-                    type="button"
-                    data-on={p.feeDeducted || undefined}
-                    aria-pressed={p.feeDeducted}
-                    onClick={() => p.setFeeDeducted(true)}
-                  >
-                    کسر از مبلغ انتقال
-                  </button>
-                  <button
-                    type="button"
-                    data-on={!p.feeDeducted || undefined}
-                    aria-pressed={!p.feeDeducted}
-                    onClick={() => p.setFeeDeducted(false)}
-                  >
-                    اضافه به مبلغ انتقال
-                  </button>
-                </div>
+              <div className="mt-2 space-y-1">
                 {feeExceedsAmount ? (
                   <p className="txr-note txr-note-warn" role="status">
                     کارمزد باید کمتر از مبلغ انتقال باشد.
                   </p>
-                ) : additiveOverBalance ? (
-                  <p className="txr-note txr-note-warn" role="status">
-                    مجموع مبلغ و کارمزد از موجودی بیشتر است؛ حالت «کسر از مبلغ انتقال» را انتخاب کنید.
-                  </p>
                 ) : netReceived && totalOutflow ? (
-                  <p className="txr-sub">
-                    خروج از مبدأ: <b className="num">{formatVal(totalOutflow)}</b> · واریز خالص به مقصد:{" "}
-                    <b className="num">{formatVal(netReceived)}</b>
-                  </p>
+                  <>
+                    <p className="txr-sub">
+                      خروج از مبدأ: <b className="num">{formatVal(totalOutflow)}</b> · واریز خالص به مقصد:{" "}
+                      <b className="num">{formatVal(netReceived)}</b>
+                    </p>
+                    <p className="txr-sub">کارمزد همیشه از مبلغ انتقال کسر می‌شود.</p>
+                  </>
                 ) : null}
               </div>
             ) : null

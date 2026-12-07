@@ -45,9 +45,10 @@ import ExpenseFields from "./ExpenseFields";
 import TradeFields from "./TradeFields";
 import TransferFields from "./TransferFields";
 import NewCategorySheet, { NewCategoryTile } from "./NewCategorySheet";
-import { AccountTiles, AmountHero, DateChips, DayGrid, FALLBACK_LOOK, FeeToggle, INCOME_GROUP_LOOK, TagChips, Tile, TX_KINDS, TxCard } from "./txKit";
+import { AccountTiles, AmountHero, DateChips, DayGrid, FALLBACK_LOOK, FeeToggle, INCOME_GROUP_LOOK, resolveExpenseGroupLook, TagChips, Tile, TX_KINDS, TxCard } from "./txKit";
 import { D } from "@/domain/decimal";
 import { isLiquidAccount, isTomanBankAccount } from "@/features/accounts/classification";
+import { isReceivable } from "@/features/planning/obligations";
 import type { MarketRow } from "@/features/pricing/marketSearch";
 import { normalizeNumericInput } from "@/lib/numericInput";
 import { FormStatus } from "@/components/ui/FormStatus";
@@ -65,6 +66,7 @@ import { sameWallet, transferDestinationError, venueTradeError } from "@/feature
 import { isBareUnhostedStablecoin, isBareUsdg } from "@/lib/stablecoins";
 import { networksForHolding } from "@/features/trade/networks";
 import { jalaliDayOf } from "@/features/income/recurring";
+import { TxReviewEntityLogo, TxReviewTypeLogo } from "./TransactionReviewLogos";
 
 /** A property or vehicle the user owns, sellable from «فروش دارایی». */
 export type RegistrySaleOption = {
@@ -244,7 +246,6 @@ export default function TransactionForm({
   const [registryKey, setRegistryKey] = useState("");
   const [salePrice, setSalePrice] = useState("");
   const [fee, setFee] = useState("");
-  const [transferFeeDeducted, setTransferFeeDeducted] = useState(false);
   const [entryDate, setEntryDate] = useState(initialEntryDate ?? today);
   const [description, setDescription] = useState(initialDescription ?? initialTitle ?? "");
   // Kept after a save: a trip is usually several expenses in a row.
@@ -311,7 +312,6 @@ export default function TransactionForm({
       setIncomeAmount("");
       setRecurring(false);
       setFee("");
-      setTransferFeeDeducted(false);
       setDescription("");
       setSelectedDebt(null);
       setSelectedInst(null);
@@ -637,27 +637,8 @@ export default function TransactionForm({
         ? amountValue
         : quantityValue
       : null;
-  const transferHeldRaw =
-    type === "transfer" && fromId && balances[fromId]
-      ? transferSymbol === "IRR"
-        ? D(balances[fromId]).div(10)
-        : D(balances[fromId])
-      : null;
-  const transferHeldDec =
-    transferHeldRaw && transferIsToman
-      ? D(transferHeldRaw.toString().split(".")[0])
-      : transferHeldRaw;
   const transferFeeExceedsAmount =
-    type === "transfer" && transferFeeDeducted && !!feeValue && !!transferTypedDec && transferTypedDec.gt(0) && feeValue.gte(transferTypedDec);
-  const transferAdditiveOverBalance =
-    type === "transfer" &&
-    !transferFeeDeducted &&
-    !!feeValue &&
-    !!transferTypedDec &&
-    !!transferHeldDec &&
-    transferTypedDec.gt(0) &&
-    transferTypedDec.lte(transferHeldDec) &&
-    transferTypedDec.add(feeValue).gt(transferHeldDec);
+    type === "transfer" && !!feeValue && !!transferTypedDec && transferTypedDec.gt(0) && feeValue.gte(transferTypedDec);
 
   const transferTargetHint = transferIsToman
     ? "حساب بانکی، تومانِ صرافی داخلی یا تومانِ کارگزاری دیگری ندارید."
@@ -709,7 +690,6 @@ export default function TransactionForm({
   } else if (!hasAmount) missing.push("مبلغ");
   if (feeExceedsProceeds) missing.push("کارمزد کمتر از مبلغ فروش");
   if (transferFeeExceedsAmount) missing.push("کارمزد کمتر از مبلغ انتقال");
-  if (transferAdditiveOverBalance) missing.push("کسر کارمزد از مبلغ انتقال یا مبلغ کمتر");
   if (!entryDate) missing.push("تاریخ");
   const ready = missing.length === 0 && (!needsHistoricalPurchase || (datedRate?.date === entryDate && !!datedRate.rate));
 
@@ -813,7 +793,7 @@ export default function TransactionForm({
   if (registryItem) {
     summary.push(
       ["دارایی", `${registryItem.label} — ${registryItem.detail}`],
-      ["کم می‌شود از دارایی‌ها", <b key="ro" className="num" style={{ color: "var(--negative)" }}>− {registryItem.label}</b>],
+      ["کم می‌شود از دارایی‌ها", <b key="ro" className="num" style={{ color: "var(--negative)" }}>{"\u2066−\u2069 "}{registryItem.label}</b>],
       [
         `واریز می‌شود به ${accountLabel(moneyAccount)}`,
         <b key="ri" className="num" style={{ color: "var(--positive)" }}>
@@ -857,22 +837,30 @@ export default function TransactionForm({
       );
     }
   }
+  const fmtSignedTransfer = (sign: "+" | "−", v: ReturnType<typeof D>) =>
+    transferIsToman
+      ? formatMoneyWithSign(sign, v.toFixed(0), "IRT")
+      : formatQtyWithSign(sign, v.toString(), transferUnitLabel, transferQtyDecimals);
+  const transferOutVal =
+    type === "transfer" && transferTypedDec && transferTypedDec.gt(0)
+      ? transferTypedDec
+      : null;
+  const transferInVal =
+    type === "transfer" && transferTypedDec && transferTypedDec.gt(0)
+      ? feeValue
+        ? transferTypedDec.sub(feeValue)
+        : transferTypedDec
+      : null;
   if (type === "transfer") {
     summary.push(["از", accountLabel(fromAccount)], ["به", accountLabel(toAccount)]);
     if (!transferIsToman && hasQuantity) {
       summary.push(["مقدار", <span key="tq" className="num">{`${formatQty(quantity, transferQtyDecimals)} ${transferUnitLabel}`}</span>]);
     }
-    if (feeValue && transferTypedDec && transferTypedDec.gt(0)) {
-      const outVal = transferFeeDeducted ? transferTypedDec : transferTypedDec.add(feeValue);
-      const inVal = transferFeeDeducted ? transferTypedDec.sub(feeValue) : transferTypedDec;
-      const fmtTransfer = (v: ReturnType<typeof D>) =>
-        transferIsToman ? formatMoney(v.toFixed(0), "IRT") : `${formatQty(v.toString(), transferQtyDecimals)} ${transferUnitLabel}`;
-      if (inVal.gt(0)) {
-        summary.push(
-          [`خروج از ${accountLabel(fromAccount)}`, <b key="to" className="num" style={{ color: "var(--negative)" }}>− {fmtTransfer(outVal)}</b>],
-          [`واریز به ${accountLabel(toAccount)}`, <b key="ti" className="num" style={{ color: "var(--positive)" }}>+ {fmtTransfer(inVal)}</b>],
-        );
-      }
+    if (feeValue && transferOutVal && transferInVal && transferInVal.gt(0)) {
+      summary.push(
+        [`خروج از ${accountLabel(fromAccount)}`, <b key="to" className="num" style={{ color: "var(--negative)" }}>{fmtSignedTransfer("−", transferOutVal)}</b>],
+        [`واریز به ${accountLabel(toAccount)}`, <b key="ti" className="num" style={{ color: "var(--positive)" }}>{fmtSignedTransfer("+", transferInVal)}</b>],
+      );
     }
   } else if (!isNonCash && !isTrade) {
     summary.push([type === "income" ? "واریز به" : "پرداخت از", accountLabel(moneyAccount)]);
@@ -923,7 +911,7 @@ export default function TransactionForm({
       <input type="hidden" name="quantity" value={(isTrade && !isRegistrySale) || (type === "transfer" && !transferIsToman) ? quantity : ""} />
       <input type="hidden" name="fee" value={type === "expense" ? "" : fee} />
       <input type="hidden" name="feeMode" value={feeInToman ? "irt" : "native"} />
-      <input type="hidden" name="feeDeducted" value={type === "transfer" && transferFeeDeducted ? "1" : "0"} />
+      <input type="hidden" name="feeDeducted" value={type === "transfer" ? "1" : "0"} />
       <input type="hidden" name="description" value={finalDescription} />
       <input type="hidden" name="tags" value={tagsText} />
       <input type="hidden" name="chequeId" value={cheque && chequeOpen ? cheque.id : ""} />
@@ -1048,7 +1036,6 @@ export default function TransactionForm({
             setIrtAmount("");
             setQuantity("");
             setFee("");
-            setTransferFeeDeducted(false);
           }}
           toId={toId}
           setToId={setToAccountId}
@@ -1068,8 +1055,6 @@ export default function TransactionForm({
           quantityToman={transferQuantityToman}
           fee={fee}
           setFee={setFee}
-          feeDeducted={transferFeeDeducted}
-          setFeeDeducted={setTransferFeeDeducted}
           feeInToman={feeInToman}
           feeSymbol={feeSymbol}
           entryDate={entryDate}
@@ -1408,40 +1393,175 @@ export default function TransactionForm({
 
       {/* ── Review, then confirm. Nothing is written before «تأیید و ثبت». ── */}
       {confirming && ready ? (
-        <section className="txr-receipt" aria-live="polite">
-          <h2 className="txr-receipt-title">بررسی قبل از ثبت</h2>
-          <div className="txr-receipt-hero">
-            <span className="txr-type-icon" aria-hidden="true">
-              <Icon name={kind.icon} size={20} />
-            </span>
-            <span className="txr-sub">{kind.label}</span>
-            <b className="num txr-receipt-amount" data-tone={headlineTone}>
-              {headline}
-            </b>
-            {previewUsd && !isTrade ? <span className="txr-sub num">≈ {formatMoney(previewUsd, "USD")}</span> : null}
-          </div>
-          {isTrade && (
-            <p className="txr-sub">
-              پس از تأیید، موجودی‌ها مطابق ردیف‌های زیر تغییر می‌کنند و مقدار، قیمت تومانی و تتری در تاریخچه فریز می‌شود.
-            </p>
-          )}
-          <dl className="txr-receipt-rows">
-            {summary.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
+        (() => {
+          const debtIsRec = type === "debt_repayment" && !!selectedDebt && isReceivable(selectedDebt.direction);
+          const flowNodes: { src: React.ComponentProps<typeof TxReviewEntityLogo> & { title: string; sub: string }; dst: React.ComponentProps<typeof TxReviewEntityLogo> & { title: string; sub: string } } = (() => {
+            switch (type) {
+              case "expense": {
+                const look = selectedParent ? resolveExpenseGroupLook(selectedParent.code) : FALLBACK_LOOK;
+                return {
+                  src: isNonCash
+                    ? { kind: "category", icon: "note", color: "var(--tx)", title: "ثبت غیرنقدی", sub: "بدون کسر از حساب" }
+                    : { kind: "account", account: moneyAccount, title: accountLabel(moneyAccount), sub: "پرداخت از" },
+                  dst: { kind: "category", icon: look.icon, color: look.color, title: selectedCategory?.name ?? "هزینه", sub: selectedParent?.name ?? "دسته هزینه" },
+                };
+              }
+              case "income":
+                return {
+                  src: { kind: "income", incomeGroupCode: incomeParent?.code, title: incomeCategory?.name ?? "درآمد", sub: incomeParent?.name ?? "منبع درآمد" },
+                  dst: { kind: "account", account: moneyAccount, title: accountLabel(moneyAccount), sub: "واریز به" },
+                };
+              case "transfer":
+                return {
+                  src: { kind: "account", account: fromAccount, title: accountLabel(fromAccount), sub: "حساب مبدأ" },
+                  dst: { kind: "account", account: toAccount, title: accountLabel(toAccount), sub: "حساب مقصد" },
+                };
+              case "buy":
+                return {
+                  src: { kind: "account", account: moneyAccount, title: accountLabel(moneyAccount), sub: "پرداخت از" },
+                  dst: {
+                    kind: "asset",
+                    assetSymbol: assetAccount?.symbol,
+                    assetName: assetName || "دارایی",
+                    assetLogoUrl: marketRow?.logoUrl ?? assetAccount?.logoUrl,
+                    assetCoingeckoId: assetAccount?.coingeckoId,
+                    assetClassName: assetAccount?.className,
+                    title: assetName || "دارایی",
+                    sub: "خرید دارایی",
+                  },
+                };
+              case "sell":
+                return {
+                  src: registryItem
+                    ? { kind: registryItem.kind, title: registryItem.label, sub: registryItem.detail }
+                    : {
+                        kind: "asset",
+                        assetSymbol: assetAccount?.symbol,
+                        assetName: assetName || "دارایی",
+                        assetLogoUrl: marketRow?.logoUrl ?? assetAccount?.logoUrl,
+                        assetCoingeckoId: assetAccount?.coingeckoId,
+                        assetClassName: assetAccount?.className,
+                        title: assetName || "دارایی",
+                        sub: "فروش دارایی",
+                      },
+                  dst: { kind: "account", account: moneyAccount, title: accountLabel(moneyAccount), sub: "واریز به" },
+                };
+              case "debt_repayment": {
+                const debtNode: React.ComponentProps<typeof TxReviewEntityLogo> & { title: string; sub: string } = {
+                  kind: "debt",
+                  debtTitle: selectedDebt?.title ?? "بدهی",
+                  debtCreditor: selectedDebt?.creditor,
+                  debtDirection: selectedDebt?.direction,
+                  debtInstSeq: selectedInst?.seq,
+                  title: selectedDebt?.title ?? "بدهی",
+                  sub: selectedInst ? `قسط ${faCount(selectedInst.seq)}` : debtIsRec ? "وصول طلب" : "بازپرداخت بدهی",
+                };
+                const acctNode: React.ComponentProps<typeof TxReviewEntityLogo> & { title: string; sub: string } = {
+                  kind: "account",
+                  account: moneyAccount,
+                  title: accountLabel(moneyAccount),
+                  sub: debtIsRec ? "واریز به" : "پرداخت از",
+                };
+                return debtIsRec ? { src: debtNode, dst: acctNode } : { src: acctNode, dst: debtNode };
+              }
+            }
+          })();
+          const { src, dst } = flowNodes;
+          return (
+            <section className="txr-receipt txr-rv" aria-live="polite">
+              <h2 className="txr-receipt-title">بررسی قبل از ثبت</h2>
+              <div className="txr-rv-hero">
+                <TxReviewTypeLogo type={type} size={52} />
+                <span className="txr-rv-kind-pill">{kind.label}</span>
+                <b className="num txr-receipt-amount" data-tone={headlineTone}>
+                  {headline}
+                </b>
+                {previewUsd && !isTrade ? <span className="txr-sub num">≈ {formatMoney(previewUsd, "USD")}</span> : null}
               </div>
-            ))}
-          </dl>
-          <div className="txr-receipt-actions">
-            <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost">
-              ویرایش
-            </button>
-            <button type="submit" disabled={pending} className="txr-cta">
-              {pending ? "در حال ثبت…" : "تأیید و ثبت"}
-            </button>
-          </div>
-        </section>
+
+              <div className="txr-rv-flow" aria-label="مسیر تراکنش">
+                <div className="txr-rv-node">
+                  <TxReviewEntityLogo {...src} size={38} />
+                  <span className="txr-rv-node-copy">
+                    <small>{src.sub}</small>
+                    <b>{src.title}</b>
+                  </span>
+                </div>
+                <span className="txr-rv-bridge" aria-hidden="true">
+                  <Icon name="arrow-start" size={16} />
+                </span>
+                <div className="txr-rv-node">
+                  <TxReviewEntityLogo {...dst} size={38} />
+                  <span className="txr-rv-node-copy">
+                    <small>{dst.sub}</small>
+                    <b>{dst.title}</b>
+                  </span>
+                </div>
+              </div>
+
+              {type === "transfer" && transferOutVal && transferInVal && transferInVal.gt(0) && (
+                <div className="txr-rv-impacts">
+                  <div className="txr-rv-impact is-out">
+                    <span>خروج از {accountLabel(fromAccount)}</span>
+                    <b className="num">{fmtSignedTransfer("−", transferOutVal)}</b>
+                  </div>
+                  <div className="txr-rv-impact is-in">
+                    <span>واریز به {accountLabel(toAccount)}</span>
+                    <b className="num">{fmtSignedTransfer("+", transferInVal)}</b>
+                  </div>
+                </div>
+              )}
+
+              {isTrade && !registryItem && (
+                <div className="txr-rv-impacts">
+                  <div className="txr-rv-impact is-out">
+                    <span>{type === "buy" ? `کسر از ${accountLabel(moneyAccount)}` : `کسر از ${assetName || "دارایی"}`}</span>
+                    <b className="num">{type === "buy" ? signedSettleLabel("−") : signedQtyLabel("−")}</b>
+                  </div>
+                  <div className="txr-rv-impact is-in">
+                    <span>{type === "buy" ? `افزوده به ${assetName || "دارایی"}` : `واریز به ${accountLabel(moneyAccount)}`}</span>
+                    <b className="num">{type === "buy" ? signedQtyLabel("+") : signedSettleLabel("+")}</b>
+                  </div>
+                </div>
+              )}
+
+              {registryItem && (
+                <div className="txr-rv-impacts">
+                  <div className="txr-rv-impact is-out">
+                    <span>کسر از دارایی‌ها</span>
+                    <b className="num">{"\u2066−\u2069 "}{registryItem.label}</b>
+                  </div>
+                  <div className="txr-rv-impact is-in">
+                    <span>واریز به {accountLabel(moneyAccount)}</span>
+                    <b className="num">{registryNet ? formatMoneyWithSign("+", registryNet.toFixed(0), "IRT") : "—"}</b>
+                  </div>
+                </div>
+              )}
+
+              {isTrade && (
+                <p className="txr-sub">
+                  پس از تأیید، موجودی‌ها مطابق ردیف‌های زیر تغییر می‌کنند و مقدار، قیمت تومانی و تتری در تاریخچه فریز می‌شود.
+                </p>
+              )}
+              <dl className="txr-receipt-rows">
+                {summary.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="txr-receipt-actions">
+                <button type="button" onClick={() => setConfirming(false)} className="btn btn-ghost">
+                  ویرایش
+                </button>
+                <button type="submit" disabled={pending} className="txr-cta">
+                  {pending ? "در حال ثبت…" : "تأیید و ثبت"}
+                </button>
+              </div>
+            </section>
+          );
+        })()
       ) : (
         <div className="tx-submit-bar txr-submit">
           <button type="button" disabled={!ready} onClick={() => setConfirming(true)} className="txr-cta">
