@@ -1401,14 +1401,14 @@ export default function TransactionForm({
                 const look = selectedParent ? resolveExpenseGroupLook(selectedParent.code) : FALLBACK_LOOK;
                 return {
                   src: isNonCash
-                    ? { kind: "category", icon: "note", color: "var(--tx)", title: "ثبت غیرنقدی", sub: "بدون کسر از حساب" }
+                    ? { kind: "category", categoryCode: "MSC", icon: "note", color: "var(--tx)", title: "ثبت غیرنقدی", sub: "بدون کسر از حساب" }
                     : { kind: "account", account: moneyAccount, title: accountLabel(moneyAccount), sub: "پرداخت از" },
-                  dst: { kind: "category", icon: look.icon, color: look.color, title: selectedCategory?.name ?? "هزینه", sub: selectedParent?.name ?? "دسته هزینه" },
+                  dst: { kind: "category", categoryCode: selectedParent?.code, categoryName: selectedCategory?.name, icon: look.icon, color: look.color, title: selectedCategory?.name ?? "هزینه", sub: selectedParent?.name ?? "دسته هزینه" },
                 };
               }
               case "income":
                 return {
-                  src: { kind: "income", incomeGroupCode: incomeParent?.code, title: incomeCategory?.name ?? "درآمد", sub: incomeParent?.name ?? "منبع درآمد" },
+                  src: { kind: "income", incomeGroupCode: incomeParent?.code, incomeCategoryName: incomeCategory?.name, title: incomeCategory?.name ?? "درآمد", sub: incomeParent?.name ?? "منبع درآمد" },
                   dst: { kind: "account", account: moneyAccount, title: accountLabel(moneyAccount), sub: "واریز به" },
                 };
               case "transfer":
