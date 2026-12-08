@@ -131,6 +131,7 @@ export type FinancialSnapshot = {
   categories: { currentMonth: { name: string; group: string; toman: number; entries: number }[]; trends: CategoryTrend[]; incomeCurrentMonth: { name: string; toman: number }[] };
   budgets: BudgetForecast[];
   budgetDetails?: BudgetDetailSnapshot[];
+  closedBudgetTitles?: string[];
   events?: { id: string; name: string; eventDate: string; budgetToman: number; status: string }[];
   plannedOutflows?: { id: string; title: string; plannedDate: string; amountToman: number; recurrence: string; status: string }[];
   purchaseDecisions?: SavedPurchaseDecisionSnapshot[];
@@ -468,17 +469,53 @@ async function build(userId: string): Promise<FinancialSnapshot> {
   const curTotal = curCats.reduce((s, c) => s + c.toman, 0);
   const miscToman = misc ? curCats.filter((c) => c.id === misc.id).reduce((s, c) => s + c.toman, 0) : 0;
 
-  /* ── budgets active today (exclude completed/paid/cancelled/inactive) + full detail for purchase dedup ── */
+  /* ── budgets active today (exclude completed/paid/cancelled/inactive/fully-spent) + closed titles ── */
   const CLOSED_BUDGET_STATUSES = new Set(["paid", "cancelled", "completed", "inactive", "archived"]);
+  const isBudgetFulfilled = (b: Record<string, any>) => {
+    const cap = n(b.amountToman);
+    const spent = n(b.spentToman);
+    return cap > 0 && spent >= cap;
+  };
   const isBudgetActive = (b: Record<string, any>) => {
     const st = String(b.itemStatus ?? "registered").toLowerCase();
     if (CLOSED_BUDGET_STATUSES.has(st)) return false;
+    if (isBudgetFulfilled(b)) return false;
     const items = (b.items ?? []) as Array<Record<string, any>>;
-    if (items.length > 0 && items.every((i) => CLOSED_BUDGET_STATUSES.has(String(i.itemStatus ?? "registered").toLowerCase()))) {
+    if (
+      items.length > 0 &&
+      items.every((i) => {
+        const ist = String(i.itemStatus ?? "registered").toLowerCase();
+        const icap = n(i.amountToman);
+        const ispent = n(i.spentToman);
+        return CLOSED_BUDGET_STATUSES.has(ist) || (icap > 0 && ispent >= icap);
+      })
+    ) {
       return false;
     }
     return true;
   };
+
+  const closedBudgetTitlesSet = new Set<string>();
+  for (const b of budgets as Array<Record<string, any>>) {
+    const active = isBudgetActive(b);
+    const expired = Boolean(b.periodEnd && String(b.periodEnd) < today);
+    if (!active || expired) {
+      if (b.name) closedBudgetTitlesSet.add(String(b.name).trim());
+      for (const item of (b.items ?? []) as Array<Record<string, any>>) {
+        if (item.title) closedBudgetTitlesSet.add(String(item.title).trim());
+      }
+    } else {
+      for (const item of (b.items ?? []) as Array<Record<string, any>>) {
+        const ist = String(item.itemStatus ?? "registered").toLowerCase();
+        const icap = n(item.amountToman);
+        const ispent = n(item.spentToman);
+        if ((CLOSED_BUDGET_STATUSES.has(ist) || (icap > 0 && ispent >= icap)) && item.title) {
+          closedBudgetTitlesSet.add(String(item.title).trim());
+        }
+      }
+    }
+  }
+  const closedBudgetTitles = Array.from(closedBudgetTitlesSet);
 
   const activeBudgets = (budgets as Array<Record<string, any>>).filter(isBudgetActive);
 
@@ -495,7 +532,12 @@ async function build(userId: string): Promise<FinancialSnapshot> {
     limitToman: n(b.amountToman),
     spentToman: n(b.spentToman),
     items: ((b.items ?? []) as Array<Record<string, any>>)
-      .filter((i) => !CLOSED_BUDGET_STATUSES.has(String(i.itemStatus ?? "registered").toLowerCase()))
+      .filter((i) => {
+        const ist = String(i.itemStatus ?? "registered").toLowerCase();
+        const icap = n(i.amountToman);
+        const ispent = n(i.spentToman);
+        return !CLOSED_BUDGET_STATUSES.has(ist) && !(icap > 0 && ispent >= icap);
+      })
       .map((i) => ({
         id: String(i.id),
         title: String(i.title),
@@ -679,6 +721,7 @@ async function build(userId: string): Promise<FinancialSnapshot> {
     },
     budgets: budgetForecasts,
     budgetDetails,
+    closedBudgetTitles,
     events: (eventsList as Array<Record<string, any>>).map((e) => ({
       id: String(e.id),
       name: String(e.name),

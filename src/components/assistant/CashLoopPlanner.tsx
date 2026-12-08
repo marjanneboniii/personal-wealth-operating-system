@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { FinancialSnapshot } from "@/features/assistant/snapshot";
 import { fmtToman } from "@/features/assistant/analysis";
@@ -16,6 +16,18 @@ import { PlannerTabLogo, PresetItemLogo, resolvePresetVisual } from "./PresetIte
 const short = (n: number) => fmtToman(n).replace(/ تومان$/, "");
 const full = (n: number) => `${Math.round(n).toLocaleString("fa-IR")} تومان`;
 const num = (n: number) => Math.round(n).toLocaleString("fa-IR");
+
+function normalizePurchaseTitle(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\u200c/g, " ")
+    .replace(/ي/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/\s+/g, " ")
+    .replace(/^(خرید|بودجه)\s+/u, "")
+    .trim()
+    .toLowerCase();
+}
 
 function SignedToman({ sign, amount, compact = false }: { sign: "+" | "−"; amount: number; compact?: boolean }) {
   if (compact) {
@@ -547,8 +559,37 @@ export default function CashLoopPlanner({
   plannedTransactions = [],
 }: Props) {
   const router = useRouter();
+  const [isRefreshing, startRefresh] = useTransition();
+  const lastRefreshAtRef = useRef<number>(0);
+
+  const handleLiveRefresh = () => {
+    lastRefreshAtRef.current = Date.now();
+    startRefresh(() => {
+      router.refresh();
+    });
+  };
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastRefreshAtRef.current > 30_000) {
+        lastRefreshAtRef.current = now;
+        startRefresh(() => {
+          router.refresh();
+        });
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [router]);
+
   // ── Active Planner Sub-Tab ──
   const [activeTab, setActiveTab] = useState<PlannerTab>("coverage");
+  const [excludedDbIds, setExcludedDbIds] = useState<string[]>([]);
+  const toggleDbPurchase = (id: string) => {
+    setExcludedDbIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
 
   // ── Existing accounts & liquid positions (live DB, free bank after cheques/earmarks) ──
   const bankToman = liquidityOverview ? Number(liquidityOverview.freeBankToman || 0) : (s?.netWorth?.availableCashToman ?? 0);
@@ -705,6 +746,209 @@ export default function CashLoopPlanner({
   const [editAmount, setEditAmount] = useState<number>(0);
   const [editCategory, setEditCategory] = useState<string>("home");
 
+  // ── Obligations within selected horizon (including overdue) ──
+  const today = s?.asOf || todayIso();
+  const horizonEnd = addMonthsIso(today, horizon);
+  const maxDays = daysUntilIso(horizonEnd, today);
+
+  // ── Completed / Inactive Budgets & Purchases Exclusion + Live DB Sync ──
+  const completedTitlesSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const t of s?.closedBudgetTitles ?? []) {
+      const norm = normalizePurchaseTitle(t);
+      if (norm) set.add(norm);
+    }
+    for (const c of purchaseCases) {
+      const isClosedCase =
+        c.budgetPlanStatus === "completed" ||
+        c.budgetPlanStatus === "cancelled" ||
+        c.purchaseStatus === "fully_paid" ||
+        c.purchaseStatus === "purchased" ||
+        c.purchaseStatus === "returned";
+      if (isClosedCase && c.title) {
+        const norm = normalizePurchaseTitle(c.title);
+        if (norm) set.add(norm);
+      }
+    }
+    const CLOSED_DECISION_STATUSES = new Set([
+      "bought",
+      "purchased",
+      "completed",
+      "cancelled",
+      "skipped",
+      "rejected",
+      "archived",
+      "paid",
+    ]);
+    for (const d of s?.purchaseDecisions ?? []) {
+      if (CLOSED_DECISION_STATUSES.has(String(d.status || "").toLowerCase()) && d.title) {
+        const norm = normalizePurchaseTitle(d.title);
+        if (norm) set.add(norm);
+      }
+    }
+    for (const pt of plannedTransactions) {
+      if ((pt.status === "executed" || pt.status === "cancelled") && pt.title) {
+        const norm = normalizePurchaseTitle(pt.title);
+        if (norm) set.add(norm);
+      }
+    }
+    return set;
+  }, [s?.closedBudgetTitles, s?.purchaseDecisions, purchaseCases, plannedTransactions]);
+
+  const availableQuickPresets = useMemo(
+    () => QUICK_SELECTABLE_PURCHASES.filter((preset) => !completedTitlesSet.has(normalizePurchaseTitle(preset.title))),
+    [completedTitlesSet],
+  );
+
+  const activePersonalPurchases = useMemo(
+    () => purchases.filter((p) => !completedTitlesSet.has(normalizePurchaseTitle(p.title))),
+    [purchases, completedTitlesSet],
+  );
+
+  const hiddenCompletedCount = purchases.length - activePersonalPurchases.length;
+
+  const activeDbPurchases = useMemo(() => {
+    const items: {
+      id: string;
+      title: string;
+      remainingToman: number;
+      sourceLabel: string;
+      sourceTone: "cobalt" | "mint" | "amber" | "emerald";
+      category: string;
+      metaText: string;
+    }[] = [];
+    const seenBudgetIds = new Set<string>();
+    const seenTitles = new Set<string>();
+
+    for (const c of purchaseCases) {
+      const isClosedCase =
+        c.budgetPlanStatus === "completed" ||
+        c.budgetPlanStatus === "cancelled" ||
+        c.purchaseStatus === "fully_paid" ||
+        c.purchaseStatus === "purchased" ||
+        c.purchaseStatus === "returned";
+      if (isClosedCase) continue;
+      if (c.budgetId) seenBudgetIds.add(c.budgetId);
+      const norm = normalizePurchaseTitle(c.title);
+      if (norm) seenTitles.add(norm);
+      const est = Number(c.estimatedToman || 0);
+      const paid = Number(c.totalCashPaidToman || 0);
+      const rem = Math.max(0, Math.round(est - paid));
+      if (rem <= 0) continue;
+      items.push({
+        id: `case-${c.id}`,
+        title: c.title,
+        remainingToman: rem,
+        sourceLabel: "پرونده خرید فعال",
+        sourceTone: "cobalt",
+        category: "home",
+        metaText: paid > 0 ? `پرداخت‌شده: ${short(paid)} ت` : "در حال تأمین مالی",
+      });
+    }
+
+    for (const b of s?.budgetDetails ?? []) {
+      if (b.periodEnd && b.periodEnd < today) continue;
+      if (seenBudgetIds.has(b.id)) continue;
+      const activeSubItems = (b.items ?? []).filter((it) => it.amountToman > 0 && it.spentToman < it.amountToman);
+      if (activeSubItems.length > 0) {
+        for (const it of activeSubItems) {
+          const norm = normalizePurchaseTitle(it.title);
+          if (completedTitlesSet.has(norm) || seenTitles.has(norm)) continue;
+          if (norm) seenTitles.add(norm);
+          const rem = Math.max(0, Math.round(it.amountToman - it.spentToman));
+          if (rem <= 0) continue;
+          items.push({
+            id: `budget-item-${it.id}`,
+            title: it.title,
+            remainingToman: rem,
+            sourceLabel: `بودجه «${b.name}»`,
+            sourceTone: "mint",
+            category: "home",
+            metaText: it.spentToman > 0 ? `مصرف‌شده: ${short(it.spentToman)} ت` : "بودجه فعال",
+          });
+        }
+      } else {
+        const norm = normalizePurchaseTitle(b.name);
+        if (completedTitlesSet.has(norm) || seenTitles.has(norm)) continue;
+        const rem = Math.max(0, Math.round(b.limitToman - b.spentToman));
+        if (rem <= 0) continue;
+        if (norm) seenTitles.add(norm);
+        items.push({
+          id: `budget-${b.id}`,
+          title: b.name,
+          remainingToman: rem,
+          sourceLabel: "بودجه فعال",
+          sourceTone: "mint",
+          category: "home",
+          metaText: b.spentToman > 0 ? `مصرف‌شده: ${short(b.spentToman)} ت` : "سقف فعال دوره",
+        });
+      }
+    }
+
+    const outflowSource = Array.isArray(s?.plannedOutflows) && s.plannedOutflows.length > 0 ? s.plannedOutflows : null;
+    if (outflowSource) {
+      for (const pt of outflowSource) {
+        if (pt.status !== "pending" || (pt.plannedDate && pt.plannedDate > horizonEnd)) continue;
+        const norm = normalizePurchaseTitle(pt.title);
+        if (completedTitlesSet.has(norm) || seenTitles.has(norm)) continue;
+        const rem = Math.max(0, Math.round(pt.amountToman));
+        if (rem <= 0) continue;
+        if (norm) seenTitles.add(norm);
+        items.push({
+          id: `planned-${pt.id}`,
+          title: pt.title,
+          remainingToman: rem,
+          sourceLabel: "تراکنش برنامه‌ریزی‌شده",
+          sourceTone: "amber",
+          category: "other",
+          metaText: pt.plannedDate ? `موعد: ${formatShortDate(pt.plannedDate)}` : "در انتظار اجرا",
+        });
+      }
+    } else {
+      for (const pt of plannedTransactions) {
+        if (pt.direction !== "outflow" || pt.status !== "pending") continue;
+        if (pt.plannedDate && pt.plannedDate > horizonEnd) continue;
+        const norm = normalizePurchaseTitle(pt.title);
+        if (completedTitlesSet.has(norm) || seenTitles.has(norm)) continue;
+        const rem = Math.max(0, Math.round(Number(pt.amountBase || 0)));
+        if (rem <= 0) continue;
+        if (norm) seenTitles.add(norm);
+        items.push({
+          id: `planned-${pt.id}`,
+          title: pt.title,
+          remainingToman: rem,
+          sourceLabel: "تراکنش برنامه‌ریزی‌شده",
+          sourceTone: "amber",
+          category: "other",
+          metaText: pt.plannedDate ? `موعد: ${formatShortDate(pt.plannedDate)}` : "در انتظار اجرا",
+        });
+      }
+    }
+
+    const ACTIVE_DECISION_STATUSES = new Set(["pending", "planned", "considering", "approved", "active"]);
+    for (const d of s?.purchaseDecisions ?? []) {
+      const st = String(d.status || "pending").toLowerCase();
+      if (!ACTIVE_DECISION_STATUSES.has(st)) continue;
+      if (d.plannedDate && d.plannedDate > horizonEnd) continue;
+      const norm = normalizePurchaseTitle(d.title);
+      if (completedTitlesSet.has(norm) || seenTitles.has(norm)) continue;
+      const rem = Math.max(0, Math.round(d.estimatedToman || 0));
+      if (rem <= 0) continue;
+      if (norm) seenTitles.add(norm);
+      items.push({
+        id: `decision-${d.id}`,
+        title: d.title,
+        remainingToman: rem,
+        sourceLabel: "مشاور خرید",
+        sourceTone: "emerald",
+        category: "other",
+        metaText: d.plannedDate ? `زمان‌بندی: ${formatShortDate(d.plannedDate)}` : "تصمیم فعال",
+      });
+    }
+
+    return items;
+  }, [purchaseCases, s?.budgetDetails, s?.plannedOutflows, s?.purchaseDecisions, plannedTransactions, today, horizonEnd, completedTitlesSet]);
+
   const dynamicCategories = useMemo(() => {
     const map = new Map<
       string,
@@ -720,7 +964,7 @@ export default function CashLoopPlanner({
         totalToman: number;
       }
     >();
-    for (const p of purchases) {
+    for (const p of activePersonalPurchases) {
       const meta = KNOWN_PURCHASE_CATEGORIES[p.category];
       const label = meta?.label ?? p.categoryLabel ?? p.category;
       const icon = meta?.icon ?? "gift";
@@ -735,18 +979,31 @@ export default function CashLoopPlanner({
       map.set(p.category, existing);
     }
     return Array.from(map.entries()).map(([key, data]) => ({ key, ...data }));
-  }, [purchases]);
+  }, [activePersonalPurchases]);
 
   const visiblePurchases = useMemo(() => {
-    if (purchaseFilter === "all") return purchases;
-    return purchases.filter((p) => p.category === purchaseFilter);
-  }, [purchases, purchaseFilter]);
+    if (purchaseFilter === "all") return activePersonalPurchases;
+    return activePersonalPurchases.filter((p) => p.category === purchaseFilter);
+  }, [activePersonalPurchases, purchaseFilter]);
 
-  const totalSelectedPurchasesToman = useMemo(() => {
-    return purchases.filter((p) => p.selected).reduce((sum, p) => sum + p.estimatedToman, 0);
-  }, [purchases]);
+  const totalSelectedPersonalPurchasesToman = useMemo(() => {
+    return activePersonalPurchases.filter((p) => p.selected).reduce((sum, p) => sum + p.estimatedToman, 0);
+  }, [activePersonalPurchases]);
 
-  const selectedPurchasesCount = useMemo(() => purchases.filter((p) => p.selected).length, [purchases]);
+  const totalSelectedDbPurchasesToman = useMemo(() => {
+    return activeDbPurchases
+      .filter((item) => !excludedDbIds.includes(item.id))
+      .reduce((sum, item) => sum + item.remainingToman, 0);
+  }, [activeDbPurchases, excludedDbIds]);
+
+  const totalSelectedPurchasesToman = totalSelectedPersonalPurchasesToman + totalSelectedDbPurchasesToman;
+
+  const selectedPurchasesCount = useMemo(
+    () =>
+      activePersonalPurchases.filter((p) => p.selected).length +
+      activeDbPurchases.filter((item) => !excludedDbIds.includes(item.id)).length,
+    [activePersonalPurchases, activeDbPurchases, excludedDbIds],
+  );
 
   const togglePurchase = (id: string) => {
     setPurchases((prev) => prev.map((p) => (p.id === id ? { ...p, selected: !p.selected } : p)));
@@ -831,11 +1088,6 @@ export default function CashLoopPlanner({
     setNewCategory(preset.category);
     setSelectedPresetTitle(preset.title);
   };
-
-  // ── Obligations within selected horizon (including overdue) ──
-  const today = s?.asOf || todayIso();
-  const horizonEnd = addMonthsIso(today, horizon);
-  const maxDays = daysUntilIso(horizonEnd, today);
   const obligationsInWindow = useMemo(() => {
     const upcoming = Array.isArray(s?.obligations?.upcoming) ? s.obligations.upcoming : [];
     return upcoming.filter((u) => {
@@ -993,18 +1245,29 @@ ${question}`;
             <div className="cl-hero-badges">
               <span className="cl-hero-pill is-mint">
                 <Icon name="sparkle" size={13} />
-                برنامه‌ریزی جریان نقدینگی و تاب‌آوری
+                اجرای عملیاتی نقدینگی (۱ تا ۶ ماه)
               </span>
               <span className="cl-hero-pill">افق {toFaDigits(String(horizon))} ماهه</span>
               <span className="cl-hero-pill">{activeJobOption.shortLabel}</span>
+              {s?.asOfJalali && <span className="cl-hero-pill num">به‌روز تا {s.asOfJalali}</span>}
+              <button
+                type="button"
+                onClick={handleLiveRefresh}
+                disabled={isRefreshing}
+                className="cl-hero-pill hover:border-[var(--action)] transition-colors cursor-pointer disabled:opacity-60"
+                title="دریافت آخرین موجودی‌ها، بدهی‌ها و بودجه‌ها از دیتابیس"
+              >
+                <Icon name="refresh" size={12} className={isRefreshing ? "animate-spin" : ""} />
+                <span>{isRefreshing ? "در حال همگام‌سازی…" : "به‌روزرسانی لحظه‌ای"}</span>
+              </button>
             </div>
             <h2 className="cl-hero-title">برنامه‌ریزی جریان نقدینگی، پوشش اقساط و خریدهای آینده</h2>
             <p className="cl-hero-sub">
               {hasTetherOrCrypto
                 ? isOwner
-                  ? `بالانس دقیق کل بدهی‌ها (${short(totalOutstandingDebt)} ت)، اقساط ۶ ماهه، خریدهای عقد و خانه و تترهای بیت‌پین در سناریوهای شغلی و ارزی.`
-                  : `بالانس دقیق بدهی‌ها (${short(totalOutstandingDebt)} ت)، اقساط، خریدهای آینده و نقدینگی بانکی و تتری در سناریوهای مختلف.`
-                : `بالانس دقیق بدهی‌ها (${short(totalOutstandingDebt)} ت)، اقساط سررسیددار، خریدهای آینده و موجودی بانکی و درآمد.`}
+                  ? `برنامه عملیاتی کوتاه‌مدت (متمایز از ترازنامه کلان میز کار ثروت): بالانس زنده بدهی‌ها (${short(totalOutstandingDebt)} ت)، اقساط دوره، بودجه‌ها و خریدهای فعال و تبدیل پله‌ای تتر.`
+                  : `برنامه عملیاتی کوتاه‌مدت (متمایز از میز کار ثروت): بالانس زنده بدهی‌ها (${short(totalOutstandingDebt)} ت)، اقساط، خریدهای فعال و نقدینگی بانکی و تتری.`
+                : `برنامه عملیاتی کوتاه‌مدت (متمایز از میز کار ثروت): بالانس زنده بدهی‌ها (${short(totalOutstandingDebt)} ت)، اقساط سررسیددار، خریدهای فعال و موجودی آزاد بانکی.`}
             </p>
           </div>
 
@@ -1931,9 +2194,71 @@ ${question}`;
                 <Icon name="info" size={16} />
               </span>
               <p className="text-xs text-[var(--text-2)] leading-relaxed">
-                <strong className="text-[var(--text)]">یادآوری:</strong> این اقلام پیش‌بینی‌های شخصی شما در دستیار هستند و هنوز در بودجه رسمی ثبت نشده‌اند؛ هر زمان تصمیم نهایی گرفتید می‌توانید آن‌ها را در بخش بودجه ثبت کنید.
+                <strong className="text-[var(--text)]">همگام‌سازی خودکار:</strong> بودجه‌ها، پرونده‌های خرید و تراکنش‌های فعال از دیتابیس به‌صورت زنده لحاظ می‌شوند و بودجه‌ها یا خریدهای تکمیل‌شده به‌طور خودکار از این لیست حذف می‌شوند.
               </p>
             </div>
+
+            {hiddenCompletedCount > 0 && (
+              <div className="cl-info-strip">
+                <span className="cl-info-icon">
+                  <Icon name="check" size={16} />
+                </span>
+                <p className="text-xs text-[var(--text-2)] leading-relaxed">
+                  تعداد <strong className="num text-[var(--text)]">{toFaDigits(String(hiddenCompletedCount))} قلم</strong> به‌دلیل تکمیل یا بسته‌شدن بودجه به‌طور خودکار از خریدهای آینده مخفی شد.
+                </p>
+              </div>
+            )}
+
+            {/* بودجه‌ها و خریدهای فعال متصل به دیتابیس */}
+            {activeDbPurchases.length > 0 && (
+              <div className="space-y-3 p-3.5 rounded-2xl bg-[var(--sunken)] border border-[var(--border)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="cl-section-icon is-sm" data-tone="cobalt">
+                      <Icon name="budgets" size={15} />
+                    </span>
+                    <div>
+                      <h4 className="text-xs font-extrabold text-[var(--text)]">بودجه‌ها و خریدهای فعال متصل به دیتابیس</h4>
+                      <p className="text-[11px] text-[var(--text-3)]">اقلام زنده با مانده فعال (بدون دوباره‌شماری و بدون موارد تکمیل‌شده)</p>
+                    </div>
+                  </div>
+                  <span className="cl-mini-tag is-mint num">
+                    {short(totalSelectedDbPurchasesToman)} ت
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {activeDbPurchases.map((item) => {
+                    const included = !excludedDbIds.includes(item.id);
+                    return (
+                      <div
+                        key={item.id}
+                        className={`cl-acc-tile transition-opacity ${included ? "" : "opacity-55"}`}
+                        data-tone={item.sourceTone}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <label className="flex items-start gap-2 min-w-0 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={included}
+                              onChange={() => toggleDbPurchase(item.id)}
+                              className="w-4 h-4 mt-0.5 accent-[var(--action)] rounded cursor-pointer shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-extrabold text-[var(--text)] truncate">{item.title}</p>
+                              <p className="text-[10.5px] text-[var(--text-3)]">{item.sourceLabel} · {item.metaText}</p>
+                            </div>
+                          </label>
+                        </div>
+                        <p className="cl-acc-val num text-sm mt-2">
+                          {short(item.remainingToman)} <small>تومان مانده</small>
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* ── بازطراحی کامل: انتخاب سریع اقلام پیشنهادی با لوگوهای روشن اختصاصی ── */}
             <div className="cl-presets-box">
@@ -1952,13 +2277,13 @@ ${question}`;
                   </div>
                 </div>
                 <span className="cl-mini-tag is-mint num">
-                  {toFaDigits(String(QUICK_SELECTABLE_PURCHASES.length))} قلم آماده
+                  {toFaDigits(String(availableQuickPresets.length))} قلم آماده
                 </span>
               </div>
 
               <div className="cl-preset-grid">
-                {QUICK_SELECTABLE_PURCHASES.map((preset, idx) => {
-                  const isAlreadyAdded = purchases.some((p) => p.title === preset.title);
+                {availableQuickPresets.map((preset, idx) => {
+                  const isAlreadyAdded = activePersonalPurchases.some((p) => p.title === preset.title);
                   const isSelectedForEdit = selectedPresetTitle === preset.title;
                   const { tone } = resolvePresetVisual(preset.title, preset.category);
                   const catLabel = KNOWN_PURCHASE_CATEGORIES[preset.category]?.label ?? preset.category;
@@ -2147,7 +2472,7 @@ ${question}`;
               >
                 <Icon name="receipt" size={13} />
                 <span>همه اقلام</span>
-                <span className="cl-filter-cnt num">{toFaDigits(String(purchases.length))}</span>
+                <span className="cl-filter-cnt num">{toFaDigits(String(activePersonalPurchases.length))}</span>
               </button>
               {dynamicCategories.map((cat) => {
                 const active = purchaseFilter === cat.key;
@@ -2167,7 +2492,7 @@ ${question}`;
             </div>
 
             {/* فهرست کارت‌های خرید */}
-            {purchases.length === 0 ? (
+            {activePersonalPurchases.length === 0 ? (
               <div className="cl-empty-box">
                 <PresetItemLogo title="هدیه" category="other" size={48} className="mx-auto" />
                 <p className="font-bold text-sm text-[var(--text)]">هنوز خریدی اضافه نکرده‌اید</p>
