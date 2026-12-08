@@ -210,6 +210,49 @@ export async function updateFinancialDecisionOutcome(
   return serialize(updated);
 }
 
+export async function updateFinancialDecision(
+  userId: string,
+  decisionId: string,
+  input: {
+    title?: string;
+    category?: DecisionCategory;
+    chosenOption?: string;
+    reason?: string;
+    expectedOutcome?: string;
+    amountToman?: number | null;
+    status?: FinancialDecisionRecord["status"];
+  },
+): Promise<FinancialDecisionRecord> {
+  await ensureDecisionSchema();
+  const [existing] = await db
+    .select()
+    .from(financialDecisions)
+    .where(and(eq(financialDecisions.id, decisionId), eq(financialDecisions.userId, userId)))
+    .limit(1);
+  if (!existing) throw new Error("تصمیم مالی پیدا نشد.");
+
+  const [updated] = await db
+    .update(financialDecisions)
+    .set({
+      title: input.title?.trim().slice(0, 140) || existing.title,
+      category: input.category ?? existing.category,
+      chosenOption: input.chosenOption?.trim().slice(0, 200) || existing.chosenOption,
+      reason: input.reason?.trim().slice(0, 600) || existing.reason,
+      expectedOutcome: input.expectedOutcome?.trim().slice(0, 400) || existing.expectedOutcome,
+      amountToman: input.amountToman !== undefined ? (input.amountToman != null ? String(Math.round(input.amountToman)) : null) : existing.amountToman,
+      status: input.status ?? existing.status,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(financialDecisions.id, decisionId), eq(financialDecisions.userId, userId)))
+    .returning();
+  return serialize(updated);
+}
+
+export async function deleteFinancialDecision(userId: string, decisionId: string): Promise<void> {
+  await ensureDecisionSchema();
+  await db.delete(financialDecisions).where(and(eq(financialDecisions.id, decisionId), eq(financialDecisions.userId, userId)));
+}
+
 export async function listFinancialDecisions(
   userId: string,
   status?: FinancialDecisionRecord["status"],
