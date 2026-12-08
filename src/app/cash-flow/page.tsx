@@ -298,7 +298,14 @@ export default async function CashFlowPage() {
       <MoneyHeader
         title="جریان نقدی"
         active="/cash-flow"
-        actions={<SectionLink href="/planning" label="پیش‌بینی" />}
+        actions={
+          <div className="flex items-center gap-2">
+            <Link href="/assistant?tab=cash_loop" className="btn btn-soft !min-h-8 !px-3 text-[length:var(--fs-xs)]">
+              لوپ نقد
+            </Link>
+            <SectionLink href="/planning" label="پیش‌بینی" />
+          </div>
+        }
       />
 
       {monthEmpty && !noData ? (

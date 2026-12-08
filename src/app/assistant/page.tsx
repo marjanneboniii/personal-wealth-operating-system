@@ -15,6 +15,18 @@ import AssistantWorkspace, { AskButton, OpenLoopButton } from "@/components/assi
 import AssistantChat from "@/components/assistant/AssistantChat";
 import InsightPanel from "@/components/assistant/InsightPanel";
 import CashLoopPlanner from "@/components/assistant/CashLoopPlanner";
+import TavazonWealthHub from "@/components/assistant/TavazonWealthHub";
+import {
+  computeAdvancedPortfolioIntelligence,
+  computeDebtOptimization,
+  computeGoalAndFamilyFunding,
+  computeMonthlyWealthReview,
+  computeSmartFinancingOptions,
+  computeWealthStrategy,
+} from "@/features/assistant/wealthEngine";
+import { compareFinancialScenarios, listSavedScenarios } from "@/features/assistant/scenarioStudio";
+import { listFinancialDecisions, reviewDueDecisions } from "@/features/assistant/decisionIntelligence";
+import { generateProactiveWealthDigest } from "@/features/assistant/proactive";
 
 export const dynamic = "force-dynamic";
 // The «تحلیل هوشمند» server action runs here and may fall back across models.
@@ -362,7 +374,22 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
     loadError = true;
     console.error("[assistant] snapshot failed:", e instanceof Error ? e.message : e);
   }
-  const [conversations, memories, latest, liquidityOverview, liquidityFlows, purchaseCases, plannedTransactions] = await Promise.all([
+  const [
+    conversations,
+    memories,
+    latest,
+    liquidityOverview,
+    liquidityFlows,
+    purchaseCases,
+    plannedTransactions,
+    portfolioReport,
+    goalFundingReport,
+    monthlyReviewReport,
+    savedScenarios,
+    decisions,
+    dueReviewsData,
+    proactiveDigest,
+  ] = await Promise.all([
     listConversations(user.id).catch(() => []),
     listMemories(user.id).catch(() => []),
     getLatestInsight(user.id).catch(() => null),
@@ -370,18 +397,45 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
     listFundingFlows(user.id).catch(() => []),
     listPurchaseCases(user.id).catch(() => []),
     listPlanned(user.id).catch(() => []),
+    snapshot ? computeAdvancedPortfolioIntelligence(user.id, snapshot).catch(() => null) : Promise.resolve(null),
+    snapshot ? computeGoalAndFamilyFunding(user.id, snapshot).catch(() => null) : Promise.resolve(null),
+    snapshot ? computeMonthlyWealthReview(user.id, snapshot).catch(() => null) : Promise.resolve(null),
+    listSavedScenarios(user.id).catch(() => []),
+    listFinancialDecisions(user.id).catch(() => []),
+    snapshot ? reviewDueDecisions(user.id, snapshot).catch(() => ({ dueReviews: [], learnedPreferences: [] })) : Promise.resolve({ dueReviews: [], learnedPreferences: [] }),
+    generateProactiveWealthDigest(user.id).catch(() => ({
+      asOf: snapshot?.asOf ?? "",
+      period: "daily" as const,
+      alerts: [],
+      counts: { critical: 0, important: 0, notable: 0, info: 0 },
+      summaryLine: "",
+    })),
   ]);
   const stale = Boolean(latest && snapshot && latest.hash !== snapshotHash(snapshot));
   const insight = <InsightPanel configured={config.configured} initial={latest ? { content: latest.content, createdAt: latest.createdAt } : null} stale={stale} />;
 
-  const cashLoopTabTitle = "برنامه‌ریزی جریان نقدینگی";
+  const cashLoopTabTitle = "لوپ نقد و جریان نقدینگی";
+  const strategyReport = snapshot ? computeWealthStrategy(snapshot) : null;
+  const debtReport = snapshot ? computeDebtOptimization(snapshot) : null;
+  const defaultFinancing = snapshot
+    ? computeSmartFinancingOptions(snapshot, { title: "خرید نمونه ۵۰ میلیون تومانی", amountToman: 50_000_000 })
+    : null;
+  const initialScenariosComparison = snapshot ? compareFinancialScenarios(snapshot) : null;
 
   return (
     <div className="space-y-4">
       <PageHeader title="دستیار هوشمند" subtitle="وضعیت مالی‌تان در یک نگاه، برنامه‌ریزی جریان نقدینگی و پاسخ هر سؤالی درباره‌ی پولتان." />
       <AssistantWorkspace
         cashLoopTabTitle={cashLoopTabTitle}
-        initialTab={sp.tab === "chat" ? "chat" : sp.tab === "cash_loop" ? "cash_loop" : "dashboard"}
+        initialTab={
+          sp.tab === "chat"
+            ? "chat"
+            : sp.tab === "cash_loop"
+              ? "cash_loop"
+              : sp.tab === "wealth_hub"
+                ? "wealth_hub"
+                : "dashboard"
+        }
         dashboard={
           snapshot ? (
             <Dashboard s={snapshot} insight={insight} />
@@ -401,6 +455,24 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
               liquidityFlows={liquidityFlows}
               purchaseCases={purchaseCases}
               plannedTransactions={plannedTransactions}
+            />
+          ) : null
+        }
+        wealthHub={
+          snapshot && strategyReport && debtReport && defaultFinancing && initialScenariosComparison && goalFundingReport && monthlyReviewReport ? (
+            <TavazonWealthHub
+              strategy={strategyReport}
+              portfolio={portfolioReport}
+              debtReport={debtReport}
+              defaultFinancing={defaultFinancing}
+              initialScenariosComparison={initialScenariosComparison}
+              savedScenarios={savedScenarios}
+              goalFunding={goalFundingReport}
+              monthlyReview={monthlyReviewReport}
+              proactiveDigest={proactiveDigest}
+              decisions={decisions}
+              dueReviews={dueReviewsData.dueReviews}
+              learnedPreferences={dueReviewsData.learnedPreferences}
             />
           ) : null
         }

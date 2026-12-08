@@ -27,8 +27,8 @@ import { ApiError, GoogleGenAI, ThinkingLevel, type ThinkingConfig } from "@goog
 export const DEFAULT_GEMINI_MODELS = [
   "gemini-3.8-flash",
   "gemini-3.6-flash",
-  "gemini-flash-latest",
-  "gemini-2.5-flash",
+  "gemini-3.5-flash",
+  "gemini-4-hydrogen",
 ] as const;
 export const DEFAULT_GEMINI_MODEL = DEFAULT_GEMINI_MODELS[0];
 const MODEL_ID = /^[a-z0-9][a-z0-9.\-]{1,80}$/i;
@@ -53,7 +53,7 @@ export function getAssistantConfig(env: NodeJS.ProcessEnv = process.env): Assist
     configured: Boolean(env.GEMINI_API_KEY?.trim()),
     model: models[0],
     models,
-    attemptTimeoutMs: Number.isFinite(timeout) && timeout >= 10_000 && timeout <= 50_000 ? timeout : 18_000,
+    attemptTimeoutMs: Number.isFinite(timeout) && timeout >= 10_000 && timeout <= 50_000 ? timeout : 24_000,
   };
 }
 
@@ -106,8 +106,8 @@ const MESSAGES: Record<AssistantErrorCode, string> = {
   unavailable: "سرویس Gemini موقتاً در دسترس نیست. کمی بعد دوباره امتحان کنید.",
   timeout: "پاسخ Gemini بیش از حد طول کشید. سؤال را کوتاه‌تر کنید یا دوباره امتحان کنید.",
   blocked: "Gemini به این درخواست پاسخ نداد (فیلتر ایمنی). سؤال را به شکل دیگری بپرسید.",
-  bad_model: "دستیار فعلاً در دسترس نیست. کمی بعد دوباره امتحان کنید.",
-  region: "دستیار فعلاً در دسترس نیست. کمی بعد دوباره امتحان کنید.",
+  bad_model: "مدل انتخاب‌شده در دسترس نیست. لطفاً چند لحظه دیگر دوباره امتحان کنید.",
+  region: "سرویس هوش مصنوعی در موقعیت جغرافیایی فعلی سرور در دسترس نیست.",
   unknown: "ارتباط با دستیار هوشمند ناموفق بود. دوباره امتحان کنید.",
 };
 

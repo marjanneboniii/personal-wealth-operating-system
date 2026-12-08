@@ -395,6 +395,15 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: "sparkle",
         question: "با پولم چه کنم؟ از دستیار بپرس.",
         keywords: ["assistant", "ai", "gemini", "chat", "advisor", "دستیار", "هوش مصنوعی", "مشاور", "گفتگو", "راهنمای مالی", "تحلیل"],
+        children: [
+          {
+            href: "/assistant?tab=cash_loop",
+            label: "لوپ نقد",
+            icon: "swap",
+            question: "چطور اقساط، چک‌ها و خریدها را با تبدیل تتر و نقدینگی پوشش دهم؟",
+            keywords: ["cash loop", "liquidity", "لوپ نقد", "تبدیل تتر", "جریان نقدینگی", "تامین نقدینگی"],
+          },
+        ],
       },
       {
         href: "/insights",
@@ -518,6 +527,7 @@ export const QUICK_ACTIONS: { href: string; label: string; icon: IconName; hint:
   { href: "/new?type=buy", label: "خرید دارایی", icon: "plus", hint: "", keywords: ["buy", "خرید"] },
   { href: "/new?type=sell", label: "فروش دارایی", icon: "arrow-down", hint: "", keywords: ["sell", "فروش"] },
   { href: "/new", label: "ثبت تراکنش جدید", icon: "plus", hint: "فرم کامل", keywords: ["new", "transaction", "تراکنش", "جدید", "ثبت"] },
+  { href: "/assistant?tab=cash_loop", label: "لوپ نقد", icon: "swap", hint: "تأمین نقدینگی و اقساط", keywords: ["cash loop", "لوپ نقد", "نقدینگی"] },
 ];
 
 /** Strip a `#anchor` so anchor items resolve against their parent page. */

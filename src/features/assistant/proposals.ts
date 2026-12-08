@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accounts, agentActionProposals, assistantMessages, budgets, cheques, entryFxSnapshots } from "@/db/schema";
 import { D } from "@/domain/decimal";
-import { ensureSystemAccount, MISC_EXPENSE_CODE, resolveExpenseCounterAccount, resolveIncomeCounterAccount } from "@/features/accounts/systemAccounts";
+import { ensureFeeExpenseAccount, ensureSystemAccount, MISC_EXPENSE_CODE, resolveExpenseCounterAccount, resolveIncomeCounterAccount } from "@/features/accounts/systemAccounts";
 import { clearChequeInTx } from "@/features/cheques/service";
 import { recordExpense, recordIncome, recordTransfer } from "@/features/ledger/service";
 import {
@@ -263,8 +263,12 @@ async function executeProposalPayload(
       const amountToman = numStr(p.amountToman ?? p.amount_toman);
       const date = str(p.date) ?? todayIso();
       const description = str(p.description) ?? "تراکنش پیامک بانکی";
-      const userFx = await getLatestUsdIrtRateForUser(userId).catch(() => ({ rate: "100000" }));
-      const expectedRate = numStr(p.expectedRate ?? p.expected_rate) ?? (D(userFx.rate || "0").gt(0) ? D(userFx.rate).toFixed(0) : "100000");
+      const explicitExpected = numStr(p.expectedRate ?? p.expected_rate);
+      const userFx = explicitExpected ? null : await getLatestUsdIrtRateForUser(userId).catch(() => null);
+      const expectedRate = explicitExpected ?? (userFx && D(userFx.rate || "0").gt(0) ? D(userFx.rate).toFixed(0) : undefined);
+      if (!expectedRate) {
+        throw new Error("نرخ ارز فعلی برای ثبت تراکنش پیامکی ثبت نشده است. ابتدا نرخ دلار را در تنظیمات ثبت کنید.");
+      }
       if (!accountId || !amountToman) {
         throw new Error("حساب بانکی و مبلغ تراکنش برای ثبت پیامک الزامی هستند.");
       }
@@ -295,6 +299,7 @@ async function executeProposalPayload(
       const txType = (str(p.type) as "expense" | "income" | "transfer" | undefined) ?? "expense";
       const accountId = str(p.accountId ?? p.account_id);
       const amountToman = numStr(p.amountToman ?? p.amount_toman);
+      const feeToman = numStr(p.feeToman ?? p.fee_toman);
       const entryDate = str(p.date ?? p.entryDate ?? p.entry_date) ?? todayIso();
       const description = str(p.description) ?? "تراکنش ثبت‌شده توسط دستیار";
       const categoryId = str(p.categoryId ?? p.category_id) ?? null;
@@ -308,14 +313,35 @@ async function executeProposalPayload(
         .limit(1);
       if (!acc?.assetId) throw new Error("حساب انتخاب‌شده پیدا نشد.");
 
-      const userFx = await getLatestUsdIrtRateForUser(userId).catch(() => ({ rate: "100000" }));
-      const rate = D(userFx.rate || "0").gt(0) ? D(userFx.rate) : D("100000");
+      if (!p.allowDuplicate && !p.allow_duplicate) {
+        const dupCheck = await db.execute(sql`
+          select je.id from journal_entries je
+          join entry_fx_snapshots fs on fs.entry_id = je.id
+          where je.user_id = ${userId} and je.status = 'posted' and je.entry_date = ${entryDate}
+            and je.type = ${txType} and je.description = ${description}
+            and abs(fs.irt_amount::numeric - ${D(amountToman).toFixed(0)}::numeric) < 1
+          limit 1
+        `);
+        if (dupCheck.rows.length > 0) {
+          throw new Error("تراکنش مشابهی با همین تاریخ، مبلغ و شرح قبلاً ثبت شده است.");
+        }
+      }
+
+      const explicitRate = numStr(p.fxRateToman ?? p.fx_rate_toman);
+      const userFx = explicitRate ? null : await getLatestUsdIrtRateForUser(userId).catch(() => null);
+      const rateStr = explicitRate ?? (userFx && D(userFx.rate || "0").gt(0) ? D(userFx.rate).toFixed(0) : undefined);
+      if (!rateStr || D(rateStr).lte(0)) {
+        throw new Error("نرخ ارز فعلی برای محاسبه ارزش دلاری تراکنش موجود نیست. لطفاً نرخ دلار را تنظیم کنید.");
+      }
+      const rate = D(rateStr);
       const qty = D(amountToman);
       const baseValue = qty.div(rate).toString();
 
       if (txType === "transfer") {
         const destId = str(p.destinationAccountId ?? p.destination_account_id ?? p.destinationId ?? p.destination_id);
         if (!destId || destId === acc.id) throw new Error("حساب مقصد معتبر برای انتقال الزامی است.");
+        const feeDec = feeToman && D(feeToman).gt(0) ? D(feeToman) : null;
+        const feeAccount = feeDec ? await ensureFeeExpenseAccount(userId) : null;
         const entry = await recordTransfer({
           entryDate,
           description,
@@ -324,6 +350,9 @@ async function executeProposalPayload(
           assetId: acc.assetId,
           quantity: qty.toFixed(0),
           unitPrice: D("1").div(rate).toString(),
+          feeBase: feeDec ? feeDec.div(rate).toString() : undefined,
+          feeAccountId: feeAccount?.id ?? undefined,
+          feeAssetId: acc.assetId,
           userId,
           preventOverdraft: true,
         });
@@ -471,8 +500,11 @@ async function executeProposalPayload(
           .where(and(eq(accounts.id, payAccId), eq(accounts.userId, userId), isNull(accounts.deletedAt)))
           .limit(1);
         if (!acc?.assetId) throw new Error("حساب بانکی چک پیدا نشد.");
-        const userFx = await getLatestUsdIrtRateForUser(userId, tx).catch(() => ({ rate: "100000" }));
-        const rate = D(userFx.rate || "0").gt(0) ? D(userFx.rate) : D("100000");
+        const userFx = await getLatestUsdIrtRateForUser(userId, tx).catch(() => null);
+        if (!userFx || !D(userFx.rate || "0").gt(0)) {
+          throw new Error("نرخ ارز فعلی برای ثبت تسویه چک موجود نیست.");
+        }
+        const rate = D(userFx.rate);
         const qty = D(chq.amountToman || "0");
         const baseValue = qty.div(rate).toString();
         const isIssued = chq.direction === "issued";
@@ -527,7 +559,13 @@ async function syncProposalStatusInMessages(
     const rows = await db
       .select({ id: assistantMessages.id, meta: assistantMessages.meta })
       .from(assistantMessages)
-      .where(and(eq(assistantMessages.userId, userId), eq(assistantMessages.conversationId, conversationId)));
+      .where(
+        and(
+          eq(assistantMessages.userId, userId),
+          eq(assistantMessages.conversationId, conversationId),
+          sql`${assistantMessages.meta}::text like ${`%${updated.id}%`}`,
+        ),
+      );
     for (const row of rows) {
       const meta = (row.meta ?? {}) as { actionProposals?: AgentProposalMeta[]; [k: string]: unknown };
       if (!Array.isArray(meta.actionProposals)) continue;

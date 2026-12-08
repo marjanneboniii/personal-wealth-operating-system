@@ -3,23 +3,33 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Icon from "@/components/ui/Icon";
 
-type Tab = "dashboard" | "chat" | "cash_loop";
+type Tab = "dashboard" | "chat" | "cash_loop" | "wealth_hub";
 
-/** Three views of one page — dashboard, chat, and cash loop planner — kept mounted so state survives a tab switch. */
+/** Four views of one page — dashboard, chat, cash loop planner, and Tavazon Wealth Hub — kept mounted so state survives a tab switch. */
 export default function AssistantWorkspace({
   dashboard,
   chat,
   cashLoop,
   cashLoopTabTitle,
+  wealthHub,
+  wealthHubTabTitle,
   initialTab = "dashboard",
 }: {
   dashboard: ReactNode;
   chat: ReactNode;
   cashLoop?: ReactNode;
   cashLoopTabTitle?: string;
+  wealthHub?: ReactNode;
+  wealthHubTabTitle?: string;
   initialTab?: Tab;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [prevInitialTab, setPrevInitialTab] = useState<Tab>(initialTab);
+
+  if (initialTab !== prevInitialTab) {
+    setPrevInitialTab(initialTab);
+    setTab(initialTab);
+  }
 
   useEffect(() => {
     const onAsk = () => setTab("chat");
@@ -36,6 +46,7 @@ export default function AssistantWorkspace({
     const url = new URL(window.location.href);
     if (tab === "chat") url.searchParams.set("tab", "chat");
     else if (tab === "cash_loop") url.searchParams.set("tab", "cash_loop");
+    else if (tab === "wealth_hub") url.searchParams.set("tab", "wealth_hub");
     else url.searchParams.delete("tab");
     window.history.replaceState(null, "", url);
   }, [tab]);
@@ -90,6 +101,23 @@ export default function AssistantWorkspace({
             </span>
           </button>
         )}
+        {wealthHub && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "wealth_hub"}
+            className={tab === "wealth_hub" ? "is-on" : undefined}
+            onClick={() => setTab("wealth_hub")}
+          >
+            <span className="ai-tab-icon" aria-hidden="true">
+              <Icon name="trend-up" size={15} />
+            </span>
+            <span className="ai-tab-copy">
+              <span className="ai-tab-title">{wealthHubTabTitle ?? "میز کار ثروت"}</span>
+              <span className="ai-tab-sub">استراتژی، بدهی، سناریو و تصمیم‌ها</span>
+            </span>
+          </button>
+        )}
       </div>
       <div role="tabpanel" hidden={tab !== "dashboard"}>
         {dashboard}
@@ -100,6 +128,11 @@ export default function AssistantWorkspace({
       {cashLoop && (
         <div role="tabpanel" hidden={tab !== "cash_loop"}>
           {cashLoop}
+        </div>
+      )}
+      {wealthHub && (
+        <div role="tabpanel" hidden={tab !== "wealth_hub"}>
+          {wealthHub}
         </div>
       )}
     </div>

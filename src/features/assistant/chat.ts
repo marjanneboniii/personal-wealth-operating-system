@@ -3,6 +3,8 @@ import { checkRateLimit } from "@/lib/rateLimit";
 import { AssistantError, attemptSignal, classifyGeminiError, getAssistantConfig, getGeminiClient, markModelUnavailable, shouldFallBack, thinkingConfigFor, usableModels } from "./gemini";
 import { buildSystemInstruction, INSIGHT_PROMPT, splitFollowups } from "./prompt";
 import { buildFinancialSnapshot, snapshotHash } from "./snapshot";
+import { detectWealthIntent } from "./orchestrator";
+import { reviewDueDecisions } from "./decisionIntelligence";
 import {
   appendMessage,
   createConversation,
@@ -28,8 +30,8 @@ export type ChatEvent =
   | { type: "error"; code: string; message: string };
 
 export const MAX_MESSAGE_CHARS = 4000;
-const HISTORY_MESSAGES = 30;
-const HISTORY_CHARS_EACH = 6000;
+const HISTORY_MESSAGES = 16;
+const HISTORY_CHARS_EACH = 3500;
 const MAX_TOOL_ROUNDS = 6;
 /** Whole-turn budget, inside the route's 60 s maxDuration with room to save the answer. */
 const TURN_BUDGET_MS = 54_000;
@@ -68,6 +70,14 @@ const TOOL_STATUS: Record<string, string> = {
   update_financial_profile: "در حال به‌روزرسانی پروفایل مالی ساختاریافته…",
   simulate_what_if: "در حال شبیه‌سازی سناریوی مالی…",
   propose_financial_action: "در حال آماده کردن پیشنهاد عملیات مالی (نیازمند تأیید شما)…",
+  get_wealth_strategy: "در حال تحلیل استراتژی جامع ثروت و تخصیص سرمایه…",
+  get_advanced_portfolio_intelligence: "در حال بررسی بازدهی دلاری و تومانی پرتفوی…",
+  optimize_debt_repayment: "در حال مقایسه ۵ استراتژی بهینه‌سازی بدهی…",
+  compare_financing_options: "در حال مقایسه ۶ روش تأمین مالی…",
+  compare_financial_scenarios: "در حال شبیه‌سازی و مقایسه سناریوها…",
+  analyze_goal_funding: "در حال بهینه‌سازی تأمین اهداف و صندوق‌های خانواده…",
+  generate_monthly_wealth_review: "در حال تدوین گزارش جامع ماهانه ثروت…",
+  manage_financial_decision: "در حال بررسی حافظه تصمیم‌های مالی…",
 };
 
 function summarizeMessageMeta(meta: {
@@ -100,11 +110,16 @@ function summarizeMessageMeta(meta: {
 
 function runSelfCritique(answer: string, ctx: ToolContext): string {
   const notes: string[] = [];
-  if (ctx.actionProposals?.length) {
+  const hasPendingActions = (ctx.actionProposals?.length ?? 0) > 0;
+  const hasPendingRecat = ctx.proposals.some((p) => p.status === "pending");
+  if (hasPendingActions) {
     const hasMention = /تأیید|تایید|کارت|پیشنهاد/.test(answer);
-    if (!hasMention) {
+    const falseClaim = /(?:ثبت|اعمال|اجرا|پرداخت)\s*شد/.test(answer) && !/تأیید|تایید/.test(answer);
+    if (!hasMention || falseClaim) {
       notes.push("💡 **یادآوری تأیید:** کارت پیشنهاد اقدام مالی در پایین پیام قرار داده شد و تا زمان تأیید شما هیچ تغییری در دفترکل ثبت نمی‌شود.");
     }
+  } else if (hasPendingRecat && /(?:تغییر|اصلاح|اعمال)\s*شد/.test(answer) && !/تأیید|تایید/.test(answer)) {
+    notes.push("💡 **یادآوری تأیید:** تغییر دسته‌بندی تنها پس از کلیک روی دکمه «اعمال» انجام می‌شود.");
   }
   const latestCard = ctx.purchaseCards?.[ctx.purchaseCards.length - 1];
   if (latestCard) {
@@ -185,6 +200,14 @@ export async function* runChatTurn(input: {
 
     yield { type: "status", label: "در حال خواندن داده‌های مالی شما…" };
     let [snapshot, memories] = await Promise.all([buildFinancialSnapshot(userId), listMemories(userId)]);
+    const intent = detectWealthIntent(message);
+    const dueReviewsData = await reviewDueDecisions(userId, snapshot).catch(() => null);
+    const dueDecisionsSummary = dueReviewsData?.dueReviews.length
+      ? dueReviewsData.dueReviews
+          .slice(0, 3)
+          .map((d) => `- [${d.decision.id}] «${d.decision.title}» (${d.decision.status}): ${d.readinessNote}`)
+          .join("\n")
+      : undefined;
 
     const userParts: Part[] = [];
     if (message) userParts.push({ text: message });
@@ -213,7 +236,7 @@ export async function* runChatTurn(input: {
 
     const ctx: ToolContext = { userId, conversationId, snapshot, proposals: [], purchaseCards: [], actionProposals: [], memoryChanged: false };
     const ai = getGeminiClient();
-    let systemInstruction = buildSystemInstruction(snapshot, memories);
+    let systemInstruction = buildSystemInstruction(snapshot, memories, { intent, dueDecisionsSummary });
     let fullText = "";
     const usage = { input: 0, output: 0 };
 
@@ -224,6 +247,7 @@ export async function* runChatTurn(input: {
     let modelIdx = 0;
     let usedModel = chain[0];
     let switchedModel = false;
+    let firstPrimaryError: AssistantError | null = null;
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       let parts: Part[] = [];
       let calls: { name: string; args: Record<string, unknown>; id?: string }[] = [];
@@ -275,6 +299,7 @@ export async function* runChatTurn(input: {
           attempt.done();
           if (input.signal?.aborted) throw err;
           const e = attempt.timedOut() ? new AssistantError("timeout", 504) : classifyGeminiError(err);
+          if (!firstPrimaryError && e.code !== "bad_model") firstPrimaryError = e;
           if (e.code === "bad_model") {
             markModelUnavailable(model);
           } else if (e.code === "rate_limited" || e.code === "quota") {
@@ -283,7 +308,9 @@ export async function* runChatTurn(input: {
             markModelUnavailable(model, 30_000);
           }
           console.warn(`[assistant] model ${model} failed (${e.code}); ${modelIdx + 1 < chain.length && shouldFallBack(e) ? `falling back to ${chain[modelIdx + 1]}` : "no fallback left"}`);
-          if (!shouldFallBack(e) || modelIdx + 1 >= chain.length || deadline - Date.now() < MIN_ATTEMPT_MS) throw e;
+          if (!shouldFallBack(e) || modelIdx + 1 >= chain.length || deadline - Date.now() < MIN_ATTEMPT_MS) {
+            throw e.code === "bad_model" && firstPrimaryError ? firstPrimaryError : e;
+          }
           modelIdx++;
           switchedModel = true;
           // Discard whatever the failed model streamed in this round.
@@ -311,9 +338,9 @@ export async function* runChatTurn(input: {
       }));
       if (ctx.memoryChanged && !prevMemChanged) {
         memories = await listMemories(userId);
-        systemInstruction = buildSystemInstruction(ctx.snapshot, memories);
+        systemInstruction = buildSystemInstruction(ctx.snapshot, memories, { intent, dueDecisionsSummary });
       } else if (calls.some((c) => c.name === "update_employment_status" || c.name === "update_financial_profile")) {
-        systemInstruction = buildSystemInstruction(ctx.snapshot, memories);
+        systemInstruction = buildSystemInstruction(ctx.snapshot, memories, { intent, dueDecisionsSummary });
       }
       contents.push({ role: "user", parts: responses });
       if (fullText && !fullText.endsWith("\n")) {
@@ -342,7 +369,7 @@ export async function* runChatTurn(input: {
   } catch (err) {
     if (input.signal?.aborted) return;
     const e = classifyGeminiError(err);
-    if (e.code === "unknown") console.error("[assistant] chat failed:", err instanceof Error ? `${err.name}: ${err.message.slice(0, 200)}` : "error");
+    console.error(`[assistant] turn failed code=${e.code}`, e.code === "unknown" && err instanceof Error ? `${err.name}: ${err.message.slice(0, 200)}` : "");
     yield { type: "error", code: e.code, message: e.message };
   }
 }
