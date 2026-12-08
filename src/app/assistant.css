@@ -2970,24 +2970,171 @@
 
 /* ─────────────── بخش ۴: میز کار ثروت توازن (.tw-*) ─────────────── */
 .tw-hub {
+  --tw-cyan: #0284c7;
+  --tw-indigo: #4f46e5;
+  --tw-emerald: #059669;
+  --tw-amber: #d97706;
+  --tw-rose: #e11d48;
+  --tw-violet: #7c3aed;
   min-width: 0;
   max-width: 100%;
+  display: grid;
+  gap: 1rem;
 }
+.dark .tw-hub {
+  --tw-cyan: #38bdf8;
+  --tw-indigo: #818cf8;
+  --tw-emerald: #34d399;
+  --tw-amber: #fbbf24;
+  --tw-rose: #fb7185;
+  --tw-violet: #a78bfa;
+}
+
+/* Hero Command Stage — inspired by Cash Loop's polish, distinct royal sapphire & ocean-cyan palette */
+.tw-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: 1.05rem;
+  padding: 1.3rem 1.4rem;
+  border-radius: 22px;
+  color: #f0f7ff;
+  background:
+    radial-gradient(90% 130% at 8% 0%, rgba(56, 189, 248, 0.24), transparent 56%),
+    radial-gradient(80% 120% at 96% 100%, rgba(129, 140, 248, 0.22), transparent 55%),
+    radial-gradient(60% 80% at 52% 110%, rgba(52, 211, 153, 0.12), transparent 55%),
+    linear-gradient(135deg, #0b1528 0%, #112447 52%, #0e3a58 100%);
+  border: 1px solid rgba(148, 197, 255, 0.2);
+  box-shadow: 0 16px 36px -20px rgba(11, 21, 40, 0.55);
+}
+.tw-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.tw-hero-copy {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.tw-hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.tw-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.22rem 0.68rem;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(240, 247, 255, 0.92);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.tw-hero-pill.is-sky {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(125, 211, 252, 0.38);
+  color: #7dd3fc;
+}
+.tw-hero-title {
+  margin: 0;
+  font-size: clamp(1.1rem, 2vw, 1.45rem);
+  font-weight: 900;
+  line-height: 1.45;
+  color: #ffffff;
+}
+.tw-hero-sub {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: rgba(224, 242, 254, 0.82);
+  max-width: 60ch;
+}
+
+.tw-runway-card {
+  flex: 0 0 auto;
+  min-width: 210px;
+  padding: 0.9rem 1.15rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(148, 197, 255, 0.22);
+  text-align: center;
+  display: grid;
+  gap: 0.25rem;
+  backdrop-filter: blur(10px);
+}
+.tw-runway-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(224, 242, 254, 0.85);
+}
+.tw-runway-val {
+  font-size: 1.75rem;
+  font-weight: 900;
+  line-height: 1.2;
+  color: #7dd3fc;
+}
+.tw-runway-note {
+  font-size: 11px;
+  color: rgba(224, 242, 254, 0.78);
+}
+
+.tw-hero-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.tw-hkpi {
+  min-width: 0;
+  padding: 0.72rem 0.85rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  display: grid;
+  gap: 0.25rem;
+  border-top: 2px solid var(--tw-hkpi-c, rgba(125, 211, 252, 0.6));
+}
+.tw-hkpi-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(224, 242, 254, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tw-hkpi-val {
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Sub-tabs (scrollable touch strip on PWA / mobile) */
 .tw-subtabs {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
-  padding: 0.4rem;
+  padding: 0.42rem;
   border-radius: 16px;
-  background: var(--sunken);
-  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--tw-indigo) 6%, var(--sunken));
+  border: 1px solid color-mix(in srgb, var(--tw-indigo) 14%, var(--border));
 }
 .tw-subtab {
+  --tw-tab-c: var(--tw-cyan);
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 38px;
-  padding: 0.4rem 0.85rem;
+  gap: 0.42rem;
+  min-height: 40px;
+  padding: 0.42rem 0.9rem;
   border-radius: 12px;
   font-size: var(--fs-xs);
   font-weight: 700;
@@ -2995,26 +3142,277 @@
   border: 1px solid transparent;
   background: transparent;
   cursor: pointer;
-  transition: background var(--motion-micro) var(--ease), color var(--motion-micro) var(--ease), border-color var(--motion-micro) var(--ease);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .tw-subtab:hover:not(.is-on) {
   color: var(--text);
-  background: color-mix(in oklab, var(--surface) 60%, transparent);
+  background: color-mix(in srgb, var(--tw-tab-c) 8%, var(--surface));
 }
 .tw-subtab.is-on {
   background: var(--surface);
-  color: var(--text);
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-sm);
+  color: color-mix(in srgb, var(--tw-tab-c) 85%, var(--text));
+  border-color: color-mix(in srgb, var(--tw-tab-c) 30%, var(--border));
+  box-shadow: 0 4px 14px -8px color-mix(in srgb, var(--tw-tab-c) 45%, transparent);
 }
 .tw-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.08rem 0.45rem;
+  padding: 0.08rem 0.48rem;
   border-radius: var(--r-pill);
-  background: var(--accent-soft);
-  color: var(--action);
+  background: color-mix(in srgb, var(--tw-tab-c, var(--tw-cyan)) 14%, var(--surface));
+  color: color-mix(in srgb, var(--tw-tab-c, var(--tw-cyan)) 88%, var(--text));
+  border: 1px solid color-mix(in srgb, var(--tw-tab-c, var(--tw-cyan)) 24%, transparent);
   font-size: 10px;
   font-weight: 800;
+}
+
+/* Bento layout & Kashi cards */
+.tw-bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 1rem;
+  align-items: start;
+}
+.tw-card {
+  --tw-c: var(--tw-cyan);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--tw-c) 16%, var(--border));
+  border-radius: 18px;
+  padding: 1rem 1.05rem;
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+.tw-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+.tw-card-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: var(--text);
+}
+.tw-card-ico {
+  --tw-c: var(--tw-cyan);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 10px;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--tw-c) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tw-c) 22%, transparent);
+  color: color-mix(in srgb, var(--tw-c) 88%, var(--text));
+}
+
+/* Kashi 2.0 symbol / strategy / property squircle badge */
+.tw-kashi-badge {
+  --tw-c: var(--tw-cyan);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 11px;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--tw-c) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tw-c) 24%, transparent);
+  color: color-mix(in srgb, var(--tw-c) 88%, var(--text));
+}
+.tw-sym-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.tw-sym-copy {
+  display: grid;
+  gap: 0.08rem;
+  min-width: 0;
+}
+.tw-sym-name {
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tw-sym-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+.tw-code-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--tw-c, var(--tw-indigo)) 12%, var(--surface));
+  color: color-mix(in srgb, var(--tw-c, var(--tw-indigo)) 88%, var(--text));
+  border: 1px solid color-mix(in srgb, var(--tw-c, var(--tw-indigo)) 22%, transparent);
+}
+.tw-ret-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.tw-ret-pill.is-pos {
+  background: color-mix(in srgb, var(--positive) 13%, var(--surface));
+  color: var(--positive);
+}
+.tw-ret-pill.is-neg {
+  background: color-mix(in srgb, var(--negative) 13%, var(--surface));
+  color: var(--negative);
+}
+.tw-ret-pill.is-neutral {
+  background: var(--sunken);
+  color: var(--text-3);
+}
+
+.tw-rec-row {
+  background: color-mix(in srgb, var(--tw-emerald) 9%, var(--surface));
+}
+.tw-rec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--tw-emerald) 15%, var(--surface));
+  color: color-mix(in srgb, var(--tw-emerald) 90%, var(--text));
+  border: 1px solid color-mix(in srgb, var(--tw-emerald) 28%, transparent);
+}
+
+/* Responsive Web table vs PWA/Mobile cards */
+.tw-desktop-only {
+  display: block;
+}
+.tw-mobile-only {
+  display: none;
+}
+.tw-mob-cards {
+  display: grid;
+  gap: 0.65rem;
+}
+.tw-mob-card {
+  --tw-c: var(--tw-cyan);
+  padding: 0.8rem 0.85rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tw-c) 5%, var(--sunken));
+  border: 1px solid color-mix(in srgb, var(--tw-c) 18%, var(--border));
+  display: grid;
+  gap: 0.55rem;
+}
+.tw-mob-card.is-rec {
+  border-color: color-mix(in srgb, var(--tw-emerald) 42%, var(--border));
+  background: color-mix(in srgb, var(--tw-emerald) 8%, var(--surface));
+}
+.tw-mob-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem 0.65rem;
+}
+.tw-mob-kv {
+  display: grid;
+  gap: 0.08rem;
+}
+.tw-mob-kv span {
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+.tw-mob-kv strong {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+/* Alerts & Scenario cards */
+.tw-alert-item {
+  --tw-c: var(--tw-amber);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.72rem 0.8rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tw-c) 6%, var(--sunken));
+  border: 1px solid color-mix(in srgb, var(--tw-c) 20%, var(--border));
+}
+.tw-scen-card {
+  --tw-c: var(--tw-cyan);
+  padding: 0.9rem;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--tw-c) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tw-c) 22%, var(--border));
+  display: grid;
+  gap: 0.6rem;
+}
+
+@media (max-width: 960px) {
+  .tw-bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tw-hero-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .tw-desktop-only {
+    display: none;
+  }
+  .tw-mobile-only {
+    display: block;
+  }
+  .tw-hero {
+    padding: 1.05rem;
+    border-radius: 18px;
+  }
+  .tw-runway-card {
+    width: 100%;
+    min-width: 0;
+  }
+  .tw-subtabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.35rem;
+  }
+  .tw-subtabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tw-subtab {
+    min-height: 44px;
+    scroll-snap-align: start;
+  }
+}
+
+@media (max-width: 420px) {
+  .tw-hero-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

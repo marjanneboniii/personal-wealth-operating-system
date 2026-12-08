@@ -398,10 +398,10 @@ export const NAV_GROUPS: NavGroup[] = [
         children: [
           {
             href: "/assistant?tab=cash_loop",
-            label: "لوپ نقد",
+            label: "برنامه‌ریزی جریان نقدینگی",
             icon: "swap",
             question: "چطور اقساط، چک‌ها و خریدها را با تبدیل تتر و نقدینگی پوشش دهم؟",
-            keywords: ["cash loop", "liquidity", "لوپ نقد", "تبدیل تتر", "جریان نقدینگی", "تامین نقدینگی"],
+            keywords: ["cash loop", "liquidity", "جریان نقدینگی", "تبدیل تتر", "تامین نقدینگی"],
           },
         ],
       },
@@ -527,7 +527,7 @@ export const QUICK_ACTIONS: { href: string; label: string; icon: IconName; hint:
   { href: "/new?type=buy", label: "خرید دارایی", icon: "plus", hint: "", keywords: ["buy", "خرید"] },
   { href: "/new?type=sell", label: "فروش دارایی", icon: "arrow-down", hint: "", keywords: ["sell", "فروش"] },
   { href: "/new", label: "ثبت تراکنش جدید", icon: "plus", hint: "فرم کامل", keywords: ["new", "transaction", "تراکنش", "جدید", "ثبت"] },
-  { href: "/assistant?tab=cash_loop", label: "لوپ نقد", icon: "swap", hint: "تأمین نقدینگی و اقساط", keywords: ["cash loop", "لوپ نقد", "نقدینگی"] },
+  { href: "/assistant?tab=cash_loop", label: "برنامه‌ریزی جریان نقدینگی", icon: "swap", hint: "تأمین نقدینگی و اقساط", keywords: ["cash loop", "جریان نقدینگی", "نقدینگی"] },
 ];
 
 /** Strip a `#anchor` so anchor items resolve against their parent page. */
