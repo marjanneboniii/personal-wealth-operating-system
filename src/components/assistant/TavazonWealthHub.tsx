@@ -3,6 +3,8 @@
 import { useState, useTransition, type CSSProperties } from "react";
 import AssetLogo from "@/components/ui/AssetLogo";
 import Icon from "@/components/ui/Icon";
+import { RealEstateMark } from "@/components/ui/AssetTypeMarks";
+import { PaymentBrandMark } from "@/components/planning/PaymentBrandMark";
 import { WealthHubLogo, type WealthGlyphKey } from "./WealthHubLogo";
 import {
   compareScenariosAction,
@@ -87,8 +89,7 @@ function HoldingEmblem({ holding }: { holding: PortfolioHoldingAnalysis }) {
   }
 
   if (isProperty) {
-    const tone = sym.includes("2") || sym.includes("۲") ? "indigo" : "sky";
-    return <WealthHubLogo glyph="property" tone={tone} size={38} />;
+    return <RealEstateMark size={38} />;
   }
 
   return (
@@ -725,27 +726,58 @@ export default function TavazonWealthHub(props: {
 
               <div className="space-y-2.5">
                 <p className="text-xs font-bold text-[var(--text-2)]">تخصیص فعلی در برابر هدف پیشنهادی:</p>
-                {props.strategy.allocations.map((a) => (
-                  <div key={a.key} className="space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
-                      <span className="font-bold text-[var(--text)]">{a.label}</span>
-                      <span className="num text-[var(--text-3)]">
-                        فعلی {a.currentPct.toLocaleString("fa-IR")}٪ · هدف {a.targetPct.toLocaleString("fa-IR")}٪ ({fmtToman(a.currentToman)})
-                      </span>
+                {props.strategy.allocations.map((a) => {
+                  const allocMeta: Record<string, { glyph: WealthGlyphKey; color: string }> = {
+                    emergency_cash: { glyph: "alloc_cash", color: "var(--tw-emerald)" },
+                    convertible_liquidity: { glyph: "alloc_stablecoin", color: "var(--tw-cyan)" },
+                    inflation_hedge: { glyph: "alloc_gold", color: "var(--tw-amber)" },
+                    growth_investments: { glyph: "alloc_growth", color: "var(--tw-indigo)" },
+                    real_assets: { glyph: "alloc_physical", color: "#0f7e6c" },
+                  };
+                  const meta = allocMeta[a.key] ?? { glyph: "strategy" as WealthGlyphKey, color: "var(--tw-cyan)" };
+                  const actionLabel =
+                    a.action === "reduce" ? "کاهش وزن" : a.action === "increase" ? "افزایش وزن" : "متعادل";
+                  return (
+                    <div key={a.key} className="tw-alloc-row" style={{ "--tw-c": meta.color } as CSSProperties}>
+                      <div className="flex items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <WealthHubLogo glyph={meta.glyph} size={34} />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-extrabold text-[var(--text)]">{a.label}</span>
+                              <span className="tw-code-pill" style={{ "--tw-c": meta.color } as CSSProperties}>
+                                {actionLabel}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[var(--text-3)] num">
+                              فعلی {a.currentPct.toLocaleString("fa-IR")}٪ · هدف {a.targetPct.toLocaleString("fa-IR")}٪
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-xs font-extrabold text-[var(--text)] num shrink-0">
+                          {fmtToman(a.currentToman)}
+                        </span>
+                      </div>
+                      <div className="ai-bar">
+                        <b
+                          style={{
+                            width: `${Math.min(100, Math.max(2, a.currentPct))}%`,
+                            background: meta.color,
+                          }}
+                        />
+                      </div>
                     </div>
-                    <div className="ai-bar">
-                      <b
-                        className={a.action === "reduce" ? "is-warn" : a.action === "increase" ? "is-mint" : "is-pos"}
-                        style={{ width: `${Math.min(100, a.currentPct)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
-              <p className="text-xs text-[var(--text-2)] bg-[var(--sunken)] p-3 rounded-xl border border-[var(--border)] leading-relaxed">
-                <strong>روش بازتوازن:</strong> {props.strategy.rebalanceSummary.methodComparison}
-              </p>
+              <div className="tw-rebalance-box">
+                <WealthHubLogo glyph="rebalance" size={36} />
+                <div className="text-xs text-[var(--text-2)] leading-relaxed">
+                  <strong className="text-[var(--text)]">روش بازتوازن: </strong>
+                  {props.strategy.rebalanceSummary.methodComparison}
+                </div>
+              </div>
             </div>
 
             <div className="tw-card" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
@@ -873,25 +905,7 @@ export default function TavazonWealthHub(props: {
                 </div>
               )}
 
-              {/* Benchmark Comparison */}
-              {props.portfolio.benchmarks.length > 0 && (
-                <div className="tw-bench-grid">
-                  {props.portfolio.benchmarks.map((bm) => (
-                    <div key={bm.symbol} className="tw-bench-tile">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-[var(--text)]">مقایسه با {bm.name}</span>
-                        <span className="tw-code-pill num" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
-                          اختلاف: {bm.differencePct}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-[var(--text-2)] num">
-                        <span>پرتفوی: {bm.portfolioReturnPct}</span>
-                        <span>شاخص: {bm.benchmarkReturnPct}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+
 
               {/* Web Table (ALL filtered holdings) */}
               <div className="tw-desktop-only md-table-wrap">
@@ -1000,7 +1014,7 @@ export default function TavazonWealthHub(props: {
             <p className="text-xs text-[var(--text-2)] leading-relaxed">{debtReport.recommendationReason}</p>
 
             {/* Interactive Extra Monthly Payment Slider */}
-            <div className="p-3.5 rounded-2xl bg-[var(--sunken)] border border-[var(--border)] space-y-2.5">
+            <div className="tw-debt-slider-box">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-[var(--text)]">پرداخت اضافه ماهانه برای تسویه سریع‌تر:</span>
                 <span className="tw-code-pill num" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
@@ -1135,19 +1149,22 @@ export default function TavazonWealthHub(props: {
                   const tone = pd.overdueCount > 0 ? "var(--tw-rose)" : pd.interestRatePct >= 20 ? "var(--tw-amber)" : "var(--tw-cyan)";
                   return (
                     <div key={`${pd.title}-${i}`} className="tw-prio-item" style={{ "--tw-c": tone } as CSSProperties}>
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-xs font-extrabold text-[var(--text)]">{pd.title}</span>
-                          <span className="text-[11px] text-[var(--text-3)]">({pd.creditor})</span>
-                          {pd.overdueCount > 0 && (
-                            <span className="tw-code-pill num" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
-                              {pd.overdueCount.toLocaleString("fa-IR")} معوق
-                            </span>
-                          )}
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <PaymentBrandMark kind="loan" providerName={pd.creditor} title={pd.title} size={42} />
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-extrabold text-[var(--text)]">{pd.title}</span>
+                            <span className="tw-code-pill" style={{ "--tw-c": tone } as CSSProperties}>{pd.creditor}</span>
+                            {pd.overdueCount > 0 && (
+                              <span className="tw-code-pill num" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
+                                {pd.overdueCount.toLocaleString("fa-IR")} معوق
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-[var(--text-2)]">{pd.priorityReason}</p>
                         </div>
-                        <p className="text-[11px] text-[var(--text-2)]">{pd.priorityReason}</p>
                       </div>
-                      <div className="text-end text-xs num">
+                      <div className="text-end text-xs num shrink-0">
                         <div className="font-extrabold text-[var(--text)]">{fmtToman(pd.outstandingToman)}</div>
                         <div className="text-[11px] text-[var(--text-3)]">
                           قسط: {fmtToman(pd.monthlyInstallmentToman)} · نرخ: {pd.interestRatePct.toLocaleString("fa-IR")}٪
@@ -1171,20 +1188,20 @@ export default function TavazonWealthHub(props: {
 
             <form onSubmit={handleRecalcFinancing} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <label className="pa-field-tile">
-                  <span className="pa-field-label">مبلغ موردنیاز (تومان)</span>
+                <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
+                  <span className="tw-field-label">مبلغ موردنیاز (تومان)</span>
                   <input type="number" min={1_000_000} step={1_000_000} className="pa-field-input num" value={finAmount} onChange={(e) => setFinAmount(Number(e.target.value) || 0)} />
                 </label>
-                <label className="pa-field-tile">
-                  <span className="pa-field-label">پیش‌پرداخت نقدی (تومان)</span>
+                <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
+                  <span className="tw-field-label">پیش‌پرداخت نقدی (تومان)</span>
                   <input type="number" min={0} step={1_000_000} className="pa-field-input num" value={finDown} onChange={(e) => setFinDown(Number(e.target.value) || 0)} />
                 </label>
-                <label className="pa-field-tile">
-                  <span className="pa-field-label">تعداد اقساط (ماه)</span>
+                <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
+                  <span className="tw-field-label">تعداد اقساط (ماه)</span>
                   <input type="number" min={2} max={36} className="pa-field-input num" value={finMonths} onChange={(e) => setFinMonths(Number(e.target.value) || 6)} />
                 </label>
-                <label className="pa-field-tile">
-                  <span className="pa-field-label">نرخ سود سالانه (٪)</span>
+                <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
+                  <span className="tw-field-label">نرخ سود سالانه (٪)</span>
                   <input type="number" min={0} max={100} className="pa-field-input num" value={finRate} onChange={(e) => setFinRate(Number(e.target.value) || 0)} />
                 </label>
               </div>
@@ -1205,7 +1222,7 @@ export default function TavazonWealthHub(props: {
                     </button>
                   ))}
                 </div>
-                <button type="submit" disabled={pending} className="btn btn-primary !min-h-9 text-xs">
+                <button type="submit" disabled={pending} className="btn btn-primary tw-btn-vibrant !min-h-9 text-xs">
                   {pending ? "در حال محاسبه…" : "محاسبه گزینه‌های تأمین مالی"}
                 </button>
               </div>
@@ -1359,43 +1376,54 @@ export default function TavazonWealthHub(props: {
             <ScenarioTrajectoryChart scenarios={scenarioComparison.scenarios} />
 
             <div className="grid gap-3 md:grid-cols-3">
-              {scenarioComparison.scenarios.map((sc) => {
+              {scenarioComparison.scenarios.map((sc, idx) => {
                 const scTone =
                   sc.riskLevel === "high"
                     ? "var(--tw-rose)"
                     : sc.riskLevel === "medium"
                       ? "var(--tw-amber)"
-                      : "var(--tw-emerald)";
+                      : idx === 0
+                        ? "var(--tw-cyan)"
+                        : idx === 1
+                          ? "var(--tw-emerald)"
+                          : "var(--tw-indigo)";
+                const scGlyph: WealthGlyphKey =
+                  idx === 0 ? "scen_conservative" : idx === 1 ? "scen_base" : "scen_optimistic";
                 return (
                   <div key={sc.title} className="tw-scen-card" style={{ "--tw-c": scTone } as CSSProperties}>
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-extrabold text-[var(--text)]">{sc.title}</p>
-                      <span className="tw-code-pill" style={{ "--tw-c": scTone } as CSSProperties}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <WealthHubLogo glyph={scGlyph} size={36} />
+                        <p className="text-xs font-extrabold text-[var(--text)] leading-snug">{sc.title}</p>
+                      </div>
+                      <span className="tw-code-pill shrink-0" style={{ "--tw-c": scTone } as CSSProperties}>
                         {sc.riskLevel === "high" ? "ریسک بالا" : sc.riskLevel === "medium" ? "ریسک متوسط" : "پایدار"}
                       </span>
                     </div>
-                    <div className="text-xs space-y-1.5">
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-3)]">ارزش خالص پایانی:</span>
+                    <div className="tw-scen-stats text-xs">
+                      <div className="tw-scen-stat">
+                        <span className="text-[var(--text-3)]">ارزش خالص پایانی</span>
                         <strong className="num">{fmtToman(sc.projected.netWorthToman)}</strong>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-3)]">نقدینگی پایانی:</span>
+                      <div className="tw-scen-stat">
+                        <span className="text-[var(--text-3)]">نقدینگی پایانی</span>
                         <strong className="num">{fmtToman(sc.projected.liquidityToman)}</strong>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-3)]">پوشش هزینه:</span>
+                      <div className="tw-scen-stat">
+                        <span className="text-[var(--text-3)]">پوشش هزینه</span>
                         <strong className="num">{sc.projected.runwayMonths.toLocaleString("fa-IR")} ماه</strong>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--text-3)]">کسری احتمالی:</span>
+                      <div className="tw-scen-stat">
+                        <span className="text-[var(--text-3)]">کسری احتمالی</span>
                         <strong className="num text-[var(--negative)]">{fmtToman(sc.projected.deficitToman)}</strong>
                       </div>
                     </div>
                     <div className="ai-bar">
                       <b
-                        className={sc.riskLevel === "high" ? "is-neg" : sc.riskLevel === "medium" ? "is-warn" : "is-pos"}
-                        style={{ width: `${Math.min(100, Math.max(8, (sc.projected.netWorthToman / maxScenNw) * 100))}%` }}
+                        style={{
+                          width: `${Math.min(100, Math.max(8, (sc.projected.netWorthToman / maxScenNw) * 100))}%`,
+                          background: scTone,
+                        }}
                       />
                     </div>
                     <p className="text-[11px] text-[var(--text-3)] leading-relaxed">{sc.projected.goalImpactNote}</p>
@@ -1419,44 +1447,44 @@ export default function TavazonWealthHub(props: {
               )}
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="pa-field-tile">
-                <span className="pa-field-label">عنوان سناریو</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
+                <span className="tw-field-label">عنوان سناریو</span>
                 <input className="pa-field-input" value={scenTitle} onChange={(e) => setScenTitle(e.target.value)} />
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">افق زمانی (ماه)</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
+                <span className="tw-field-label">افق زمانی (ماه)</span>
                 <input type="number" min={1} max={36} className="pa-field-input num" value={scenHorizon} onChange={(e) => setScenHorizon(Number(e.target.value) || 6)} />
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">ماه‌های بیکاری</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
+                <span className="tw-field-label">ماه‌های بیکاری</span>
                 <input type="number" min={0} max={24} className="pa-field-input num" value={scenUnemp} onChange={(e) => setScenUnemp(Number(e.target.value) || 0)} />
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">تغییر نرخ دلار (٪)</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
+                <span className="tw-field-label">تغییر نرخ دلار (٪)</span>
                 <input type="number" className="pa-field-input num" value={scenFxPct} onChange={(e) => setScenFxPct(Number(e.target.value) || 0)} />
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">تغییر بازار رمزارز (٪)</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}>
+                <span className="tw-field-label">تغییر بازار رمزارز (٪)</span>
                 <input type="number" className="pa-field-input num" value={scenCryptoPct} onChange={(e) => setScenCryptoPct(Number(e.target.value) || 0)} />
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">تغییر طلا و سکه (٪)</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
+                <span className="tw-field-label">تغییر طلا و سکه (٪)</span>
                 <input type="number" className="pa-field-input num" value={scenGoldPct} onChange={(e) => setScenGoldPct(Number(e.target.value) || 0)} />
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">خرید یک‌باره (تومان)</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
+                <span className="tw-field-label">خرید یک‌باره (تومان)</span>
                 <input type="number" min={0} className="pa-field-input num" value={scenPurchase} onChange={(e) => setScenPurchase(Number(e.target.value) || 0)} />
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">وام جدید (تومان)</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
+                <span className="tw-field-label">وام جدید (تومان)</span>
                 <input type="number" min={0} className="pa-field-input num" value={scenLoan} onChange={(e) => setScenLoan(Number(e.target.value) || 0)} />
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">تسویه بدهی (تومان)</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
+                <span className="tw-field-label">تسویه بدهی (تومان)</span>
                 <input type="number" min={0} className="pa-field-input num" value={scenDebtPayoff} onChange={(e) => setScenDebtPayoff(Number(e.target.value) || 0)} />
               </label>
             </div>
-            <button type="submit" disabled={pending} className="btn btn-primary w-full sm:w-auto">
+            <button type="submit" disabled={pending} className="btn btn-primary tw-btn-vibrant w-full sm:w-auto">
               {pending ? "در حال ذخیره…" : editingScenarioId ? "ذخیره تغییرات سناریو" : "اجرا، مقایسه و ذخیره سناریو"}
             </button>
           </form>
@@ -1525,9 +1553,12 @@ export default function TavazonWealthHub(props: {
             {props.goalFunding.items.length > 0 && (
               <div className="grid gap-3 md:grid-cols-2">
                 {props.goalFunding.items.map((g) => (
-                  <div key={g.id} className="p-3.5 rounded-2xl bg-[var(--sunken)] border border-[var(--border)] space-y-2">
+                  <div key={g.id} className="tw-goal-tile">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <strong className="text-[var(--text)]">{g.name}</strong>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <WealthHubLogo glyph="goals" size={34} />
+                        <strong className="text-[var(--text)]">{g.name}</strong>
+                      </div>
                       <span className="tw-code-pill num" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
                         {g.progressPct.toLocaleString("fa-IR")}٪
                       </span>
@@ -1582,24 +1613,33 @@ export default function TavazonWealthHub(props: {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="pa-tile pa-tile-bank">
-                <span className="text-xs font-bold">۱. ثروت و جریان نقدی</span>
-                <span className="text-xs num">ارزش خالص: {fmtToman(monthlyReview.wealthSection.currentNetWorthToman)}</span>
-                <span className="text-[11px] text-[var(--text-3)]">{monthlyReview.wealthSection.attributionNote}</span>
+              <div className="tw-rev-tile" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
+                <div className="flex items-center gap-2.5">
+                  <WealthHubLogo glyph="rev_wealth" size={36} />
+                  <span className="text-xs font-extrabold text-[var(--text)]">۱. ثروت و جریان نقدی</span>
+                </div>
+                <span className="text-xs font-bold num text-[var(--text)]">ارزش خالص: {fmtToman(monthlyReview.wealthSection.currentNetWorthToman)}</span>
+                <span className="text-[11px] text-[var(--text-2)] leading-relaxed">{monthlyReview.wealthSection.attributionNote}</span>
               </div>
-              <div className="pa-tile pa-tile-flow">
-                <span className="text-xs font-bold">۲. درآمد، هزینه و پس‌انداز</span>
-                <span className="text-xs num">درآمد: {fmtToman(monthlyReview.incomeExpenseSection.incomeToman)}</span>
-                <span className="text-xs num">هزینه: {fmtToman(monthlyReview.incomeExpenseSection.expenseToman)}</span>
-                <span className="text-[11px] text-[var(--text-3)]">
+              <div className="tw-rev-tile" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
+                <div className="flex items-center gap-2.5">
+                  <WealthHubLogo glyph="rev_income" size={36} />
+                  <span className="text-xs font-extrabold text-[var(--text)]">۲. درآمد، هزینه و پس‌انداز</span>
+                </div>
+                <span className="text-xs num text-[var(--text)]">درآمد: {fmtToman(monthlyReview.incomeExpenseSection.incomeToman)}</span>
+                <span className="text-xs num text-[var(--text)]">هزینه: {fmtToman(monthlyReview.incomeExpenseSection.expenseToman)}</span>
+                <span className="tw-code-pill num w-fit" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
                   نرخ پس‌انداز: {monthlyReview.incomeExpenseSection.savingsRatePct != null ? `${monthlyReview.incomeExpenseSection.savingsRatePct.toLocaleString("fa-IR")}٪` : "—"}
                 </span>
               </div>
-              <div className="pa-tile pa-tile-cash">
-                <span className="text-xs font-bold">۳. بودجه‌ها و تعهدات</span>
-                <span className="text-xs num">میانگین مصرف بودجه: {monthlyReview.budgetSection.avgUsagePct.toLocaleString("fa-IR")}٪</span>
-                <span className="text-xs num">تعهد ماه بعد: {fmtToman(monthlyReview.nextMonthForecastSection.expectedOutflowToman)}</span>
-                <span className="text-[11px] text-[var(--text-3)]">
+              <div className="tw-rev-tile" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
+                <div className="flex items-center gap-2.5">
+                  <WealthHubLogo glyph="rev_budget" size={36} />
+                  <span className="text-xs font-extrabold text-[var(--text)]">۳. بودجه‌ها و تعهدات</span>
+                </div>
+                <span className="text-xs num text-[var(--text)]">میانگین مصرف بودجه: {monthlyReview.budgetSection.avgUsagePct.toLocaleString("fa-IR")}٪</span>
+                <span className="text-xs num text-[var(--text)]">تعهد ماه بعد: {fmtToman(monthlyReview.nextMonthForecastSection.expectedOutflowToman)}</span>
+                <span className="tw-code-pill w-fit" style={{ "--tw-c": monthlyReview.nextMonthForecastSection.shortfallRisk ? "var(--tw-rose)" : "var(--tw-emerald)" } as CSSProperties}>
                   {monthlyReview.nextMonthForecastSection.shortfallRisk
                     ? `هشدار کسری: ${fmtToman(monthlyReview.nextMonthForecastSection.deficitToman)}`
                     : "نقدینگی ماه بعد پوشش دارد"}
@@ -1607,11 +1647,17 @@ export default function TavazonWealthHub(props: {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[var(--accent-soft)] border border-[var(--border)] space-y-1.5">
-              <p className="text-xs font-extrabold text-[var(--text)]">۳ اقدام اولویت‌دار ماه:</p>
-              <ol className="list-decimal list-inside text-xs space-y-1 text-[var(--text-2)]">
+            <div className="tw-actions-box">
+              <div className="flex items-center gap-2.5">
+                <WealthHubLogo glyph="rev_actions" size={34} />
+                <p className="text-xs font-extrabold text-[var(--text)]">۳ اقدام اولویت‌دار ماه:</p>
+              </div>
+              <ol className="space-y-2">
                 {monthlyReview.topThreeActions.map((act, idx) => (
-                  <li key={idx}>{act}</li>
+                  <li key={idx} className="flex items-start gap-2.5 text-xs text-[var(--text-2)] leading-relaxed">
+                    <span className="tw-action-num num">{(idx + 1).toLocaleString("fa-IR")}</span>
+                    <span>{act}</span>
+                  </li>
                 ))}
               </ol>
             </div>
@@ -1691,12 +1737,12 @@ export default function TavazonWealthHub(props: {
               )}
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="pa-field-tile">
-                <span className="pa-field-label">عنوان تصمیم</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
+                <span className="tw-field-label">عنوان تصمیم</span>
                 <input className="pa-field-input" placeholder="مثلاً نگهداری اتریوم یا تعویق خرید" value={decTitle} onChange={(e) => setDecTitle(e.target.value)} />
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">دسته</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
+                <span className="tw-field-label">دسته</span>
                 <select className="pa-field-input" value={decCategory} onChange={(e) => setDecCategory(e.target.value as DecisionCategory)}>
                   <option value="purchase">خرید</option>
                   <option value="sell_hold">فروش یا نگهداری</option>
@@ -1707,24 +1753,24 @@ export default function TavazonWealthHub(props: {
                   <option value="portfolio">پرتفوی</option>
                 </select>
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">مبلغ مرتبط (تومان - اختیاری)</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
+                <span className="tw-field-label">مبلغ مرتبط (تومان - اختیاری)</span>
                 <input type="number" className="pa-field-input num" value={decAmount} onChange={(e) => setDecAmount(e.target.value)} />
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">گزینه انتخاب‌شده</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
+                <span className="tw-field-label">گزینه انتخاب‌شده</span>
                 <input className="pa-field-input" placeholder="مثلاً پرداخت ترکیبی بدون فروش تتر" value={decChosen} onChange={(e) => setDecChosen(e.target.value)} />
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">دلیل تصمیم</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}>
+                <span className="tw-field-label">دلیل تصمیم</span>
                 <input className="pa-field-input" placeholder="حفظ ذخیره اضطراری" value={decReason} onChange={(e) => setDecReason(e.target.value)} />
               </label>
-              <label className="pa-field-tile">
-                <span className="pa-field-label">نتیجه مورد انتظار</span>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
+                <span className="tw-field-label">نتیجه مورد انتظار</span>
                 <input className="pa-field-input" placeholder="حفظ پوشش ۶ ماهه هزینه" value={decExpected} onChange={(e) => setDecExpected(e.target.value)} />
               </label>
             </div>
-            <button type="submit" disabled={pending} className="btn btn-primary w-full sm:w-auto">
+            <button type="submit" disabled={pending} className="btn btn-primary tw-btn-vibrant w-full sm:w-auto">
               {pending ? "در حال ذخیره…" : editingDecisionId ? "ذخیره تغییرات تصمیم" : "ثبت در حافظه تصمیم‌گیری"}
             </button>
           </form>
