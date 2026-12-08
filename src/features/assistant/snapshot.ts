@@ -468,12 +468,25 @@ async function build(userId: string): Promise<FinancialSnapshot> {
   const curTotal = curCats.reduce((s, c) => s + c.toman, 0);
   const miscToman = misc ? curCats.filter((c) => c.id === misc.id).reduce((s, c) => s + c.toman, 0) : 0;
 
-  /* ── budgets active today + full detail for purchase dedup ── */
-  const budgetForecasts = (budgets as Array<Record<string, any>>)
+  /* ── budgets active today (exclude completed/paid/cancelled/inactive) + full detail for purchase dedup ── */
+  const CLOSED_BUDGET_STATUSES = new Set(["paid", "cancelled", "completed", "inactive", "archived"]);
+  const isBudgetActive = (b: Record<string, any>) => {
+    const st = String(b.itemStatus ?? "registered").toLowerCase();
+    if (CLOSED_BUDGET_STATUSES.has(st)) return false;
+    const items = (b.items ?? []) as Array<Record<string, any>>;
+    if (items.length > 0 && items.every((i) => CLOSED_BUDGET_STATUSES.has(String(i.itemStatus ?? "registered").toLowerCase()))) {
+      return false;
+    }
+    return true;
+  };
+
+  const activeBudgets = (budgets as Array<Record<string, any>>).filter(isBudgetActive);
+
+  const budgetForecasts = activeBudgets
     .filter((b) => b.periodStart <= today && b.periodEnd >= today)
     .map((b) => forecastBudget({ name: b.name, limitToman: n(b.amountToman), spentToman: n(b.spentToman), periodStart: b.periodStart, periodEnd: b.periodEnd }, today));
 
-  const budgetDetails: BudgetDetailSnapshot[] = (budgets as Array<Record<string, any>>).map((b) => ({
+  const budgetDetails: BudgetDetailSnapshot[] = activeBudgets.map((b) => ({
     id: String(b.id),
     name: String(b.name),
     tag: b.tag ? String(b.tag) : null,
@@ -481,13 +494,15 @@ async function build(userId: string): Promise<FinancialSnapshot> {
     periodEnd: String(b.periodEnd),
     limitToman: n(b.amountToman),
     spentToman: n(b.spentToman),
-    items: ((b.items ?? []) as Array<Record<string, any>>).map((i) => ({
-      id: String(i.id),
-      title: String(i.title),
-      tag: String(i.tag),
-      amountToman: n(i.amountToman),
-      spentToman: n(i.spentToman),
-    })),
+    items: ((b.items ?? []) as Array<Record<string, any>>)
+      .filter((i) => !CLOSED_BUDGET_STATUSES.has(String(i.itemStatus ?? "registered").toLowerCase()))
+      .map((i) => ({
+        id: String(i.id),
+        title: String(i.title),
+        tag: String(i.tag),
+        amountToman: n(i.amountToman),
+        spentToman: n(i.spentToman),
+      })),
   }));
 
   /* ── debts / receivables ── */

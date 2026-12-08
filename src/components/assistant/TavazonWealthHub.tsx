@@ -34,10 +34,6 @@ function askInChat(question: string) {
   window.dispatchEvent(new CustomEvent("assistant:ask", { detail: question }));
 }
 
-function toPersianDigits(input: string): string {
-  return input.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
-}
-
 function HoldingEmblem({ holding }: { holding: PortfolioHoldingAnalysis }) {
   const sym = holding.symbol.trim();
   const combined = `${holding.name} ${holding.marketLabel} ${sym}`.toLowerCase();
@@ -72,27 +68,6 @@ function HoldingEmblem({ holding }: { holding: PortfolioHoldingAnalysis }) {
       assetClassName={holding.marketLabel}
       size={34}
     />
-  );
-}
-
-function HoldingSymbolPill({ holding }: { holding: PortfolioHoldingAnalysis }) {
-  const sym = holding.symbol.trim();
-  const isNumericCode = /^[0-9۰-۹]{2,4}$/.test(sym);
-  const isPhysical = holding.market === "physical" || isNumericCode;
-
-  if (isPhysical) {
-    const tone = sym.includes("2") || sym.includes("۲") ? "#7c3aed" : "#2563eb";
-    return (
-      <span className="tw-code-pill num" style={{ "--tw-c": tone } as CSSProperties}>
-        {isNumericCode ? `کد ${toPersianDigits(sym)}` : holding.marketLabel}
-      </span>
-    );
-  }
-
-  return (
-    <span className="tw-code-pill" style={{ "--tw-c": "#0284c7" } as CSSProperties} dir="ltr">
-      {sym}
-    </span>
   );
 }
 
@@ -561,9 +536,6 @@ export default function TavazonWealthHub(props: {
                             <HoldingEmblem holding={h} />
                             <div className="tw-sym-copy">
                               <span className="tw-sym-name">{h.name}</span>
-                              <div className="tw-sym-tag">
-                                <HoldingSymbolPill holding={h} />
-                              </div>
                             </div>
                           </div>
                         </td>
@@ -593,8 +565,7 @@ export default function TavazonWealthHub(props: {
                         <div className="tw-sym-copy">
                           <span className="tw-sym-name">{h.name}</span>
                           <div className="tw-sym-tag">
-                            <HoldingSymbolPill holding={h} />
-                            <span>· {h.marketLabel}</span>
+                            <span>{h.marketLabel}</span>
                           </div>
                         </div>
                       </div>

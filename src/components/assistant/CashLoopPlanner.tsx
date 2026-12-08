@@ -1506,7 +1506,16 @@ ${question}`;
               </section>
             </div>
           </div>
-          {(liquidityFlows.some((f) => f.status !== "cancelled" && f.status !== "paid") || purchaseCases.length > 0 || plannedTransactions.length > 0) && (
+          {(liquidityFlows.some((f) => f.status !== "cancelled" && f.status !== "paid") ||
+            purchaseCases.some(
+              (c) =>
+                c.budgetPlanStatus !== "completed" &&
+                c.budgetPlanStatus !== "cancelled" &&
+                c.purchaseStatus !== "fully_paid" &&
+                c.purchaseStatus !== "purchased" &&
+                c.purchaseStatus !== "returned",
+            ) ||
+            plannedTransactions.length > 0) && (
             <section className="cl-section-card space-y-3">
               <div className="cl-section-head">
                 <span className="cl-section-icon" data-tone="cyan">
@@ -1527,10 +1536,24 @@ ${question}`;
                 </div>
                 <div className="cl-acc-tile" data-tone="cobalt">
                   <span className="cl-acc-label">پرونده‌های خرید چندمنبعی</span>
-                  <p className="cl-acc-val num">{num(purchaseCases.length)} <small>پرونده</small></p>
-                  <p className="cl-acc-sub truncate">
-                    {purchaseCases.slice(0, 2).map((c) => c.title).join(" · ") || "بدون پرونده فعال"}
-                  </p>
+                  {(() => {
+                    const activeCases = purchaseCases.filter(
+                      (c) =>
+                        c.budgetPlanStatus !== "completed" &&
+                        c.budgetPlanStatus !== "cancelled" &&
+                        c.purchaseStatus !== "fully_paid" &&
+                        c.purchaseStatus !== "purchased" &&
+                        c.purchaseStatus !== "returned",
+                    );
+                    return (
+                      <>
+                        <p className="cl-acc-val num">{num(activeCases.length)} <small>پرونده</small></p>
+                        <p className="cl-acc-sub truncate">
+                          {activeCases.slice(0, 2).map((c) => c.title).join(" · ") || "بدون پرونده فعال"}
+                        </p>
+                      </>
+                    );
+                  })()}
                 </div>
                 <div className="cl-acc-tile" data-tone="amber">
                   <span className="cl-acc-label">تراکنش‌های برنامه‌ریزی‌شده</span>

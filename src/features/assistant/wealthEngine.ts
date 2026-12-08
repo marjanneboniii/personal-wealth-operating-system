@@ -230,16 +230,20 @@ export type AdvancedPortfolioReport = {
   recommendations: string[];
 };
 
-function classifyMarket(symbol: string, className: string): { market: PortfolioHoldingAnalysis["market"]; label: string } {
-  const sym = symbol.toUpperCase();
+function classifyMarket(symbol: string, className: string, name = ""): { market: PortfolioHoldingAnalysis["market"]; label: string } {
+  const sym = symbol.trim().toUpperCase();
   const cls = className.toLowerCase();
+  const nm = name.toLowerCase();
   if (isStablecoinSymbol(sym) || cls.includes("استیبل") || cls.includes("stable")) {
     return { market: "stablecoin", label: "استیبل‌کوین" };
   }
   if (["XAUT", "PAXG", "GOLD", "EMAMI", "BAHAR", "NIM", "ROB"].includes(sym) || cls.includes("طلا") || cls.includes("سکه")) {
     return { market: "gold", label: "طلا و سکه" };
   }
-  if (cls.includes("ملک") || cls.includes("خودرو") || cls.includes("فیزیکی") || cls.includes("property") || cls.includes("vehicle")) {
+  if (
+    /^[0-9۰-۹]{2,4}$/.test(symbol.trim()) ||
+    /ملک|املاک|خانه|آپارتمان|زمین|خودرو|ماشین|پراید|پژو|سمند|دنا|تیبا|کوییک|ساینا|تارا|شاهین|فیزیکی|property|vehicle/.test(`${cls} ${nm}`)
+  ) {
     return { market: "physical", label: "دارایی فیزیکی" };
   }
   if (cls.includes("سهام خارجی") || cls.includes("آمریکا") || ["NVDA", "AAPL", "TSLA", "MSFT", "AMZN", "SPY", "QQQ"].includes(sym)) {
@@ -285,7 +289,7 @@ export async function computeAdvancedPortfolioIntelligence(
       const assetPriceEffectToman = round(usdPnl * rate);
       const fxRateEffectToman = round(tomanPnl - assetPriceEffectToman);
 
-      const { market, label } = classifyMarket(a.symbol, a.className);
+      const { market, label } = classifyMarket(a.symbol, a.className, a.name);
       const prevM = marketTotals.get(market) ?? { label, valueToman: 0 };
       prevM.valueToman += tomanVal;
       marketTotals.set(market, prevM);
