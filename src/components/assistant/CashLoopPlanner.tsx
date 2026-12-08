@@ -751,10 +751,15 @@ export default function CashLoopPlanner({
   const horizonEnd = addMonthsIso(today, horizon);
   const maxDays = daysUntilIso(horizonEnd, today);
 
+  const closedBudgetTitles = s?.closedBudgetTitles;
+  const budgetDetails = s?.budgetDetails;
+  const plannedOutflows = s?.plannedOutflows;
+  const purchaseDecisions = s?.purchaseDecisions;
+
   // ── Completed / Inactive Budgets & Purchases Exclusion + Live DB Sync ──
   const completedTitlesSet = useMemo(() => {
     const set = new Set<string>();
-    for (const t of s?.closedBudgetTitles ?? []) {
+    for (const t of closedBudgetTitles ?? []) {
       const norm = normalizePurchaseTitle(t);
       if (norm) set.add(norm);
     }
@@ -780,7 +785,7 @@ export default function CashLoopPlanner({
       "archived",
       "paid",
     ]);
-    for (const d of s?.purchaseDecisions ?? []) {
+    for (const d of purchaseDecisions ?? []) {
       if (CLOSED_DECISION_STATUSES.has(String(d.status || "").toLowerCase()) && d.title) {
         const norm = normalizePurchaseTitle(d.title);
         if (norm) set.add(norm);
@@ -793,7 +798,7 @@ export default function CashLoopPlanner({
       }
     }
     return set;
-  }, [s?.closedBudgetTitles, s?.purchaseDecisions, purchaseCases, plannedTransactions]);
+  }, [closedBudgetTitles, purchaseDecisions, purchaseCases, plannedTransactions]);
 
   const availableQuickPresets = useMemo(
     () => QUICK_SELECTABLE_PURCHASES.filter((preset) => !completedTitlesSet.has(normalizePurchaseTitle(preset.title))),
@@ -846,7 +851,7 @@ export default function CashLoopPlanner({
       });
     }
 
-    for (const b of s?.budgetDetails ?? []) {
+    for (const b of budgetDetails ?? []) {
       if (b.periodEnd && b.periodEnd < today) continue;
       if (seenBudgetIds.has(b.id)) continue;
       const activeSubItems = (b.items ?? []).filter((it) => it.amountToman > 0 && it.spentToman < it.amountToman);
@@ -885,7 +890,7 @@ export default function CashLoopPlanner({
       }
     }
 
-    const outflowSource = Array.isArray(s?.plannedOutflows) && s.plannedOutflows.length > 0 ? s.plannedOutflows : null;
+    const outflowSource = Array.isArray(plannedOutflows) && plannedOutflows.length > 0 ? plannedOutflows : null;
     if (outflowSource) {
       for (const pt of outflowSource) {
         if (pt.status !== "pending" || (pt.plannedDate && pt.plannedDate > horizonEnd)) continue;
@@ -926,7 +931,7 @@ export default function CashLoopPlanner({
     }
 
     const ACTIVE_DECISION_STATUSES = new Set(["pending", "planned", "considering", "approved", "active"]);
-    for (const d of s?.purchaseDecisions ?? []) {
+    for (const d of purchaseDecisions ?? []) {
       const st = String(d.status || "pending").toLowerCase();
       if (!ACTIVE_DECISION_STATUSES.has(st)) continue;
       if (d.plannedDate && d.plannedDate > horizonEnd) continue;
@@ -947,7 +952,7 @@ export default function CashLoopPlanner({
     }
 
     return items;
-  }, [purchaseCases, s?.budgetDetails, s?.plannedOutflows, s?.purchaseDecisions, plannedTransactions, today, horizonEnd, completedTitlesSet]);
+  }, [purchaseCases, budgetDetails, plannedOutflows, purchaseDecisions, plannedTransactions, today, horizonEnd, completedTitlesSet]);
 
   const dynamicCategories = useMemo(() => {
     const map = new Map<
