@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import AssetLogo from "@/components/ui/AssetLogo";
 import { AccountMark, type PickerAccount } from "@/components/ui/AccountPicker";
 import Icon, { type IconName } from "@/components/ui/Icon";
@@ -8,117 +9,84 @@ import { faCount } from "@/lib/format";
 
 export type ReviewTxType = "expense" | "income" | "transfer" | "buy" | "sell" | "debt_repayment";
 
+const TYPE_COLORS: Record<ReviewTxType, string> = {
+  expense: "#e11d48",
+  income: "#059669",
+  transfer: "#2563eb",
+  buy: "#7c3aed",
+  sell: "#d97706",
+  debt_repayment: "#db2777",
+};
+
 /**
- * Custom multi-layered gradient SVG logos for each of the 6 transaction types
- * in «بررسی قبل از ثبت».
+ * Kashi 2.0 soft-tinted squircle + crisp outline SVG emblems for each of the
+ * 6 transaction types in «بررسی قبل از ثبت».
  */
 export function TxReviewTypeLogo({ type, size = 52 }: { type: ReviewTxType; size?: number }) {
-  const id = `txrv-${type}`;
+  const tone = TYPE_COLORS[type];
+  const iconSize = Math.round(size * 0.62);
+
   return (
-    <span className="txr-rv-logo-wrap" data-kind={type} aria-hidden="true">
-      <svg width={size} height={size} viewBox="0 0 56 56" fill="none">
-        <defs>
-          <linearGradient id={`${id}-bg`} x1="6" y1="4" x2="50" y2="52" gradientUnits="userSpaceOnUse">
-            {type === "expense" && (
-              <>
-                <stop offset="0%" stopColor="#ff6b6b" />
-                <stop offset="100%" stopColor="#c92a2a" />
-              </>
-            )}
-            {type === "income" && (
-              <>
-                <stop offset="0%" stopColor="#20c997" />
-                <stop offset="100%" stopColor="#099268" />
-              </>
-            )}
-            {type === "transfer" && (
-              <>
-                <stop offset="0%" stopColor="#4c6ef5" />
-                <stop offset="100%" stopColor="#364fc7" />
-              </>
-            )}
-            {type === "buy" && (
-              <>
-                <stop offset="0%" stopColor="#9775fa" />
-                <stop offset="100%" stopColor="#6741d9" />
-              </>
-            )}
-            {type === "sell" && (
-              <>
-                <stop offset="0%" stopColor="#f59f00" />
-                <stop offset="100%" stopColor="#d9480f" />
-              </>
-            )}
-            {type === "debt_repayment" && (
-              <>
-                <stop offset="0%" stopColor="#f06595" />
-                <stop offset="100%" stopColor="#a61e4d" />
-              </>
-            )}
-          </linearGradient>
-          <linearGradient id={`${id}-shine`} x1="10" y1="6" x2="46" y2="46" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
-        <rect x="3" y="3" width="50" height="50" rx="16" fill={`url(#${id}-bg)`} />
-        <rect x="4" y="4" width="48" height="48" rx="15" stroke={`url(#${id}-shine)`} strokeWidth="1.5" />
-        <circle cx="43" cy="13" r="8" fill="#ffffff" fillOpacity="0.12" />
-
+    <span
+      className="txr-rv-logo-wrap"
+      data-kind={type}
+      style={{ width: size, height: size, "--rv-c": tone } as CSSProperties}
+      aria-hidden="true"
+    >
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
         {type === "expense" && (
-          <g stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path
-              d="M16.5 18.5h23a2.5 2.5 0 0 1 2.5 2.5v16a2.5 2.5 0 0 1-2.5 2.5h-23A2.5 2.5 0 0 1 14 37V21a2.5 2.5 0 0 1 2.5-2.5Z"
-              fill="#ffffff"
-              fillOpacity="0.15"
+              d="M4.5 6.5h15a1.8 1.8 0 0 1 1.8 1.8v8.4a1.8 1.8 0 0 1-1.8 1.8h-15a1.8 1.8 0 0 1-1.8-1.8V8.3a1.8 1.8 0 0 1 1.8-1.8Z"
+              fill="currentColor"
+              fillOpacity="0.11"
             />
-            <path d="M14 25h28" />
-            <path d="M19 32.5h7" />
-            <circle cx="35.5" cy="32.5" r="2.2" fill="#ffffff" stroke="none" />
+            <path d="M2.7 10.5h18.6" />
+            <path d="M6.5 14.5h4.5" />
+            <circle cx="16.5" cy="14.5" r="1.2" fill="currentColor" stroke="none" />
           </g>
         )}
 
         {type === "income" && (
-          <g stroke="#ffffff" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="14" y="21" width="28" height="19" rx="4" fill="#ffffff" fillOpacity="0.14" />
-            <path d="M14 27h28" />
-            <path d="M28 14v12m0 0-4-4m4 4 4-4" />
-            <circle cx="35" cy="33.5" r="2" fill="#ffffff" stroke="none" />
+          <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3.5" y="10" width="17" height="10.5" rx="2.5" fill="currentColor" fillOpacity="0.11" />
+            <path d="M3.5 14h17" />
+            <path d="M12 3.5v7m0 0-2.8-2.8M12 10.5l2.8-2.8" />
+            <circle cx="16.5" cy="17.2" r="1.1" fill="currentColor" stroke="none" />
           </g>
         )}
 
         {type === "transfer" && (
-          <g stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="13" y="15" width="30" height="26" rx="7" fill="#ffffff" fillOpacity="0.14" stroke="none" />
-            <path d="M18 23h18m0 0-4.5-4.5M36 23l-4.5 4.5" />
-            <path d="M38 33H20m0 0 4.5-4.5M20 33l4.5 4.5" />
+          <g stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="4" fill="currentColor" fillOpacity="0.09" stroke="none" />
+            <path d="M5.5 9h12.5m0 0-3-3M18 9l-3 3" />
+            <path d="M18.5 15H6m0 0 3-3M6 15l3 3" />
           </g>
         )}
 
         {type === "buy" && (
-          <g stroke="#ffffff" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="14" y="15" width="28" height="26" rx="6" fill="#ffffff" fillOpacity="0.14" stroke="none" />
-            <path d="M17 34l7-7 5 4 9-10" />
-            <path d="M31 21h7v7" />
-            <circle cx="20" cy="21" r="2" fill="#ffffff" stroke="none" />
+          <g stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="3.5" fill="currentColor" fillOpacity="0.09" stroke="none" />
+            <path d="m5.5 16 4.5-4.5 3.2 2.5 5.3-6" />
+            <path d="M14.5 8h4v4" />
+            <circle cx="7" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
           </g>
         )}
 
         {type === "sell" && (
-          <g stroke="#ffffff" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="24" cy="25" r="9" fill="#ffffff" fillOpacity="0.16" />
-            <path d="M24 20.5v9m-3-6.5h4.5a2 2 0 0 1 0 4H22.5a2 2 0 0 0 0 4H27" />
-            <path d="M32 34l8-8m0 0h-5m5 0v5" />
+          <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="9.8" cy="11.2" r="5.5" fill="currentColor" fillOpacity="0.11" />
+            <path d="M9.8 8.3v5.8m-1.8-4.2h2.7a1.2 1.2 0 0 1 0 2.4H9a1.2 1.2 0 0 0 0 2.4h2.7" />
+            <path d="m14.8 17.5 5.2-5.2m0 0h-3.5m3.5 0v3.5" />
           </g>
         )}
 
         {type === "debt_repayment" && (
-          <g stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="14" y="16" width="28" height="24" rx="4.5" fill="#ffffff" fillOpacity="0.15" />
-            <path d="M14 23h28" />
-            <path d="M21 13.5v4.5M35 13.5v4.5" />
-            <path d="m22.5 31.5 3.5 3.5 7.5-7.5" />
+          <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="4" y="5.5" width="16" height="14.5" rx="3" fill="currentColor" fillOpacity="0.11" />
+            <path d="M4 10h16" />
+            <path d="M8.5 3.5v3M15.5 3.5v3" />
+            <path d="m9.2 14.8 2 2 4-4" />
           </g>
         )}
       </svg>
@@ -126,7 +94,7 @@ export function TxReviewTypeLogo({ type, size = 52 }: { type: ReviewTxType; size
   );
 }
 
-/* ── Expense logos: tailored multi-layered SVG per expense group & subcategory ── */
+/* ── Expense logos: Kashi 2.0 soft-tinted squircle + bespoke outline SVG per group & subcategory ── */
 
 type ExpenseVisualKind =
   | "food_meat"
@@ -189,32 +157,32 @@ function detectExpenseVisual(code?: string | null, name?: string | null): Expens
   return "misc";
 }
 
-const EXPENSE_PALETTES: Record<ExpenseVisualKind, [string, string]> = {
-  food_meat: ["#e03131", "#9c1d1d"],
-  food_cafe: ["#b45309", "#78350f"],
-  food_dining: ["#ea580c", "#9a3412"],
-  food_grocery: ["#10b981", "#047857"],
-  housing: ["#3b82f6", "#1d4ed8"],
-  bills: ["#06b6d4", "#0e7490"],
-  kitchen: ["#4d7c6f", "#2c5246"],
-  electric: ["#ca8a04", "#854d0e"],
-  digital: ["#6366f1", "#4338ca"],
-  transport: ["#0284c7", "#075985"],
-  hygiene: ["#14b8a6", "#0f766e"],
-  beauty: ["#9f7aea", "#6b46c1"],
-  clothing: ["#64748b", "#334155"],
-  health: ["#ef4444", "#b91c1c"],
-  entertainment: ["#0ea5e9", "#0369a1"],
-  telecom: ["#0891b2", "#155e75"],
-  family: ["#65a30d", "#3f6212"],
-  insurance: ["#475569", "#1e293b"],
-  finance: ["#78716c", "#44403c"],
-  education: ["#16a34a", "#15803d"],
-  work: ["#334155", "#0f172a"],
-  tax: ["#a16207", "#713f12"],
-  social: ["#10b981", "#065f46"],
-  misc: ["#57534e", "#292524"],
-  custom: ["#0f8a7c", "#0a5c53"],
+const EXPENSE_COLORS: Record<ExpenseVisualKind, string> = {
+  food_meat: "#dc2626",
+  food_cafe: "#b45309",
+  food_dining: "#ea580c",
+  food_grocery: "#16a34a",
+  housing: "#2563eb",
+  bills: "#0891b2",
+  kitchen: "#0f766e",
+  electric: "#ca8a04",
+  digital: "#4f46e5",
+  transport: "#0284c7",
+  hygiene: "#0d9488",
+  beauty: "#9333ea",
+  clothing: "#475569",
+  health: "#e11d48",
+  entertainment: "#0369a1",
+  telecom: "#0e7490",
+  family: "#65a30d",
+  insurance: "#334155",
+  finance: "#6d28d9",
+  education: "#15803d",
+  work: "#1e293b",
+  tax: "#92400e",
+  social: "#db2777",
+  misc: "#57534e",
+  custom: "#0f8a7c",
 };
 
 export function TxReviewExpenseLogo({
@@ -231,226 +199,236 @@ export function TxReviewExpenseLogo({
   size?: number;
 }) {
   const kind = detectExpenseVisual(groupCode, categoryName);
-  const id = `txexp-${kind}-${(groupCode ?? "x").replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const [c1, c2] = kind === "custom" && customColor ? [customColor, customColor] : EXPENSE_PALETTES[kind];
+  const tone = kind === "custom" && customColor ? customColor : EXPENSE_COLORS[kind];
+  const iconSize = Math.round(size * 0.56);
 
   return (
-    <span className="txr-rv-node-logo" style={{ width: size, height: size }} aria-hidden="true">
-      <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
-        <defs>
-          <linearGradient id={id} x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={c1} />
-            <stop offset="100%" stopColor={c2} />
-          </linearGradient>
-        </defs>
-        <rect x="2" y="2" width="36" height="36" rx="12" fill={`url(#${id})`} />
-        <rect x="2.75" y="2.75" width="34.5" height="34.5" rx="11.25" stroke="#ffffff" strokeOpacity="0.24" strokeWidth="1" />
-        <circle cx="31" cy="9" r="5" fill="#ffffff" fillOpacity="0.14" />
+    <span
+      className="txr-rv-node-logo txr-rv-kashi"
+      style={{ width: size, height: size, "--rv-c": tone } as CSSProperties}
+      aria-hidden="true"
+    >
+      {kind === "custom" ? (
+        <Icon name={customIcon ?? "sparkles"} size={Math.round(size * 0.52)} />
+      ) : (
+        <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
+          {kind === "food_meat" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path
+                d="M4.5 13c0-3.6 3.2-6.5 7.2-6.5 3.1 0 5.6 1.5 7 3.7 1.4 2.1.7 5.2-1.7 6.5-2.2 1.3-5.2 1-8 0-2.8-1-4.5-2-4.5-3.7Z"
+                fill="currentColor"
+                fillOpacity="0.11"
+              />
+              <circle cx="10" cy="11.8" r="1.8" fill="currentColor" fillOpacity="0.24" />
+              <path d="M6.5 19.5h11" />
+            </g>
+          )}
 
-        {kind === "food_meat" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 21.5c0-4.2 3.8-7.5 8.5-7.5 3.6 0 6.5 1.8 8.2 4.3 1.7 2.5.8 6.2-2 7.8-2.6 1.5-6.2 1.2-9.5 0-3.2-1.2-5.2-2.4-5.2-4.6Z" fill="#ffffff" fillOpacity="0.18" />
-            <circle cx="17.5" cy="19.8" r="2.2" fill="#ffffff" fillOpacity="0.35" />
-            <path d="M13 28.5h14" />
-          </g>
-        )}
+          {kind === "food_cafe" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path
+                d="M5 10.5h10.5v5a5 5 0 0 1-5 5h-.5a5 5 0 0 1-5-5v-5Z"
+                fill="currentColor"
+                fillOpacity="0.11"
+              />
+              <path d="M15.5 11.8h1.8a2 2 0 0 1 0 4h-1.8" />
+              <path d="M8.5 5.5c0 1.2.9 1.5.9 2.5M12 5.5c0 1.2.9 1.5.9 2.5" />
+            </g>
+          )}
 
-        {kind === "food_cafe" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11.5 17h13.5v6.5a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-6-6V17Z" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M25 18.5h2.2a2.5 2.5 0 0 1 0 5H25" />
-            <path d="M15.5 11.5c0 1.4 1.1 1.7 1.1 3M20 11.5c0 1.4 1.1 1.7 1.1 3" />
-          </g>
-        )}
+          {kind === "food_dining" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4.5 15.5a7.5 7.5 0 0 1 15 0h-15Z" fill="currentColor" fillOpacity="0.11" />
+              <path d="M12 5.8V8M3.5 18.5h17" />
+              <circle cx="12" cy="5" r="0.8" fill="currentColor" stroke="none" />
+            </g>
+          )}
 
-        {kind === "food_dining" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M10.5 24.5a9.5 9.5 0 0 1 19 0h-19Z" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M20 13v2M9.5 27.5h21" />
-          </g>
-        )}
+          {kind === "food_grocery" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 10h14l-1.5 8.5h-11L5 10Z" fill="currentColor" fillOpacity="0.11" />
+              <path d="M8.5 10 10.5 5.5M15.5 10l-2-4.5" />
+              <path d="M9 13.5v2.5M12 13.5v2.5M15 13.5v2.5" />
+            </g>
+          )}
 
-        {kind === "food_grocery" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 16.5h18l-1.8 11H12.8L11 16.5Z" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M15.5 16.5 18 11.5M24.5 16.5 22 11.5" />
-            <path d="M16 21v3M20 21v3M24 21v3" />
-          </g>
-        )}
+          {kind === "housing" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m3.8 11 8.2-6.5 8.2 6.5" />
+              <path d="M6 9.8v9.4h12V9.8" fill="currentColor" fillOpacity="0.11" />
+              <path d="M10.2 19.2v-4.5h3.6v4.5" />
+            </g>
+          )}
 
-        {kind === "housing" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m10.5 19.5 9.5-7.5 9.5 7.5" />
-            <path d="M13 18v10.5h14V18" fill="#ffffff" fillOpacity="0.15" />
-            <path d="M18 28.5V23h4v5.5" />
-          </g>
-        )}
+          {kind === "bills" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path
+                d="M6.5 4h11v16l-1.8-1.1-1.9 1.1-1.8-1.1-1.8 1.1-1.9-1.1L6.5 20V4Z"
+                fill="currentColor"
+                fillOpacity="0.11"
+              />
+              <path d="m12.8 8.2-2.1 3.3h2.6l-1.8 3.5" />
+            </g>
+          )}
 
-        {kind === "bills" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M13 10.5h14v18.5l-2.3-1.4-2.3 1.4-2.4-1.4-2.4 1.4-2.3-1.4-2.3 1.4V10.5Z" fill="#ffffff" fillOpacity="0.15" />
-            <path d="m21 15-2.5 4h3L19 23.5" />
-          </g>
-        )}
+          {kind === "kitchen" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 10.5h12v5.5a3.2 3.2 0 0 1-3.2 3.2H9.2A3.2 3.2 0 0 1 6 16v-5.5Z" fill="currentColor" fillOpacity="0.11" />
+              <path d="M3.8 12H6M18 12h2.2M5.2 8.2h13.6M10 8.2V6.8a2 2 0 0 1 4 0v1.4" />
+            </g>
+          )}
 
-        {kind === "kitchen" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 18h16v6.5a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4V18Z" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M9.5 19.5H12M28 19.5h2.5M11 15h18M17.5 15v-1.8a2.5 2.5 0 0 1 5 0V15" />
-          </g>
-        )}
+          {kind === "electric" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path
+                d="M12 4.5a5 5 0 0 0-3.2 8.8c.6.5.9 1.2.9 1.9h4.6c0-.7.3-1.4.9-1.9A5 5 0 0 0 12 4.5Z"
+                fill="currentColor"
+                fillOpacity="0.11"
+              />
+              <path d="M9.6 17.6h4.8M10.4 20h3.2" />
+            </g>
+          )}
 
-        {kind === "electric" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20 10.5a6.2 6.2 0 0 0-4 11c.7.6 1.1 1.4 1.1 2.2h5.8c0-.8.4-1.6 1.1-2.2a6.2 6.2 0 0 0-4-11Z" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M17 26.5h6M18 29.5h4" />
-          </g>
-        )}
+          {kind === "digital" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="4.5" y="5.5" width="15" height="10" rx="2" fill="currentColor" fillOpacity="0.11" />
+              <path d="M3.2 18.5h17.6" />
+              <path d="M9.5 10.5h5" />
+            </g>
+          )}
 
-        {kind === "digital" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="10.5" y="12" width="19" height="12.5" rx="2.2" fill="#ffffff" fillOpacity="0.16" />
-            <path d="M9 27.5h22" />
-            <path d="M16.5 18.2h7" />
-          </g>
-        )}
+          {kind === "transport" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4.8 13 6.8 7.5h10.4l2 5.5v4.8H4.8V13Z" fill="currentColor" fillOpacity="0.11" />
+              <circle cx="8" cy="17.8" r="1.5" fill="currentColor" stroke="none" />
+              <circle cx="16" cy="17.8" r="1.5" fill="currentColor" stroke="none" />
+              <path d="M6.5 13h11" />
+            </g>
+          )}
 
-        {kind === "transport" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 21.5 13.5 15h13l2.5 6.5v5.5H11v-5.5Z" fill="#ffffff" fillOpacity="0.18" />
-            <circle cx="15" cy="27.5" r="2" fill="#ffffff" stroke="none" />
-            <circle cx="25" cy="27.5" r="2" fill="#ffffff" stroke="none" />
-            <path d="M13 21.5h14" />
-          </g>
-        )}
+          {kind === "hygiene" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9.5 4.2h5M12 4.2v2.6" />
+              <rect x="7.2" y="8.5" width="9.6" height="11" rx="2.5" fill="currentColor" fillOpacity="0.11" />
+              <path d="M10 14h4M12 12v4" />
+            </g>
+          )}
 
-        {kind === "hygiene" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M17 11h6M20 11v3" />
-            <rect x="14" y="16" width="12" height="13.5" rx="3" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M17.5 22.5h5M20 20v5" />
-          </g>
-        )}
+          {kind === "beauty" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="7.5" cy="17" r="2.3" fill="currentColor" fillOpacity="0.11" />
+              <circle cx="16.5" cy="17" r="2.3" fill="currentColor" fillOpacity="0.11" />
+              <path d="M9 15 15.8 5.2M15 15 8.2 5.2" />
+            </g>
+          )}
 
-        {kind === "beauty" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="14.5" cy="26" r="2.8" fill="#ffffff" fillOpacity="0.18" />
-            <circle cx="25.5" cy="26" r="2.8" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M16.2 23.6 24.5 12M23.8 23.6 15.5 12" />
-          </g>
-        )}
+          {kind === "clothing" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path
+                d="m8 5.5-3.5 3 2 3 2-1.2V19h7v-8.7l2 1.2 2-3-3.5-3a4 4 0 0 1-8 0Z"
+                fill="currentColor"
+                fillOpacity="0.11"
+              />
+            </g>
+          )}
 
-        {kind === "clothing" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m14 12.5-4 3.5 2.5 3.5 2.5-1.5v11h10v-11l2.5 1.5 2.5-3.5-4-3.5a3.5 3.5 0 0 1-12 0Z" fill="#ffffff" fillOpacity="0.16" />
-          </g>
-        )}
+          {kind === "health" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="4.5" y="4.5" width="15" height="15" rx="3.8" fill="currentColor" fillOpacity="0.11" />
+              <path d="M12 8.2v7.6M8.2 12h7.6" />
+            </g>
+          )}
 
-        {kind === "health" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="11" y="11" width="18" height="18" rx="4.5" fill="#ffffff" fillOpacity="0.16" />
-            <path d="M20 15.5v9M15.5 20h9" />
-          </g>
-        )}
+          {kind === "entertainment" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M19.5 5 4.5 10.8l4.8 2 2 4.8L19.5 5Z" fill="currentColor" fillOpacity="0.11" />
+              <path d="m9.3 12.8 4-3.2" />
+            </g>
+          )}
 
-        {kind === "entertainment" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M29 12.5 11.5 19l5.5 2.2 2.2 5.5L29 12.5Z" fill="#ffffff" fillOpacity="0.18" />
-            <path d="m17 21.2 4.5-3.5" />
-          </g>
-        )}
+          {kind === "telecom" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="5" y="4.5" width="9" height="15" rx="2.2" fill="currentColor" fillOpacity="0.11" />
+              <path d="M9 16.5h1" />
+              <path d="M16.5 9a4 4 0 0 1 0 6M18.8 6.8a7 7 0 0 1 0 10.4" />
+            </g>
+          )}
 
-        {kind === "telecom" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="12" y="11" width="10.5" height="18" rx="2.5" fill="#ffffff" fillOpacity="0.16" />
-            <path d="M16.5 25.5h1.5" />
-            <path d="M25.5 15a5 5 0 0 1 0 7M28 12.5a8.5 8.5 0 0 1 0 12" />
-          </g>
-        )}
+          {kind === "family" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="9" cy="8.5" r="2.4" fill="currentColor" fillOpacity="0.11" />
+              <circle cx="15.8" cy="9.5" r="2" fill="currentColor" fillOpacity="0.11" />
+              <path d="M4.5 18.5a4.5 4.5 0 0 1 9 0M14 18.5a3.8 3.8 0 0 1 6.2-2.6" />
+            </g>
+          )}
 
-        {kind === "family" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="16.5" cy="16" r="3" fill="#ffffff" fillOpacity="0.18" />
-            <circle cx="24.5" cy="17" r="2.5" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M11 27.5a5.5 5.5 0 0 1 11 0M22 27.5a4.5 4.5 0 0 1 7.5-3.2" />
-          </g>
-        )}
+          {kind === "insurance" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path
+                d="M12 4.2 5.2 7v5.2c0 4.2 2.9 7.3 6.8 8.3 3.9-1 6.8-4.1 6.8-8.3V7L12 4.2Z"
+                fill="currentColor"
+                fillOpacity="0.11"
+              />
+              <path d="m9.3 12.2 1.8 1.8 3.8-3.8" />
+            </g>
+          )}
 
-        {kind === "insurance" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M10.5 20a9.5 9.5 0 0 1 19 0h-19Z" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M20 20v6.5a2 2 0 0 1-4 0" />
-            <path d="M20 10.5v2" />
-          </g>
-        )}
+          {kind === "finance" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="7.5" fill="currentColor" fillOpacity="0.11" />
+              <path d="m9 15 6-6" />
+              <circle cx="9.2" cy="9.2" r="1" fill="currentColor" stroke="none" />
+              <circle cx="14.8" cy="14.8" r="1" fill="currentColor" stroke="none" />
+            </g>
+          )}
 
-        {kind === "finance" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="20" cy="20" r="9" fill="#ffffff" fillOpacity="0.16" />
-            <path d="m16.5 23.5 7-7" />
-            <circle cx="16.5" cy="16.5" r="1.2" fill="#ffffff" stroke="none" />
-            <circle cx="23.5" cy="23.5" r="1.2" fill="#ffffff" stroke="none" />
-          </g>
-        )}
+          {kind === "education" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m3.5 9.8 8.5-3.8 8.5 3.8-8.5 3.8-8.5-3.8Z" fill="currentColor" fillOpacity="0.11" />
+              <path d="M7 11.5v4c0 1.4 2.2 2.4 5 2.4s5-1 5-2.4v-4" />
+              <path d="M19.5 10.5v4.5" />
+            </g>
+          )}
 
-        {kind === "education" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m10 17.5 10-4.5 10 4.5-10 4.5-10-4.5Z" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M14 19.5v4.8c0 1.6 2.7 2.8 6 2.8s6-1.2 6-2.8v-4.8" />
-            <path d="M29 18v5.5" />
-          </g>
-        )}
+          {kind === "work" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="4.5" y="8" width="15" height="11" rx="2.2" fill="currentColor" fillOpacity="0.11" />
+              <path d="M9.2 8V6.2a1.6 1.6 0 0 1 1.6-1.6h2.4a1.6 1.6 0 0 1 1.6 1.6V8" />
+              <path d="M4.5 12.8h15" />
+            </g>
+          )}
 
-        {kind === "work" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="10.5" y="15.5" width="19" height="13.5" rx="2.5" fill="#ffffff" fillOpacity="0.16" />
-            <path d="M16.5 15.5v-2a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2" />
-            <path d="M10.5 21h19" />
-          </g>
-        )}
+          {kind === "tax" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="5.5" y="4.5" width="13" height="15" rx="2.2" fill="currentColor" fillOpacity="0.11" />
+              <path d="M8.8 9h6.4M8.8 12.2h6.4M8.8 15.4h4" />
+            </g>
+          )}
 
-        {kind === "tax" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="12" y="11" width="16" height="18" rx="2.5" fill="#ffffff" fillOpacity="0.16" />
-            <path d="M16 16h8M16 20h8M16 24h5" />
-          </g>
-        )}
+          {kind === "social" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="5" y="10.2" width="14" height="9.2" rx="2" fill="currentColor" fillOpacity="0.11" />
+              <path d="M4 10.2h16V7.4H4v2.8Z" />
+              <path d="M12 7.4v12" />
+              <path d="M12 7.4c-1.8 0-3-1-3-2.1a1.3 1.3 0 0 1 2.4-.6L12 7.4Zm0 0c1.8 0 3-1 3-2.1a1.3 1.3 0 0 0-2.4-.6L12 7.4Z" />
+            </g>
+          )}
 
-        {kind === "social" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="11" y="17.5" width="18" height="11.5" rx="2.2" fill="#ffffff" fillOpacity="0.16" />
-            <path d="M10 17.5h20v-3.5H10v3.5Z" />
-            <path d="M20 14v15" />
-          </g>
-        )}
-
-        {kind === "misc" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="11" y="11" width="7.5" height="7.5" rx="2" fill="#ffffff" fillOpacity="0.18" />
-            <rect x="21.5" y="11" width="7.5" height="7.5" rx="2" fill="#ffffff" fillOpacity="0.18" />
-            <rect x="11" y="21.5" width="7.5" height="7.5" rx="2" fill="#ffffff" fillOpacity="0.18" />
-            <circle cx="25.2" cy="25.2" r="3.6" fill="#ffffff" fillOpacity="0.18" />
-          </g>
-        )}
-      </svg>
-      {kind === "custom" && customIcon && (
-        <span
-          style={{
-            position: "absolute",
-            inset: 0,
-            display: "grid",
-            placeItems: "center",
-            color: "#ffffff",
-          }}
-        >
-          <Icon name={customIcon} size={Math.round(size * 0.52)} />
-        </span>
+          {kind === "misc" && (
+            <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="4.8" y="4.8" width="6" height="6" rx="1.6" fill="currentColor" fillOpacity="0.11" />
+              <rect x="13.2" y="4.8" width="6" height="6" rx="1.6" fill="currentColor" fillOpacity="0.11" />
+              <rect x="4.8" y="13.2" width="6" height="6" rx="1.6" fill="currentColor" fillOpacity="0.11" />
+              <circle cx="16.2" cy="16.2" r="3" fill="currentColor" fillOpacity="0.11" />
+            </g>
+          )}
+        </svg>
       )}
     </span>
   );
 }
 
-/* ── Income logos: tailored multi-layered SVG per income type & source ── */
+/* ── Income logos: Kashi 2.0 soft-tinted squircle + bespoke outline SVG per income type ── */
 
 type IncomeVisualKind = "salary" | "bonus" | "business" | "rent" | "dividend" | "pension" | "support" | "gift";
 
@@ -469,6 +447,17 @@ function detectIncomeVisual(groupCode?: string | null, categoryName?: string | n
   return "gift";
 }
 
+const INCOME_COLORS: Record<IncomeVisualKind, string> = {
+  salary: "#059669",
+  bonus: "#10b981",
+  business: "#3b82f6",
+  rent: "#6366f1",
+  dividend: "#8b5cf6",
+  pension: "#d97706",
+  support: "#ec4899",
+  gift: "#06b6d4",
+};
+
 export function TxReviewIncomeLogo({
   groupCode,
   categoryName,
@@ -479,97 +468,86 @@ export function TxReviewIncomeLogo({
   size?: number;
 }) {
   const kind = detectIncomeVisual(groupCode, categoryName);
-  const id = `txinc-${kind}`;
-  const palette: Record<IncomeVisualKind, [string, string]> = {
-    salary: ["#12b886", "#087f5b"],
-    bonus: ["#10b981", "#047857"],
-    business: ["#4c6ef5", "#364fc7"],
-    rent: ["#3b82f6", "#1d4ed8"],
-    dividend: ["#9775fa", "#5f3dc4"],
-    pension: ["#f59f00", "#d9480f"],
-    support: ["#f06595", "#c2255c"],
-    gift: ["#15aabf", "#0b7285"],
-  };
-  const [c1, c2] = palette[kind];
+  const tone = INCOME_COLORS[kind];
+  const iconSize = Math.round(size * 0.56);
 
   return (
-    <span className="txr-rv-node-logo" style={{ width: size, height: size }} aria-hidden="true">
-      <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
-        <defs>
-          <linearGradient id={id} x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={c1} />
-            <stop offset="100%" stopColor={c2} />
-          </linearGradient>
-        </defs>
-        <rect x="2" y="2" width="36" height="36" rx="12" fill={`url(#${id})`} />
-        <rect x="2.75" y="2.75" width="34.5" height="34.5" rx="11.25" stroke="#ffffff" strokeOpacity="0.24" strokeWidth="1" />
-        <circle cx="31" cy="9" r="5" fill="#ffffff" fillOpacity="0.14" />
-
+    <span
+      className="txr-rv-node-logo txr-rv-kashi"
+      style={{ width: size, height: size, "--rv-c": tone } as CSSProperties}
+      aria-hidden="true"
+    >
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
         {kind === "salary" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="10" y="14" width="20" height="15" rx="3" fill="#ffffff" fillOpacity="0.15" />
-            <path d="M16 14v-2a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-            <path d="M10 20h20" />
-            <circle cx="20" cy="20" r="2" fill="#ffffff" stroke="none" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="4" y="6.5" width="16" height="12" rx="2.4" fill="currentColor" fillOpacity="0.11" />
+            <path d="M4 10.5h16" />
+            <path d="M7.5 14.5h4.5" />
+            <circle cx="15.8" cy="14.5" r="1.3" fill="currentColor" stroke="none" />
           </g>
         )}
 
         {kind === "bonus" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m20 10.5 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6-4.3-4.2 6-.9L20 10.5Z" fill="#ffffff" fillOpacity="0.18" />
-          </g>
-        )}
-
-        {kind === "business" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 16.5 13.5 11h13L29 16.5" fill="#ffffff" fillOpacity="0.15" />
-            <path d="M11 16.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
-            <path d="M13 20v9h14v-9" />
-            <path d="M18 29v-5h4v5" />
-          </g>
-        )}
-
-        {kind === "rent" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m11 19 9-7 9 7" />
-            <path d="M13.5 17.5v10.5h13V17.5" fill="#ffffff" fillOpacity="0.15" />
-            <circle cx="20" cy="22.5" r="2" fill="#ffffff" stroke="none" />
-          </g>
-        )}
-
-        {kind === "dividend" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 26l6-6 4 3.5L29 14" />
-            <path d="M23.5 14H29v5.5" />
-            <path d="M11 29.5h18" />
-          </g>
-        )}
-
-        {kind === "pension" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="11" y="12" width="18" height="17" rx="3" fill="#ffffff" fillOpacity="0.14" />
-            <path d="M11 17.5h18" />
-            <path d="M16 10v4M24 10v4" />
-            <path d="m17 23 2.2 2.2L23.5 21" />
-          </g>
-        )}
-
-        {kind === "support" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
             <path
-              d="M20 29s-8.5-5.2-8.5-11.2a4.8 4.8 0 0 1 8.5-3 4.8 4.8 0 0 1 8.5 3C28.5 23.8 20 29 20 29Z"
-              fill="#ffffff"
-              fillOpacity="0.18"
+              d="m12 4.2 2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7L12 4.2Z"
+              fill="currentColor"
+              fillOpacity="0.11"
             />
           </g>
         )}
 
+        {kind === "business" && (
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4.5 9 6.5 4.8h11L19.5 9" fill="currentColor" fillOpacity="0.11" />
+            <path d="M4.5 9a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0" />
+            <path d="M6 12v7.2h12V12" />
+            <path d="M10.2 19.2v-4h3.6v4" />
+          </g>
+        )}
+
+        {kind === "rent" && (
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="8.2" cy="12" r="3.8" fill="currentColor" fillOpacity="0.11" />
+            <path d="M12 12h7.8M16.5 12v3M19.5 12v2.2" />
+          </g>
+        )}
+
+        {kind === "dividend" && (
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4.8 19.2h14.4" />
+            <path d="M7 16v-3.5M11.5 16v-6M16 16V8.5" />
+            <path d="m5.5 10.5 5-3.5 3.2 2 4.8-4.2" />
+          </g>
+        )}
+
+        {kind === "pension" && (
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M7.5 4.8h9M7.5 19.2h9" />
+            <path
+              d="M8.5 4.8v3.5c0 1.8 3.5 3.7 3.5 3.7s3.5-1.9 3.5-3.7V4.8M8.5 19.2v-3.5c0-1.8 3.5-3.7 3.5-3.7s3.5 1.9 3.5 3.7v3.5"
+              fill="currentColor"
+              fillOpacity="0.11"
+            />
+          </g>
+        )}
+
+        {kind === "support" && (
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path
+              d="M12 17.5s-6.2-3.8-6.2-8.2A3.6 3.6 0 0 1 12 7a3.6 3.6 0 0 1 6.2 2.3c0 4.4-6.2 8.2-6.2 8.2Z"
+              fill="currentColor"
+              fillOpacity="0.11"
+            />
+            <path d="M5 19.5h14" />
+          </g>
+        )}
+
         {kind === "gift" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="11" y="17" width="18" height="12" rx="2.5" fill="#ffffff" fillOpacity="0.14" />
-            <path d="M10 17h20v-3.5H10V17Z" />
-            <path d="M20 13.5V29" />
-            <path d="M20 13.5c-2.5 0-4-1.3-4-2.8a1.7 1.7 0 0 1 3.2-.8L20 13.5Zm0 0c2.5 0 4-1.3 4-2.8a1.7 1.7 0 0 0-3.2-.8L20 13.5Z" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="4" y="6.2" width="16" height="12" rx="2.4" fill="currentColor" fillOpacity="0.11" />
+            <path d="m4.5 7 7.5 5.5L19.5 7" />
+            <circle cx="12" cy="12.5" r="1.4" fill="currentColor" stroke="none" />
           </g>
         )}
       </svg>
@@ -577,7 +555,7 @@ export function TxReviewIncomeLogo({
   );
 }
 
-/* ── Debt & Installment logos: real bank logo untouched, or bespoke item/type SVG ── */
+/* ── Debt & Installment logos: real bank logo untouched, or Kashi 2.0 bespoke outline SVG ── */
 
 type DebtLogoKind =
   | "carpet_home"
@@ -619,10 +597,27 @@ function detectDebtKind(title: string, creditor: string, direction?: string | nu
   return "personal";
 }
 
+const DEBT_COLORS: Record<DebtLogoKind, string> = {
+  carpet_home: "#c2410c",
+  vehicle: "#0369a1",
+  digital: "#4338ca",
+  gold: "#b45309",
+  housing: "#1d4ed8",
+  medical: "#be123c",
+  education: "#15803d",
+  travel: "#0284c7",
+  clothing: "#64748b",
+  bnpl: "#7c3aed",
+  cheque: "#ca8a04",
+  loan: "#db2777",
+  receivable: "#0d9488",
+  personal: "#e11d48",
+};
+
 /**
  * Custom dedicated logo for each debt repayment / receivable type:
  * - Real bank logo (if creditor/title matches an Iranian bank) — preserved untouched
- * - Otherwise bespoke gradient SVG emblem tailored to the debt/installment subject
+ * - Otherwise Kashi 2.0 soft-tinted squircle + bespoke outline SVG tailored to the debt subject
  */
 export function TxReviewDebtLogo({
   title,
@@ -653,146 +648,129 @@ export function TxReviewDebtLogo({
   }
 
   const kind = detectDebtKind(title, creditor ?? "", direction);
-  const id = `txdebt-${kind}`;
-  const palette: Record<DebtLogoKind, [string, string]> = {
-    carpet_home: ["#d9480f", "#9c2b0a"],
-    vehicle: ["#0284c7", "#075985"],
-    digital: ["#4f46e5", "#3730a3"],
-    gold: ["#d97706", "#92400e"],
-    housing: ["#2563eb", "#1e40af"],
-    medical: ["#e11d48", "#9f1239"],
-    education: ["#16a34a", "#166534"],
-    travel: ["#0ea5e9", "#0369a1"],
-    clothing: ["#64748b", "#334155"],
-    bnpl: ["#7950f2", "#5f3dc4"],
-    cheque: ["#f59f00", "#b45309"],
-    loan: ["#e64980", "#a61e4d"],
-    receivable: ["#12b886", "#087f5b"],
-    personal: ["#f06595", "#be185d"],
-  };
-  const [c1, c2] = palette[kind];
+  const tone = DEBT_COLORS[kind];
+  const iconSize = Math.round(size * 0.56);
 
   return (
-    <span className="txr-rv-node-logo txr-rv-debt-composed" style={{ width: size, height: size }} aria-hidden="true">
-      <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
-        <defs>
-          <linearGradient id={id} x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={c1} />
-            <stop offset="100%" stopColor={c2} />
-          </linearGradient>
-        </defs>
-        <rect x="2" y="2" width="36" height="36" rx="12" fill={`url(#${id})`} />
-        <rect x="2.75" y="2.75" width="34.5" height="34.5" rx="11.25" stroke="#ffffff" strokeOpacity="0.24" strokeWidth="1" />
-        <circle cx="31" cy="9" r="5" fill="#ffffff" fillOpacity="0.14" />
-
+    <span
+      className="txr-rv-node-logo txr-rv-kashi txr-rv-debt-composed"
+      style={{ width: size, height: size, "--rv-c": tone } as CSSProperties}
+      aria-hidden="true"
+    >
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
         {kind === "carpet_home" && (
-          <g stroke="#ffffff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            {/* Persian carpet with border, central medallion & fringe */}
-            <rect x="11.5" y="10.5" width="17" height="19" rx="1.8" fill="#ffffff" fillOpacity="0.16" />
-            <rect x="14.2" y="13.2" width="11.6" height="13.6" rx="1" />
-            <path d="m20 16.5 3.2 3.5-3.2 3.5-3.2-3.5L20 16.5Z" fill="#ffffff" fillOpacity="0.28" />
-            <path d="M13 8.5v2M16.5 8.5v2M20 8.5v2M23.5 8.5v2M27 8.5v2" />
-            <path d="M13 29.5v2M16.5 29.5v2M20 29.5v2M23.5 29.5v2M27 29.5v2" />
+          <g stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="6" y="4.8" width="12" height="14.4" rx="1.4" fill="currentColor" fillOpacity="0.11" />
+            <rect x="8.2" y="7" width="7.6" height="10" rx="0.8" />
+            <path d="m12 9.4 2.2 2.6-2.2 2.6-2.2-2.6L12 9.4Z" fill="currentColor" fillOpacity="0.22" />
+            <path d="M7.5 3.3v1.5M10.5 3.3v1.5M13.5 3.3v1.5M16.5 3.3v1.5" />
+            <path d="M7.5 19.2v1.5M10.5 19.2v1.5M13.5 19.2v1.5M16.5 19.2v1.5" />
           </g>
         )}
 
         {kind === "vehicle" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 21.5 13.5 15h13l2.5 6.5v5.5H11v-5.5Z" fill="#ffffff" fillOpacity="0.18" />
-            <circle cx="15" cy="27.5" r="2" fill="#ffffff" stroke="none" />
-            <circle cx="25" cy="27.5" r="2" fill="#ffffff" stroke="none" />
-            <path d="M13 21.5h14" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="7.5" fill="currentColor" fillOpacity="0.11" />
+            <circle cx="12" cy="12" r="2" />
+            <path d="M4.8 10.5h5.3M13.9 10.5h5.3M12 14v5.5" />
           </g>
         )}
 
         {kind === "digital" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="13.5" y="10" width="13" height="20" rx="2.5" fill="#ffffff" fillOpacity="0.16" />
-            <path d="M18.5 26.5h3" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="7" y="3.8" width="10" height="16.4" rx="2.2" fill="currentColor" fillOpacity="0.11" />
+            <path d="M10.5 17.2h3" />
           </g>
         )}
 
         {kind === "gold" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m14.5 12.5 5.5-2 5.5 2 3.5 5-9 11.5-9-11.5 3.5-5Z" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M11 17.5h18M16 12.5l4 16.5 4-16.5" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m7.5 6 4.5-1.6L16.5 6l2.8 4.2L12 19.5 4.7 10.2 7.5 6Z" fill="currentColor" fillOpacity="0.11" />
+            <path d="M4.7 10.2h14.6M9 6l3 13.5L15 6" />
           </g>
         )}
 
         {kind === "housing" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m10.5 19.5 9.5-7.5 9.5 7.5" />
-            <path d="M13 18v10.5h14V18" fill="#ffffff" fillOpacity="0.16" />
-            <path d="M18 28.5V23h4v5.5" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="5.5" y="4.2" width="13" height="15.8" rx="1.8" fill="currentColor" fillOpacity="0.11" />
+            <path d="M9 8h2M13 8h2M9 11.5h2M13 11.5h2M10.5 20v-4h3v4" />
           </g>
         )}
 
         {kind === "medical" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="11" y="11" width="18" height="18" rx="4.5" fill="#ffffff" fillOpacity="0.16" />
-            <path d="M20 15.5v9M15.5 20h9" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path
+              d="M12 18.8s-6.5-4-6.5-8.6A3.7 3.7 0 0 1 12 7.8a3.7 3.7 0 0 1 6.5 2.4c0 4.6-6.5 8.6-6.5 8.6Z"
+              fill="currentColor"
+              fillOpacity="0.11"
+            />
+            <path d="M7.5 12h2.2l1.3-2.4 2 4.6 1.2-2.2h2.3" />
           </g>
         )}
 
         {kind === "education" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m10 17.5 10-4.5 10 4.5-10 4.5-10-4.5Z" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M14 19.5v4.8c0 1.6 2.7 2.8 6 2.8s6-1.2 6-2.8v-4.8" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path
+              d="M12 6.5c-2.2-1.4-5.2-1.6-7.5-.8v11.8c2.3-.8 5.3-.6 7.5.8 2.2-1.4 5.2-1.6 7.5-.8V5.7c-2.3-.8-5.3-.6-7.5.8Z"
+              fill="currentColor"
+              fillOpacity="0.11"
+            />
+            <path d="M12 6.5v11.8" />
           </g>
         )}
 
         {kind === "travel" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="12.5" y="13.5" width="15" height="15.5" rx="2.5" fill="#ffffff" fillOpacity="0.16" />
-            <path d="M16.5 13.5V11a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v2.5" />
-            <path d="M17.5 18.5v6M22.5 18.5v6" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="6.5" y="7.2" width="11" height="12.2" rx="2" fill="currentColor" fillOpacity="0.11" />
+            <path d="M9.5 7.2V5.2a1.2 1.2 0 0 1 1.2-1.2h2.6a1.2 1.2 0 0 1 1.2 1.2v2" />
+            <path d="M10 10.8v5M14 10.8v5" />
           </g>
         )}
 
         {kind === "clothing" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m14 12.5-4 3.5 2.5 3.5 2.5-1.5v11h10v-11l2.5 1.5 2.5-3.5-4-3.5a3.5 3.5 0 0 1-12 0Z" fill="#ffffff" fillOpacity="0.16" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5.5 8.5h13l-1 11H6.5l-1-11Z" fill="currentColor" fillOpacity="0.11" />
+            <path d="M9 8.5V6.8a3 3 0 0 1 6 0v1.7" />
           </g>
         )}
 
         {kind === "bnpl" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="9.5" y="13" width="21" height="14" rx="3" fill="#ffffff" fillOpacity="0.15" />
-            <path d="M9.5 18h21" />
-            <path d="M14 23h5" />
-            <circle cx="25.5" cy="23" r="1.5" fill="#ffffff" stroke="none" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3.8" y="6.2" width="16.4" height="11.6" rx="2.4" fill="currentColor" fillOpacity="0.11" />
+            <path d="M3.8 10.2h16.4" />
+            <circle cx="8" cy="14.2" r="1" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="14.2" r="1" fill="currentColor" stroke="none" />
+            <circle cx="16" cy="14.2" r="1" fill="currentColor" stroke="none" />
           </g>
         )}
 
         {kind === "cheque" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="9.5" y="12.5" width="21" height="15" rx="2.5" fill="#ffffff" fillOpacity="0.15" />
-            <path d="M13.5 17.5h13" />
-            <path d="M13.5 22h7" />
-            <circle cx="25.5" cy="22.5" r="2.2" fill="#ffffff" fillOpacity="0.3" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3.8" y="6" width="16.4" height="12" rx="2.2" fill="currentColor" fillOpacity="0.11" />
+            <path d="M7 10h10M7 13.8h5.5" />
+            <circle cx="16.2" cy="14" r="1.6" fill="currentColor" fillOpacity="0.22" />
           </g>
         )}
 
         {kind === "loan" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M10.5 16 20 10.5 29.5 16H10.5Z" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M13 19v7.5M17.5 19v7.5M22.5 19v7.5M27 19v7.5" />
-            <path d="M10.5 29h19" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4.5 9.2 12 4.8l7.5 4.4h-15Z" fill="currentColor" fillOpacity="0.11" />
+            <path d="M6.8 11.5v5.8M10.3 11.5v5.8M13.7 11.5v5.8M17.2 11.5v5.8" />
+            <path d="M4.5 19.5h15" />
           </g>
         )}
 
         {kind === "receivable" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="20" cy="20" r="9.5" fill="#ffffff" fillOpacity="0.14" />
-            <path d="M20 15.5v9m0 0-3.5-3.5M20 24.5l3.5-3.5" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="7.5" fill="currentColor" fillOpacity="0.11" />
+            <path d="M12 8.2v7.6m0 0-2.8-2.8M12 15.8l2.8-2.8" />
           </g>
         )}
 
         {kind === "personal" && (
-          <g stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="16" cy="15.5" r="3" fill="#ffffff" fillOpacity="0.18" />
-            <circle cx="24.5" cy="16.5" r="2.4" fill="#ffffff" fillOpacity="0.18" />
-            <path d="M10.5 27.5a5.5 5.5 0 0 1 11 0M21.5 27.5a4.5 4.5 0 0 1 8-2.8" />
+          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="9.2" cy="12" r="4.5" fill="currentColor" fillOpacity="0.11" />
+            <circle cx="14.8" cy="12" r="4.5" fill="currentColor" fillOpacity="0.11" />
           </g>
         )}
       </svg>
@@ -896,7 +874,7 @@ export function TxReviewEntityLogo({
   return (
     <span
       className="txr-rv-entity-badge"
-      style={{ width: size, height: size, "--entity-tone": tone } as React.CSSProperties}
+      style={{ width: size, height: size, "--entity-tone": tone } as CSSProperties}
       aria-hidden="true"
     >
       <Icon name={resolvedIcon} size={Math.round(size * 0.5)} />

@@ -414,7 +414,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   const stale = Boolean(latest && snapshot && latest.hash !== snapshotHash(snapshot));
   const insight = <InsightPanel configured={config.configured} initial={latest ? { content: latest.content, createdAt: latest.createdAt } : null} stale={stale} />;
 
-  const cashLoopTabTitle = "لوپ نقد و جریان نقدینگی";
+  const cashLoopTabTitle = "برنامه‌ریزی جریان نقدینگی";
   const strategyReport = snapshot ? computeWealthStrategy(snapshot) : null;
   const debtReport = snapshot ? computeDebtOptimization(snapshot) : null;
   const defaultFinancing = snapshot
