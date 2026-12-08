@@ -28,8 +28,8 @@ export type ChatEvent =
   | { type: "error"; code: string; message: string };
 
 export const MAX_MESSAGE_CHARS = 4000;
-const HISTORY_MESSAGES = 30;
-const HISTORY_CHARS_EACH = 6000;
+const HISTORY_MESSAGES = 16;
+const HISTORY_CHARS_EACH = 3500;
 const MAX_TOOL_ROUNDS = 6;
 /** Whole-turn budget, inside the route's 60 s maxDuration with room to save the answer. */
 const TURN_BUDGET_MS = 54_000;
@@ -100,11 +100,16 @@ function summarizeMessageMeta(meta: {
 
 function runSelfCritique(answer: string, ctx: ToolContext): string {
   const notes: string[] = [];
-  if (ctx.actionProposals?.length) {
+  const hasPendingActions = (ctx.actionProposals?.length ?? 0) > 0;
+  const hasPendingRecat = ctx.proposals.some((p) => p.status === "pending");
+  if (hasPendingActions) {
     const hasMention = /تأیید|تایید|کارت|پیشنهاد/.test(answer);
-    if (!hasMention) {
+    const falseClaim = /(?:ثبت|اعمال|اجرا|پرداخت)\s*شد/.test(answer) && !/تأیید|تایید/.test(answer);
+    if (!hasMention || falseClaim) {
       notes.push("💡 **یادآوری تأیید:** کارت پیشنهاد اقدام مالی در پایین پیام قرار داده شد و تا زمان تأیید شما هیچ تغییری در دفترکل ثبت نمی‌شود.");
     }
+  } else if (hasPendingRecat && /(?:تغییر|اصلاح|اعمال)\s*شد/.test(answer) && !/تأیید|تایید/.test(answer)) {
+    notes.push("💡 **یادآوری تأیید:** تغییر دسته‌بندی تنها پس از کلیک روی دکمه «اعمال» انجام می‌شود.");
   }
   const latestCard = ctx.purchaseCards?.[ctx.purchaseCards.length - 1];
   if (latestCard) {
@@ -224,6 +229,7 @@ export async function* runChatTurn(input: {
     let modelIdx = 0;
     let usedModel = chain[0];
     let switchedModel = false;
+    let firstPrimaryError: AssistantError | null = null;
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       let parts: Part[] = [];
       let calls: { name: string; args: Record<string, unknown>; id?: string }[] = [];
@@ -275,6 +281,7 @@ export async function* runChatTurn(input: {
           attempt.done();
           if (input.signal?.aborted) throw err;
           const e = attempt.timedOut() ? new AssistantError("timeout", 504) : classifyGeminiError(err);
+          if (!firstPrimaryError && e.code !== "bad_model") firstPrimaryError = e;
           if (e.code === "bad_model") {
             markModelUnavailable(model);
           } else if (e.code === "rate_limited" || e.code === "quota") {
@@ -283,7 +290,9 @@ export async function* runChatTurn(input: {
             markModelUnavailable(model, 30_000);
           }
           console.warn(`[assistant] model ${model} failed (${e.code}); ${modelIdx + 1 < chain.length && shouldFallBack(e) ? `falling back to ${chain[modelIdx + 1]}` : "no fallback left"}`);
-          if (!shouldFallBack(e) || modelIdx + 1 >= chain.length || deadline - Date.now() < MIN_ATTEMPT_MS) throw e;
+          if (!shouldFallBack(e) || modelIdx + 1 >= chain.length || deadline - Date.now() < MIN_ATTEMPT_MS) {
+            throw e.code === "bad_model" && firstPrimaryError ? firstPrimaryError : e;
+          }
           modelIdx++;
           switchedModel = true;
           // Discard whatever the failed model streamed in this round.
@@ -342,7 +351,7 @@ export async function* runChatTurn(input: {
   } catch (err) {
     if (input.signal?.aborted) return;
     const e = classifyGeminiError(err);
-    if (e.code === "unknown") console.error("[assistant] chat failed:", err instanceof Error ? `${err.name}: ${err.message.slice(0, 200)}` : "error");
+    console.error(`[assistant] turn failed code=${e.code}`, e.code === "unknown" && err instanceof Error ? `${err.name}: ${err.message.slice(0, 200)}` : "");
     yield { type: "error", code: e.code, message: e.message };
   }
 }

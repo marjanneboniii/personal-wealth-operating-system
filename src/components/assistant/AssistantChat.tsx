@@ -1077,8 +1077,25 @@ export default function AssistantChat({
                     </div>
                   )}
                   {m.error && (
-                    <div className="ai-error" role="alert">
-                      <Icon name="alert" size={14} /> {m.error}
+                    <div className="ai-error flex flex-wrap items-center justify-between gap-2" role="alert">
+                      <span className="flex items-center gap-1.5">
+                        <Icon name="alert" size={14} /> {m.error}
+                      </span>
+                      {!busy && (
+                        <button
+                          type="button"
+                          className="btn btn-soft !min-h-7 !px-2.5 text-[length:var(--fs-xs)]"
+                          onClick={() => {
+                            const prevUser = [...messages]
+                              .slice(0, messages.findIndex((x) => x.id === m.id))
+                              .reverse()
+                              .find((x) => x.role === "user");
+                            if (prevUser?.content) send(prevUser.content);
+                          }}
+                        >
+                          تلاش مجدد
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

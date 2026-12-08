@@ -104,10 +104,14 @@ function slimSnapshotForPrompt(snapshot: FinancialSnapshot) {
     budgetDetails: _bd,
     fundingSources,
     debts,
+    topAssets,
+    purchaseDecisions,
     ...rest
   } = snapshot;
   return {
     ...rest,
+    topAssets: topAssets.slice(0, 10),
+    purchaseDecisions: purchaseDecisions?.slice(0, 15),
     stablecoinWallets: (fundingSources ?? [])
       .filter((f) => ["USDT", "USDC", "DAI", "FDUSD", "USDE", "PYUSD", "USDG"].includes(f.symbol))
       .map((f) => ({

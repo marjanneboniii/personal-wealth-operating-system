@@ -22,6 +22,10 @@ export default function AssistantWorkspace({
   const [tab, setTab] = useState<Tab>(initialTab);
 
   useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
     const onAsk = () => setTab("chat");
     const onOpenLoop = () => setTab("cash_loop");
     window.addEventListener("assistant:ask", onAsk);
