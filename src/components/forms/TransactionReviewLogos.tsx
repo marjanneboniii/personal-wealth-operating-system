@@ -209,7 +209,7 @@ export function TxReviewExpenseLogo({
       aria-hidden="true"
     >
       {kind === "custom" ? (
-        <Icon name={customIcon ?? "sparkles"} size={Math.round(size * 0.52)} />
+        <Icon name={customIcon ?? "sparkle"} size={Math.round(size * 0.52)} />
       ) : (
         <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
           {kind === "food_meat" && (
