@@ -3,6 +3,8 @@ import { checkRateLimit } from "@/lib/rateLimit";
 import { AssistantError, attemptSignal, classifyGeminiError, getAssistantConfig, getGeminiClient, markModelUnavailable, shouldFallBack, thinkingConfigFor, usableModels } from "./gemini";
 import { buildSystemInstruction, INSIGHT_PROMPT, splitFollowups } from "./prompt";
 import { buildFinancialSnapshot, snapshotHash } from "./snapshot";
+import { detectWealthIntent } from "./orchestrator";
+import { reviewDueDecisions } from "./decisionIntelligence";
 import {
   appendMessage,
   createConversation,
@@ -68,6 +70,14 @@ const TOOL_STATUS: Record<string, string> = {
   update_financial_profile: "در حال به‌روزرسانی پروفایل مالی ساختاریافته…",
   simulate_what_if: "در حال شبیه‌سازی سناریوی مالی…",
   propose_financial_action: "در حال آماده کردن پیشنهاد عملیات مالی (نیازمند تأیید شما)…",
+  get_wealth_strategy: "در حال تحلیل استراتژی جامع ثروت و تخصیص سرمایه…",
+  get_advanced_portfolio_intelligence: "در حال بررسی بازدهی دلاری و تومانی پرتفوی…",
+  optimize_debt_repayment: "در حال مقایسه ۵ استراتژی بهینه‌سازی بدهی…",
+  compare_financing_options: "در حال مقایسه ۶ روش تأمین مالی…",
+  compare_financial_scenarios: "در حال شبیه‌سازی و مقایسه سناریوها…",
+  analyze_goal_funding: "در حال بهینه‌سازی تأمین اهداف و صندوق‌های خانواده…",
+  generate_monthly_wealth_review: "در حال تدوین گزارش جامع ماهانه ثروت…",
+  manage_financial_decision: "در حال بررسی حافظه تصمیم‌های مالی…",
 };
 
 function summarizeMessageMeta(meta: {
@@ -190,6 +200,14 @@ export async function* runChatTurn(input: {
 
     yield { type: "status", label: "در حال خواندن داده‌های مالی شما…" };
     let [snapshot, memories] = await Promise.all([buildFinancialSnapshot(userId), listMemories(userId)]);
+    const intent = detectWealthIntent(message);
+    const dueReviewsData = await reviewDueDecisions(userId, snapshot).catch(() => null);
+    const dueDecisionsSummary = dueReviewsData?.dueReviews.length
+      ? dueReviewsData.dueReviews
+          .slice(0, 3)
+          .map((d) => `- [${d.decision.id}] «${d.decision.title}» (${d.decision.status}): ${d.readinessNote}`)
+          .join("\n")
+      : undefined;
 
     const userParts: Part[] = [];
     if (message) userParts.push({ text: message });
@@ -218,7 +236,7 @@ export async function* runChatTurn(input: {
 
     const ctx: ToolContext = { userId, conversationId, snapshot, proposals: [], purchaseCards: [], actionProposals: [], memoryChanged: false };
     const ai = getGeminiClient();
-    let systemInstruction = buildSystemInstruction(snapshot, memories);
+    let systemInstruction = buildSystemInstruction(snapshot, memories, { intent, dueDecisionsSummary });
     let fullText = "";
     const usage = { input: 0, output: 0 };
 
@@ -320,9 +338,9 @@ export async function* runChatTurn(input: {
       }));
       if (ctx.memoryChanged && !prevMemChanged) {
         memories = await listMemories(userId);
-        systemInstruction = buildSystemInstruction(ctx.snapshot, memories);
+        systemInstruction = buildSystemInstruction(ctx.snapshot, memories, { intent, dueDecisionsSummary });
       } else if (calls.some((c) => c.name === "update_employment_status" || c.name === "update_financial_profile")) {
-        systemInstruction = buildSystemInstruction(ctx.snapshot, memories);
+        systemInstruction = buildSystemInstruction(ctx.snapshot, memories, { intent, dueDecisionsSummary });
       }
       contents.push({ role: "user", parts: responses });
       if (fullText && !fullText.endsWith("\n")) {

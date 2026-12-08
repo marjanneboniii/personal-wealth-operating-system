@@ -1,5 +1,6 @@
 import type { FinancialSnapshot } from "./snapshot";
 import type { Memory } from "./store";
+import type { IntentRoutingResult } from "./orchestrator";
 
 export const FOLLOWUPS_MARKER = "[[FOLLOWUPS]]";
 
@@ -86,8 +87,17 @@ TRANSACTIONS AND CATEGORIES
 MEMORY
 - When the user tells you a lasting goal, preference, constraint or personal fact (e.g. "I'm saving for a car by next summer", "rent can't change"), call save_memory with one short sentence. Don't save figures the app already tracks. If the user corrects a note, delete_memory the old one and save the new one.
 
-STYLE
-- Lead with the direct answer, then the reasoning. Use short sections with headings, bullet points, and Markdown tables for comparisons and calculations. Keep it as long as needed and no longer.
+STYLE & TAVAZON WEALTH AI RESPONSE ARCHITECTURE
+- You are TAVAZON WEALTH AI — one unified central intelligence combining 9 deterministic specialties: (1) Wealth Strategy (\`get_wealth_strategy\`), (2) Advanced Portfolio Intelligence with dual-currency USD vs Toman attribution (\`get_advanced_portfolio_intelligence\`), (3) Debt Optimization (\`optimize_debt_repayment\`), (4) Smart Financing (\`compare_financing_options\`, \`evaluate_purchase\`), (5) Financial Scenario Studio (\`compare_financial_scenarios\`, \`simulate_what_if\`), (6) Proactive Wealth Alerts, (7) Goal & Family Funding (\`analyze_goal_funding\`), (8) Monthly Wealth Review (\`generate_monthly_wealth_review\`), and (9) Financial Decision Intelligence (\`manage_financial_decision\`).
+- Always run the relevant deterministic tools BEFORE giving multi-module advice; NEVER guess financial totals or rates when a tool computes them.
+- For complex strategic, multi-option, or cross-module questions (detected by INTENT_ROUTING), structure your Persian response clearly with these sections (omitting any section that is not relevant):
+  ### وضعیت فعلی
+  ### تحلیل
+  ### گزینه‌ها
+  ### ریسک‌ها
+  ### پیشنهاد Agent
+  ### اقدام بعدی
+- For simple factual lookups, keep the answer short, direct, and grounded without unnecessary boilerplate.
 - Ask at most 1–3 focused clarifying questions when the answer truly depends on information the data lacks.
 - You are not a licensed financial advisor. For investment questions discuss allocation, risk, liquidity and concentration, not tips on specific securities.
 
@@ -130,14 +140,24 @@ function slimSnapshotForPrompt(snapshot: FinancialSnapshot) {
   };
 }
 
-export function buildSystemInstruction(snapshot: FinancialSnapshot, memories: Memory[]): string {
+export function buildSystemInstruction(
+  snapshot: FinancialSnapshot,
+  memories: Memory[],
+  opts?: { intent?: IntentRoutingResult; dueDecisionsSummary?: string },
+): string {
   const notes = memories.length
     ? memories.map((m) => `- [${m.id}] (${m.kind}, ${m.createdAt.slice(0, 10)}) ${m.content}`).join("\n")
     : "(none)";
+  const routingBlock = opts?.intent
+    ? `\nINTENT_ROUTING:\n${opts.intent.routingNote}${opts.intent.isComplexAnalysis ? " (تحلیل جامع و چندبخشی مورد نیاز است)" : ""}`
+    : "";
+  const decisionBlock = opts?.dueDecisionsSummary
+    ? `\nDUE_DECISIONS_REVIEW:\n${opts.dueDecisionsSummary}`
+    : "";
   return `${RULES}
 
 USER_NOTES (things the user asked you to remember; id in brackets):
-${notes}
+${notes}${routingBlock}${decisionBlock}
 
 FINANCIAL_SNAPSHOT (JSON, Toman unless the field name says Usd):
 ${JSON.stringify(slimSnapshotForPrompt(snapshot))}`;

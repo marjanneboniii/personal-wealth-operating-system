@@ -210,3 +210,174 @@ export async function runProactiveCheckAllUsers(): Promise<{
     results,
   };
 }
+
+export type ProactiveAlertSeverity = "critical" | "important" | "notable" | "info";
+
+export type ProactiveWealthAlert = {
+  key: string;
+  severity: ProactiveAlertSeverity;
+  domain: "liquidity" | "obligations" | "budget" | "portfolio" | "goals" | "decisions";
+  title: string;
+  cause: string;
+  expectedTiming: string;
+  financialImpactToman: number;
+  recommendedAction: string;
+};
+
+export type ProactiveWealthDigest = {
+  asOf: string;
+  period: "daily" | "weekly" | "monthly";
+  alerts: ProactiveWealthAlert[];
+  counts: Record<ProactiveAlertSeverity, number>;
+  summaryLine: string;
+};
+
+/**
+ * Deterministic Proactive Wealth Monitor: evaluates liquidity, obligations,
+ * budgets, portfolio concentration, and goal lag without calling Gemini.
+ */
+export async function generateProactiveWealthDigest(
+  userId: string,
+  period: "daily" | "weekly" | "monthly" = "daily",
+): Promise<ProactiveWealthDigest> {
+  const { buildFinancialSnapshot } = await import("./snapshot");
+  const { reviewDueDecisions } = await import("./decisionIntelligence");
+  const snap = await buildFinancialSnapshot(userId);
+  const { dueReviews } = await reviewDueDecisions(userId, snap).catch(() => ({ dueReviews: [], learnedPreferences: [] }));
+
+  const seen = new Set<string>();
+  const alerts: ProactiveWealthAlert[] = [];
+  const push = (a: ProactiveWealthAlert) => {
+    if (seen.has(a.key)) return;
+    seen.add(a.key);
+    alerts.push(a);
+  };
+
+  const reachable = snap.netWorth.availableCashToman + snap.netWorth.convertibleToman;
+  const shortfall30 = Math.max(0, snap.obligations.next30Toman - reachable);
+
+  if (snap.obligations.overdue.count > 0) {
+    push({
+      key: `overdue:${snap.obligations.overdue.count}:${snap.obligations.overdue.toman}`,
+      severity: "critical",
+      domain: "obligations",
+      title: `${snap.obligations.overdue.count.toLocaleString("fa-IR")} تعهد سررسیدگذشته`,
+      cause: "اقساط یا چک‌های سررسیدگذشته هنوز تسویه نشده‌اند.",
+      expectedTiming: "فوری (هم‌اکنون)",
+      financialImpactToman: snap.obligations.overdue.toman,
+      recommendedAction: "در بخش لوپ نقد یا دفترکل، تسویه تعهدات معوق را در اولویت اول قرار دهید.",
+    });
+  }
+
+  if (shortfall30 > 0) {
+    push({
+      key: `shortfall30:${shortfall30}`,
+      severity: "critical",
+      domain: "liquidity",
+      title: "کسری نقدینگی پیش‌بینی‌شده در ۳۰ روز آینده",
+      cause: `تعهدات ۳۰ روز آینده (${snap.obligations.next30Toman.toLocaleString("fa-IR")} تومان) از کل نقدینگی در دسترس بیشتر است.`,
+      expectedTiming: "تا ۳۰ روز آینده",
+      financialImpactToman: shortfall30,
+      recommendedAction: "برنامه‌ریزی تأمین کسری از محل درآمد پیش‌رو یا فروش کنترل‌شده دارایی.",
+    });
+  }
+
+  const defMonth = snap.projection.find((p) => p.deficit);
+  if (defMonth && shortfall30 === 0) {
+    push({
+      key: `proj-deficit:${defMonth.month}`,
+      severity: "important",
+      domain: "liquidity",
+      title: `احتمال کسری جریان نقدینگی در ${defMonth.month}`,
+      cause: "روند هزینه‌ها و تعهدات ماهانه از ورودی پیش‌بینی‌شده فراتر می‌رود.",
+      expectedTiming: defMonth.month,
+      financialImpactToman: Math.abs(defMonth.cumulativeToman),
+      recommendedAction: "کاهش هزینه‌های اختیاری یا زمان‌بندی تبدیل دارایی دلاری پیش از سررسید.",
+    });
+  }
+
+  for (const b of snap.budgets) {
+    if (b.status === "over" || b.status === "at_risk") {
+      push({
+        key: `budget:${b.name}:${b.status}`,
+        severity: b.status === "over" ? "important" : "notable",
+        domain: "budget",
+        title: b.status === "over" ? `عبور از سقف بودجه «${b.name}»` : `نزدیک‌شدن به سقف بودجه «${b.name}»`,
+        cause: `${Math.round(b.usagePct).toLocaleString("fa-IR")}٪ بودجه مصرف شده و ${b.daysLeft.toLocaleString("fa-IR")} روز باقی مانده است.`,
+        expectedTiming: `${b.daysLeft.toLocaleString("fa-IR")} روز پایانی دوره`,
+        financialImpactToman: Math.max(0, b.projectedToman - b.limitToman),
+        recommendedAction: "توقف هزینه‌های اختیاری این دسته یا تعدیل بودجه ماهانه.",
+      });
+    }
+  }
+
+  const totalAssets = Math.max(1, snap.netWorth.totalAssetsToman);
+  const topAsset = snap.topAssets[0];
+  if (topAsset && (topAsset.valueToman / totalAssets) * 100 >= 40) {
+    const share = Math.round((topAsset.valueToman / totalAssets) * 100);
+    push({
+      key: `conc:${topAsset.name}`,
+      severity: "important",
+      domain: "portfolio",
+      title: `تمرکز بالای سرمایه روی «${topAsset.name}» (${share.toLocaleString("fa-IR")}٪)`,
+      cause: "بیش از ۴۰٪ کل ثروت در یک دارایی متمرکز شده است.",
+      expectedTiming: "ریسک ساختاری مداوم",
+      financialImpactToman: topAsset.valueToman,
+      recommendedAction: "تنوع‌بخشی تدریجی با سرمایه‌گذاری‌های جدید یا بازتوازن پرتفوی.",
+    });
+  }
+
+  for (const g of snap.goals.filter((x) => x.status === "active" && x.progressPct < 40).slice(0, 2)) {
+    push({
+      key: `goal-lag:${g.name}`,
+      severity: "notable",
+      domain: "goals",
+      title: `عقب‌ماندگی نسبی هدف «${g.name}»`,
+      cause: `تاکنون ${g.progressPct.toLocaleString("fa-IR")}٪ از هدف (${g.savedToman.toLocaleString("fa-IR")} از ${g.targetToman.toLocaleString("fa-IR")} تومان) تأمین شده است.`,
+      expectedTiming: g.targetDate ?? "میان‌مدت",
+      financialImpactToman: Math.max(0, g.targetToman - g.savedToman),
+      recommendedAction: "بررسی تخصیص ماهانه در بخش اهداف و خانواده.",
+    });
+  }
+
+  for (const rev of dueReviews.slice(0, 2)) {
+    push({
+      key: `decision:${rev.decision.id}`,
+      severity: "notable",
+      domain: "decisions",
+      title: `زمان بازبینی تصمیم «${rev.decision.title}»`,
+      cause: rev.readinessNote,
+      expectedTiming: rev.decision.reviewDate ?? snap.asOf,
+      financialImpactToman: rev.decision.amountToman ?? 0,
+      recommendedAction: "نتیجه تصمیم را در بخش «تصمیم‌های مالی» ثبت یا به‌روزرسانی کنید.",
+    });
+  }
+
+  if (alerts.length === 0) {
+    push({
+      key: "all-clear",
+      severity: "info",
+      domain: "liquidity",
+      title: "وضعیت مالی در تعادل است",
+      cause: "کسری نقدینگی، تعهد معوق یا اضافه‌مصرف بحرانی شناسایی نشد.",
+      expectedTiming: snap.asOfJalali,
+      financialImpactToman: reachable,
+      recommendedAction: "مازاد نقدینگی ماهانه را مطابق استراتژی ثروت و اهداف بلندمدت تخصیص دهید.",
+    });
+  }
+
+  const order: Record<ProactiveAlertSeverity, number> = { critical: 0, important: 1, notable: 2, info: 3 };
+  alerts.sort((a, b) => order[a.severity] - order[b.severity]);
+
+  const counts: Record<ProactiveAlertSeverity, number> = { critical: 0, important: 0, notable: 0, info: 0 };
+  for (const a of alerts) counts[a.severity]++;
+
+  const summaryLine =
+    counts.critical > 0
+      ? `${counts.critical.toLocaleString("fa-IR")} هشدار بحرانی و ${counts.important.toLocaleString("fa-IR")} مورد مهم نیاز به توجه دارند.`
+      : counts.important > 0
+        ? `${counts.important.toLocaleString("fa-IR")} مورد مهم در وضعیت مالی شما شناسایی شد.`
+        : "هیچ هشدار بحرانی یا فوری در وضعیت مالی شما وجود ندارد.";
+
+  return { asOf: snap.asOf, period, alerts, counts, summaryLine };
+}

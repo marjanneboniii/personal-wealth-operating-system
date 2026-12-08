@@ -23,6 +23,23 @@ import { evaluatePurchase, type CommodityPriceHistory, type PurchaseUrgency } fr
 import { invalidateSnapshot, txToman, type FinancialSnapshot } from "./snapshot";
 import { createAgentProposal, type AgentActionType } from "./proposals";
 import { addMemory, deleteMemory, type AgentProposalMeta, type MemoryKind, type PurchaseCardMeta, type RecategorizeProposal } from "./store";
+import {
+  computeAdvancedPortfolioIntelligence,
+  computeDebtOptimization,
+  computeGoalAndFamilyFunding,
+  computeMonthlyWealthReview,
+  computeSmartFinancingOptions,
+  computeWealthStrategy,
+} from "./wealthEngine";
+import { compareFinancialScenarios, type ScenarioInput } from "./scenarioStudio";
+import {
+  createFinancialDecision,
+  listFinancialDecisions,
+  reviewDueDecisions,
+  updateFinancialDecisionOutcome,
+  type DecisionCategory,
+  type FinancialDecisionRecord,
+} from "./decisionIntelligence";
 
 /**
  * Tools the model may call to look deeper than the summary snapshot.
@@ -330,6 +347,114 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
       required: ["action_type", "title", "summary"],
     },
   },
+  {
+    name: "get_wealth_strategy",
+    description:
+      "Run the deterministic Wealth Strategy Engine: calculates net worth structure, 4 liquidity tiers, asset-to-debt ratio, USD dependency, concentration alerts, personalized target asset allocation %, rebalancing method comparison, and top strategic priorities.",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "get_advanced_portfolio_intelligence",
+    description:
+      "Run the deterministic Portfolio Intelligence Engine across crypto, stablecoins, gold/coins, foreign stocks, and Iran market funds: decomposes every asset's return into dual-currency USD vs Toman (separating pure asset price effect from FX rate effect), plus benchmarks and concentration risk.",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "optimize_debt_repayment",
+    description:
+      "Compare 5 deterministic debt repayment strategies (Avalanche, Snowball, Current Schedule, Partial Payoff, Hold USD & Pay Installments), prioritize debts by penalty/rate, and assess new loan capacity.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        extra_monthly_payment_toman: {
+          type: Type.NUMBER,
+          description: "Optional extra monthly payment in Toman toward debt reduction. Default 0.",
+        },
+      },
+    },
+  },
+  {
+    name: "compare_financing_options",
+    description:
+      "Compare 6 deterministic financing methods for a planned purchase or payment (Bank Cash, Stablecoin Sale, Other Asset Sale, Sayad Cheques, Installments/BNPL, Hybrid Split) including fees, monthly pressure, new debt, and post-purchase emergency buffer. Never defaults to selling stablecoins if safe bank cash covers it.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING, description: "Item or payment title in Persian." },
+        amount_toman: { type: Type.NUMBER, description: "Total required amount in Toman (> 0)." },
+        down_payment_toman: { type: Type.NUMBER, description: "Optional upfront down payment in Toman for installments." },
+        installment_months: { type: Type.INTEGER, description: "Optional installment term in months (2-36). Default 6." },
+        annual_interest_pct: { type: Type.NUMBER, description: "Optional annual interest rate (%) for installments. Default 24." },
+        cheque_count: { type: Type.INTEGER, description: "Optional number of Sayad cheques (1-6). Default 3." },
+      },
+      required: ["title", "amount_toman"],
+    },
+  },
+  {
+    name: "compare_financial_scenarios",
+    description:
+      "Run and compare multiple multi-month financial scenarios side by side (e.g. conservative/unemployment/FX shock vs baseline vs optimistic, or custom scenarios with income/expense/crypto/gold/loan/purchase/goal levers).",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        scenarios: {
+          type: Type.ARRAY,
+          description: "Optional list of 2-4 custom scenario objects (title, horizonMonths, unemploymentMonths, monthlyIncomeDeltaToman, monthlyExpenseDeltaToman, usdRateShiftPct, cryptoShiftPct, goldShiftPct, oneTimePurchaseToman, newLoanPrincipalToman, debtPayoffToman). If omitted, compares 3 default presets.",
+          items: { type: Type.OBJECT },
+        },
+      },
+    },
+  },
+  {
+    name: "analyze_goal_funding",
+    description:
+      "Run the Goal & Family Funding Optimizer across all active goals and reserve/emergency/family_support funds: calculates shortfalls, horizon classification, monthly surplus allocation, conflicts, and estimated months to reach each goal.",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "generate_monthly_wealth_review",
+    description:
+      "Generate the 7-section deterministic Monthly Wealth Review (wealth change, income/expense & spikes, budget pace, portfolio P&L, debt progress, goal progress, next-month forecast) plus top 3 prioritized actions.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        month_start: { type: Type.STRING, description: "Optional Gregorian YYYY-MM-DD start of target Jalali month. Defaults to current month." },
+      },
+    },
+  },
+  {
+    name: "manage_financial_decision",
+    description:
+      "Read, record, update, or review due structured financial decisions in the Decision Intelligence memory (`create`, `update_outcome`, `list`, `review_due`) to track rationale, expected vs actual outcomes, and learned preferences.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        operation: {
+          type: Type.STRING,
+          enum: ["create", "update_outcome", "list", "review_due"],
+          description: "Operation to perform.",
+        },
+        decision_id: { type: Type.STRING, description: "Required for update_outcome." },
+        title: { type: Type.STRING, description: "Decision title (for create)." },
+        category: {
+          type: Type.STRING,
+          enum: ["purchase", "sell_hold", "invest_exit", "loan", "debt_payoff", "budget_change", "allocation", "goal_funding", "portfolio"],
+        },
+        options_considered: { type: Type.ARRAY, items: { type: Type.STRING } },
+        chosen_option: { type: Type.STRING },
+        reason: { type: Type.STRING },
+        amount_toman: { type: Type.NUMBER },
+        asset_symbol: { type: Type.STRING },
+        expected_outcome: { type: Type.STRING },
+        review_date: { type: Type.STRING, description: "ISO YYYY-MM-DD date to revisit this decision." },
+        status: { type: Type.STRING, enum: ["active", "executed", "deferred", "reviewed", "cancelled"] },
+        actual_outcome: { type: Type.STRING },
+        outcome_variance_note: { type: Type.STRING },
+        was_as_expected: { type: Type.STRING, enum: ["yes", "partial", "no", "unknown"] },
+      },
+      required: ["operation"],
+    },
+  },
 ];
 
 export type ToolContext = {
@@ -411,6 +536,26 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
         return runSimulateWhatIf(args, ctx);
       case "propose_financial_action":
         return await runProposeFinancialAction(args, ctx);
+      case "get_wealth_strategy":
+        return computeWealthStrategy(ctx.snapshot) as unknown as Record<string, unknown>;
+      case "get_advanced_portfolio_intelligence":
+        return (await computeAdvancedPortfolioIntelligence(ctx.userId, ctx.snapshot)) as unknown as Record<string, unknown>;
+      case "optimize_debt_repayment":
+        return computeDebtOptimization(ctx.snapshot, Math.max(0, Number(args.extra_monthly_payment_toman) || 0)) as unknown as Record<string, unknown>;
+      case "compare_financing_options":
+        return runCompareFinancingOptions(args, ctx);
+      case "compare_financial_scenarios":
+        return runCompareFinancialScenarios(args, ctx);
+      case "analyze_goal_funding":
+        return (await computeGoalAndFamilyFunding(ctx.userId, ctx.snapshot)) as unknown as Record<string, unknown>;
+      case "generate_monthly_wealth_review":
+        return (await computeMonthlyWealthReview(
+          ctx.userId,
+          ctx.snapshot,
+          typeof args.month_start === "string" && ISO.test(args.month_start) ? args.month_start : undefined,
+        )) as unknown as Record<string, unknown>;
+      case "manage_financial_decision":
+        return await runManageFinancialDecision(args, ctx);
       default:
         return { error: `unknown tool ${name}` };
     }
@@ -1181,5 +1326,95 @@ async function runProposeFinancialAction(args: Record<string, unknown>, ctx: Too
     proposal,
     note: "پیشنهاد در کارت تأیید به کاربر نمایش داده شد و تا زمان تأیید صریح کاربر اجرا نمی‌شود.",
   };
+}
+
+function runCompareFinancingOptions(args: Record<string, unknown>, ctx: ToolContext): Record<string, unknown> {
+  const title = String(args.title ?? "").trim().slice(0, 120) || "خرید پیشنهادی";
+  const amountToman = Number(args.amount_toman);
+  if (!Number.isFinite(amountToman) || amountToman <= 0) {
+    return { error: "amount_toman must be > 0" };
+  }
+  return computeSmartFinancingOptions(ctx.snapshot, {
+    title,
+    amountToman,
+    downPaymentToman: args.down_payment_toman != null ? Number(args.down_payment_toman) : undefined,
+    installmentMonths: args.installment_months != null ? clampInt(args.installment_months, 2, 36, 6) : undefined,
+    annualInterestPct: args.annual_interest_pct != null ? Number(args.annual_interest_pct) : undefined,
+    chequeCount: args.cheque_count != null ? clampInt(args.cheque_count, 1, 6, 3) : undefined,
+  }) as unknown as Record<string, unknown>;
+}
+
+function runCompareFinancialScenarios(args: Record<string, unknown>, ctx: ToolContext): Record<string, unknown> {
+  const raw = Array.isArray(args.scenarios) ? (args.scenarios as ScenarioInput[]) : undefined;
+  const sanitized = raw
+    ?.filter((s) => s && typeof s === "object" && typeof s.title === "string" && s.title.trim())
+    .slice(0, 4);
+  return compareFinancialScenarios(ctx.snapshot, sanitized && sanitized.length >= 2 ? sanitized : undefined) as unknown as Record<string, unknown>;
+}
+
+const DECISION_CATEGORIES = new Set<DecisionCategory>([
+  "purchase",
+  "sell_hold",
+  "invest_exit",
+  "loan",
+  "debt_payoff",
+  "budget_change",
+  "allocation",
+  "goal_funding",
+  "portfolio",
+]);
+
+async function runManageFinancialDecision(args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
+  const op = String(args.operation ?? "list");
+  if (op === "review_due") {
+    return (await reviewDueDecisions(ctx.userId, ctx.snapshot)) as unknown as Record<string, unknown>;
+  }
+  if (op === "list") {
+    const statusRaw = typeof args.status === "string" ? args.status : undefined;
+    const status = statusRaw && ["active", "executed", "deferred", "reviewed", "cancelled"].includes(statusRaw)
+      ? (statusRaw as FinancialDecisionRecord["status"])
+      : undefined;
+    const items = await listFinancialDecisions(ctx.userId, status);
+    return { count: items.length, decisions: items };
+  }
+  if (op === "create") {
+    const title = String(args.title ?? "").trim();
+    const cat = String(args.category ?? "allocation") as DecisionCategory;
+    const chosenOption = String(args.chosen_option ?? "").trim();
+    const reason = String(args.reason ?? "").trim();
+    const expectedOutcome = String(args.expected_outcome ?? "").trim();
+    if (!title || !chosenOption || !reason || !expectedOutcome) {
+      return { error: "title, chosen_option, reason, and expected_outcome are required for create" };
+    }
+    const record = await createFinancialDecision(ctx.userId, ctx.snapshot, {
+      title,
+      category: DECISION_CATEGORIES.has(cat) ? cat : "allocation",
+      optionsConsidered: Array.isArray(args.options_considered) ? args.options_considered.map(String) : undefined,
+      chosenOption,
+      reason,
+      amountToman: args.amount_toman != null && Number.isFinite(Number(args.amount_toman)) ? Number(args.amount_toman) : null,
+      assetSymbol: typeof args.asset_symbol === "string" ? args.asset_symbol : null,
+      expectedOutcome,
+      reviewDate: typeof args.review_date === "string" && ISO.test(args.review_date) ? args.review_date : null,
+      status: args.status === "executed" || args.status === "deferred" ? args.status : "active",
+    });
+    return { created: true, decision: record };
+  }
+  if (op === "update_outcome") {
+    const decisionId = String(args.decision_id ?? "");
+    if (!UUID.test(decisionId)) return { error: "valid decision_id is required" };
+    const updated = await updateFinancialDecisionOutcome(ctx.userId, decisionId, {
+      status: typeof args.status === "string" && ["active", "executed", "deferred", "reviewed", "cancelled"].includes(args.status)
+        ? (args.status as FinancialDecisionRecord["status"])
+        : undefined,
+      actualOutcome: typeof args.actual_outcome === "string" ? args.actual_outcome : undefined,
+      outcomeVarianceNote: typeof args.outcome_variance_note === "string" ? args.outcome_variance_note : undefined,
+      wasAsExpected: typeof args.was_as_expected === "string" && ["yes", "partial", "no", "unknown"].includes(args.was_as_expected)
+        ? (args.was_as_expected as "yes" | "partial" | "no" | "unknown")
+        : undefined,
+    });
+    return { updated: true, decision: updated };
+  }
+  return { error: "invalid operation" };
 }
 

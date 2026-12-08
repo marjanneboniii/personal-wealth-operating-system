@@ -36,6 +36,24 @@ import {
   type StoredMessage,
 } from "@/features/assistant/store";
 import { lookupCommodityHistory, validateRecategorization } from "@/features/assistant/tools";
+import {
+  compareFinancialScenarios,
+  deleteSavedScenario,
+  saveScenario,
+  type SavedScenarioRow,
+  type ScenarioInput,
+  type ScenarioResult,
+} from "@/features/assistant/scenarioStudio";
+import {
+  createFinancialDecision,
+  updateFinancialDecisionOutcome,
+  type DecisionCategory,
+  type FinancialDecisionRecord,
+} from "@/features/assistant/decisionIntelligence";
+import {
+  computeMonthlyWealthReview,
+  type MonthlyWealthReviewReport,
+} from "@/features/assistant/wealthEngine";
 
 /**
  * دستیار هوشمند — conversation management and explicit user-approved actions:
@@ -485,4 +503,92 @@ export async function decideAgentProposalAction(
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "خطا در بررسی پیشنهاد." };
   }
+}
+
+export async function saveScenarioAction(
+  input: ScenarioInput & { description?: string | null },
+): Promise<Result<SavedScenarioRow>> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  if (!input.title?.trim()) return { ok: false, message: "عنوان سناریو الزامی است." };
+  const snapshot = await buildFinancialSnapshot(user.id, { fresh: true });
+  const saved = await saveScenario(user.id, snapshot, input);
+  revalidatePath("/assistant");
+  return { ok: true, data: saved, message: `سناریوی «${saved.title}» ذخیره شد.` };
+}
+
+export async function deleteScenarioAction(id: string): Promise<Result> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  if (!uuid.safeParse(id).success) return { ok: false, message: "شناسه‌ی سناریو معتبر نیست." };
+  await deleteSavedScenario(user.id, id);
+  revalidatePath("/assistant");
+  return { ok: true, data: undefined, message: "سناریو حذف شد." };
+}
+
+export async function compareScenariosAction(scenarios?: ScenarioInput[]): Promise<
+  Result<{
+    scenarios: ScenarioResult[];
+    bestNetWorthTitle: string;
+    safestLiquidityTitle: string;
+  }>
+> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  const snapshot = await buildFinancialSnapshot(user.id, { fresh: true });
+  return { ok: true, data: compareFinancialScenarios(snapshot, scenarios) };
+}
+
+export async function createFinancialDecisionAction(input: {
+  title: string;
+  category: DecisionCategory;
+  optionsConsidered?: string[];
+  chosenOption: string;
+  reason: string;
+  amountToman?: number | null;
+  assetSymbol?: string | null;
+  expectedOutcome: string;
+  reviewDate?: string | null;
+  status?: "active" | "executed" | "deferred";
+}): Promise<Result<FinancialDecisionRecord>> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  if (!input.title?.trim() || !input.chosenOption?.trim() || !input.expectedOutcome?.trim()) {
+    return { ok: false, message: "عنوان، گزینه انتخابی و نتیجه مورد انتظار الزامی هستند." };
+  }
+  const snapshot = await buildFinancialSnapshot(user.id, { fresh: true });
+  const record = await createFinancialDecision(user.id, snapshot, input);
+  revalidatePath("/assistant");
+  return { ok: true, data: record, message: `تصمیم «${record.title}» در حافظه تصمیم‌گیری ثبت شد.` };
+}
+
+export async function updateDecisionOutcomeAction(
+  decisionId: string,
+  input: {
+    status?: FinancialDecisionRecord["status"];
+    actualOutcome?: string;
+    outcomeVarianceNote?: string;
+    wasAsExpected?: "yes" | "partial" | "no" | "unknown";
+  },
+): Promise<Result<FinancialDecisionRecord>> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  if (!uuid.safeParse(decisionId).success) return { ok: false, message: "شناسه‌ی تصمیم معتبر نیست." };
+  try {
+    const updated = await updateFinancialDecisionOutcome(user.id, decisionId, input);
+    revalidatePath("/assistant");
+    return { ok: true, data: updated, message: "نتیجه واقعی تصمیم ثبت شد." };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "خطا در به‌روزرسانی تصمیم." };
+  }
+}
+
+export async function getMonthlyWealthReviewAction(
+  monthStart?: string,
+): Promise<Result<MonthlyWealthReviewReport>> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  const snapshot = await buildFinancialSnapshot(user.id, { fresh: true });
+  const report = await computeMonthlyWealthReview(user.id, snapshot, monthStart);
+  return { ok: true, data: report };
 }
