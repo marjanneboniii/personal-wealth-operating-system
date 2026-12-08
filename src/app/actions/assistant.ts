@@ -40,19 +40,26 @@ import {
   compareFinancialScenarios,
   deleteSavedScenario,
   saveScenario,
+  updateSavedScenario,
   type SavedScenarioRow,
   type ScenarioInput,
   type ScenarioResult,
 } from "@/features/assistant/scenarioStudio";
 import {
   createFinancialDecision,
+  deleteFinancialDecision,
+  updateFinancialDecision,
   updateFinancialDecisionOutcome,
   type DecisionCategory,
   type FinancialDecisionRecord,
 } from "@/features/assistant/decisionIntelligence";
 import {
+  computeDebtOptimization,
   computeMonthlyWealthReview,
+  computeSmartFinancingOptions,
+  type DebtOptimizationReport,
   type MonthlyWealthReviewReport,
+  type SmartFinancingReport,
 } from "@/features/assistant/wealthEngine";
 
 /**
@@ -517,6 +524,24 @@ export async function saveScenarioAction(
   return { ok: true, data: saved, message: `سناریوی «${saved.title}» ذخیره شد.` };
 }
 
+export async function updateScenarioAction(
+  id: string,
+  input: ScenarioInput & { description?: string | null },
+): Promise<Result<SavedScenarioRow>> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  if (!uuid.safeParse(id).success) return { ok: false, message: "شناسه‌ی سناریو معتبر نیست." };
+  if (!input.title?.trim()) return { ok: false, message: "عنوان سناریو الزامی است." };
+  try {
+    const snapshot = await buildFinancialSnapshot(user.id, { fresh: true });
+    const updated = await updateSavedScenario(user.id, id, snapshot, input);
+    revalidatePath("/assistant");
+    return { ok: true, data: updated, message: `سناریوی «${updated.title}» ویرایش شد.` };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "خطا در ویرایش سناریو." };
+  }
+}
+
 export async function deleteScenarioAction(id: string): Promise<Result> {
   const user = await signedIn();
   if (!user?.id) return { ok: false, message: LOGIN };
@@ -562,6 +587,39 @@ export async function createFinancialDecisionAction(input: {
   return { ok: true, data: record, message: `تصمیم «${record.title}» در حافظه تصمیم‌گیری ثبت شد.` };
 }
 
+export async function updateDecisionAction(
+  decisionId: string,
+  input: {
+    title?: string;
+    category?: DecisionCategory;
+    chosenOption?: string;
+    reason?: string;
+    expectedOutcome?: string;
+    amountToman?: number | null;
+    status?: FinancialDecisionRecord["status"];
+  },
+): Promise<Result<FinancialDecisionRecord>> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  if (!uuid.safeParse(decisionId).success) return { ok: false, message: "شناسه‌ی تصمیم معتبر نیست." };
+  try {
+    const updated = await updateFinancialDecision(user.id, decisionId, input);
+    revalidatePath("/assistant");
+    return { ok: true, data: updated, message: `تصمیم «${updated.title}» ویرایش شد.` };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "خطا در ویرایش تصمیم." };
+  }
+}
+
+export async function deleteDecisionAction(decisionId: string): Promise<Result> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  if (!uuid.safeParse(decisionId).success) return { ok: false, message: "شناسه‌ی تصمیم معتبر نیست." };
+  await deleteFinancialDecision(user.id, decisionId);
+  revalidatePath("/assistant");
+  return { ok: true, data: undefined, message: "تصمیم حذف شد." };
+}
+
 export async function updateDecisionOutcomeAction(
   decisionId: string,
   input: {
@@ -581,6 +639,39 @@ export async function updateDecisionOutcomeAction(
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "خطا در به‌روزرسانی تصمیم." };
   }
+}
+
+export async function recalculateDebtOptimizationAction(
+  extraMonthlyPaymentToman: number,
+): Promise<Result<DebtOptimizationReport>> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  const snapshot = await buildFinancialSnapshot(user.id, { fresh: true });
+  const extra = Math.max(0, Math.round(Number(extraMonthlyPaymentToman) || 0));
+  return { ok: true, data: computeDebtOptimization(snapshot, extra) };
+}
+
+export async function recalculateSmartFinancingAction(input: {
+  title?: string;
+  amountToman: number;
+  downPaymentToman?: number;
+  installmentMonths?: number;
+  annualInterestPct?: number;
+}): Promise<Result<SmartFinancingReport>> {
+  const user = await signedIn();
+  if (!user?.id) return { ok: false, message: LOGIN };
+  const amount = Math.max(1_000_000, Math.round(Number(input.amountToman) || 50_000_000));
+  const snapshot = await buildFinancialSnapshot(user.id, { fresh: true });
+  return {
+    ok: true,
+    data: computeSmartFinancingOptions(snapshot, {
+      title: input.title?.trim() || `تأمین مالی ${amount.toLocaleString("fa-IR")} تومان`,
+      amountToman: amount,
+      downPaymentToman: input.downPaymentToman != null ? Math.max(0, Math.round(Number(input.downPaymentToman))) : undefined,
+      installmentMonths: input.installmentMonths != null ? Math.max(1, Math.min(60, Math.round(Number(input.installmentMonths)))) : undefined,
+      annualInterestPct: input.annualInterestPct != null ? Math.max(0, Math.min(100, Number(input.annualInterestPct))) : undefined,
+    }),
+  };
 }
 
 export async function getMonthlyWealthReviewAction(

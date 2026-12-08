@@ -6,10 +6,15 @@ import Icon, { type IconName } from "@/components/ui/Icon";
 import {
   compareScenariosAction,
   createFinancialDecisionAction,
+  deleteDecisionAction,
   deleteScenarioAction,
   getMonthlyWealthReviewAction,
+  recalculateDebtOptimizationAction,
+  recalculateSmartFinancingAction,
   saveScenarioAction,
+  updateDecisionAction,
   updateDecisionOutcomeAction,
+  updateScenarioAction,
 } from "@/app/actions/assistant";
 import type {
   AdvancedPortfolioReport,
@@ -29,6 +34,38 @@ type HubSection = "strategy" | "debt_financing" | "scenarios" | "goals_review" |
 
 const fmt = (n: number) => `${Math.round(n).toLocaleString("fa-IR")}`;
 const fmtToman = (n: number) => `${Math.round(n).toLocaleString("fa-IR")} تومان`;
+
+const MARKET_COLORS: Record<string, string> = {
+  crypto: "var(--tw-indigo)",
+  stablecoin: "var(--tw-cyan)",
+  gold: "var(--tw-amber)",
+  physical: "var(--tw-emerald)",
+  foreign_stock: "var(--tw-violet)",
+  iran_market: "var(--tw-rose)",
+  cash: "#64748b",
+};
+
+const CHART_COLORS = ["#0284c7", "#059669", "#7c3aed", "#d97706"];
+
+const CATEGORY_LABELS: Record<DecisionCategory, string> = {
+  purchase: "خرید",
+  sell_hold: "فروش یا نگهداری",
+  invest_exit: "ورود یا خروج سرمایه",
+  loan: "وام",
+  debt_payoff: "تسویه بدهی",
+  budget_change: "تغییر بودجه",
+  allocation: "تخصیص سرمایه",
+  goal_funding: "تأمین هدف",
+  portfolio: "پرتفوی",
+};
+
+const STATUS_LABELS: Record<FinancialDecisionRecord["status"], string> = {
+  active: "فعال",
+  executed: "اجراشده",
+  deferred: "به تعویق افتاده",
+  reviewed: "بازبینی‌شده",
+  cancelled: "لغوشده",
+};
 
 function askInChat(question: string) {
   window.dispatchEvent(new CustomEvent("assistant:ask", { detail: question }));
@@ -76,12 +113,12 @@ const DEBT_STRATEGY_META: Record<
   { label: string; icon: IconName; color: string }
 > = {
   avalanche: {
-    label: "روش بهمن (بالاترین نرخ بهره اول)",
+    label: "بهمن (بالاترین نرخ بهره اول)",
     icon: "trend-up",
     color: "#e11d48",
   },
   snowball: {
-    label: "روش گلوله برفی (کوچک‌ترین بدهی اول)",
+    label: "گلوله برفی (کوچک‌ترین بدهی اول)",
     icon: "sparkle",
     color: "#0284c7",
   },
@@ -105,9 +142,9 @@ const DEBT_STRATEGY_META: Record<
 function financingMethodStyle(method: string): { icon: IconName; color: string } {
   const m = method.toLowerCase();
   if (m.includes("cash") || m.includes("نقد")) return { icon: "wallet", color: "#059669" };
-  if (m.includes("usdt") || m.includes("crypto") || m.includes("تتر")) return { icon: "coins", color: "#0284c7" };
-  if (m.includes("bnpl") || m.includes("اعتبار")) return { icon: "card", color: "#7c3aed" };
-  if (m.includes("loan") || m.includes("وام")) return { icon: "shield", color: "#4f46e5" };
+  if (m.includes("usdt") || m.includes("stable") || m.includes("تتر")) return { icon: "coins", color: "#0284c7" };
+  if (m.includes("bnpl") || m.includes("installment") || m.includes("اقساط")) return { icon: "card", color: "#7c3aed" };
+  if (m.includes("other") || m.includes("دارایی")) return { icon: "layers", color: "#4f46e5" };
   if (m.includes("cheque") || m.includes("چک")) return { icon: "calendar", color: "#d97706" };
   return { icon: "swap", color: "#db2777" };
 }
@@ -125,7 +162,72 @@ function ReturnBadge({ value }: { value: number | null }) {
   );
 }
 
+function ScenarioTrajectoryChart({ scenarios }: { scenarios: ScenarioResult[] }) {
+  if (scenarios.length === 0) return null;
+  const maxMonths = Math.max(1, ...scenarios.map((s) => s.timeline.length));
+  const series = scenarios.map((sc, idx) => {
+    const pts = [
+      { month: 0, val: sc.baseline.netWorthToman },
+      ...sc.timeline.map((p) => ({ month: p.monthIndex, val: p.netWorthToman })),
+    ];
+    return { title: sc.title, color: CHART_COLORS[idx % CHART_COLORS.length], pts };
+  });
+
+  const allVals = series.flatMap((s) => s.pts.map((p) => p.val));
+  const minVal = Math.min(...allVals);
+  const maxVal = Math.max(...allVals);
+  const span = Math.max(1, maxVal - minVal);
+  const w = 640;
+  const h = 190;
+  const padX = 24;
+  const padY = 18;
+
+  const toX = (m: number) => padX + (m / maxMonths) * (w - padX * 2);
+  const toY = (v: number) => h - padY - ((v - minVal) / span) * (h - padY * 2);
+
+  return (
+    <div className="tw-chart-wrap">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-extrabold text-[var(--text)]">مسیر ماهانه ارزش خالص ثروت (شروع تا پایان افق)</span>
+        <span className="text-[11px] text-[var(--text-3)] num">
+          بازه: {fmtToman(minVal)} تا {fmtToman(maxVal)}
+        </span>
+      </div>
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-44 overflow-visible" role="img" aria-label="نمودار مسیر ماهانه سناریوها">
+        {[0, 0.5, 1].map((t) => {
+          const y = padY + t * (h - padY * 2);
+          return <line key={t} x1={padX} y1={y} x2={w - padX} y2={y} stroke="var(--border)" strokeDasharray="4 4" />;
+        })}
+        {series.map((s) => {
+          const d = s.pts.map((p, i) => `${i === 0 ? "M" : "L"} ${toX(p.month).toFixed(1)} ${toY(p.val).toFixed(1)}`).join(" ");
+          const last = s.pts[s.pts.length - 1];
+          return (
+            <g key={s.title}>
+              <path d={d} fill="none" stroke={s.color} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
+              {last && <circle cx={toX(last.month)} cy={toY(last.val)} r={4.2} fill={s.color} />}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="tw-chart-legend">
+        {series.map((s) => (
+          <span key={s.title} className="inline-flex items-center text-[var(--text-2)]">
+            <i className="tw-chart-dot" style={{ background: s.color }} />
+            <span>{s.title}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function TavazonWealthHub(props: {
+  netWorthSummary: {
+    netWorthToman: number;
+    totalAssetsToman: number;
+    totalDebtToman: number;
+    usdToToman: number;
+  };
   strategy: WealthStrategyReport;
   portfolio: AdvancedPortfolioReport | null;
   debtReport: DebtOptimizationReport;
@@ -147,14 +249,30 @@ export default function TavazonWealthHub(props: {
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Scenario Studio state
+  // Portfolio market filter
+  const [marketFilter, setMarketFilter] = useState<string>("all");
+
+  // Debt & Smart Financing interactive states
+  const [debtReport, setDebtReport] = useState<DebtOptimizationReport>(props.debtReport);
+  const [extraDebtPay, setExtraDebtPay] = useState<number>(0);
+
+  const [financingReport, setFinancingReport] = useState<SmartFinancingReport>(props.defaultFinancing);
+  const [finTitle, setFinTitle] = useState("بررسی تأمین مالی خرید");
+  const [finAmount, setFinAmount] = useState<number>(props.defaultFinancing.amountToman || 50_000_000);
+  const [finDown, setFinDown] = useState<number>(Math.round((props.defaultFinancing.amountToman || 50_000_000) * 0.3));
+  const [finMonths, setFinMonths] = useState<number>(6);
+  const [finRate, setFinRate] = useState<number>(24);
+
+  // Scenario Studio state (Create + Edit + Delete + Compare)
   const [scenarioComparison, setScenarioComparison] = useState(props.initialScenariosComparison);
   const [savedScenarios, setSavedScenarios] = useState<SavedScenarioRow[]>(props.savedScenarios);
+  const [editingScenarioId, setEditingScenarioId] = useState<string | null>(null);
   const [scenTitle, setScenTitle] = useState("سناریوی شخصی من");
   const [scenHorizon, setScenHorizon] = useState(6);
   const [scenUnemp, setScenUnemp] = useState(0);
   const [scenFxPct, setScenFxPct] = useState(10);
   const [scenCryptoPct, setScenCryptoPct] = useState(0);
+  const [scenGoldPct, setScenGoldPct] = useState(5);
   const [scenPurchase, setScenPurchase] = useState(0);
   const [scenLoan, setScenLoan] = useState(0);
   const [scenDebtPayoff, setScenDebtPayoff] = useState(0);
@@ -162,8 +280,10 @@ export default function TavazonWealthHub(props: {
   // Monthly Review state
   const [monthlyReview, setMonthlyReview] = useState<MonthlyWealthReviewReport>(props.monthlyReview);
 
-  // Financial Decisions state
+  // Financial Decisions state (Create + Edit + Outcome + Delete)
   const [decisions, setDecisions] = useState<FinancialDecisionRecord[]>(props.decisions);
+  const [dueReviews, setDueReviews] = useState<DueDecisionReview[]>(props.dueReviews);
+  const [editingDecisionId, setEditingDecisionId] = useState<string | null>(null);
   const [decTitle, setDecTitle] = useState("");
   const [decCategory, setDecCategory] = useState<DecisionCategory>("purchase");
   const [decChosen, setDecChosen] = useState("");
@@ -173,12 +293,100 @@ export default function TavazonWealthHub(props: {
   const [outcomeEditId, setOutcomeEditId] = useState<string | null>(null);
   const [outcomeText, setOutcomeText] = useState("");
 
+  // Macro Hero calculations
+  const netWorthUsd = Math.round(props.netWorthSummary.netWorthToman / Math.max(1, props.netWorthSummary.usdToToman));
+  const totalFxEffect = props.portfolio
+    ? props.portfolio.holdings.reduce((s, h) => s + h.fxRateEffectToman, 0)
+    : 0;
+  const debtToAssetPct =
+    props.netWorthSummary.totalAssetsToman > 0
+      ? Math.round((props.netWorthSummary.totalDebtToman / props.netWorthSummary.totalAssetsToman) * 1000) / 10
+      : 0;
+  const midScenario =
+    props.initialScenariosComparison.scenarios[1] ?? props.initialScenariosComparison.scenarios[0] ?? null;
+  const projected6mNw = midScenario?.projected.netWorthToman ?? props.netWorthSummary.netWorthToman;
+
+  const filteredHoldings = props.portfolio
+    ? marketFilter === "all"
+      ? props.portfolio.holdings
+      : props.portfolio.holdings.filter((h) => h.market === marketFilter)
+    : [];
+
   const maxScenNw = Math.max(
     1,
     ...scenarioComparison.scenarios.map((s) => Math.max(0, s.projected.netWorthToman)),
   );
 
-  function handleSaveAndCompareScenario(e: React.FormEvent) {
+  function handleRecalcDebt(extra: number) {
+    setExtraDebtPay(extra);
+    startTransition(async () => {
+      const res = await recalculateDebtOptimizationAction(extra);
+      if (res.ok) setDebtReport(res.data);
+      else setNotice(res.message);
+    });
+  }
+
+  function handleRecalcFinancing(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      const res = await recalculateSmartFinancingAction({
+        title: finTitle,
+        amountToman: finAmount,
+        downPaymentToman: finDown,
+        installmentMonths: finMonths,
+        annualInterestPct: finRate,
+      });
+      if (res.ok) {
+        setFinancingReport(res.data);
+        setNotice("گزینه‌های تأمین مالی بر اساس مبلغ جدید محاسبه شد.");
+      } else {
+        setNotice(res.message);
+      }
+    });
+  }
+
+  function applyMacroPreset(preset: {
+    title: string;
+    fxPct: number;
+    cryptoPct: number;
+    goldPct: number;
+    purchase: number;
+    payoff: number;
+  }) {
+    setEditingScenarioId(null);
+    setScenTitle(preset.title);
+    setScenFxPct(preset.fxPct);
+    setScenCryptoPct(preset.cryptoPct);
+    setScenGoldPct(preset.goldPct);
+    setScenPurchase(preset.purchase);
+    setScenDebtPayoff(preset.payoff);
+    setScenUnemp(0);
+    setScenLoan(0);
+    const input: ScenarioInput = {
+      title: preset.title,
+      horizonMonths: scenHorizon,
+      usdRateShiftPct: preset.fxPct,
+      cryptoShiftPct: preset.cryptoPct,
+      goldShiftPct: preset.goldPct,
+      oneTimePurchaseToman: preset.purchase,
+      debtPayoffToman: preset.payoff,
+    };
+    startTransition(async () => {
+      const compRes = await compareScenariosAction([
+        ...props.initialScenariosComparison.scenarios.slice(0, 2).map((s) => ({
+          title: s.title,
+          horizonMonths: s.horizonMonths,
+        })),
+        input,
+      ]);
+      if (compRes.ok) {
+        setScenarioComparison(compRes.data);
+        setNotice(`پیش‌فرض «${preset.title}» اجرا و روی نمودار مقایسه شد.`);
+      }
+    });
+  }
+
+  function handleSaveOrUpdateScenario(e: React.FormEvent) {
     e.preventDefault();
     const input: ScenarioInput = {
       title: scenTitle.trim() || "سناریوی سفارشی",
@@ -186,17 +394,29 @@ export default function TavazonWealthHub(props: {
       unemploymentMonths: scenUnemp,
       usdRateShiftPct: scenFxPct,
       cryptoShiftPct: scenCryptoPct,
+      goldShiftPct: scenGoldPct,
       oneTimePurchaseToman: scenPurchase,
       newLoanPrincipalToman: scenLoan,
       debtPayoffToman: scenDebtPayoff,
     };
     startTransition(async () => {
-      const savedRes = await saveScenarioAction(input);
-      if (savedRes.ok) {
-        setSavedScenarios((prev) => [savedRes.data, ...prev]);
-        setNotice(savedRes.message ?? "سناریو ذخیره شد.");
+      if (editingScenarioId) {
+        const res = await updateScenarioAction(editingScenarioId, input);
+        if (res.ok) {
+          setSavedScenarios((prev) => prev.map((x) => (x.id === editingScenarioId ? res.data : x)));
+          setEditingScenarioId(null);
+          setNotice(res.message ?? "سناریو ویرایش شد.");
+        } else {
+          setNotice(res.message);
+        }
       } else {
-        setNotice(savedRes.message);
+        const savedRes = await saveScenarioAction(input);
+        if (savedRes.ok) {
+          setSavedScenarios((prev) => [savedRes.data, ...prev]);
+          setNotice(savedRes.message ?? "سناریو ذخیره شد.");
+        } else {
+          setNotice(savedRes.message);
+        }
       }
       const compRes = await compareScenariosAction([
         ...props.initialScenariosComparison.scenarios.slice(0, 2).map((s) => ({
@@ -209,11 +429,42 @@ export default function TavazonWealthHub(props: {
     });
   }
 
+  function startEditScenario(sv: SavedScenarioRow) {
+    setEditingScenarioId(sv.id);
+    setScenTitle(sv.title);
+    setScenHorizon(sv.inputs.horizonMonths ?? 6);
+    setScenUnemp(sv.inputs.unemploymentMonths ?? 0);
+    setScenFxPct(sv.inputs.usdRateShiftPct ?? 0);
+    setScenCryptoPct(sv.inputs.cryptoShiftPct ?? 0);
+    setScenGoldPct(sv.inputs.goldShiftPct ?? 0);
+    setScenPurchase(sv.inputs.oneTimePurchaseToman ?? 0);
+    setScenLoan(sv.inputs.newLoanPrincipalToman ?? 0);
+    setScenDebtPayoff(sv.inputs.debtPayoffToman ?? 0);
+    setNotice(`در حال ویرایش سناریوی «${sv.title}»`);
+  }
+
+  function handleLoadSavedIntoCompare(sv: SavedScenarioRow) {
+    startTransition(async () => {
+      const compRes = await compareScenariosAction([
+        ...props.initialScenariosComparison.scenarios.slice(0, 2).map((s) => ({
+          title: s.title,
+          horizonMonths: s.horizonMonths,
+        })),
+        sv.inputs,
+      ]);
+      if (compRes.ok) {
+        setScenarioComparison(compRes.data);
+        setNotice(`سناریوی «${sv.title}» روی نمودار مقایسه بارگذاری شد.`);
+      }
+    });
+  }
+
   function handleDeleteScenario(id: string) {
     startTransition(async () => {
       const res = await deleteScenarioAction(id);
       if (res.ok) {
         setSavedScenarios((prev) => prev.filter((x) => x.id !== id));
+        if (editingScenarioId === id) setEditingScenarioId(null);
         setNotice("سناریو حذف شد.");
       }
     });
@@ -226,45 +477,94 @@ export default function TavazonWealthHub(props: {
     });
   }
 
-  function handleCreateDecision(e: React.FormEvent) {
+  function resetDecisionForm() {
+    setEditingDecisionId(null);
+    setDecTitle("");
+    setDecCategory("purchase");
+    setDecChosen("");
+    setDecReason("");
+    setDecExpected("");
+    setDecAmount("");
+  }
+
+  function handleSaveOrUpdateDecision(e: React.FormEvent) {
     e.preventDefault();
     if (!decTitle.trim() || !decChosen.trim() || !decExpected.trim()) return;
     startTransition(async () => {
-      const res = await createFinancialDecisionAction({
-        title: decTitle.trim(),
-        category: decCategory,
-        chosenOption: decChosen.trim(),
-        reason: decReason.trim() || "بر اساس ارزیابی نقدینگی و اهداف",
-        expectedOutcome: decExpected.trim(),
-        amountToman: decAmount ? Number(decAmount) : null,
-      });
-      if (res.ok) {
-        setDecisions((prev) => [res.data, ...prev]);
-        setDecTitle("");
-        setDecChosen("");
-        setDecReason("");
-        setDecExpected("");
-        setDecAmount("");
-        setNotice(res.message ?? "تصمیم ثبت شد.");
+      if (editingDecisionId) {
+        const res = await updateDecisionAction(editingDecisionId, {
+          title: decTitle.trim(),
+          category: decCategory,
+          chosenOption: decChosen.trim(),
+          reason: decReason.trim() || "بر اساس ارزیابی نقدینگی و اهداف",
+          expectedOutcome: decExpected.trim(),
+          amountToman: decAmount ? Number(decAmount) : null,
+        });
+        if (res.ok) {
+          setDecisions((prev) => prev.map((d) => (d.id === editingDecisionId ? res.data : d)));
+          resetDecisionForm();
+          setNotice(res.message ?? "تصمیم ویرایش شد.");
+        } else {
+          setNotice(res.message);
+        }
       } else {
-        setNotice(res.message);
+        const res = await createFinancialDecisionAction({
+          title: decTitle.trim(),
+          category: decCategory,
+          chosenOption: decChosen.trim(),
+          reason: decReason.trim() || "بر اساس ارزیابی نقدینگی و اهداف",
+          expectedOutcome: decExpected.trim(),
+          amountToman: decAmount ? Number(decAmount) : null,
+        });
+        if (res.ok) {
+          setDecisions((prev) => [res.data, ...prev]);
+          resetDecisionForm();
+          setNotice(res.message ?? "تصمیم ثبت شد.");
+        } else {
+          setNotice(res.message);
+        }
       }
     });
   }
 
-  function handleSaveOutcome(id: string) {
-    if (!outcomeText.trim()) return;
+  function startEditDecision(d: FinancialDecisionRecord) {
+    setEditingDecisionId(d.id);
+    setDecTitle(d.title);
+    setDecCategory(d.category);
+    setDecChosen(d.chosenOption);
+    setDecReason(d.reason);
+    setDecExpected(d.expectedOutcome);
+    setDecAmount(d.amountToman != null ? String(d.amountToman) : "");
+    setNotice(`در حال ویرایش تصمیم «${d.title}»`);
+  }
+
+  function handleDeleteDecision(id: string) {
+    startTransition(async () => {
+      const res = await deleteDecisionAction(id);
+      if (res.ok) {
+        setDecisions((prev) => prev.filter((d) => d.id !== id));
+        setDueReviews((prev) => prev.filter((r) => r.decision.id !== id));
+        if (editingDecisionId === id) resetDecisionForm();
+        setNotice("تصمیم حذف شد.");
+      }
+    });
+  }
+
+  function handleSaveOutcome(id: string, wasAsExpected: "yes" | "partial" | "no" = "yes", customText?: string) {
+    const text = (customText ?? outcomeText).trim();
+    if (!text) return;
     startTransition(async () => {
       const res = await updateDecisionOutcomeAction(id, {
         status: "reviewed",
-        actualOutcome: outcomeText.trim(),
-        wasAsExpected: "yes",
+        actualOutcome: text,
+        wasAsExpected,
       });
       if (res.ok) {
         setDecisions((prev) => prev.map((d) => (d.id === id ? res.data : d)));
+        setDueReviews((prev) => prev.filter((r) => r.decision.id !== id));
         setOutcomeEditId(null);
         setOutcomeText("");
-        setNotice(res.message ?? "نتیجه ثبت شد.");
+        setNotice(res.message ?? "نتیجه بازبینی ثبت شد.");
       }
     });
   }
@@ -285,7 +585,7 @@ export default function TavazonWealthHub(props: {
     },
     {
       id: "debt_financing",
-      label: "بدهی و تأمین مالی",
+      label: "مهندسی بدهی و تأمین مالی",
       icon: "shield",
       color: "var(--tw-rose)",
     },
@@ -307,55 +607,59 @@ export default function TavazonWealthHub(props: {
       label: "هوش تصمیم‌گیری",
       icon: "sparkle",
       color: "var(--tw-amber)",
-      badge: props.dueReviews.length > 0 ? `${props.dueReviews.length} بازبینی` : undefined,
+      badge: dueReviews.length > 0 ? `${dueReviews.length.toLocaleString("fa-IR")} بازبینی` : undefined,
     },
   ];
 
   return (
     <div className="tw-hub">
-      {/* Hero Command Stage */}
+      {/* Macro Wealth Hero (distinct from Cash Loop) */}
       <section className="tw-hero">
         <div className="tw-hero-top">
           <div className="tw-hero-copy">
             <div className="tw-hero-badges">
               <span className="tw-hero-pill is-sky">
-                <Icon name="sparkle" size={12} /> مرکز فرماندهی ثروت
+                <Icon name="sparkle" size={12} /> هوش جامع ثروت
               </span>
-              <span className="tw-hero-pill">تحلیل زنده پرتفوی، بدهی و اهداف</span>
+              <span className="tw-hero-pill">پرتفوی، بدهی و شبیه‌سازی آینده</span>
             </div>
-            <h2 className="tw-hero-title">میز کار جامع مدیریت، بهینه‌سازی و شبیه‌سازی ثروت</h2>
+            <h2 className="tw-hero-title">میز کار ثروت و برنامه‌ریزی استراتژیک</h2>
             <p className="tw-hero-sub">
-              تصویر یکپارچه از ترکیب دارایی‌ها، بازدهی دلاری و تومانی، راهبرد تسویه بدهی‌ها و شبیه‌سازی آینده مالی شما.
+              پایش کلان ارزش خالص، تفکیک بازدهی واقعی دلاری از اثر نرخ ارز، مهندسی بدهی و شبیه‌سازی بلندمدت ثروت شما.
             </p>
           </div>
           <div className="tw-runway-card">
-            <span className="tw-runway-label">پوشش نقدینگی</span>
-            <span className="tw-runway-val num">
-              {props.strategy.runwayMonths != null ? `${props.strategy.runwayMonths.toLocaleString("fa-IR")} ماه` : "نامحدود"}
-            </span>
-            <span className="tw-runway-note">
-              وابستگی ارزی: {props.strategy.usdDependencyPct.toLocaleString("fa-IR")}٪
+            <span className="tw-runway-label">ارزش خالص ثروت</span>
+            <span className="tw-runway-val num">{fmtToman(props.netWorthSummary.netWorthToman)}</span>
+            <span className="tw-runway-note num">
+              معادل دلاری: {netWorthUsd.toLocaleString("fa-IR")} دلار
             </span>
           </div>
         </div>
 
-        {/* 4-Column Live Liquidity Strip inside Hero */}
+        {/* 4-Column Macro Wealth Strip */}
         <div className="tw-hero-kpis">
           <div className="tw-hkpi" style={{ "--tw-hkpi-c": "#38bdf8" } as CSSProperties}>
-            <span className="tw-hkpi-label">نقدینگی بانکی</span>
-            <strong className="tw-hkpi-val num">{fmtToman(props.strategy.liquidityTiers.liquidBankToman)}</strong>
+            <span className="tw-hkpi-label">سود/زیان واقعی دلاری پرتفوی</span>
+            <strong className="tw-hkpi-val num">
+              {props.portfolio
+                ? `${Math.round(props.portfolio.totalUnrealizedPnlUsd).toLocaleString("fa-IR")} دلار`
+                : fmtToman(props.netWorthSummary.totalAssetsToman)}
+            </strong>
           </div>
           <div className="tw-hkpi" style={{ "--tw-hkpi-c": "#34d399" } as CSSProperties}>
-            <span className="tw-hkpi-label">استیبل‌کوین و صرافی</span>
-            <strong className="tw-hkpi-val num">{fmtToman(props.strategy.liquidityTiers.convertibleToman)}</strong>
+            <span className="tw-hkpi-label">اثر نرخ ارز بر ارزش پرتفوی</span>
+            <strong className="tw-hkpi-val num">{fmtToman(totalFxEffect)}</strong>
+          </div>
+          <div className="tw-hkpi" style={{ "--tw-hkpi-c": "#fb7185" } as CSSProperties}>
+            <span className="tw-hkpi-label">نسبت بدهی به دارایی کل</span>
+            <strong className="tw-hkpi-val num">
+              {debtToAssetPct.toLocaleString("fa-IR")}٪ · {fmtToman(props.netWorthSummary.totalDebtToman)}
+            </strong>
           </div>
           <div className="tw-hkpi" style={{ "--tw-hkpi-c": "#818cf8" } as CSSProperties}>
-            <span className="tw-hkpi-label">سرمایه‌گذاری مالی</span>
-            <strong className="tw-hkpi-val num">{fmtToman(props.strategy.liquidityTiers.investedFinancialToman)}</strong>
-          </div>
-          <div className="tw-hkpi" style={{ "--tw-hkpi-c": "#fbbf24" } as CSSProperties}>
-            <span className="tw-hkpi-label">دارایی فیزیکی (کم‌نقدشونده)</span>
-            <strong className="tw-hkpi-val num">{fmtToman(props.strategy.liquidityTiers.illiquidPhysicalToman)}</strong>
+            <span className="tw-hkpi-label">پیش‌بینی ۶ ماه آینده</span>
+            <strong className="tw-hkpi-val num">{fmtToman(projected6mNw)}</strong>
           </div>
         </div>
       </section>
@@ -369,7 +673,7 @@ export default function TavazonWealthHub(props: {
         </div>
       )}
 
-      {/* Hub Sub-tabs (scrollable on PWA/mobile) */}
+      {/* Hub Sub-tabs */}
       <div className="tw-subtabs" role="tablist" aria-label="بخش‌های میز کار ثروت">
         {subtabs.map((t) => (
           <button
@@ -388,11 +692,10 @@ export default function TavazonWealthHub(props: {
         ))}
       </div>
 
-      {/* SECTION 1: Wealth Strategy + Proactive Alerts + Dual-Currency Portfolio */}
+      {/* SECTION 1: Wealth Strategy + Proactive Alerts + Full Dual-Currency Portfolio */}
       {section === "strategy" && (
         <div className="space-y-4">
           <div className="tw-bento">
-            {/* Left: Strategic Allocation */}
             <div className="tw-card" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
               <div className="tw-card-head">
                 <h3 className="tw-card-title">
@@ -435,7 +738,6 @@ export default function TavazonWealthHub(props: {
               </p>
             </div>
 
-            {/* Right: Proactive Alerts Digest */}
             <div className="tw-card" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
               <div className="tw-card-head">
                 <h3 className="tw-card-title">
@@ -495,7 +797,7 @@ export default function TavazonWealthHub(props: {
             </div>
           </div>
 
-          {/* Dual-Currency Portfolio Intelligence */}
+          {/* Full Dual-Currency Portfolio Intelligence */}
           {props.portfolio && (
             <div className="tw-card" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
               <div className="tw-card-head">
@@ -514,12 +816,76 @@ export default function TavazonWealthHub(props: {
                 </button>
               </div>
 
-              {/* Web Table */}
+              {/* Market Breakdown Segmented Bar */}
+              {props.portfolio.marketBreakdown.length > 0 && (
+                <div className="space-y-2">
+                  <div className="tw-mkt-bar" aria-label="توزیع بازارهای پرتفوی">
+                    {props.portfolio.marketBreakdown.map((mb) => (
+                      <div
+                        key={mb.market}
+                        className="tw-mkt-seg"
+                        style={{
+                          width: `${Math.max(3, mb.sharePct)}%`,
+                          background: MARKET_COLORS[mb.market] ?? "var(--tw-cyan)",
+                        }}
+                        title={`${mb.label}: ${mb.sharePct.toLocaleString("fa-IR")}٪`}
+                      />
+                    ))}
+                  </div>
+                  <div className="tw-filter-pills">
+                    <button
+                      type="button"
+                      className={`tw-filter-pill ${marketFilter === "all" ? "is-on" : ""}`}
+                      onClick={() => setMarketFilter("all")}
+                    >
+                      همه دارایی‌ها ({props.portfolio.holdings.length.toLocaleString("fa-IR")})
+                    </button>
+                    {props.portfolio.marketBreakdown.map((mb) => {
+                      const c = MARKET_COLORS[mb.market] ?? "var(--tw-cyan)";
+                      return (
+                        <button
+                          key={mb.market}
+                          type="button"
+                          className={`tw-filter-pill ${marketFilter === mb.market ? "is-on" : ""}`}
+                          style={{ "--tw-c": c } as CSSProperties}
+                          onClick={() => setMarketFilter(mb.market)}
+                        >
+                          <span className="w-2 h-2 rounded-full" style={{ background: c }} />
+                          <span>{mb.label}</span>
+                          <span className="num">{mb.sharePct.toLocaleString("fa-IR")}٪</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Benchmark Comparison */}
+              {props.portfolio.benchmarks.length > 0 && (
+                <div className="tw-bench-grid">
+                  {props.portfolio.benchmarks.map((bm) => (
+                    <div key={bm.symbol} className="tw-bench-tile">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold text-[var(--text)]">مقایسه با {bm.name}</span>
+                        <span className="tw-code-pill num" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
+                          اختلاف: {bm.differencePct}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-[var(--text-2)] num">
+                        <span>پرتفوی: {bm.portfolioReturnPct}</span>
+                        <span>شاخص: {bm.benchmarkReturnPct}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Web Table (ALL filtered holdings) */}
               <div className="tw-desktop-only md-table-wrap">
                 <table className="md-table">
                   <thead>
                     <tr>
-                      <th>دارایی</th>
+                      <th>دارایی و توضیح عملکرد</th>
                       <th>بازار</th>
                       <th>سهم</th>
                       <th>بازدهی دلاری</th>
@@ -529,13 +895,14 @@ export default function TavazonWealthHub(props: {
                     </tr>
                   </thead>
                   <tbody>
-                    {props.portfolio.holdings.slice(0, 12).map((h) => (
+                    {filteredHoldings.map((h) => (
                       <tr key={`${h.symbol}-${h.name}`}>
                         <td>
                           <div className="tw-sym-cell">
                             <HoldingEmblem holding={h} />
                             <div className="tw-sym-copy">
                               <span className="tw-sym-name">{h.name}</span>
+                              <span className="text-[10.5px] text-[var(--text-3)] whitespace-normal">{h.explanation}</span>
                             </div>
                           </div>
                         </td>
@@ -553,11 +920,11 @@ export default function TavazonWealthHub(props: {
 
               {/* PWA / Mobile Cards */}
               <div className="tw-mobile-only tw-mob-cards">
-                {props.portfolio.holdings.slice(0, 12).map((h) => (
+                {filteredHoldings.map((h) => (
                   <div
                     key={`mob-${h.symbol}-${h.name}`}
                     className="tw-mob-card"
-                    style={{ "--tw-c": h.market === "physical" ? "var(--tw-indigo)" : "var(--tw-cyan)" } as CSSProperties}
+                    style={{ "--tw-c": MARKET_COLORS[h.market] ?? "var(--tw-cyan)" } as CSSProperties}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="tw-sym-cell">
@@ -573,6 +940,7 @@ export default function TavazonWealthHub(props: {
                         {h.sharePct.toLocaleString("fa-IR")}٪ سهم
                       </span>
                     </div>
+                    <p className="text-[11px] text-[var(--text-2)] leading-relaxed">{h.explanation}</p>
                     <div className="tw-mob-grid">
                       <div className="tw-mob-kv">
                         <span>بازدهی دلاری</span>
@@ -599,7 +967,7 @@ export default function TavazonWealthHub(props: {
         </div>
       )}
 
-      {/* SECTION 2: Debt Optimization + Smart Financing */}
+      {/* SECTION 2: Interactive Debt Engineering + Live Smart Financing */}
       {section === "debt_financing" && (
         <div className="space-y-4">
           <div className="tw-card" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
@@ -608,7 +976,7 @@ export default function TavazonWealthHub(props: {
                 <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
                   <Icon name="shield" size={16} />
                 </span>
-                <span>مقایسه ۵ استراتژی بهینه‌سازی بدهی</span>
+                <span>مهندسی بدهی و مقایسه ۵ استراتژی تسویه</span>
               </h3>
               <button
                 type="button"
@@ -618,7 +986,40 @@ export default function TavazonWealthHub(props: {
                 <Icon name="sparkle" size={13} /> مشاوره بدهی در گفتگو
               </button>
             </div>
-            <p className="text-xs text-[var(--text-2)] leading-relaxed">{props.debtReport.recommendationReason}</p>
+            <p className="text-xs text-[var(--text-2)] leading-relaxed">{debtReport.recommendationReason}</p>
+
+            {/* Interactive Extra Monthly Payment Slider */}
+            <div className="p-3.5 rounded-2xl bg-[var(--sunken)] border border-[var(--border)] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[var(--text)]">پرداخت اضافه ماهانه برای تسویه سریع‌تر:</span>
+                <span className="tw-code-pill num" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
+                  {fmtToman(extraDebtPay)} / ماه
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={50_000_000}
+                step={1_000_000}
+                value={extraDebtPay}
+                onChange={(e) => handleRecalcDebt(Number(e.target.value))}
+                className="tw-range"
+              />
+              <div className="flex flex-wrap gap-2">
+                {[0, 5_000_000, 10_000_000, 20_000_000].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    className={`tw-filter-pill ${extraDebtPay === v ? "is-on" : ""}`}
+                    style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}
+                    onClick={() => handleRecalcDebt(v)}
+                    disabled={pending}
+                  >
+                    {v === 0 ? "بدون پرداخت اضافه" : `${(v / 1_000_000).toLocaleString("fa-IR")} میلیون`}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {/* Web Table */}
             <div className="tw-desktop-only md-table-wrap">
@@ -634,9 +1035,9 @@ export default function TavazonWealthHub(props: {
                   </tr>
                 </thead>
                 <tbody>
-                  {props.debtReport.strategies.map((st) => {
+                  {debtReport.strategies.map((st) => {
                     const meta = DEBT_STRATEGY_META[st.strategy];
-                    const isRec = st.strategy === props.debtReport.recommendedStrategy;
+                    const isRec = st.strategy === debtReport.recommendedStrategy;
                     return (
                       <tr key={st.strategy} className={isRec ? "tw-rec-row" : undefined}>
                         <td>
@@ -678,9 +1079,9 @@ export default function TavazonWealthHub(props: {
 
             {/* PWA / Mobile Cards */}
             <div className="tw-mobile-only tw-mob-cards">
-              {props.debtReport.strategies.map((st) => {
+              {debtReport.strategies.map((st) => {
                 const meta = DEBT_STRATEGY_META[st.strategy];
-                const isRec = st.strategy === props.debtReport.recommendedStrategy;
+                const isRec = st.strategy === debtReport.recommendedStrategy;
                 return (
                   <div
                     key={`mob-${st.strategy}`}
@@ -718,18 +1119,94 @@ export default function TavazonWealthHub(props: {
                 );
               })}
             </div>
+
+            {/* Prioritized Debt Queue */}
+            {debtReport.prioritizedDebts.length > 0 && (
+              <div className="space-y-2 pt-2">
+                <p className="text-xs font-extrabold text-[var(--text)]">صف اولویت‌بندی بدهی‌ها و اقساط:</p>
+                {debtReport.prioritizedDebts.map((pd, i) => {
+                  const tone = pd.overdueCount > 0 ? "var(--tw-rose)" : pd.interestRatePct >= 20 ? "var(--tw-amber)" : "var(--tw-cyan)";
+                  return (
+                    <div key={`${pd.title}-${i}`} className="tw-prio-item" style={{ "--tw-c": tone } as CSSProperties}>
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-extrabold text-[var(--text)]">{pd.title}</span>
+                          <span className="text-[11px] text-[var(--text-3)]">({pd.creditor})</span>
+                          {pd.overdueCount > 0 && (
+                            <span className="tw-code-pill num" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
+                              {pd.overdueCount.toLocaleString("fa-IR")} معوق
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[var(--text-2)]">{pd.priorityReason}</p>
+                      </div>
+                      <div className="text-end text-xs num">
+                        <div className="font-extrabold text-[var(--text)]">{fmtToman(pd.outstandingToman)}</div>
+                        <div className="text-[11px] text-[var(--text-3)]">
+                          قسط: {fmtToman(pd.monthlyInstallmentToman)} · نرخ: {pd.interestRatePct.toLocaleString("fa-IR")}٪
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
+          {/* Live Smart Financing Calculator */}
           <div className="tw-card" style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}>
             <div className="tw-card-head">
               <h3 className="tw-card-title">
                 <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}>
                   <Icon name="swap" size={16} />
                 </span>
-                <span>مقایسه ۶ روش تأمین مالی (نمونه {fmtToman(props.defaultFinancing.amountToman)})</span>
+                <span>ماشین‌حساب زنده تأمین مالی ({fmtToman(financingReport.amountToman)})</span>
               </h3>
             </div>
-            <p className="text-xs text-[var(--text-2)] leading-relaxed">{props.defaultFinancing.recommendationSummary}</p>
+
+            <form onSubmit={handleRecalcFinancing} className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="pa-field-tile">
+                  <span className="pa-field-label">مبلغ موردنیاز (تومان)</span>
+                  <input type="number" min={1_000_000} step={1_000_000} className="pa-field-input num" value={finAmount} onChange={(e) => setFinAmount(Number(e.target.value) || 0)} />
+                </label>
+                <label className="pa-field-tile">
+                  <span className="pa-field-label">پیش‌پرداخت نقدی (تومان)</span>
+                  <input type="number" min={0} step={1_000_000} className="pa-field-input num" value={finDown} onChange={(e) => setFinDown(Number(e.target.value) || 0)} />
+                </label>
+                <label className="pa-field-tile">
+                  <span className="pa-field-label">تعداد اقساط (ماه)</span>
+                  <input type="number" min={2} max={36} className="pa-field-input num" value={finMonths} onChange={(e) => setFinMonths(Number(e.target.value) || 6)} />
+                </label>
+                <label className="pa-field-tile">
+                  <span className="pa-field-label">نرخ سود سالانه (٪)</span>
+                  <input type="number" min={0} max={100} className="pa-field-input num" value={finRate} onChange={(e) => setFinRate(Number(e.target.value) || 0)} />
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {[20_000_000, 50_000_000, 100_000_000, 300_000_000].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      className={`tw-filter-pill ${finAmount === amt ? "is-on" : ""}`}
+                      style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}
+                      onClick={() => {
+                        setFinAmount(amt);
+                        setFinDown(Math.round(amt * 0.3));
+                      }}
+                    >
+                      {(amt / 1_000_000).toLocaleString("fa-IR")} میلیون
+                    </button>
+                  ))}
+                </div>
+                <button type="submit" disabled={pending} className="btn btn-primary !min-h-9 text-xs">
+                  {pending ? "در حال محاسبه…" : "محاسبه گزینه‌های تأمین مالی"}
+                </button>
+              </div>
+            </form>
+
+            <p className="text-xs text-[var(--text-2)] leading-relaxed">{financingReport.recommendationSummary}</p>
 
             {/* Web Table */}
             <div className="tw-desktop-only md-table-wrap">
@@ -745,9 +1222,9 @@ export default function TavazonWealthHub(props: {
                   </tr>
                 </thead>
                 <tbody>
-                  {props.defaultFinancing.options.map((opt) => {
+                  {financingReport.options.map((opt) => {
                     const style = financingMethodStyle(opt.method);
-                    const isRec = opt.method === props.defaultFinancing.recommendedMethod;
+                    const isRec = opt.method === financingReport.recommendedMethod;
                     return (
                       <tr key={opt.method} className={isRec ? "tw-rec-row" : undefined}>
                         <td>
@@ -782,9 +1259,9 @@ export default function TavazonWealthHub(props: {
 
             {/* PWA / Mobile Cards */}
             <div className="tw-mobile-only tw-mob-cards">
-              {props.defaultFinancing.options.map((opt) => {
+              {financingReport.options.map((opt) => {
                 const style = financingMethodStyle(opt.method);
-                const isRec = opt.method === props.defaultFinancing.recommendedMethod;
+                const isRec = opt.method === financingReport.recommendedMethod;
                 return (
                   <div
                     key={`mob-${opt.method}`}
@@ -835,7 +1312,7 @@ export default function TavazonWealthHub(props: {
         </div>
       )}
 
-      {/* SECTION 3: Financial Scenario Studio */}
+      {/* SECTION 3: Macro Scenario Studio + SVG Trajectory + Full CRUD */}
       {section === "scenarios" && (
         <div className="space-y-4">
           <div className="tw-card" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
@@ -844,7 +1321,7 @@ export default function TavazonWealthHub(props: {
                 <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
                   <Icon name="cashflow" size={16} />
                 </span>
-                <span>مقایسه چند سناریوی مالی در کنار هم</span>
+                <span>مقایسه و شبیه‌سازی سناریوهای کلان</span>
               </h3>
               <button
                 type="button"
@@ -858,6 +1335,29 @@ export default function TavazonWealthHub(props: {
                 <Icon name="sparkle" size={13} /> ارسال به گفتگو
               </button>
             </div>
+
+            {/* 1-Click Macro Stress Presets */}
+            <div className="tw-filter-pills">
+              {[
+                { title: "شوک ۳۰٪ دلار", fxPct: 30, cryptoPct: 0, goldPct: 25, purchase: 0, payoff: 0 },
+                { title: "اصلاح ۴۰٪ رمزارز", fxPct: 5, cryptoPct: -40, goldPct: 5, purchase: 0, payoff: 0 },
+                { title: "خرید ملک/خودرو (۵۰۰ م)", fxPct: 10, cryptoPct: 0, goldPct: 5, purchase: 500_000_000, payoff: 0 },
+                { title: "تسویه یکجای وام (۱۰۰ م)", fxPct: 5, cryptoPct: 0, goldPct: 5, purchase: 0, payoff: 100_000_000 },
+              ].map((pr) => (
+                <button
+                  key={pr.title}
+                  type="button"
+                  className="tw-filter-pill"
+                  style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}
+                  onClick={() => applyMacroPreset(pr)}
+                  disabled={pending}
+                >
+                  <Icon name="sparkle" size={12} /> {pr.title}
+                </button>
+              ))}
+            </div>
+
+            <ScenarioTrajectoryChart scenarios={scenarioComparison.scenarios} />
 
             <div className="grid gap-3 md:grid-cols-3">
               {scenarioComparison.scenarios.map((sc) => {
@@ -906,14 +1406,22 @@ export default function TavazonWealthHub(props: {
             </div>
           </div>
 
-          <form onSubmit={handleSaveAndCompareScenario} className="tw-card" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
-            <h3 className="tw-card-title">
-              <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
-                <Icon name="plus" size={16} />
-              </span>
-              <span>ساخت و ذخیره سناریوی جدید</span>
-            </h3>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Create / Edit Scenario Form */}
+          <form onSubmit={handleSaveOrUpdateScenario} className="tw-card" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
+            <div className="tw-card-head">
+              <h3 className="tw-card-title">
+                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
+                  <Icon name={editingScenarioId ? "edit" : "plus"} size={16} />
+                </span>
+                <span>{editingScenarioId ? "ویرایش سناریوی انتخاب‌شده" : "ساخت و ذخیره سناریوی جدید"}</span>
+              </h3>
+              {editingScenarioId && (
+                <button type="button" className="tw-action-btn" onClick={() => setEditingScenarioId(null)}>
+                  انصراف از ویرایش
+                </button>
+              )}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <label className="pa-field-tile">
                 <span className="pa-field-label">عنوان سناریو</span>
                 <input className="pa-field-input" value={scenTitle} onChange={(e) => setScenTitle(e.target.value)} />
@@ -935,6 +1443,10 @@ export default function TavazonWealthHub(props: {
                 <input type="number" className="pa-field-input num" value={scenCryptoPct} onChange={(e) => setScenCryptoPct(Number(e.target.value) || 0)} />
               </label>
               <label className="pa-field-tile">
+                <span className="pa-field-label">تغییر طلا و سکه (٪)</span>
+                <input type="number" className="pa-field-input num" value={scenGoldPct} onChange={(e) => setScenGoldPct(Number(e.target.value) || 0)} />
+              </label>
+              <label className="pa-field-tile">
                 <span className="pa-field-label">خرید یک‌باره (تومان)</span>
                 <input type="number" min={0} className="pa-field-input num" value={scenPurchase} onChange={(e) => setScenPurchase(Number(e.target.value) || 0)} />
               </label>
@@ -948,7 +1460,7 @@ export default function TavazonWealthHub(props: {
               </label>
             </div>
             <button type="submit" disabled={pending} className="btn btn-primary w-full sm:w-auto">
-              {pending ? "در حال شبیه‌سازی…" : "اجرا، مقایسه و ذخیره سناریو"}
+              {pending ? "در حال ذخیره…" : editingScenarioId ? "ذخیره تغییرات سناریو" : "اجرا، مقایسه و ذخیره سناریو"}
             </button>
           </form>
 
@@ -958,20 +1470,28 @@ export default function TavazonWealthHub(props: {
                 <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
                   <Icon name="layers" size={16} />
                 </span>
-                <span>سناریوهای ذخیره‌شده</span>
+                <span>سناریوهای ذخیره‌شده ({savedScenarios.length.toLocaleString("fa-IR")})</span>
               </h3>
               <ul className="ai-list">
                 {savedScenarios.map((sv) => (
-                  <li key={sv.id} className="ai-finding">
+                  <li key={sv.id} className="ai-finding flex-wrap">
                     <div className="min-w-0 flex-1">
                       <p className="ai-finding-title">{sv.title}</p>
                       <p className="ai-finding-text">
                         ارزش خالص پایانی: {fmtToman(sv.result.projected?.netWorthToman ?? 0)} · پوشش هزینه: {(sv.result.projected?.runwayMonths ?? 0).toLocaleString("fa-IR")} ماه
                       </p>
                     </div>
-                    <button type="button" className="ai-ask" onClick={() => handleDeleteScenario(sv.id)}>
-                      حذف
-                    </button>
+                    <div className="tw-action-group">
+                      <button type="button" className="tw-action-btn" onClick={() => handleLoadSavedIntoCompare(sv)} disabled={pending}>
+                        مقایسه
+                      </button>
+                      <button type="button" className="tw-action-btn" onClick={() => startEditScenario(sv)}>
+                        <Icon name="edit" size={12} /> ویرایش
+                      </button>
+                      <button type="button" className="tw-action-btn is-danger" onClick={() => handleDeleteScenario(sv.id)} disabled={pending}>
+                        <Icon name="trash" size={12} /> حذف
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -1000,6 +1520,15 @@ export default function TavazonWealthHub(props: {
               </button>
             </div>
             <p className="text-xs text-[var(--text-2)] leading-relaxed">{props.goalFunding.jointPlanSummary}</p>
+
+            {props.goalFunding.conflicts.length > 0 && (
+              <div className="p-3 rounded-xl bg-[var(--negative-soft)] border border-[var(--negative)] text-xs text-[var(--negative)] space-y-1">
+                {props.goalFunding.conflicts.map((c, idx) => (
+                  <p key={idx}>• {c}</p>
+                ))}
+              </div>
+            )}
+
             {props.goalFunding.items.length > 0 && (
               <div className="grid gap-3 md:grid-cols-2">
                 {props.goalFunding.items.map((g) => (
@@ -1034,18 +1563,31 @@ export default function TavazonWealthHub(props: {
                 </span>
                 <span>گزارش جامع ماهانه ثروت ({monthlyReview.monthLabel})</span>
               </h3>
-              <select
-                className="cl-pill-btn"
-                value={monthlyReview.monthStart}
-                onChange={(e) => handleMonthChange(e.target.value)}
-                disabled={pending}
-              >
-                {monthlyReview.availableMonths.map((m) => (
-                  <option key={m.start} value={m.start}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="btn btn-soft !min-h-8 !px-3 text-xs"
+                  onClick={() =>
+                    askInChat(
+                      `گزارش ماهانه ${monthlyReview.monthLabel} را با ارزش خالص ${fmtToman(monthlyReview.wealthSection.currentNetWorthToman)} و پس‌انداز ${fmtToman(monthlyReview.incomeExpenseSection.savingsToman)} تحلیل کن.`,
+                    )
+                  }
+                >
+                  <Icon name="sparkle" size={13} /> تحلیل در گفتگو
+                </button>
+                <select
+                  className="cl-pill-btn"
+                  value={monthlyReview.monthStart}
+                  onChange={(e) => handleMonthChange(e.target.value)}
+                  disabled={pending}
+                >
+                  {monthlyReview.availableMonths.map((m) => (
+                    <option key={m.start} value={m.start}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1086,9 +1628,53 @@ export default function TavazonWealthHub(props: {
         </div>
       )}
 
-      {/* SECTION 5: Financial Decision Intelligence */}
+      {/* SECTION 5: Financial Decision Intelligence (Due Reviews + Full CRUD) */}
       {section === "decisions" && (
         <div className="space-y-4">
+          {dueReviews.length > 0 && (
+            <div className="tw-card" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
+              <h3 className="tw-card-title">
+                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
+                  <Icon name="clock" size={16} />
+                </span>
+                <span>تصمیم‌های در انتظار بازبینی ({dueReviews.length.toLocaleString("fa-IR")})</span>
+              </h3>
+              <div className="space-y-2.5">
+                {dueReviews.map((dr) => (
+                  <div key={dr.decision.id} className="tw-due-card">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <strong className="text-xs text-[var(--text)]">{dr.decision.title}</strong>
+                      <span className="tw-code-pill num" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
+                        تغییر نقدینگی: {fmtToman(dr.cashDeltaToman)}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--text-2)]">{dr.readinessNote}</p>
+                    <div className="tw-action-group">
+                      <button
+                        type="button"
+                        className="btn btn-primary !min-h-8 text-xs"
+                        onClick={() => handleSaveOutcome(dr.decision.id, "yes", dr.decision.expectedOutcome)}
+                        disabled={pending}
+                      >
+                        تأیید تحقق نتیجه
+                      </button>
+                      <button
+                        type="button"
+                        className="tw-action-btn"
+                        onClick={() => {
+                          setOutcomeEditId(dr.decision.id);
+                          setOutcomeText("");
+                        }}
+                      >
+                        ثبت نتیجه متفاوت
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {props.learnedPreferences.length > 0 && (
             <div className="tw-card" style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}>
               <h3 className="tw-card-title">
@@ -1105,13 +1691,20 @@ export default function TavazonWealthHub(props: {
             </div>
           )}
 
-          <form onSubmit={handleCreateDecision} className="tw-card" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
-            <h3 className="tw-card-title">
-              <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
-                <Icon name="sparkle" size={16} />
-              </span>
-              <span>ثبت تصمیم مالی جدید برای پیگیری و بازبینی</span>
-            </h3>
+          <form onSubmit={handleSaveOrUpdateDecision} className="tw-card" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
+            <div className="tw-card-head">
+              <h3 className="tw-card-title">
+                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
+                  <Icon name={editingDecisionId ? "edit" : "sparkle"} size={16} />
+                </span>
+                <span>{editingDecisionId ? "ویرایش تصمیم مالی" : "ثبت تصمیم مالی جدید برای پیگیری و بازبینی"}</span>
+              </h3>
+              {editingDecisionId && (
+                <button type="button" className="tw-action-btn" onClick={resetDecisionForm}>
+                  انصراف از ویرایش
+                </button>
+              )}
+            </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <label className="pa-field-tile">
                 <span className="pa-field-label">عنوان تصمیم</span>
@@ -1125,6 +1718,8 @@ export default function TavazonWealthHub(props: {
                   <option value="debt_payoff">تسویه بدهی</option>
                   <option value="allocation">تخصیص سرمایه</option>
                   <option value="goal_funding">تأمین هدف</option>
+                  <option value="loan">وام</option>
+                  <option value="portfolio">پرتفوی</option>
                 </select>
               </label>
               <label className="pa-field-tile">
@@ -1145,7 +1740,7 @@ export default function TavazonWealthHub(props: {
               </label>
             </div>
             <button type="submit" disabled={pending} className="btn btn-primary w-full sm:w-auto">
-              {pending ? "در حال ثبت…" : "ثبت در حافظه تصمیم‌گیری"}
+              {pending ? "در حال ذخیره…" : editingDecisionId ? "ذخیره تغییرات تصمیم" : "ثبت در حافظه تصمیم‌گیری"}
             </button>
           </form>
 
@@ -1163,24 +1758,41 @@ export default function TavazonWealthHub(props: {
                 {decisions.map((d) => (
                   <li key={d.id} className="ai-finding flex-col items-stretch">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="ai-finding-title">{d.title}</p>
-                      <span className="ai-chip">{d.status}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="ai-finding-title">{d.title}</p>
+                        <span className="tw-code-pill" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
+                          {CATEGORY_LABELS[d.category] ?? d.category}
+                        </span>
+                        <span className="ai-chip">{STATUS_LABELS[d.status] ?? d.status}</span>
+                      </div>
+                      <div className="tw-action-group">
+                        <button type="button" className="tw-action-btn" onClick={() => startEditDecision(d)}>
+                          <Icon name="edit" size={12} /> ویرایش
+                        </button>
+                        <button type="button" className="tw-action-btn is-danger" onClick={() => handleDeleteDecision(d.id)} disabled={pending}>
+                          <Icon name="trash" size={12} /> حذف
+                        </button>
+                      </div>
                     </div>
                     <p className="text-xs text-[var(--text-2)]">
                       انتخاب: {d.chosenOption} · انتظار: {d.expectedOutcome}
+                      {d.amountToman ? ` · مبلغ: ${fmtToman(d.amountToman)}` : ""}
                     </p>
                     {d.actualOutcome ? (
                       <p className="text-xs text-[var(--positive)]">نتیجه واقعی: {d.actualOutcome}</p>
                     ) : outcomeEditId === d.id ? (
-                      <div className="flex gap-2 pt-1">
+                      <div className="flex flex-wrap gap-2 pt-1">
                         <input
-                          className="pa-field-input border border-[var(--border)] rounded-lg px-2"
+                          className="pa-field-input flex-1 min-w-[200px] border border-[var(--border)] rounded-lg px-2"
                           placeholder="نتیجه واقعی چه شد؟"
                           value={outcomeText}
                           onChange={(e) => setOutcomeText(e.target.value)}
                         />
-                        <button type="button" className="btn btn-primary !min-h-8 text-xs" onClick={() => handleSaveOutcome(d.id)}>
+                        <button type="button" className="btn btn-primary !min-h-8 text-xs" onClick={() => handleSaveOutcome(d.id, "yes")} disabled={pending}>
                           ثبت نتیجه
+                        </button>
+                        <button type="button" className="tw-action-btn" onClick={() => setOutcomeEditId(null)}>
+                          لغو
                         </button>
                       </div>
                     ) : (

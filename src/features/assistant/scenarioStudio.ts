@@ -409,6 +409,36 @@ export async function saveScenario(
   };
 }
 
+export async function updateSavedScenario(
+  userId: string,
+  id: string,
+  s: FinancialSnapshot,
+  input: ScenarioInput & { description?: string | null },
+): Promise<SavedScenarioRow> {
+  await ensureScenarioSchema();
+  const result = runScenarioSimulation(s, input);
+  const [updated] = await db
+    .update(assistantScenarios)
+    .set({
+      title: input.title.trim().slice(0, 140),
+      description: input.description?.trim().slice(0, 400) ?? null,
+      inputsJson: input,
+      resultJson: result,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(assistantScenarios.id, id), eq(assistantScenarios.userId, userId)))
+    .returning();
+  if (!updated) throw new Error("سناریو پیدا نشد.");
+  return {
+    id: updated.id,
+    title: updated.title,
+    description: updated.description ?? null,
+    inputs: (updated.inputsJson ?? {}) as ScenarioInput,
+    result: (updated.resultJson ?? {}) as ScenarioResult,
+    createdAt: updated.createdAt instanceof Date ? updated.createdAt.toISOString() : String(updated.createdAt),
+  };
+}
+
 export async function deleteSavedScenario(userId: string, id: string): Promise<void> {
   await ensureScenarioSchema();
   await db.delete(assistantScenarios).where(and(eq(assistantScenarios.id, id), eq(assistantScenarios.userId, userId)));

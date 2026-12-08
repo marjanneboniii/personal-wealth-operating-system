@@ -461,6 +461,12 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
         wealthHub={
           snapshot && strategyReport && debtReport && defaultFinancing && initialScenariosComparison && goalFundingReport && monthlyReviewReport ? (
             <TavazonWealthHub
+              netWorthSummary={{
+                netWorthToman: snapshot.netWorth.netWorthToman,
+                totalAssetsToman: snapshot.netWorth.totalAssetsToman,
+                totalDebtToman: snapshot.netWorth.totalDebtToman,
+                usdToToman: snapshot.usdToToman,
+              }}
               strategy={strategyReport}
               portfolio={portfolioReport}
               debtReport={debtReport}
