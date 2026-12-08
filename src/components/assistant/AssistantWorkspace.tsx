@@ -24,10 +24,12 @@ export default function AssistantWorkspace({
   initialTab?: Tab;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [prevInitialTab, setPrevInitialTab] = useState<Tab>(initialTab);
 
-  useEffect(() => {
+  if (initialTab !== prevInitialTab) {
+    setPrevInitialTab(initialTab);
     setTab(initialTab);
-  }, [initialTab]);
+  }
 
   useEffect(() => {
     const onAsk = () => setTab("chat");
