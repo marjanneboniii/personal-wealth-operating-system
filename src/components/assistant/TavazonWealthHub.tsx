@@ -2,7 +2,8 @@
 
 import { useState, useTransition, type CSSProperties } from "react";
 import AssetLogo from "@/components/ui/AssetLogo";
-import Icon, { type IconName } from "@/components/ui/Icon";
+import Icon from "@/components/ui/Icon";
+import { WealthHubLogo, type WealthGlyphKey } from "./WealthHubLogo";
 import {
   compareScenariosAction,
   createFinancialDecisionAction,
@@ -82,20 +83,12 @@ function HoldingEmblem({ holding }: { holding: PortfolioHoldingAnalysis }) {
     /ملک|املاک|خانه|آپارتمان|زمین|ویلا|مغازه/.test(combined);
 
   if (isVehicle) {
-    return (
-      <span className="tw-kashi-badge" style={{ "--tw-c": "#0284c7" } as CSSProperties} aria-hidden="true">
-        <Icon name="car" size={17} />
-      </span>
-    );
+    return <WealthHubLogo glyph="vehicle" size={38} />;
   }
 
   if (isProperty) {
-    const codeTone = sym.includes("2") || sym.includes("۲") ? "#7c3aed" : "#2563eb";
-    return (
-      <span className="tw-kashi-badge" style={{ "--tw-c": codeTone } as CSSProperties} aria-hidden="true">
-        <Icon name="home" size={17} />
-      </span>
-    );
+    const tone = sym.includes("2") || sym.includes("۲") ? "indigo" : "sky";
+    return <WealthHubLogo glyph="property" tone={tone} size={38} />;
   }
 
   return (
@@ -103,50 +96,50 @@ function HoldingEmblem({ holding }: { holding: PortfolioHoldingAnalysis }) {
       symbol={holding.symbol}
       name={holding.name}
       assetClassName={holding.marketLabel}
-      size={34}
+      size={38}
     />
   );
 }
 
 const DEBT_STRATEGY_META: Record<
   DebtStrategyComparison["strategy"],
-  { label: string; icon: IconName; color: string }
+  { label: string; glyph: WealthGlyphKey; color: string }
 > = {
   avalanche: {
     label: "بهمن (بالاترین نرخ بهره اول)",
-    icon: "trend-up",
+    glyph: "strat_avalanche",
     color: "#e11d48",
   },
   snowball: {
     label: "گلوله برفی (کوچک‌ترین بدهی اول)",
-    icon: "sparkle",
+    glyph: "strat_snowball",
     color: "#0284c7",
   },
   current_schedule: {
     label: "برنامه زمان‌بندی فعلی اقساط",
-    icon: "calendar",
+    glyph: "strat_schedule",
     color: "#4f46e5",
   },
   partial_payoff: {
     label: "تسویه جزئی هدفمند",
-    icon: "check-circle",
+    glyph: "strat_partial",
     color: "#059669",
   },
   hold_usd_pay_installments: {
     label: "حفظ دارایی ارزی و پرداخت قسطی",
-    icon: "shield",
+    glyph: "strat_hold_usd",
     color: "#d97706",
   },
 };
 
-function financingMethodStyle(method: string): { icon: IconName; color: string } {
+function financingMethodGlyph(method: string): { glyph: WealthGlyphKey; color: string } {
   const m = method.toLowerCase();
-  if (m.includes("cash") || m.includes("نقد")) return { icon: "wallet", color: "#059669" };
-  if (m.includes("usdt") || m.includes("stable") || m.includes("تتر")) return { icon: "coins", color: "#0284c7" };
-  if (m.includes("bnpl") || m.includes("installment") || m.includes("اقساط")) return { icon: "card", color: "#7c3aed" };
-  if (m.includes("other") || m.includes("دارایی")) return { icon: "layers", color: "#4f46e5" };
-  if (m.includes("cheque") || m.includes("چک")) return { icon: "calendar", color: "#d97706" };
-  return { icon: "swap", color: "#db2777" };
+  if (m.includes("cash") || m.includes("نقد")) return { glyph: "method_cash", color: "#059669" };
+  if (m.includes("usdt") || m.includes("stable") || m.includes("تتر")) return { glyph: "method_stablecoin", color: "#0284c7" };
+  if (m.includes("bnpl") || m.includes("installment") || m.includes("اقساط")) return { glyph: "method_installment", color: "#be123c" };
+  if (m.includes("other") || m.includes("دارایی")) return { glyph: "method_asset", color: "#4f46e5" };
+  if (m.includes("cheque") || m.includes("چک")) return { glyph: "method_cheque", color: "#d97706" };
+  return { glyph: "method_hybrid", color: "#0f7e6c" };
 }
 
 function ReturnBadge({ value }: { value: number | null }) {
@@ -572,40 +565,40 @@ export default function TavazonWealthHub(props: {
   const subtabs: Array<{
     id: HubSection;
     label: string;
-    icon: IconName;
+    glyph: WealthGlyphKey;
     color: string;
     badge?: string;
   }> = [
     {
       id: "strategy",
       label: "استراتژی و پرتفوی دوارزی",
-      icon: "pie",
+      glyph: "portfolio",
       color: "var(--tw-cyan)",
       badge: props.proactiveDigest.counts.critical > 0 ? `${props.proactiveDigest.counts.critical} فوری` : undefined,
     },
     {
       id: "debt_financing",
       label: "مهندسی بدهی و تأمین مالی",
-      icon: "shield",
+      glyph: "debt",
       color: "var(--tw-rose)",
     },
     {
       id: "scenarios",
       label: "استودیوی سناریو",
-      icon: "cashflow",
+      glyph: "scenarios",
       color: "var(--tw-indigo)",
       badge: `${savedScenarios.length.toLocaleString("fa-IR")}`,
     },
     {
       id: "goals_review",
       label: "اهداف و گزارش ماهانه",
-      icon: "budgets",
+      glyph: "goals",
       color: "var(--tw-emerald)",
     },
     {
       id: "decisions",
       label: "هوش تصمیم‌گیری",
-      icon: "sparkle",
+      glyph: "decisions",
       color: "var(--tw-amber)",
       badge: dueReviews.length > 0 ? `${dueReviews.length.toLocaleString("fa-IR")} بازبینی` : undefined,
     },
@@ -618,9 +611,7 @@ export default function TavazonWealthHub(props: {
         <div className="tw-hero-top">
           <div className="tw-hero-copy">
             <div className="tw-hero-badges">
-              <span className="tw-hero-pill is-sky">
-                <Icon name="sparkle" size={12} /> هوش جامع ثروت
-              </span>
+              <span className="tw-hero-pill is-sky">هوش جامع ثروت</span>
               <span className="tw-hero-pill">پرتفوی، بدهی و شبیه‌سازی آینده</span>
             </div>
             <h2 className="tw-hero-title">میز کار ثروت و برنامه‌ریزی استراتژیک</h2>
@@ -630,7 +621,9 @@ export default function TavazonWealthHub(props: {
           </div>
           <div className="tw-runway-card">
             <span className="tw-runway-label">ارزش خالص ثروت</span>
-            <span className="tw-runway-val num">{fmtToman(props.netWorthSummary.netWorthToman)}</span>
+            <span className="tw-runway-val num">
+              {fmt(props.netWorthSummary.netWorthToman)} <small>تومان</small>
+            </span>
             <span className="tw-runway-note num">
               معادل دلاری: {netWorthUsd.toLocaleString("fa-IR")} دلار
             </span>
@@ -640,26 +633,45 @@ export default function TavazonWealthHub(props: {
         {/* 4-Column Macro Wealth Strip */}
         <div className="tw-hero-kpis">
           <div className="tw-hkpi" style={{ "--tw-hkpi-c": "#38bdf8" } as CSSProperties}>
-            <span className="tw-hkpi-label">سود/زیان واقعی دلاری پرتفوی</span>
+            <div className="tw-hkpi-head">
+              <span className="tw-hkpi-label">سود/زیان واقعی دلاری پرتفوی</span>
+            </div>
             <strong className="tw-hkpi-val num">
-              {props.portfolio
-                ? `${Math.round(props.portfolio.totalUnrealizedPnlUsd).toLocaleString("fa-IR")} دلار`
-                : fmtToman(props.netWorthSummary.totalAssetsToman)}
+              {props.portfolio ? (
+                <>
+                  {Math.round(props.portfolio.totalUnrealizedPnlUsd).toLocaleString("fa-IR")} <small>دلار</small>
+                </>
+              ) : (
+                <>
+                  {fmt(props.netWorthSummary.totalAssetsToman)} <small>تومان</small>
+                </>
+              )}
             </strong>
           </div>
           <div className="tw-hkpi" style={{ "--tw-hkpi-c": "#34d399" } as CSSProperties}>
-            <span className="tw-hkpi-label">اثر نرخ ارز بر ارزش پرتفوی</span>
-            <strong className="tw-hkpi-val num">{fmtToman(totalFxEffect)}</strong>
+            <div className="tw-hkpi-head">
+              <span className="tw-hkpi-label">اثر نرخ ارز بر ارزش پرتفوی</span>
+            </div>
+            <strong className="tw-hkpi-val num">
+              {fmt(totalFxEffect)} <small>تومان</small>
+            </strong>
           </div>
           <div className="tw-hkpi" style={{ "--tw-hkpi-c": "#fb7185" } as CSSProperties}>
-            <span className="tw-hkpi-label">نسبت بدهی به دارایی کل</span>
+            <div className="tw-hkpi-head">
+              <span className="tw-hkpi-label">نسبت بدهی به دارایی کل</span>
+              <span className="tw-hkpi-chip num">{debtToAssetPct.toLocaleString("fa-IR")}٪</span>
+            </div>
             <strong className="tw-hkpi-val num">
-              {debtToAssetPct.toLocaleString("fa-IR")}٪ · {fmtToman(props.netWorthSummary.totalDebtToman)}
+              {fmt(props.netWorthSummary.totalDebtToman)} <small>تومان</small>
             </strong>
           </div>
           <div className="tw-hkpi" style={{ "--tw-hkpi-c": "#818cf8" } as CSSProperties}>
-            <span className="tw-hkpi-label">پیش‌بینی ۶ ماه آینده</span>
-            <strong className="tw-hkpi-val num">{fmtToman(projected6mNw)}</strong>
+            <div className="tw-hkpi-head">
+              <span className="tw-hkpi-label">پیش‌بینی ۶ ماه آینده</span>
+            </div>
+            <strong className="tw-hkpi-val num">
+              {fmt(projected6mNw)} <small>تومان</small>
+            </strong>
           </div>
         </div>
       </section>
@@ -685,7 +697,7 @@ export default function TavazonWealthHub(props: {
             style={{ "--tw-tab-c": t.color } as CSSProperties}
             onClick={() => setSection(t.id)}
           >
-            <Icon name={t.icon} size={14} />
+            <WealthHubLogo glyph={t.glyph} size={26} />
             <span>{t.label}</span>
             {t.badge && <span className="tw-badge num">{t.badge}</span>}
           </button>
@@ -699,9 +711,7 @@ export default function TavazonWealthHub(props: {
             <div className="tw-card" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
               <div className="tw-card-head">
                 <h3 className="tw-card-title">
-                  <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
-                    <Icon name="overview" size={16} />
-                  </span>
+                  <WealthHubLogo glyph="strategy" size={38} />
                   <span>ساختار و تخصیص استراتژیک ثروت</span>
                 </h3>
                 <button
@@ -741,9 +751,7 @@ export default function TavazonWealthHub(props: {
             <div className="tw-card" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
               <div className="tw-card-head">
                 <h3 className="tw-card-title">
-                  <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
-                    <Icon name="alert" size={16} />
-                  </span>
+                  <WealthHubLogo glyph="alerts" size={38} />
                   <span>پایش فعال ثروت</span>
                 </h3>
                 {props.proactiveDigest.alerts.length > 0 && (
@@ -768,9 +776,16 @@ export default function TavazonWealthHub(props: {
                       al.severity === "critical" ? "بحرانی" : al.severity === "important" ? "مهم" : "قابل‌توجه";
                     return (
                       <div key={al.key} className="tw-alert-item" style={{ "--tw-c": tone } as CSSProperties}>
-                        <span className="tw-kashi-badge" style={{ "--tw-c": tone } as CSSProperties}>
-                          <Icon name="alert" size={15} />
-                        </span>
+                        <WealthHubLogo
+                          glyph={
+                            al.severity === "critical"
+                              ? "alert_critical"
+                              : al.severity === "important"
+                                ? "alert_important"
+                                : "alert_notice"
+                          }
+                          size={36}
+                        />
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="tw-code-pill" style={{ "--tw-c": tone } as CSSProperties}>
@@ -802,9 +817,7 @@ export default function TavazonWealthHub(props: {
             <div className="tw-card" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
               <div className="tw-card-head">
                 <h3 className="tw-card-title">
-                  <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
-                    <Icon name="trend-up" size={16} />
-                  </span>
+                  <WealthHubLogo glyph="portfolio" size={38} />
                   <span>هوش تحلیلی پرتفوی (تفکیک بازدهی دلاری و تومانی)</span>
                 </h3>
                 <button
@@ -973,9 +986,7 @@ export default function TavazonWealthHub(props: {
           <div className="tw-card" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
             <div className="tw-card-head">
               <h3 className="tw-card-title">
-                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
-                  <Icon name="shield" size={16} />
-                </span>
+                <WealthHubLogo glyph="debt" size={38} />
                 <span>مهندسی بدهی و مقایسه ۵ استراتژی تسویه</span>
               </h3>
               <button
@@ -1042,9 +1053,7 @@ export default function TavazonWealthHub(props: {
                       <tr key={st.strategy} className={isRec ? "tw-rec-row" : undefined}>
                         <td>
                           <div className="tw-sym-cell">
-                            <span className="tw-kashi-badge" style={{ "--tw-c": meta.color } as CSSProperties} aria-hidden="true">
-                              <Icon name={meta.icon} size={16} />
-                            </span>
+                            <WealthHubLogo glyph={meta.glyph} size={38} />
                             <div className="tw-sym-copy">
                               <span className="tw-sym-name">{meta.label}</span>
                               {isRec && <span className="tw-rec-pill w-fit">پیشنهاد برتر</span>}
@@ -1090,9 +1099,7 @@ export default function TavazonWealthHub(props: {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="tw-sym-cell">
-                        <span className="tw-kashi-badge" style={{ "--tw-c": meta.color } as CSSProperties} aria-hidden="true">
-                          <Icon name={meta.icon} size={16} />
-                        </span>
+                        <WealthHubLogo glyph={meta.glyph} size={38} />
                         <span className="tw-sym-name">{meta.label}</span>
                       </div>
                       {isRec && <span className="tw-rec-pill">پیشنهاد برتر</span>}
@@ -1157,9 +1164,7 @@ export default function TavazonWealthHub(props: {
           <div className="tw-card" style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}>
             <div className="tw-card-head">
               <h3 className="tw-card-title">
-                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}>
-                  <Icon name="swap" size={16} />
-                </span>
+                <WealthHubLogo glyph="financing" size={38} />
                 <span>ماشین‌حساب زنده تأمین مالی ({fmtToman(financingReport.amountToman)})</span>
               </h3>
             </div>
@@ -1223,15 +1228,13 @@ export default function TavazonWealthHub(props: {
                 </thead>
                 <tbody>
                   {financingReport.options.map((opt) => {
-                    const style = financingMethodStyle(opt.method);
+                    const style = financingMethodGlyph(opt.method);
                     const isRec = opt.method === financingReport.recommendedMethod;
                     return (
                       <tr key={opt.method} className={isRec ? "tw-rec-row" : undefined}>
                         <td>
                           <div className="tw-sym-cell">
-                            <span className="tw-kashi-badge" style={{ "--tw-c": style.color } as CSSProperties} aria-hidden="true">
-                              <Icon name={style.icon} size={16} />
-                            </span>
+                            <WealthHubLogo glyph={style.glyph} size={38} />
                             <div className="tw-sym-copy">
                               <span className="tw-sym-name">{opt.title}</span>
                               {isRec && <span className="tw-rec-pill w-fit">بهترین گزینه</span>}
@@ -1260,7 +1263,7 @@ export default function TavazonWealthHub(props: {
             {/* PWA / Mobile Cards */}
             <div className="tw-mobile-only tw-mob-cards">
               {financingReport.options.map((opt) => {
-                const style = financingMethodStyle(opt.method);
+                const style = financingMethodGlyph(opt.method);
                 const isRec = opt.method === financingReport.recommendedMethod;
                 return (
                   <div
@@ -1270,9 +1273,7 @@ export default function TavazonWealthHub(props: {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="tw-sym-cell">
-                        <span className="tw-kashi-badge" style={{ "--tw-c": style.color } as CSSProperties} aria-hidden="true">
-                          <Icon name={style.icon} size={16} />
-                        </span>
+                        <WealthHubLogo glyph={style.glyph} size={38} />
                         <span className="tw-sym-name">{opt.title}</span>
                       </div>
                       {isRec ? (
@@ -1318,9 +1319,7 @@ export default function TavazonWealthHub(props: {
           <div className="tw-card" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
             <div className="tw-card-head">
               <h3 className="tw-card-title">
-                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
-                  <Icon name="cashflow" size={16} />
-                </span>
+                <WealthHubLogo glyph="scenarios" size={38} />
                 <span>مقایسه و شبیه‌سازی سناریوهای کلان</span>
               </h3>
               <button
@@ -1410,9 +1409,7 @@ export default function TavazonWealthHub(props: {
           <form onSubmit={handleSaveOrUpdateScenario} className="tw-card" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
             <div className="tw-card-head">
               <h3 className="tw-card-title">
-                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
-                  <Icon name={editingScenarioId ? "edit" : "plus"} size={16} />
-                </span>
+                <WealthHubLogo glyph="scenarios" size={38} />
                 <span>{editingScenarioId ? "ویرایش سناریوی انتخاب‌شده" : "ساخت و ذخیره سناریوی جدید"}</span>
               </h3>
               {editingScenarioId && (
@@ -1467,9 +1464,7 @@ export default function TavazonWealthHub(props: {
           {savedScenarios.length > 0 && (
             <div className="tw-card" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
               <h3 className="tw-card-title">
-                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
-                  <Icon name="layers" size={16} />
-                </span>
+                <WealthHubLogo glyph="saved_scenarios" size={38} />
                 <span>سناریوهای ذخیره‌شده ({savedScenarios.length.toLocaleString("fa-IR")})</span>
               </h3>
               <ul className="ai-list">
@@ -1506,9 +1501,7 @@ export default function TavazonWealthHub(props: {
           <div className="tw-card" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
             <div className="tw-card-head">
               <h3 className="tw-card-title">
-                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
-                  <Icon name="budgets" size={16} />
-                </span>
+                <WealthHubLogo glyph="goals" size={38} />
                 <span>بهینه‌ساز تأمین اهداف و صندوق‌های خانواده</span>
               </h3>
               <button
@@ -1558,9 +1551,7 @@ export default function TavazonWealthHub(props: {
           <div className="tw-card" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
             <div className="tw-card-head">
               <h3 className="tw-card-title">
-                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
-                  <Icon name="calendar" size={16} />
-                </span>
+                <WealthHubLogo glyph="monthly_review" size={38} />
                 <span>گزارش جامع ماهانه ثروت ({monthlyReview.monthLabel})</span>
               </h3>
               <div className="flex flex-wrap items-center gap-2">
@@ -1634,9 +1625,7 @@ export default function TavazonWealthHub(props: {
           {dueReviews.length > 0 && (
             <div className="tw-card" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
               <h3 className="tw-card-title">
-                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
-                  <Icon name="clock" size={16} />
-                </span>
+                <WealthHubLogo glyph="due_reviews" size={38} />
                 <span>تصمیم‌های در انتظار بازبینی ({dueReviews.length.toLocaleString("fa-IR")})</span>
               </h3>
               <div className="space-y-2.5">
@@ -1678,9 +1667,7 @@ export default function TavazonWealthHub(props: {
           {props.learnedPreferences.length > 0 && (
             <div className="tw-card" style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}>
               <h3 className="tw-card-title">
-                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}>
-                  <Icon name="info" size={16} />
-                </span>
+                <WealthHubLogo glyph="preferences" size={38} />
                 <span>الگوهای رفتاری و ترجیحات استخراج‌شده</span>
               </h3>
               <ul className="list-disc list-inside text-xs space-y-1 text-[var(--text-2)]">
@@ -1694,9 +1681,7 @@ export default function TavazonWealthHub(props: {
           <form onSubmit={handleSaveOrUpdateDecision} className="tw-card" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
             <div className="tw-card-head">
               <h3 className="tw-card-title">
-                <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
-                  <Icon name={editingDecisionId ? "edit" : "sparkle"} size={16} />
-                </span>
+                <WealthHubLogo glyph="decisions" size={38} />
                 <span>{editingDecisionId ? "ویرایش تصمیم مالی" : "ثبت تصمیم مالی جدید برای پیگیری و بازبینی"}</span>
               </h3>
               {editingDecisionId && (
@@ -1746,9 +1731,7 @@ export default function TavazonWealthHub(props: {
 
           <div className="tw-card" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
             <h3 className="tw-card-title">
-              <span className="tw-card-ico" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
-                <Icon name="clock" size={16} />
-              </span>
+              <WealthHubLogo glyph="history" size={38} />
               <span>تاریخچه تصمیم‌های مالی ({decisions.length.toLocaleString("fa-IR")})</span>
             </h3>
             {decisions.length === 0 ? (
