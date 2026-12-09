@@ -63,6 +63,21 @@ const CATEGORY_LABELS: Record<DecisionCategory, string> = {
   portfolio: "پرتفوی",
 };
 
+const DECISION_CATEGORY_META: Array<{
+  value: DecisionCategory;
+  label: string;
+  glyph: WealthGlyphKey;
+  color: string;
+}> = [
+  { value: "purchase", label: "خرید", glyph: "cat_purchase", color: "var(--tw-cyan)" },
+  { value: "sell_hold", label: "فروش یا نگهداری", glyph: "cat_sell_hold", color: "var(--tw-indigo)" },
+  { value: "debt_payoff", label: "تسویه بدهی", glyph: "cat_debt_payoff", color: "var(--tw-rose)" },
+  { value: "allocation", label: "تخصیص سرمایه", glyph: "cat_allocation", color: "var(--tw-emerald)" },
+  { value: "goal_funding", label: "تأمین هدف", glyph: "cat_goal_funding", color: "var(--tw-violet)" },
+  { value: "loan", label: "وام", glyph: "cat_loan", color: "var(--tw-amber)" },
+  { value: "portfolio", label: "پرتفوی", glyph: "cat_portfolio", color: "#0f7e6c" },
+];
+
 const STATUS_LABELS: Record<FinancialDecisionRecord["status"], string> = {
   active: "فعال",
   executed: "اجراشده",
@@ -150,14 +165,24 @@ const DEBT_STRATEGY_META: Record<
   },
 };
 
-function financingMethodGlyph(method: string): { glyph: WealthGlyphKey; color: string } {
+function financingMethodGlyph(method: string): { glyph: WealthGlyphKey; color: string; subtitle: string } {
   const m = method.toLowerCase();
-  if (m.includes("cash") || m.includes("نقد")) return { glyph: "method_cash", color: "#059669" };
-  if (m.includes("usdt") || m.includes("stable") || m.includes("تتر")) return { glyph: "method_stablecoin", color: "#0284c7" };
-  if (m.includes("bnpl") || m.includes("installment") || m.includes("اقساط")) return { glyph: "method_installment", color: "#be123c" };
-  if (m.includes("other") || m.includes("دارایی")) return { glyph: "method_asset", color: "#4f46e5" };
-  if (m.includes("cheque") || m.includes("چک")) return { glyph: "method_cheque", color: "#d97706" };
-  return { glyph: "method_hybrid", color: "#0f7e6c" };
+  if (m.includes("cash") || m.includes("نقد")) {
+    return { glyph: "method_cash", color: "#059669", subtitle: "نقدینگی بانکی · بدون کارمزد" };
+  }
+  if (m.includes("usdt") || m.includes("stable") || m.includes("تتر") || m.includes("استیبل")) {
+    return { glyph: "method_stablecoin", color: "#0284c7", subtitle: "تبدیل به تومان · کارمزد ۰.۵٪" };
+  }
+  if (m.includes("bnpl") || m.includes("installment") || m.includes("اقساط")) {
+    return { glyph: "method_installment", color: "#be123c", subtitle: "پیش‌پرداخت + اقساط ماهانه" };
+  }
+  if (m.includes("other") || m.includes("دارایی")) {
+    return { glyph: "method_asset", color: "#4f46e5", subtitle: "نقدشدن پرتفوی · کارمزد ۱٪" };
+  }
+  if (m.includes("cheque") || m.includes("چک")) {
+    return { glyph: "method_cheque", color: "#d97706", subtitle: "سررسید دوره‌ای · بدون بهره" };
+  }
+  return { glyph: "method_hybrid", color: "#0f7e6c", subtitle: "نقدینگی بانکی + استیبل‌کوین/قسط" };
 }
 
 const FA_NUMS = "۰۱۲۳۴۵۶۷۸۹";
@@ -709,14 +734,14 @@ export default function TavazonWealthHub(props: {
   }> = [
     {
       id: "strategy",
-      label: "استراتژی و پرتفوی دوارزی",
+      label: "استراتژی و پرتفوی",
       glyph: "portfolio",
       color: "var(--tw-cyan)",
       badge: props.proactiveDigest.counts.critical > 0 ? `${props.proactiveDigest.counts.critical} فوری` : undefined,
     },
     {
       id: "debt_financing",
-      label: "مهندسی بدهی و تأمین مالی",
+      label: "بدهی و تأمین مالی",
       glyph: "debt",
       color: "var(--tw-rose)",
     },
@@ -1310,10 +1335,18 @@ export default function TavazonWealthHub(props: {
                             <p className="tw-prio-reason">{pd.priorityReason}</p>
                           </div>
                         </div>
-                        <div className="tw-prio-amounts num">
-                          <div className="tw-prio-total">{fmtToman(pd.outstandingToman)}</div>
-                          <div className="tw-prio-meta">
-                            قسط: {fmtToman(pd.monthlyInstallmentToman)} · نرخ: {pd.interestRatePct.toLocaleString("fa-IR")}٪
+                        <div className="tw-prio-metrics num">
+                          <div className="tw-prio-kv" style={{ "--tw-kvc": tone } as CSSProperties}>
+                            <span>مانده بدهی</span>
+                            <strong>{fmtToman(pd.outstandingToman)}</strong>
+                          </div>
+                          <div className="tw-prio-kv" style={{ "--tw-kvc": "var(--tw-cyan)" } as CSSProperties}>
+                            <span>قسط ماهانه</span>
+                            <strong>{fmtToman(pd.monthlyInstallmentToman)}</strong>
+                          </div>
+                          <div className="tw-prio-kv" style={{ "--tw-kvc": pd.interestRatePct === 0 ? "var(--tw-emerald)" : "var(--tw-amber)" } as CSSProperties}>
+                            <span>نرخ بهره</span>
+                            <strong>{pd.interestRatePct === 0 ? "۰٪ (بدون بهره)" : `${pd.interestRatePct.toLocaleString("fa-IR")}٪`}</strong>
                           </div>
                         </div>
                       </div>
@@ -1407,6 +1440,7 @@ export default function TavazonWealthHub(props: {
                             <WealthHubLogo glyph={style.glyph} size={38} />
                             <div className="tw-sym-copy">
                               <span className="tw-sym-name">{opt.title}</span>
+                              <span className="text-[10.5px] font-semibold" style={{ color: style.color }}>{style.subtitle}</span>
                               {isRec && <span className="tw-rec-pill w-fit">بهترین گزینه</span>}
                             </div>
                           </div>
@@ -1438,13 +1472,16 @@ export default function TavazonWealthHub(props: {
                 return (
                   <div
                     key={`mob-${opt.method}`}
-                    className={`tw-mob-card ${isRec ? "is-rec" : ""}`}
+                    className={`tw-mob-card tw-fin-card ${isRec ? "is-rec" : ""}`}
                     style={{ "--tw-c": style.color } as CSSProperties}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="tw-sym-cell">
+                    <div className="tw-fin-head">
+                      <div className="tw-sym-cell min-w-0 flex-1">
                         <WealthHubLogo glyph={style.glyph} size={38} />
-                        <span className="tw-sym-name">{opt.title}</span>
+                        <div className="tw-sym-copy min-w-0">
+                          <span className="tw-sym-name tw-fin-title">{opt.title}</span>
+                          <span className="tw-fin-sub" style={{ color: style.color }}>{style.subtitle}</span>
+                        </div>
                       </div>
                       {isRec ? (
                         <span className="tw-rec-pill">بهترین گزینه</span>
@@ -1458,19 +1495,19 @@ export default function TavazonWealthHub(props: {
                       )}
                     </div>
                     <div className="tw-mob-grid">
-                      <div className="tw-mob-kv">
+                      <div className="tw-mob-kv tw-kv-tone" style={{ "--tw-kvc": "#0284c7" } as CSSProperties}>
                         <span>پرداخت اولیه</span>
                         <strong className="num">{fmtToman(opt.upfrontToman)}</strong>
                       </div>
-                      <div className="tw-mob-kv">
+                      <div className="tw-mob-kv tw-kv-tone" style={{ "--tw-kvc": "#4f46e5" } as CSSProperties}>
                         <span>قسط/چک ماهانه</span>
                         <strong className="num">{opt.installmentAmountToman > 0 ? fmtToman(opt.installmentAmountToman) : "—"}</strong>
                       </div>
-                      <div className="tw-mob-kv">
+                      <div className="tw-mob-kv tw-kv-tone" style={{ "--tw-kvc": opt.extraFeeOrInterestToman === 0 ? "#059669" : "#d97706" } as CSSProperties}>
                         <span>کارمزد/سود</span>
                         <strong className="num">{fmtToman(opt.extraFeeOrInterestToman)}</strong>
                       </div>
-                      <div className="tw-mob-kv">
+                      <div className="tw-mob-kv tw-kv-tone is-total" style={{ "--tw-kvc": style.color } as CSSProperties}>
                         <span>هزینه کل نهایی</span>
                         <strong className="num">{fmtToman(opt.totalFinalCostToman)}</strong>
                       </div>
@@ -1988,18 +2025,29 @@ export default function TavazonWealthHub(props: {
                 <span className="tw-field-label">عنوان تصمیم</span>
                 <input className="pa-field-input" placeholder="مثلاً نگهداری اتریوم یا تعویق خرید" value={decTitle} onChange={(e) => setDecTitle(e.target.value)} />
               </label>
-              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
-                <span className="tw-field-label">دسته</span>
-                <select className="pa-field-input" value={decCategory} onChange={(e) => setDecCategory(e.target.value as DecisionCategory)}>
-                  <option value="purchase">خرید</option>
-                  <option value="sell_hold">فروش یا نگهداری</option>
-                  <option value="debt_payoff">تسویه بدهی</option>
-                  <option value="allocation">تخصیص سرمایه</option>
-                  <option value="goal_funding">تأمین هدف</option>
-                  <option value="loan">وام</option>
-                  <option value="portfolio">پرتفوی</option>
-                </select>
-              </label>
+              <div className="tw-dec-cat-wrap sm:col-span-2 lg:col-span-3">
+                <span className="tw-field-label" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>دسته‌بندی تصمیم</span>
+                <div className="tw-dec-cat-grid" role="radiogroup" aria-label="دسته‌بندی تصمیم">
+                  {DECISION_CATEGORY_META.map((cat) => {
+                    const active = decCategory === cat.value;
+                    return (
+                      <button
+                        key={cat.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`tw-dec-cat-tile ${active ? "is-on" : ""}`}
+                        style={{ "--tw-c": cat.color } as CSSProperties}
+                        onClick={() => setDecCategory(cat.value)}
+                      >
+                        <WealthHubLogo glyph={cat.glyph} size={32} />
+                        <span className="tw-dec-cat-name">{cat.label}</span>
+                        {active && <span className="tw-dec-cat-dot" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
                 <span className="tw-field-label">مبلغ مرتبط (تومان - اختیاری)</span>
                 <PersianNumInput
@@ -2017,7 +2065,7 @@ export default function TavazonWealthHub(props: {
               </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
                 <span className="tw-field-label">گزینه انتخاب‌شده</span>
-                <input className="pa-field-input" placeholder="مثلاً پرداخت ترکیبی بدون فروش تتر" value={decChosen} onChange={(e) => setDecChosen(e.target.value)} />
+                <input className="pa-field-input" placeholder="مثلاً پرداخت ترکیبی بدون فروش استیبل‌کوین" value={decChosen} onChange={(e) => setDecChosen(e.target.value)} />
               </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}>
                 <span className="tw-field-label">دلیل تصمیم</span>
