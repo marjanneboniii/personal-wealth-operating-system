@@ -3157,9 +3157,9 @@
 
 /* Sub-tabs: 5-column Kashi 2.0 grid on Web, 2-column non-clipping grid on PWA */
 .tw-subtabs {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.48rem;
+  display: flex;
+  align-items: stretch;
+  gap: 0.45rem;
   padding: 0.45rem;
   border-radius: 18px;
   background: color-mix(in srgb, var(--tw-indigo) 6%, var(--sunken));
@@ -3180,13 +3180,14 @@
 .tw-subtab {
   --tw-tab-c: var(--tw-cyan);
   position: relative;
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.48rem;
   min-width: 0;
   min-height: 48px;
-  padding: 0.45rem 0.7rem;
+  padding: 0.45rem 0.65rem;
   border-radius: 13px;
   font-size: var(--fs-xs);
   font-weight: 700;
@@ -3195,8 +3196,8 @@
   border: 1px solid transparent;
   background: transparent;
   cursor: pointer;
-  white-space: normal;
-  text-align: start;
+  white-space: nowrap;
+  text-align: center;
   transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 .tw-subtab:hover:not(.is-on) {
@@ -3932,9 +3933,9 @@
 .tw-month-panel {
   position: absolute;
   top: calc(100% + 8px);
-  inset-inline-start: 0;
+  inset-inline-end: 0;
   z-index: 45;
-  width: min(360px, 90vw);
+  width: min(360px, calc(100vw - 2rem));
   padding: 0.95rem;
   border-radius: 20px;
   border: 1px solid color-mix(in srgb, var(--tw-indigo) 22%, var(--border));
