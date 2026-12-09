@@ -680,7 +680,7 @@ export function evaluatePurchase(input: PurchaseAdviceInput, s: FinancialSnapsho
     } else if (steps.length === 0) {
       fundingSummaryText = "منبع نقدشونده‌ی آزادی (پس از کسر تعهدات نزدیک و مبالغ کنارگذاشته‌شده) برای تأمین این خرید شناسایی نشد.";
     } else if (!needsStablecoinSale) {
-      fundingSummaryText = `این خرید از محل موجودی ریالی آماده (${steps.map((st) => st.sourceName).join(" و ")}) قابل تأمین است و نیازی به فروش USDT یا USDC نیست.`;
+      fundingSummaryText = `این خرید از محل موجودی ریالی آماده (${steps.map((st) => st.sourceName).join(" و ")}) قابل تأمین است و نیازی به فروش استیبل‌کوین‌ها نیست.`;
     } else {
       const stableSteps = steps.filter((st) => st.isStablecoinSale);
       const lead = stableSteps[0];
@@ -726,10 +726,10 @@ export function evaluatePurchase(input: PurchaseAdviceInput, s: FinancialSnapsho
   let inflationNote: string;
   if (input.commodityHistory && input.commodityHistory.recordCount >= 2) {
     const hist = input.commodityHistory;
-    inflationNote = `بر اساس ${faNum(hist.recordCount, 0)} رکورد واقعی ثبت‌شده برای «${hist.itemName}» (آخرین قیمت ${fmtToman(hist.latestPriceToman)} در ${hist.latestDate})، رشد سالانه‌ی ثبت‌شده حدود ${hist.annualizedInflationPct != null ? `${faNum(hist.annualizedInflationPct, 1)}٪` : "نامشخص"} بوده است. با این حال، نگهداری دارایی دلاری (USDT/USDC) بخش مهمی از ریسک تورم ریالی را پوشش می‌دهد و تورم به‌تنهایی دلیل کافی برای خرید فوری نیست.`;
+    inflationNote = `بر اساس ${faNum(hist.recordCount, 0)} رکورد واقعی ثبت‌شده برای «${hist.itemName}» (آخرین قیمت ${fmtToman(hist.latestPriceToman)} در ${hist.latestDate})، رشد سالانه‌ی ثبت‌شده حدود ${hist.annualizedInflationPct != null ? `${faNum(hist.annualizedInflationPct, 1)}٪` : "نامشخص"} بوده است. با این حال، نگهداری دارایی دلاری (استیبل‌کوین‌ها) بخش مهمی از ریسک تورم ریالی را پوشش می‌دهد و تورم به‌تنهایی دلیل کافی برای خرید فوری نیست.`;
   } else {
     inflationNote =
-      "داده‌ی تاریخی واقعی برای قیمت این کالا در اپ ثبت نشده است. احتمال افزایش قیمت ریالی در ماه‌های آینده وجود دارد (پیش‌بینی، نه قطعیت)، اما چون بخشی از ذخایر شما به شکل USDT/USDC (مبتنی بر دلار) است، حفظ استیبل‌کوین تا حد زیادی قدرت خرید شما را در برابر تورم ریالی حفظ می‌کند.";
+      "داده‌ی تاریخی واقعی برای قیمت این کالا در اپ ثبت نشده است. احتمال افزایش قیمت ریالی در ماه‌های آینده وجود دارد (پیش‌بینی، نه قطعیت)، اما چون بخشی از ذخایر شما به شکل استیبل‌کوین‌ها (مبتنی بر دلار) است، حفظ استیبل‌کوین تا حد زیادی قدرت خرید شما را در برابر تورم ریالی حفظ می‌کند.";
   }
 
   const necessityPoints: string[] = [];
