@@ -3608,3 +3608,120 @@
   display: grid;
   gap: 0.45rem;
 }
+
+/* Colorful Kashi 2.0 Allocation Rows, Rebalance Box, Slider, Form Tiles & Review Tiles */
+.tw-alloc-row {
+  --tw-c: var(--tw-cyan);
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.78rem 0.88rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--tw-c) 22%, var(--border));
+  border-inline-start: 3.5px solid var(--tw-c);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-c) 7%, var(--surface)), var(--surface) 78%);
+}
+.tw-rebalance-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--tw-violet) 24%, var(--border));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-violet) 8%, var(--surface)), var(--surface) 82%);
+}
+.tw-debt-slider-box {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--tw-rose) 24%, var(--border));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-rose) 7%, var(--surface)), var(--surface) 80%);
+}
+.tw-field-tile {
+  --tw-c: var(--tw-cyan);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem 0.88rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--tw-c) 24%, var(--border));
+  border-inline-start: 3px solid var(--tw-c);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-c) 7%, var(--surface)), var(--surface) 80%);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+.tw-field-tile:focus-within {
+  border-color: var(--tw-c);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tw-c) 18%, transparent);
+  background: var(--surface);
+}
+.tw-field-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--tw-c) 82%, var(--text));
+}
+.tw-btn-vibrant {
+  background: linear-gradient(135deg, #0284c7, #4f46e5) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 18px -10px rgba(79, 70, 229, 0.55);
+}
+.tw-btn-vibrant:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.tw-scen-stats {
+  display: grid;
+  gap: 0.38rem;
+}
+.tw-scen-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.32rem 0.55rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tw-c) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tw-c) 14%, transparent);
+}
+.tw-goal-tile {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--tw-emerald) 24%, var(--border));
+  border-inline-start: 3.5px solid var(--tw-emerald);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-emerald) 7%, var(--surface)), var(--surface) 78%);
+}
+.tw-rev-tile {
+  --tw-c: var(--tw-cyan);
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+  padding: 0.9rem 0.95rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--tw-c) 24%, var(--border));
+  border-top: 3px solid var(--tw-c);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--tw-c) 8%, var(--surface)), var(--surface) 78%);
+}
+.tw-actions-box {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.95rem 1rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--tw-cyan) 24%, var(--border));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-cyan) 8%, var(--surface)), var(--surface) 82%);
+}
+.tw-action-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--tw-cyan) 16%, var(--surface));
+  color: color-mix(in srgb, var(--tw-cyan) 88%, var(--text));
+  border: 1px solid color-mix(in srgb, var(--tw-cyan) 28%, transparent);
+}
+

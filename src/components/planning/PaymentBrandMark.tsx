@@ -5,6 +5,7 @@ import {
   getIranianBrandLogo,
   getPaymentGatewayLogo,
 } from "@/features/branding/persianIcons";
+import { RealEstateMark } from "@/components/ui/AssetTypeMarks";
 
 export type BnplBrandMeta = {
   id: string;
@@ -304,6 +305,24 @@ function BespokeVectorLogo({
   const initial = persianInitial(label);
   const iconPx = Math.round(size * 0.5);
 
+  if (emblem === "home") {
+    return (
+      <span
+        className="pf-custom-logo"
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: p.bg,
+          color: p.ink,
+        }}
+        title={label}
+        aria-hidden="true"
+      >
+        <RealEstateMark size={Math.round(size * 0.9)} plate="transparent" ink={p.ink} />
+      </span>
+    );
+  }
+
   return (
     <span
       className="pf-custom-logo"
@@ -380,14 +399,6 @@ function BespokeVectorLogo({
               <path d="M4.5 14l1.6-4.5A2 2 0 0 1 8 8h8a2 2 0 0 1 1.9 1.5L19.5 14v3.5h-15V14Z" />
               <circle cx="7.8" cy="17.5" r="1.5" />
               <circle cx="16.2" cy="17.5" r="1.5" />
-            </>
-          )}
-
-          {emblem === "home" && (
-            <>
-              <path d="M4.5 11.5 12 5l7.5 6.5" />
-              <path d="M6.5 10.5V19h11v-8.5" />
-              <path d="M10 19v-4.5h4V19" />
             </>
           )}
 

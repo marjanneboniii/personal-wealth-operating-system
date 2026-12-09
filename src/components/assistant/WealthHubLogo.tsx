@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
+import { RealEstateMark } from "@/components/ui/AssetTypeMarks";
 
-export type WealthLogoTone = "sky" | "indigo" | "mint" | "emerald" | "sand" | "rose" | "slate";
+export type WealthLogoTone = "sky" | "indigo" | "mint" | "emerald" | "sand" | "amber" | "rose" | "slate";
 
 interface TonePalette {
   bg: string;
@@ -20,6 +21,7 @@ const TONES: Record<WealthLogoTone, TonePalette> = {
   mint: { bg: "#e6faf4", ink: "#0f7e6c", ring: "rgba(15, 126, 108, 0.22)" },
   emerald: { bg: "#e8f8f0", ink: "#047857", ring: "rgba(5, 150, 105, 0.22)" },
   sand: { bg: "#f6ede4", ink: "#9a4a1f", ring: "rgba(154, 74, 31, 0.22)" },
+  amber: { bg: "#fef3c7", ink: "#b45309", ring: "rgba(217, 119, 6, 0.24)" },
   rose: { bg: "#fdeced", ink: "#be123c", ring: "rgba(225, 29, 72, 0.22)" },
   slate: { bg: "#eef1f6", ink: "#334155", ring: "rgba(51, 65, 85, 0.2)" },
 };
@@ -53,7 +55,20 @@ export type WealthGlyphKey =
   | "property"
   | "alert_critical"
   | "alert_important"
-  | "alert_notice";
+  | "alert_notice"
+  | "alloc_cash"
+  | "alloc_stablecoin"
+  | "alloc_gold"
+  | "alloc_growth"
+  | "alloc_physical"
+  | "rebalance"
+  | "scen_conservative"
+  | "scen_base"
+  | "scen_optimistic"
+  | "rev_wealth"
+  | "rev_income"
+  | "rev_budget"
+  | "rev_actions";
 
 const GLYPH_TONE: Record<WealthGlyphKey, WealthLogoTone> = {
   strategy: "sky",
@@ -85,6 +100,19 @@ const GLYPH_TONE: Record<WealthGlyphKey, WealthLogoTone> = {
   alert_critical: "rose",
   alert_important: "sand",
   alert_notice: "sky",
+  alloc_cash: "emerald",
+  alloc_stablecoin: "sky",
+  alloc_gold: "amber",
+  alloc_growth: "indigo",
+  alloc_physical: "mint",
+  rebalance: "sky",
+  scen_conservative: "sand",
+  scen_base: "sky",
+  scen_optimistic: "emerald",
+  rev_wealth: "sky",
+  rev_income: "indigo",
+  rev_budget: "emerald",
+  rev_actions: "mint",
 };
 
 function renderWealthGlyph(glyph: WealthGlyphKey) {
@@ -313,6 +341,101 @@ function renderWealthGlyph(glyph: WealthGlyphKey) {
           <path d="M10 19v-4.5h4V19" />
         </>
       );
+    case "alloc_cash":
+      return (
+        <>
+          <rect x="4" y="6.5" width="16" height="11" rx="2.5" fill="currentColor" fillOpacity="0.13" />
+          <path d="M4 10.5h16M15 14h2.5" />
+        </>
+      );
+    case "alloc_stablecoin":
+      return (
+        <>
+          <circle cx="12" cy="12" r="8" fill="currentColor" fillOpacity="0.12" />
+          <path d="M12 7v10M14.5 9.5c0-1.1-1.1-1.8-2.5-1.8s-2.5.7-2.5 1.8c0 2.2 5 1.4 5 3.6 0 1.1-1.1 1.9-2.5 1.9s-2.5-.8-2.5-1.9" />
+        </>
+      );
+    case "alloc_gold":
+      return (
+        <>
+          <path d="M6.5 17.5h11l-1.6-4.5H8.1l-1.6 4.5Z" fill="currentColor" fillOpacity="0.14" />
+          <path d="M8.8 11.5h6.4L14 7.5h-4l-1.2 4Z" fill="currentColor" fillOpacity="0.14" />
+          <path d="M5 17.5h14" />
+        </>
+      );
+    case "alloc_growth":
+      return (
+        <>
+          <path d="M4.5 17.5 9.5 12l3.5 3 6.5-7.5" />
+          <path d="M15.5 7.5h4v4" />
+          <path d="M4.5 17.5h15v2H4.5z" fill="currentColor" fillOpacity="0.12" stroke="none" />
+        </>
+      );
+    case "alloc_physical":
+      return (
+        <>
+          <path d="M4.5 11.5 12 5l7.5 6.5" />
+          <path d="M6.5 10.5V19h11v-8.5" fill="currentColor" fillOpacity="0.12" />
+          <path d="M10 19v-4.5h4V19" />
+        </>
+      );
+    case "rebalance":
+      return (
+        <>
+          <circle cx="12" cy="12" r="8" fill="currentColor" fillOpacity="0.1" />
+          <path d="M8.5 9.5h7l-2-2M15.5 14.5h-7l2 2" />
+        </>
+      );
+    case "scen_conservative":
+      return (
+        <>
+          <path d="M12 3.8 19 6.8v5.2c0 4.3-2.9 7.5-7 8.8-4.1-1.3-7-4.5-7-8.8V6.8l7-3Z" fill="currentColor" fillOpacity="0.13" />
+          <path d="m9.2 12.2 2 2 3.8-4" />
+        </>
+      );
+    case "scen_base":
+      return (
+        <>
+          <circle cx="12" cy="12" r="8" fill="currentColor" fillOpacity="0.1" />
+          <path d="M7.5 12h9M13.5 9l3 3-3 3" />
+        </>
+      );
+    case "scen_optimistic":
+      return (
+        <>
+          <path d="M4.5 17 10 11.5l3.5 3L19.5 7.5" />
+          <path d="M15.5 7.5h4v4" />
+          <circle cx="19.5" cy="7.5" r="1.4" fill="currentColor" />
+        </>
+      );
+    case "rev_wealth":
+      return (
+        <>
+          <rect x="4" y="5.5" width="16" height="13" rx="2.5" fill="currentColor" fillOpacity="0.12" />
+          <path d="M8 14.5v-3M12 14.5V9.5M16 14.5v-5" />
+        </>
+      );
+    case "rev_income":
+      return (
+        <>
+          <circle cx="12" cy="12" r="8" fill="currentColor" fillOpacity="0.1" />
+          <path d="M12 8v8M9 11l3-3 3 3" />
+        </>
+      );
+    case "rev_budget":
+      return (
+        <>
+          <rect x="5" y="4.5" width="14" height="15" rx="2.5" fill="currentColor" fillOpacity="0.11" />
+          <path d="M8.5 9.5h7M8.5 13h4.5M8.5 16.5h5.5" />
+        </>
+      );
+    case "rev_actions":
+      return (
+        <>
+          <circle cx="12" cy="12" r="8" fill="currentColor" fillOpacity="0.12" />
+          <path d="m9 12.2 2 2 4-4.2" />
+        </>
+      );
   }
 }
 
@@ -330,6 +453,25 @@ export function WealthHubLogo({
   const resolvedTone = tone ?? GLYPH_TONE[glyph];
   const p = TONES[resolvedTone];
   const iconPx = Math.round(size * 0.5);
+
+  if (glyph === "property" || glyph === "alloc_physical") {
+    return (
+      <span
+        className={`tw-circle-logo ${className}`}
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: p.bg,
+          color: p.ink,
+          boxShadow: `0 0 0 1px ${p.ring}, inset 0 1px 0 rgba(255,255,255,0.65)`,
+          overflow: "hidden",
+        }}
+        aria-hidden="true"
+      >
+        <RealEstateMark size={Math.round(size * 0.92)} plate="transparent" ink={p.ink} />
+      </span>
+    );
+  }
 
   return (
     <span
