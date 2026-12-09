@@ -3,7 +3,7 @@
 import React from "react";
 import { RealEstateMark } from "@/components/ui/AssetTypeMarks";
 
-export type WealthLogoTone = "sky" | "indigo" | "mint" | "emerald" | "sand" | "amber" | "rose" | "slate";
+export type WealthLogoTone = "sky" | "indigo" | "mint" | "emerald" | "sand" | "amber" | "rose" | "slate" | "violet";
 
 interface TonePalette {
   bg: string;
@@ -18,6 +18,7 @@ interface TonePalette {
 const TONES: Record<WealthLogoTone, TonePalette> = {
   sky: { bg: "#e6f5fd", ink: "#0369a1", ring: "rgba(2, 132, 199, 0.22)" },
   indigo: { bg: "#eef2ff", ink: "#4338ca", ring: "rgba(79, 70, 229, 0.22)" },
+  violet: { bg: "#f3e8ff", ink: "#7c3aed", ring: "rgba(124, 58, 237, 0.22)" },
   mint: { bg: "#e6faf4", ink: "#0f7e6c", ring: "rgba(15, 126, 108, 0.22)" },
   emerald: { bg: "#e8f8f0", ink: "#047857", ring: "rgba(5, 150, 105, 0.22)" },
   sand: { bg: "#f6ede4", ink: "#9a4a1f", ring: "rgba(154, 74, 31, 0.22)" },
@@ -68,7 +69,14 @@ export type WealthGlyphKey =
   | "rev_wealth"
   | "rev_income"
   | "rev_budget"
-  | "rev_actions";
+  | "rev_actions"
+  | "cat_purchase"
+  | "cat_sell_hold"
+  | "cat_debt_payoff"
+  | "cat_allocation"
+  | "cat_goal_funding"
+  | "cat_loan"
+  | "cat_portfolio";
 
 const GLYPH_TONE: Record<WealthGlyphKey, WealthLogoTone> = {
   strategy: "sky",
@@ -113,6 +121,13 @@ const GLYPH_TONE: Record<WealthGlyphKey, WealthLogoTone> = {
   rev_income: "indigo",
   rev_budget: "emerald",
   rev_actions: "mint",
+  cat_purchase: "sky",
+  cat_sell_hold: "indigo",
+  cat_debt_payoff: "rose",
+  cat_allocation: "emerald",
+  cat_goal_funding: "mint",
+  cat_loan: "amber",
+  cat_portfolio: "violet",
 };
 
 function renderWealthGlyph(glyph: WealthGlyphKey) {
@@ -434,6 +449,61 @@ function renderWealthGlyph(glyph: WealthGlyphKey) {
         <>
           <circle cx="12" cy="12" r="8" fill="currentColor" fillOpacity="0.12" />
           <path d="m9 12.2 2 2 4-4.2" />
+        </>
+      );
+    case "cat_purchase":
+      return (
+        <>
+          <path d="M6.5 8.5h11l-1.2 10.5H7.7L6.5 8.5Z" fill="currentColor" fillOpacity="0.14" />
+          <path d="M9.2 8.5V7a2.8 2.8 0 0 1 5.6 0v1.5" />
+          <path d="M10 13h4" />
+        </>
+      );
+    case "cat_sell_hold":
+      return (
+        <>
+          <circle cx="12" cy="12" r="8" fill="currentColor" fillOpacity="0.11" />
+          <path d="M8.5 9.5h7l-2-2M15.5 14.5h-7l2 2" />
+        </>
+      );
+    case "cat_debt_payoff":
+      return (
+        <>
+          <path d="M12 4 19 7v5c0 4.2-2.9 7.3-7 8.5-4.1-1.2-7-4.3-7-8.5V7l7-3Z" fill="currentColor" fillOpacity="0.13" />
+          <path d="m9.5 12.2 1.8 1.8 3.4-3.6" />
+        </>
+      );
+    case "cat_allocation":
+      return (
+        <>
+          <circle cx="12" cy="12" r="8" fill="currentColor" fillOpacity="0.12" />
+          <path d="M12 4v8h8" />
+          <path d="M12 12 6.8 17.2" />
+        </>
+      );
+    case "cat_goal_funding":
+      return (
+        <>
+          <circle cx="12" cy="12" r="8" fill="currentColor" fillOpacity="0.11" />
+          <circle cx="12" cy="12" r="4.3" />
+          <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+        </>
+      );
+    case "cat_loan":
+      return (
+        <>
+          <path d="M4.5 10 12 5l7.5 5H4.5Z" fill="currentColor" fillOpacity="0.15" />
+          <path d="M6.5 10v6.5M10.2 10v6.5M13.8 10v6.5M17.5 10v6.5" />
+          <path d="M4 18.5h16" />
+        </>
+      );
+    case "cat_portfolio":
+      return (
+        <>
+          <rect x="4.5" y="13" width="3.5" height="6" rx="1" fill="currentColor" fillOpacity="0.15" />
+          <rect x="10.25" y="9" width="3.5" height="10" rx="1" fill="currentColor" fillOpacity="0.15" />
+          <rect x="16" y="5.5" width="3.5" height="13.5" rx="1" fill="currentColor" fillOpacity="0.15" />
+          <path d="m4.5 9.5 5-3.5 4 2 5.5-4" />
         </>
       );
   }

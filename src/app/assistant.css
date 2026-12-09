@@ -3530,11 +3530,7 @@
   }
 }
 
-@media (max-width: 420px) {
-  .tw-hero-kpis {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
+
 
 /* Market breakdown bar & benchmark tiles */
 .tw-mkt-bar {
@@ -3625,32 +3621,43 @@
 .tw-prio-reason {
   margin: 0.25rem 0 0;
   font-size: 11.5px;
-  line-height: 1.6;
-  color: var(--text-3);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--tw-c) 72%, var(--text-2));
 }
-.tw-prio-amounts {
-  flex: 0 0 auto;
-  text-align: left;
+.tw-prio-metrics {
   display: grid;
-  gap: 0.18rem;
-  padding: 0.45rem 0.72rem;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--tw-c) 6%, var(--sunken));
-  border: 1px solid color-mix(in srgb, var(--tw-c) 15%, var(--border));
+  grid-template-columns: repeat(3, minmax(112px, auto));
+  gap: 0.45rem;
+  flex: 0 0 auto;
 }
-.tw-prio-total {
-  font-size: 13px;
+.tw-prio-kv {
+  --tw-kvc: var(--tw-c);
+  display: grid;
+  gap: 0.14rem;
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--tw-kvc) 18%, var(--border));
+  border-top: 2.5px solid var(--tw-kvc);
+  background: color-mix(in srgb, var(--tw-kvc) 6%, var(--sunken));
+}
+.tw-prio-kv span {
+  font-size: 10px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--tw-kvc) 76%, var(--text-3));
+  white-space: nowrap;
+}
+.tw-prio-kv strong {
+  font-size: 12px;
   font-weight: 900;
   color: var(--text);
   white-space: nowrap;
 }
-.tw-prio-meta {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-3);
-  white-space: nowrap;
-}
-@media (max-width: 767px) {
+@media (max-width: 960px) {
   .tw-prio-item {
     flex-direction: column;
     align-items: stretch;
@@ -3660,13 +3667,16 @@
   .tw-prio-main {
     flex: none;
   }
-  .tw-prio-amounts {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.35rem 0.75rem;
-    text-align: right;
+  .tw-prio-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .tw-prio-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tw-prio-kv:first-child {
+    grid-column: 1 / -1;
   }
 }
 .tw-range {
@@ -4052,6 +4062,115 @@
   .tw-month-tile {
     min-height: 54px;
     padding: 0.7rem 0.78rem;
+  }
+}
+
+/* Smart Financing Cards & Conceptual Colored Metric Tiles */
+.tw-fin-card {
+  gap: 0.75rem;
+}
+.tw-fin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.tw-fin-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tw-fin-sub {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--tw-c) 76%, var(--text-2));
+}
+.tw-kv-tone {
+  border-top: 2.5px solid var(--tw-kvc, var(--tw-c));
+  background: color-mix(in srgb, var(--tw-kvc, var(--tw-c)) 6%, var(--sunken));
+  border-color: color-mix(in srgb, var(--tw-kvc, var(--tw-c)) 18%, var(--border));
+}
+.tw-kv-tone span {
+  color: color-mix(in srgb, var(--tw-kvc, var(--tw-c)) 78%, var(--text-3));
+  font-weight: 700;
+}
+.tw-kv-tone.is-total {
+  background: color-mix(in srgb, var(--tw-kvc, var(--tw-c)) 11%, var(--surface));
+}
+.tw-kv-tone.is-total strong {
+  color: color-mix(in srgb, var(--tw-kvc, var(--tw-c)) 88%, var(--text));
+}
+
+/* Decision Intelligence Colorful Category Grid */
+.tw-dec-cat-wrap {
+  display: grid;
+  gap: 0.5rem;
+}
+.tw-dec-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  gap: 0.55rem;
+}
+.tw-dec-cat-tile {
+  --tw-c: var(--tw-cyan);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  min-height: 78px;
+  padding: 0.65rem 0.5rem;
+  border-radius: 15px;
+  border: 1.5px solid color-mix(in srgb, var(--tw-c) 22%, var(--border));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-c) 7%, var(--surface)), var(--surface) 82%);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.tw-dec-cat-tile:hover:not(.is-on) {
+  border-color: var(--tw-c);
+  transform: translateY(-1px);
+}
+.tw-dec-cat-tile.is-on {
+  border-color: var(--tw-c);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-c) 16%, var(--surface)), var(--surface) 84%);
+  box-shadow: 0 0 0 1px var(--tw-c), 0 8px 18px -12px color-mix(in srgb, var(--tw-c) 55%, transparent);
+}
+.tw-dec-cat-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.35;
+}
+.tw-dec-cat-tile.is-on .tw-dec-cat-name {
+  color: color-mix(in srgb, var(--tw-c) 88%, var(--text));
+}
+.tw-dec-cat-dot {
+  position: absolute;
+  top: 7px;
+  inset-inline-end: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--tw-c);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tw-c) 22%, transparent);
+}
+@media (max-width: 639px) {
+  .tw-dec-cat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tw-dec-cat-tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    justify-content: center;
   }
 }
 

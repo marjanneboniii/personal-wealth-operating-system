@@ -442,12 +442,12 @@ export function computeDebtOptimization(
       const inst = d.installmentToman ?? d.nextDueToman ?? 0;
       const priorityReason =
         d.overdueCount > 0
-          ? "دارای قسط معوق (جلوگیری از جریمه دیرکرد)"
+          ? "دارای قسط معوق · اولویت اول"
           : rate >= 20
             ? `نرخ بهره بالا (${rate.toLocaleString("fa-IR")}٪)`
             : rate > 0
               ? `بدهی بهره‌دار (${rate.toLocaleString("fa-IR")}٪)`
-              : "بدون بهره (نگهداری طبق سررسید به نفع نقدینگی است)";
+              : "بدون بهره · پرداخت طبق سررسید";
       return {
         title: d.title,
         creditor: d.creditor,
@@ -652,7 +652,7 @@ export function computeSmartFinancingOptions(
   const options: FinancingOption[] = [
     {
       method: "bank_cash",
-      title: "پرداخت نقدی از موجودی بانکی",
+      title: "پرداخت نقدی بانکی",
       feasible: availBank >= amount,
       upfrontToman: amount,
       installmentCount: 0,
@@ -673,7 +673,7 @@ export function computeSmartFinancingOptions(
     },
     {
       method: "stablecoin_sale",
-      title: "فروش استیبل‌کوین و تبدیل به تومان",
+      title: "فروش استیبل‌کوین",
       feasible: convertible >= amount + stableFee,
       upfrontToman: amount + stableFee,
       installmentCount: 0,
@@ -689,12 +689,12 @@ export function computeSmartFinancingOptions(
         safeFreeBank >= amount
           ? "نقدینگی بانکی کافی است؛ فروش پیش‌فرض استیبل‌کوین و از دست دادن پوشش ارزی توصیه نمی‌شود."
           : convertible >= amount + stableFee
-            ? `نیاز به فروش حدود ${stableSoldQty.toLocaleString("fa-IR")} تتر (با حدود ${stableFee.toLocaleString("fa-IR")} تومان کارمزد تبدیل).`
+            ? `نیاز به فروش حدود ${stableSoldQty.toLocaleString("fa-IR")} استیبل‌کوین (با حدود ${stableFee.toLocaleString("fa-IR")} تومان کارمزد تبدیل).`
             : "موجودی استیبل‌کوین به‌تنهایی کافی نیست.",
     },
     {
       method: "other_asset_sale",
-      title: "فروش بخشی از سایر دارایی‌های قابل‌نقدشوندگی",
+      title: "فروش دارایی‌های نقدشونده",
       feasible: nonStableInvested >= amount,
       upfrontToman: amount,
       installmentCount: 0,
@@ -710,7 +710,7 @@ export function computeSmartFinancingOptions(
     },
     {
       method: "sayad_cheque",
-      title: `پرداخت با ${chequeCount.toLocaleString("fa-IR")} فقره چک صیادی`,
+      title: `${chequeCount.toLocaleString("fa-IR")} فقره چک صیادی`,
       feasible: availBank + convertible >= chequeAmountEach,
       upfrontToman: 0,
       installmentCount: chequeCount,
@@ -726,7 +726,7 @@ export function computeSmartFinancingOptions(
     },
     {
       method: "installments_bnpl",
-      title: `اقساط یا اعتبار (${instMonths.toLocaleString("fa-IR")} ماهه با پیش‌پرداخت)`,
+      title: `اقساط و اعتبار (${instMonths.toLocaleString("fa-IR")} ماهه)`,
       feasible: availBank >= downPct,
       upfrontToman: downPct,
       installmentCount: instMonths,
@@ -742,7 +742,7 @@ export function computeSmartFinancingOptions(
     },
     {
       method: "hybrid_split",
-      title: "تأمین ترکیبی (نقدینگی آزاد بانکی + باقی‌مانده از استیبل‌کوین/قسط)",
+      title: "تأمین ترکیبی هوشمند",
       feasible: safeFreeBank + convertible >= amount || safeFreeBank + financedPrincipal >= amount,
       upfrontToman: Math.min(amount, safeFreeBank),
       installmentCount: amount > safeFreeBank ? (convertible >= amount - safeFreeBank ? 0 : instMonths) : 0,
