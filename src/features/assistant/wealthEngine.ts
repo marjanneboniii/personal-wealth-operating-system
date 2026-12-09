@@ -673,7 +673,7 @@ export function computeSmartFinancingOptions(
     },
     {
       method: "stablecoin_sale",
-      title: "فروش استیبل‌کوین (USDT/USDC) و تبدیل به تومان",
+      title: "فروش استیبل‌کوین و تبدیل به تومان",
       feasible: convertible >= amount + stableFee,
       upfrontToman: amount + stableFee,
       installmentCount: 0,

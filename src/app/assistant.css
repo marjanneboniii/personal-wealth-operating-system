@@ -3155,15 +3155,16 @@
   color: rgba(224, 242, 254, 0.85);
 }
 
-/* Sub-tabs (scrollable touch strip on PWA / mobile) */
+/* Sub-tabs: 5-column Kashi 2.0 grid on Web, 2-column non-clipping grid on PWA */
 .tw-subtabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  padding: 0.42rem;
-  border-radius: 16px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.48rem;
+  padding: 0.45rem;
+  border-radius: 18px;
   background: color-mix(in srgb, var(--tw-indigo) 6%, var(--sunken));
-  border: 1px solid color-mix(in srgb, var(--tw-indigo) 14%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--tw-indigo) 16%, var(--border));
+  box-shadow: inset 0 1px 2px rgba(12, 25, 39, 0.04);
 }
 .tw-circle-logo {
   display: inline-flex;
@@ -3178,43 +3179,60 @@
 
 .tw-subtab {
   --tw-tab-c: var(--tw-cyan);
-  display: inline-flex;
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 0.48rem;
-  min-height: 42px;
-  padding: 0.35rem 0.75rem;
-  border-radius: 12px;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0.45rem 0.7rem;
+  border-radius: 13px;
   font-size: var(--fs-xs);
   font-weight: 700;
+  line-height: 1.4;
   color: var(--text-2);
   border: 1px solid transparent;
   background: transparent;
   cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  white-space: normal;
+  text-align: start;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 .tw-subtab:hover:not(.is-on) {
   color: var(--text);
-  background: color-mix(in srgb, var(--tw-tab-c) 8%, var(--surface));
+  background: color-mix(in srgb, var(--tw-tab-c) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--tw-tab-c) 20%, transparent);
+  transform: translateY(-1px);
 }
 .tw-subtab.is-on {
-  background: var(--surface);
-  color: color-mix(in srgb, var(--tw-tab-c) 85%, var(--text));
-  border-color: color-mix(in srgb, var(--tw-tab-c) 30%, var(--border));
-  box-shadow: 0 4px 14px -8px color-mix(in srgb, var(--tw-tab-c) 45%, transparent);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-tab-c) 11%, var(--surface)), var(--surface) 78%);
+  color: color-mix(in srgb, var(--tw-tab-c) 88%, var(--text));
+  border-color: color-mix(in srgb, var(--tw-tab-c) 38%, var(--border));
+  box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--tw-tab-c) 50%, transparent), 0 0 0 1px color-mix(in srgb, var(--tw-tab-c) 22%, transparent);
+}
+.tw-subtab.is-on::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  inset-inline: 22%;
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--tw-tab-c);
 }
 .tw-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.08rem 0.48rem;
+  flex-shrink: 0;
+  padding: 0.1rem 0.48rem;
   border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--tw-tab-c, var(--tw-cyan)) 14%, var(--surface));
+  background: color-mix(in srgb, var(--tw-tab-c, var(--tw-cyan)) 15%, var(--surface));
   color: color-mix(in srgb, var(--tw-tab-c, var(--tw-cyan)) 88%, var(--text));
-  border: 1px solid color-mix(in srgb, var(--tw-tab-c, var(--tw-cyan)) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tw-tab-c, var(--tw-cyan)) 26%, transparent);
   font-size: 10px;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 /* Bento layout & Kashi cards */
@@ -3315,17 +3333,21 @@
 .tw-code-pill {
   display: inline-flex;
   align-items: center;
-  padding: 0.05rem 0.4rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 0.14rem 0.55rem;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
-  background: color-mix(in srgb, var(--tw-c, var(--tw-indigo)) 12%, var(--surface));
+  line-height: 1.45;
+  background: color-mix(in srgb, var(--tw-c, var(--tw-indigo)) 13%, var(--surface));
   color: color-mix(in srgb, var(--tw-c, var(--tw-indigo)) 88%, var(--text));
-  border: 1px solid color-mix(in srgb, var(--tw-c, var(--tw-indigo)) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tw-c, var(--tw-indigo)) 25%, transparent);
 }
 .tw-ret-pill {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   padding: 0.14rem 0.48rem;
   border-radius: 999px;
   font-size: 11px;
@@ -3350,14 +3372,37 @@
 .tw-rec-pill {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   gap: 0.2rem;
-  padding: 0.1rem 0.45rem;
+  padding: 0.12rem 0.52rem;
   border-radius: 999px;
   font-size: 10px;
   font-weight: 800;
   background: color-mix(in srgb, var(--tw-emerald) 15%, var(--surface));
   color: color-mix(in srgb, var(--tw-emerald) 90%, var(--text));
   border: 1px solid color-mix(in srgb, var(--tw-emerald) 28%, transparent);
+}
+
+/* Polished Kashi 2.0 Web tables inside Wealth Hub */
+.tw-hub .md-table-wrap {
+  border-radius: 15px;
+  border: 1px solid color-mix(in srgb, var(--tw-indigo) 16%, var(--border));
+  background: var(--surface);
+}
+.tw-hub .md-table th {
+  padding: 0.65rem 0.78rem;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--tw-indigo) 5%, var(--sunken));
+}
+.tw-hub .md-table td {
+  padding: 0.68rem 0.78rem;
+  vertical-align: middle;
+}
+.tw-hub .md-table tbody tr:hover {
+  background: color-mix(in srgb, var(--tw-cyan) 4%, var(--surface));
 }
 
 /* Responsive Web table vs PWA/Mobile cards */
@@ -3369,38 +3414,48 @@
 }
 .tw-mob-cards {
   display: grid;
-  gap: 0.65rem;
+  gap: 0.75rem;
 }
 .tw-mob-card {
   --tw-c: var(--tw-cyan);
-  padding: 0.8rem 0.85rem;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--tw-c) 5%, var(--sunken));
-  border: 1px solid color-mix(in srgb, var(--tw-c) 18%, var(--border));
+  padding: 0.9rem 0.95rem;
+  border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tw-c) 8%, var(--surface)), var(--surface) 78%);
+  border: 1px solid color-mix(in srgb, var(--tw-c) 24%, var(--border));
+  border-inline-start: 3.5px solid var(--tw-c);
+  box-shadow: var(--shadow-sm);
   display: grid;
-  gap: 0.55rem;
+  gap: 0.7rem;
 }
 .tw-mob-card.is-rec {
   border-color: color-mix(in srgb, var(--tw-emerald) 42%, var(--border));
-  background: color-mix(in srgb, var(--tw-emerald) 8%, var(--surface));
+  border-inline-start-color: var(--tw-emerald);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tw-emerald) 10%, var(--surface)), var(--surface) 80%);
 }
 .tw-mob-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem 0.65rem;
+  gap: 0.45rem;
 }
 .tw-mob-kv {
   display: grid;
-  gap: 0.08rem;
+  gap: 0.16rem;
+  min-width: 0;
+  padding: 0.48rem 0.62rem;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--tw-c) 5%, var(--sunken));
+  border: 1px solid color-mix(in srgb, var(--tw-c) 14%, var(--border));
 }
 .tw-mob-kv span {
   font-size: 10.5px;
+  font-weight: 600;
   color: var(--text-3);
 }
 .tw-mob-kv strong {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 800;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 /* Alerts & Scenario cards */
@@ -3433,6 +3488,12 @@
   }
 }
 
+@media (max-width: 1080px) {
+  .tw-subtabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 767px) {
   .tw-desktop-only {
     display: none;
@@ -3449,19 +3510,23 @@
     min-width: 0;
   }
   .tw-subtabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    scroll-snap-type: x proximity;
-    -webkit-overflow-scrolling: touch;
-    padding: 0.35rem;
-  }
-  .tw-subtabs::-webkit-scrollbar {
-    display: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.42rem;
+    padding: 0.4rem;
+    overflow: visible;
   }
   .tw-subtab {
-    min-height: 44px;
-    scroll-snap-align: start;
+    min-height: 50px;
+    padding: 0.48rem 0.62rem;
+    font-size: 11.5px;
+    line-height: 1.38;
+    white-space: normal;
+    justify-content: flex-start;
+  }
+  .tw-subtab:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-content: center;
   }
 }
 
@@ -3530,14 +3595,79 @@
 .tw-prio-item {
   --tw-c: var(--tw-amber);
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem;
-  padding: 0.72rem 0.85rem;
-  border-radius: 14px;
+  gap: 0.85rem;
+  padding: 0.85rem 1rem;
+  border-radius: 16px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-c) 8%, var(--surface)), var(--surface) 78%);
+  border: 1px solid color-mix(in srgb, var(--tw-c) 24%, var(--border));
+  border-inline-start: 3.5px solid var(--tw-c);
+  box-shadow: var(--shadow-sm);
+}
+.tw-prio-main {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+.tw-prio-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.45;
+}
+.tw-prio-creditor {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tw-prio-reason {
+  margin: 0.25rem 0 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-3);
+}
+.tw-prio-amounts {
+  flex: 0 0 auto;
+  text-align: left;
+  display: grid;
+  gap: 0.18rem;
+  padding: 0.45rem 0.72rem;
+  border-radius: 12px;
   background: color-mix(in srgb, var(--tw-c) 6%, var(--sunken));
-  border: 1px solid color-mix(in srgb, var(--tw-c) 20%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--tw-c) 15%, var(--border));
+}
+.tw-prio-total {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--text);
+  white-space: nowrap;
+}
+.tw-prio-meta {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .tw-prio-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+    padding: 0.85rem;
+  }
+  .tw-prio-main {
+    flex: none;
+  }
+  .tw-prio-amounts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem 0.75rem;
+    text-align: right;
+  }
 }
 .tw-range {
   width: 100%;
@@ -3723,5 +3853,205 @@
   background: color-mix(in srgb, var(--tw-cyan) 16%, var(--surface));
   color: color-mix(in srgb, var(--tw-cyan) 88%, var(--text));
   border: 1px solid color-mix(in srgb, var(--tw-cyan) 28%, transparent);
+}
+
+/* Persian Numeric Input & Toman-in-Words Hint */
+.tw-fa-input {
+  direction: ltr;
+  text-align: right;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+.tw-field-words {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--tw-c, var(--tw-cyan)) 78%, var(--text-2));
+  overflow-wrap: anywhere;
+}
+
+/* Colorful Kashi 2.0 Month Picker (Web Popover + PWA Bottom Sheet) */
+.tw-month-picker {
+  position: relative;
+  display: inline-block;
+}
+.tw-month-trigger {
+  --tw-mc: var(--tw-cyan);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.38rem 0.78rem;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--tw-mc) 32%, var(--border));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-mc) 10%, var(--surface)), var(--surface) 80%);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+.tw-month-trigger:hover,
+.tw-month-trigger.is-open {
+  border-color: var(--tw-mc);
+  box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--tw-mc) 55%, transparent);
+}
+.tw-month-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--tw-mc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tw-mc) 20%, transparent);
+  flex-shrink: 0;
+}
+.tw-month-chevron {
+  color: var(--text-3);
+  transition: transform 0.18s ease;
+}
+.tw-month-trigger.is-open .tw-month-chevron {
+  transform: rotate(180deg);
+  color: var(--tw-mc);
+}
+.tw-month-backdrop {
+  display: none;
+}
+.tw-month-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-start: 0;
+  z-index: 45;
+  width: min(360px, 90vw);
+  padding: 0.95rem;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--tw-indigo) 22%, var(--border));
+  background: var(--surface-elev, var(--surface));
+  box-shadow: 0 18px 40px -16px rgba(10, 22, 42, 0.35), 0 0 0 1px var(--border);
+  display: grid;
+  gap: 0.78rem;
+}
+.tw-month-handle {
+  display: none;
+}
+.tw-month-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.tw-month-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.tw-month-close:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.tw-month-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.tw-month-tile {
+  --tw-mc: var(--tw-cyan);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.62rem 0.72rem;
+  border-radius: 14px;
+  border: 1.5px solid color-mix(in srgb, var(--tw-mc) 20%, var(--border));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-mc) 7%, var(--surface)), var(--surface) 80%);
+  text-align: start;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.tw-month-tile:hover:not(.is-on) {
+  border-color: var(--tw-mc);
+  transform: translateY(-1px);
+}
+.tw-month-tile.is-on {
+  border-color: var(--tw-mc);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--tw-mc) 16%, var(--surface)), var(--surface) 82%);
+  box-shadow: 0 0 0 1px var(--tw-mc), 0 8px 18px -12px color-mix(in srgb, var(--tw-mc) 55%, transparent);
+}
+.tw-month-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 900;
+  background: color-mix(in srgb, var(--tw-mc) 15%, var(--surface));
+  color: color-mix(in srgb, var(--tw-mc) 90%, var(--text));
+  border: 1px solid color-mix(in srgb, var(--tw-mc) 28%, transparent);
+}
+.tw-month-season {
+  color: color-mix(in srgb, var(--tw-mc) 86%, var(--text-2));
+}
+.tw-month-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--tw-mc);
+  color: #ffffff;
+}
+
+@media (max-width: 767px) {
+  .tw-month-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(9, 17, 34, 0.54);
+    backdrop-filter: blur(4px);
+  }
+  .tw-month-panel {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    top: auto;
+    z-index: 61;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 24px 24px 0 0;
+    padding: 0.75rem 1rem calc(1.15rem + var(--safe-bottom, 0px));
+    box-shadow: 0 -16px 40px rgba(9, 17, 34, 0.35);
+  }
+  .tw-month-handle {
+    display: block;
+    width: 42px;
+    height: 4px;
+    margin: 0 auto 0.25rem;
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+  .tw-month-grid {
+    max-height: 54vh;
+    gap: 0.55rem;
+  }
+  .tw-month-tile {
+    min-height: 54px;
+    padding: 0.7rem 0.78rem;
+  }
 }
 

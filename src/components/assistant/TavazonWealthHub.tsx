@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
 import AssetLogo from "@/components/ui/AssetLogo";
 import Icon from "@/components/ui/Icon";
 import { RealEstateMark } from "@/components/ui/AssetTypeMarks";
 import { PaymentBrandMark } from "@/components/planning/PaymentBrandMark";
+import { amountToWords, toLatinDigits } from "@/lib/numberToWords";
 import { WealthHubLogo, type WealthGlyphKey } from "./WealthHubLogo";
 import {
   compareScenariosAction,
@@ -74,6 +75,22 @@ function askInChat(question: string) {
   window.dispatchEvent(new CustomEvent("assistant:ask", { detail: question }));
 }
 
+function getMonthSeasonStyle(label: string): { season: string; color: string; shortNum: string } {
+  if (label.includes("فروردین")) return { season: "بهار", color: "var(--tw-emerald)", shortNum: "۰۱" };
+  if (label.includes("اردیبهشت")) return { season: "بهار", color: "var(--tw-emerald)", shortNum: "۰۲" };
+  if (label.includes("خرداد")) return { season: "بهار", color: "var(--tw-emerald)", shortNum: "۰۳" };
+  if (label.includes("تیر")) return { season: "تابستان", color: "var(--tw-amber)", shortNum: "۰۴" };
+  if (label.includes("مرداد")) return { season: "تابستان", color: "var(--tw-amber)", shortNum: "۰۵" };
+  if (label.includes("شهریور")) return { season: "تابستان", color: "var(--tw-amber)", shortNum: "۰۶" };
+  if (label.includes("مهر")) return { season: "پاییز", color: "var(--tw-rose)", shortNum: "۰۷" };
+  if (label.includes("آبان")) return { season: "پاییز", color: "var(--tw-rose)", shortNum: "۰۸" };
+  if (label.includes("آذر")) return { season: "پاییز", color: "var(--tw-rose)", shortNum: "۰۹" };
+  if (label.includes("دی")) return { season: "زمستان", color: "var(--tw-cyan)", shortNum: "۱۰" };
+  if (label.includes("بهمن")) return { season: "زمستان", color: "var(--tw-cyan)", shortNum: "۱۱" };
+  if (label.includes("اسفند")) return { season: "زمستان", color: "var(--tw-cyan)", shortNum: "۱۲" };
+  return { season: "گزارش", color: "var(--tw-indigo)", shortNum: "••" };
+}
+
 function HoldingEmblem({ holding }: { holding: PortfolioHoldingAnalysis }) {
   const sym = holding.symbol.trim();
   const combined = `${holding.name} ${holding.marketLabel} ${sym}`.toLowerCase();
@@ -141,6 +158,106 @@ function financingMethodGlyph(method: string): { glyph: WealthGlyphKey; color: s
   if (m.includes("other") || m.includes("دارایی")) return { glyph: "method_asset", color: "#4f46e5" };
   if (m.includes("cheque") || m.includes("چک")) return { glyph: "method_cheque", color: "#d97706" };
   return { glyph: "method_hybrid", color: "#0f7e6c" };
+}
+
+const FA_NUMS = "۰۱۲۳۴۵۶۷۸۹";
+function toPersianDigits(input: string): string {
+  return input.replace(/[0-9]/g, (d) => FA_NUMS[Number(d)]!);
+}
+
+function formatPersianNumDisplay(val: number, grouping: boolean): string {
+  if (!Number.isFinite(val)) return "۰";
+  if (grouping) return Math.round(val).toLocaleString("fa-IR");
+  const sign = val < 0 ? "-" : "";
+  return `${sign}${toPersianDigits(String(Math.abs(val))).replace(".", "٫")}`;
+}
+
+function PersianNumInput({
+  value,
+  onChangeValue,
+  min,
+  max,
+  fallback = 0,
+  grouping = false,
+  allowNegative = false,
+  allowEmpty = false,
+  onClear,
+  placeholder,
+}: {
+  value: number | "";
+  onChangeValue: (val: number) => void;
+  min?: number;
+  max?: number;
+  fallback?: number;
+  grouping?: boolean;
+  allowNegative?: boolean;
+  allowEmpty?: boolean;
+  onClear?: () => void;
+  placeholder?: string;
+}) {
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  const displayValue = focused
+    ? draft
+    : value === ""
+      ? ""
+      : formatPersianNumDisplay(value, grouping);
+
+  return (
+    <input
+      type="text"
+      dir="ltr"
+      inputMode={allowNegative ? "text" : "numeric"}
+      className="pa-field-input num tw-fa-input"
+      placeholder={placeholder}
+      value={displayValue}
+      onFocus={() => {
+        setFocused(true);
+        setDraft(value === "" ? "" : formatPersianNumDisplay(value, false));
+      }}
+      onChange={(e) => {
+        const latin = toLatinDigits(e.target.value)
+          .replace(/[٬,،\s]/g, "")
+          .replace(/٫/g, ".");
+        let cleaned = latin.replace(allowNegative ? /[^0-9.-]/g : /[^0-9.]/g, "");
+        if (allowNegative) {
+          const neg = cleaned.startsWith("-");
+          cleaned = (neg ? "-" : "") + cleaned.replace(/-/g, "");
+        }
+        const parts = cleaned.split(".");
+        if (parts.length > 2) {
+          cleaned = `${parts[0]}.${parts.slice(1).join("")}`;
+        }
+        setDraft(toPersianDigits(cleaned).replace(".", "٫"));
+        if (cleaned === "" || cleaned === "-") {
+          if (allowEmpty) onClear?.();
+          return;
+        }
+        const parsed = Number(cleaned);
+        if (Number.isFinite(parsed)) {
+          onChangeValue(parsed);
+        }
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const latin = toLatinDigits(draft)
+          .replace(/[٬,،\s]/g, "")
+          .replace(/٫/g, ".");
+        if ((latin === "" || latin === "-") && allowEmpty) {
+          onClear?.();
+          return;
+        }
+        let parsed = Number(latin);
+        if (!Number.isFinite(parsed) || latin === "" || latin === "-") {
+          parsed = fallback;
+        }
+        if (min !== undefined) parsed = Math.max(min, parsed);
+        if (max !== undefined) parsed = Math.min(max, parsed);
+        onChangeValue(parsed);
+      }}
+    />
+  );
 }
 
 function ReturnBadge({ value }: { value: number | null }) {
@@ -273,6 +390,26 @@ export default function TavazonWealthHub(props: {
 
   // Monthly Review state
   const [monthlyReview, setMonthlyReview] = useState<MonthlyWealthReviewReport>(props.monthlyReview);
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  const monthPickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!monthPickerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMonthPickerOpen(false);
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (monthPickerRef.current && !monthPickerRef.current.contains(e.target as Node)) {
+        setMonthPickerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [monthPickerOpen]);
 
   // Financial Decisions state (Create + Edit + Outcome + Delete)
   const [decisions, setDecisions] = useState<FinancialDecisionRecord[]>(props.decisions);
@@ -1143,36 +1280,46 @@ export default function TavazonWealthHub(props: {
 
             {/* Prioritized Debt Queue */}
             {debtReport.prioritizedDebts.length > 0 && (
-              <div className="space-y-2 pt-2">
+              <div className="space-y-2.5 pt-2">
                 <p className="text-xs font-extrabold text-[var(--text)]">صف اولویت‌بندی بدهی‌ها و اقساط:</p>
-                {debtReport.prioritizedDebts.map((pd, i) => {
-                  const tone = pd.overdueCount > 0 ? "var(--tw-rose)" : pd.interestRatePct >= 20 ? "var(--tw-amber)" : "var(--tw-cyan)";
-                  return (
-                    <div key={`${pd.title}-${i}`} className="tw-prio-item" style={{ "--tw-c": tone } as CSSProperties}>
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <PaymentBrandMark kind="loan" providerName={pd.creditor} title={pd.title} size={42} />
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs font-extrabold text-[var(--text)]">{pd.title}</span>
-                            <span className="tw-code-pill" style={{ "--tw-c": tone } as CSSProperties}>{pd.creditor}</span>
-                            {pd.overdueCount > 0 && (
-                              <span className="tw-code-pill num" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
-                                {pd.overdueCount.toLocaleString("fa-IR")} معوق
+                <div className="grid gap-2.5">
+                  {debtReport.prioritizedDebts.map((pd, i) => {
+                    const calmTones = ["var(--tw-cyan)", "var(--tw-indigo)", "var(--tw-emerald)", "var(--tw-violet)"];
+                    const tone =
+                      pd.overdueCount > 0
+                        ? "var(--tw-rose)"
+                        : pd.interestRatePct >= 20
+                          ? "var(--tw-amber)"
+                          : calmTones[i % calmTones.length]!;
+                    return (
+                      <div key={`${pd.title}-${i}`} className="tw-prio-item" style={{ "--tw-c": tone } as CSSProperties}>
+                        <div className="tw-prio-main">
+                          <PaymentBrandMark kind="loan" providerName={pd.creditor} title={pd.title} size={42} />
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="tw-prio-title">{pd.title}</span>
+                              <span className="tw-code-pill tw-prio-creditor" style={{ "--tw-c": tone } as CSSProperties}>
+                                {pd.creditor}
                               </span>
-                            )}
+                              {pd.overdueCount > 0 && (
+                                <span className="tw-code-pill num" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
+                                  {pd.overdueCount.toLocaleString("fa-IR")} معوق
+                                </span>
+                              )}
+                            </div>
+                            <p className="tw-prio-reason">{pd.priorityReason}</p>
                           </div>
-                          <p className="text-[11px] text-[var(--text-2)]">{pd.priorityReason}</p>
+                        </div>
+                        <div className="tw-prio-amounts num">
+                          <div className="tw-prio-total">{fmtToman(pd.outstandingToman)}</div>
+                          <div className="tw-prio-meta">
+                            قسط: {fmtToman(pd.monthlyInstallmentToman)} · نرخ: {pd.interestRatePct.toLocaleString("fa-IR")}٪
+                          </div>
                         </div>
                       </div>
-                      <div className="text-end text-xs num shrink-0">
-                        <div className="font-extrabold text-[var(--text)]">{fmtToman(pd.outstandingToman)}</div>
-                        <div className="text-[11px] text-[var(--text-3)]">
-                          قسط: {fmtToman(pd.monthlyInstallmentToman)} · نرخ: {pd.interestRatePct.toLocaleString("fa-IR")}٪
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
@@ -1190,19 +1337,25 @@ export default function TavazonWealthHub(props: {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
                   <span className="tw-field-label">مبلغ موردنیاز (تومان)</span>
-                  <input type="number" min={1_000_000} step={1_000_000} className="pa-field-input num" value={finAmount} onChange={(e) => setFinAmount(Number(e.target.value) || 0)} />
+                  <PersianNumInput min={1_000_000} fallback={50_000_000} grouping value={finAmount} onChangeValue={setFinAmount} />
+                  {amountToWords(finAmount, "toman") && (
+                    <span className="tw-field-words">{amountToWords(finAmount, "toman")}</span>
+                  )}
                 </label>
                 <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
                   <span className="tw-field-label">پیش‌پرداخت نقدی (تومان)</span>
-                  <input type="number" min={0} step={1_000_000} className="pa-field-input num" value={finDown} onChange={(e) => setFinDown(Number(e.target.value) || 0)} />
+                  <PersianNumInput min={0} fallback={0} grouping value={finDown} onChangeValue={setFinDown} />
+                  {amountToWords(finDown, "toman") && (
+                    <span className="tw-field-words">{amountToWords(finDown, "toman")}</span>
+                  )}
                 </label>
                 <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
                   <span className="tw-field-label">تعداد اقساط (ماه)</span>
-                  <input type="number" min={2} max={36} className="pa-field-input num" value={finMonths} onChange={(e) => setFinMonths(Number(e.target.value) || 6)} />
+                  <PersianNumInput min={2} max={36} fallback={6} value={finMonths} onChangeValue={setFinMonths} />
                 </label>
                 <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
                   <span className="tw-field-label">نرخ سود سالانه (٪)</span>
-                  <input type="number" min={0} max={100} className="pa-field-input num" value={finRate} onChange={(e) => setFinRate(Number(e.target.value) || 0)} />
+                  <PersianNumInput min={0} max={100} fallback={0} value={finRate} onChangeValue={setFinRate} />
                 </label>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1453,35 +1606,44 @@ export default function TavazonWealthHub(props: {
               </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
                 <span className="tw-field-label">افق زمانی (ماه)</span>
-                <input type="number" min={1} max={36} className="pa-field-input num" value={scenHorizon} onChange={(e) => setScenHorizon(Number(e.target.value) || 6)} />
+                <PersianNumInput min={1} max={36} fallback={6} value={scenHorizon} onChangeValue={setScenHorizon} />
               </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
                 <span className="tw-field-label">ماه‌های بیکاری</span>
-                <input type="number" min={0} max={24} className="pa-field-input num" value={scenUnemp} onChange={(e) => setScenUnemp(Number(e.target.value) || 0)} />
+                <PersianNumInput min={0} max={24} fallback={0} value={scenUnemp} onChangeValue={setScenUnemp} />
               </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
                 <span className="tw-field-label">تغییر نرخ دلار (٪)</span>
-                <input type="number" className="pa-field-input num" value={scenFxPct} onChange={(e) => setScenFxPct(Number(e.target.value) || 0)} />
+                <PersianNumInput allowNegative fallback={0} value={scenFxPct} onChangeValue={setScenFxPct} />
               </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}>
                 <span className="tw-field-label">تغییر بازار رمزارز (٪)</span>
-                <input type="number" className="pa-field-input num" value={scenCryptoPct} onChange={(e) => setScenCryptoPct(Number(e.target.value) || 0)} />
+                <PersianNumInput allowNegative fallback={0} value={scenCryptoPct} onChangeValue={setScenCryptoPct} />
               </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
                 <span className="tw-field-label">تغییر طلا و سکه (٪)</span>
-                <input type="number" className="pa-field-input num" value={scenGoldPct} onChange={(e) => setScenGoldPct(Number(e.target.value) || 0)} />
+                <PersianNumInput allowNegative fallback={0} value={scenGoldPct} onChangeValue={setScenGoldPct} />
               </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
                 <span className="tw-field-label">خرید یک‌باره (تومان)</span>
-                <input type="number" min={0} className="pa-field-input num" value={scenPurchase} onChange={(e) => setScenPurchase(Number(e.target.value) || 0)} />
+                <PersianNumInput min={0} fallback={0} grouping value={scenPurchase} onChangeValue={setScenPurchase} />
+                {amountToWords(scenPurchase, "toman") && (
+                  <span className="tw-field-words">{amountToWords(scenPurchase, "toman")}</span>
+                )}
               </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-rose)" } as CSSProperties}>
                 <span className="tw-field-label">وام جدید (تومان)</span>
-                <input type="number" min={0} className="pa-field-input num" value={scenLoan} onChange={(e) => setScenLoan(Number(e.target.value) || 0)} />
+                <PersianNumInput min={0} fallback={0} grouping value={scenLoan} onChangeValue={setScenLoan} />
+                {amountToWords(scenLoan, "toman") && (
+                  <span className="tw-field-words">{amountToWords(scenLoan, "toman")}</span>
+                )}
               </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
                 <span className="tw-field-label">تسویه بدهی (تومان)</span>
-                <input type="number" min={0} className="pa-field-input num" value={scenDebtPayoff} onChange={(e) => setScenDebtPayoff(Number(e.target.value) || 0)} />
+                <PersianNumInput min={0} fallback={0} grouping value={scenDebtPayoff} onChangeValue={setScenDebtPayoff} />
+                {amountToWords(scenDebtPayoff, "toman") && (
+                  <span className="tw-field-words">{amountToWords(scenDebtPayoff, "toman")}</span>
+                )}
               </label>
             </div>
             <button type="submit" disabled={pending} className="btn btn-primary tw-btn-vibrant w-full sm:w-auto">
@@ -1597,18 +1759,103 @@ export default function TavazonWealthHub(props: {
                 >
                   <Icon name="sparkle" size={13} /> تحلیل در گفتگو
                 </button>
-                <select
-                  className="cl-pill-btn"
-                  value={monthlyReview.monthStart}
-                  onChange={(e) => handleMonthChange(e.target.value)}
-                  disabled={pending}
-                >
-                  {monthlyReview.availableMonths.map((m) => (
-                    <option key={m.start} value={m.start}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="tw-month-picker" ref={monthPickerRef}>
+                  <button
+                    type="button"
+                    className={`tw-month-trigger ${monthPickerOpen ? "is-open" : ""}`}
+                    style={{ "--tw-c": getMonthSeasonStyle(monthlyReview.monthLabel).color } as CSSProperties}
+                    aria-expanded={monthPickerOpen}
+                    aria-haspopup="dialog"
+                    disabled={pending}
+                    onClick={() => setMonthPickerOpen((prev) => !prev)}
+                  >
+                    <span className="tw-month-dot" />
+                    <span>{monthlyReview.monthLabel}</span>
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="tw-month-chevron"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+
+                  {monthPickerOpen && (
+                    <>
+                      <div
+                        className="tw-month-backdrop"
+                        aria-hidden="true"
+                        onClick={() => setMonthPickerOpen(false)}
+                      />
+                      <div className="tw-month-panel" role="dialog" aria-label="انتخاب ماه گزارش ثروت">
+                        <div className="tw-month-handle" aria-hidden="true" />
+                        <div className="tw-month-panel-head">
+                          <div className="flex items-center gap-2.5">
+                            <WealthHubLogo glyph="monthly_review" size={34} />
+                            <div>
+                              <p className="text-xs font-extrabold text-[var(--text)]">انتخاب ماه گزارش ثروت</p>
+                              <p className="text-[10.5px] text-[var(--text-3)] num">
+                                {monthlyReview.availableMonths.length.toLocaleString("fa-IR")} دوره ثبت‌شده
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="tw-month-close"
+                            aria-label="بستن"
+                            onClick={() => setMonthPickerOpen(false)}
+                          >
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M18 6 6 18M6 6l12 12" />
+                            </svg>
+                          </button>
+                        </div>
+
+                        <div className="tw-month-grid">
+                          {monthlyReview.availableMonths.map((m) => {
+                            const st = getMonthSeasonStyle(m.label);
+                            const isSelected = m.start === monthlyReview.monthStart;
+                            return (
+                              <button
+                                key={m.start}
+                                type="button"
+                                className={`tw-month-tile ${isSelected ? "is-on" : ""}`}
+                                style={{ "--tw-c": st.color } as CSSProperties}
+                                disabled={pending}
+                                onClick={() => {
+                                  setMonthPickerOpen(false);
+                                  if (m.start !== monthlyReview.monthStart) {
+                                    handleMonthChange(m.start);
+                                  }
+                                }}
+                              >
+                                <span className="tw-month-num num">{st.shortNum}</span>
+                                <span className="min-w-0 flex-1 text-start">
+                                  <span className="block text-xs font-extrabold text-[var(--text)] truncate">{m.label}</span>
+                                  <span className="block text-[10px] font-bold tw-month-season">{st.season}</span>
+                                </span>
+                                {isSelected && (
+                                  <span className="tw-month-check" aria-hidden="true">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M20 6 9 17l-5-5" />
+                                    </svg>
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1755,7 +2002,18 @@ export default function TavazonWealthHub(props: {
               </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
                 <span className="tw-field-label">مبلغ مرتبط (تومان - اختیاری)</span>
-                <input type="number" className="pa-field-input num" value={decAmount} onChange={(e) => setDecAmount(e.target.value)} />
+                <PersianNumInput
+                  min={0}
+                  grouping
+                  allowEmpty
+                  placeholder="۰"
+                  value={decAmount === "" ? "" : Number(decAmount) || 0}
+                  onChangeValue={(v) => setDecAmount(String(v))}
+                  onClear={() => setDecAmount("")}
+                />
+                {amountToWords(decAmount, "toman") && (
+                  <span className="tw-field-words">{amountToWords(decAmount, "toman")}</span>
+                )}
               </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
                 <span className="tw-field-label">گزینه انتخاب‌شده</span>
