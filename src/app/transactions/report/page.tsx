@@ -502,82 +502,104 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
           </section>
         )}
 
-        {r.creditSummary.hasActivity && (
-          <section className="mrep-section mrep-keep">
-            <SectionTitle
-              icon="scale"
-              tone="#2d64b3"
-              title="تسهیلات، اعتبار و بازپرداخت اقساط"
-              count={
-                r.creditSummary.disbursedItems.length +
-                r.creditSummary.bnplItems.length +
-                r.creditSummary.repaymentItems.length
-              }
-            />
-            <div className="mrep-credit-card">
-              <div className="mrep-credit-head">
-                <b>گردش تسهیلات و خریدهای اعتباری</b>
-                <div className="mrep-credit-totals">
-                  {D(r.creditSummary.totalDisbursed).gt(0) && (
-                    <span className="mrep-credit-kpi" data-kind="disbursed">
-                      تسهیلات: <b className="money-nowrap">{toman(r.creditSummary.totalDisbursed)}</b>
-                    </span>
-                  )}
-                  {D(r.creditSummary.totalBnpl).gt(0) && (
-                    <span className="mrep-credit-kpi" data-kind="bnpl">
-                      اعتباری: <b className="money-nowrap">{toman(r.creditSummary.totalBnpl)}</b>
-                    </span>
-                  )}
-                  {D(r.creditSummary.totalRepayment).gt(0) && (
-                    <span className="mrep-credit-kpi" data-kind="repayment">
-                      اقساط: <b className="money-nowrap">{toman(r.creditSummary.totalRepayment)}</b>
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {([
-                { key: "disbursed" as const, label: "تسهیلات دریافتی", items: r.creditSummary.disbursedItems },
-                { key: "bnpl" as const, label: "خرید با اعتبار اقساطی", items: r.creditSummary.bnplItems },
-                { key: "repayment" as const, label: "اقساط و بدهی پرداخت‌شده", items: r.creditSummary.repaymentItems },
-              ]).map((group) =>
-                group.items.length > 0 ? (
-                  <div key={group.key} className="mrep-credit-group" data-kind={group.key}>
-                    <span className="mrep-credit-group-lbl">{group.label}</span>
-                    <div className="mrep-credit-chips">
-                      {group.items.map((item) => (
-                        <div key={`${group.key}-${item.providerName}`} className="mrep-credit-chip" data-kind={group.key}>
-                          {item.logoPath ? (
-                            <img
-                              src={item.logoPath}
-                              alt=""
-                              width={22}
-                              height={22}
-                              className="mrep-credit-logo"
-                            />
-                          ) : (
-                            <ReceiptAccountLogo accountName={item.providerName} size={22} />
-                          )}
-                          <div className="mrep-credit-chip-info">
-                            <b>{item.providerName}</b>
-                            <small className="money-nowrap">
-                              {toman(item.toman)}
-                              {item.count > 1 ? ` · ${faCount(item.count)}` : ""}
-                            </small>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+        {r.creditSummary.hasActivity && (() => {
+          const hasCreditOrLoan =
+            r.creditSummary.disbursedItems.length > 0 || r.creditSummary.bnplItems.length > 0;
+          return (
+            <section className="mrep-section mrep-keep">
+              <SectionTitle
+                icon="scale"
+                tone={hasCreditOrLoan ? "#2d64b3" : "#b87a1a"}
+                title={hasCreditOrLoan ? "تسهیلات، اعتبار و بازپرداخت اقساط" : "اقساط و بازپرداخت بدهی"}
+                count={
+                  r.creditSummary.disbursedItems.length +
+                  r.creditSummary.bnplItems.length +
+                  r.creditSummary.repaymentItems.length
+                }
+              />
+              <div className="mrep-credit-card">
+                <div className="mrep-credit-head">
+                  <b>
+                    {hasCreditOrLoan
+                      ? "گردش تسهیلات و خریدهای اعتباری"
+                      : "اقساط و بدهی پرداخت‌شده از حساب بانکی"}
+                  </b>
+                  <div className="mrep-credit-totals">
+                    {D(r.creditSummary.totalDisbursed).gt(0) && (
+                      <span className="mrep-credit-kpi" data-kind="disbursed">
+                        تسهیلات: <b className="money-nowrap">{toman(r.creditSummary.totalDisbursed)}</b>
+                      </span>
+                    )}
+                    {D(r.creditSummary.totalBnpl).gt(0) && (
+                      <span className="mrep-credit-kpi" data-kind="bnpl">
+                        اعتباری: <b className="money-nowrap">{toman(r.creditSummary.totalBnpl)}</b>
+                      </span>
+                    )}
+                    {D(r.creditSummary.totalRepayment).gt(0) && (
+                      <span className="mrep-credit-kpi" data-kind="repayment">
+                        اقساط: <b className="money-nowrap">{toman(r.creditSummary.totalRepayment)}</b>
+                      </span>
+                    )}
                   </div>
-                ) : null
-              )}
+                </div>
 
-              <p className="mrep-credit-note">
-                دریافت تسهیلات و بازپرداخت اقساط در نقدینگی مؤثرند؛ خریدهای اعتباری از سقف سرویس مربوطه کسر شده‌اند.
-              </p>
-            </div>
-          </section>
-        )}
+                {([
+                  { key: "disbursed" as const, label: "تسهیلات دریافتی", items: r.creditSummary.disbursedItems },
+                  { key: "bnpl" as const, label: "خرید با اعتبار اقساطی", items: r.creditSummary.bnplItems },
+                  { key: "repayment" as const, label: "اقساط و بدهی پرداخت‌شده", items: r.creditSummary.repaymentItems },
+                ]).map((group) =>
+                  group.items.length > 0 ? (
+                    <div key={group.key} className="mrep-credit-group" data-kind={group.key}>
+                      {(hasCreditOrLoan || group.key !== "repayment") && (
+                        <span className="mrep-credit-group-lbl">{group.label}</span>
+                      )}
+                      <div className="mrep-credit-chips">
+                        {group.items.map((item) => (
+                          <div
+                            key={`${group.key}-${item.providerName}-${item.sourceAccount ?? ""}`}
+                            className="mrep-credit-chip"
+                            data-kind={group.key}
+                          >
+                            {item.logoPath ? (
+                              <img
+                                src={item.logoPath}
+                                alt=""
+                                width={22}
+                                height={22}
+                                className="mrep-credit-logo"
+                              />
+                            ) : (
+                              <ReceiptAccountLogo accountName={item.providerName} size={22} />
+                            )}
+                            <div className="mrep-credit-chip-info">
+                              <b>{item.providerName}</b>
+                              <small className="money-nowrap">
+                                {toman(item.toman)}
+                                {item.count > 1 ? ` · ${faCount(item.count)}` : ""}
+                              </small>
+                              {item.sourceAccount && (
+                                <span className="mrep-credit-source">
+                                  <ReceiptAccountLogo accountName={item.sourceAccount} size={14} />
+                                  <span>از {item.sourceAccount}</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null
+                )}
+
+                <p className="mrep-credit-note">
+                  {hasCreditOrLoan
+                    ? "دریافت تسهیلات در نقدینگی ورودی و بازپرداخت اقساط از حساب‌های بانکی در جریان نقدی خروجی لحاظ شده‌اند؛ خریدهای اعتباری از سقف سرویس مربوطه کسر شده‌اند."
+                    : "این مبالغ مستقیماً از حساب‌های بانکی یا نقدینگی شما پرداخت شده و از محل تسهیلات یا اعتبار جدید نبوده‌اند."}
+                </p>
+              </div>
+            </section>
+          );
+        })()}
 
         {r.plannedPurchases.length > 0 && (
           <section className="mrep-section mrep-keep">

@@ -4078,29 +4078,36 @@ a.month-picker-cell:hover { background: var(--hover); }
 }
 .mrep-stable-path {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.4rem 0.65rem;
+  gap: 0.45rem 0.65rem;
   padding: 0.42rem 0.65rem;
   border-radius: 10px;
   border: 1px solid #e2ecf2;
   background: rgba(255, 255, 255, 0.88);
+  min-width: 0;
 }
 .mrep-stable-route {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.32rem 0.4rem;
+  gap: 0.28rem 0.36rem;
   min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.mrep-stable-route::-webkit-scrollbar { display: none; }
 .mrep-stable-node {
   display: inline-flex;
   align-items: center;
-  gap: 0.32rem;
+  gap: 0.28rem;
   font-size: 0.71rem;
   font-weight: 700;
   color: var(--p-ink);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .mrep-stable-arrow {
   color: var(--p-ink-3);
@@ -4110,6 +4117,7 @@ a.month-picker-cell:hover { background: var(--hover); }
   font-size: 0.73rem;
   font-weight: 800;
   color: var(--p-pos);
+  flex-shrink: 0;
   margin-inline-start: auto;
 }
 .mrep-stable-note {
@@ -4212,6 +4220,16 @@ a.month-picker-cell:hover { background: var(--hover); }
   font-size: 0.65rem;
   color: var(--p-ink-3);
   font-weight: 600;
+}
+.mrep-credit-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.14rem;
+  font-size: 0.63rem;
+  font-weight: 700;
+  color: var(--p-ink-2);
+  white-space: nowrap;
 }
 .mrep-credit-note {
   margin: 0;
@@ -4513,8 +4531,34 @@ a.month-picker-cell:hover { background: var(--hover); }
   .mrep-kpi { padding: 0.72rem 0.65rem; }
   .mrep-kpi > b,
   .mrep-kpi-val { font-size: 0.95rem; }
+  .mrep-stable-path { flex-direction: column; align-items: stretch; gap: 0.28rem; padding: 0.45rem 0.55rem; }
+  .mrep-stable-route { gap: 0.2rem; }
+  .mrep-stable-node { font-size: 0.64rem; gap: 0.2rem; }
+  .mrep-stable-node .acct-composed-mark,
+  .mrep-stable-node .asset-logo-fallback,
+  .mrep-stable-node img { transform: scale(0.86); transform-origin: center; }
+  .mrep-stable-arrow { width: 12px; height: 12px; }
+  .mrep-stable-path-amt { font-size: 0.7rem; align-self: flex-end; }
+  .mrep-table { table-layout: fixed; }
+  .mrep-table th, .mrep-table td { padding: 0.45rem 0.4rem; }
+  .mrep-table th:nth-child(1), .mrep-table td:nth-child(1) { width: 3.35rem; font-size: 0.68rem; }
+  .mrep-table th:nth-child(2), .mrep-table td:nth-child(2) { width: auto; min-width: 0; }
   .mrep-table th:nth-child(3), .mrep-table td:nth-child(3) { display: none; }
-  .mrep-cat-mobile { display: inline-flex; }
+  .mrep-table th:nth-child(4), .mrep-table td:nth-child(4) { width: 6.35rem; font-size: 0.7rem; }
+  .mrep-row-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; font-size: 0.72rem; }
+  .mrep-row-badges { flex-wrap: nowrap; overflow: hidden; max-width: 100%; gap: 0.25rem; }
+  .mrep-type { flex-shrink: 0; white-space: nowrap; font-size: 0.61rem; padding: 0.03rem 0.38rem; }
+  .mrep-cat-mobile {
+    display: inline-block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.61rem;
+    padding: 0.03rem 0.4rem;
+    border-radius: 7px;
+  }
 }
 
 /* The off-screen copy «دانلود PDF» draws: A4 width and the print layout,
@@ -4530,7 +4574,16 @@ a.month-picker-cell:hover { background: var(--hover); }
 .mrep[data-capture] .mrep-kpi > b,
 .mrep[data-capture] .mrep-kpi-val { font-size: 1.02rem; flex-wrap: nowrap; white-space: nowrap; }
 .mrep[data-capture] .mrep-kpi .money-unit { font-size: 0.68em; white-space: nowrap; flex-shrink: 0; }
+.mrep[data-capture] .mrep-stable-path { flex-direction: row; align-items: center; gap: 0.45rem 0.65rem; padding: 0.42rem 0.65rem; }
+.mrep[data-capture] .mrep-stable-node { font-size: 0.71rem; gap: 0.28rem; }
+.mrep[data-capture] .mrep-stable-node .acct-composed-mark,
+.mrep[data-capture] .mrep-stable-node .asset-logo-fallback,
+.mrep[data-capture] .mrep-stable-node img { transform: none; }
+.mrep[data-capture] .mrep-table { table-layout: auto; }
+.mrep[data-capture] .mrep-table th, .mrep[data-capture] .mrep-table td { width: auto; padding: 0.5rem 0.65rem; font-size: 0.75rem; }
 .mrep[data-capture] .mrep-table th:nth-child(3), .mrep[data-capture] .mrep-table td:nth-child(3) { display: table-cell; }
+.mrep[data-capture] .mrep-row-desc { white-space: normal; overflow: visible; text-overflow: clip; }
+.mrep[data-capture] .mrep-row-badges { flex-wrap: wrap; overflow: visible; }
 .mrep[data-capture] .mrep-cat-mobile { display: none; }
 html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) { filter: none !important; }
 
@@ -4555,7 +4608,16 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   .mrep-kpi .money-unit { font-size: 0.68em !important; white-space: nowrap !important; flex-shrink: 0 !important; }
   .mrep-head { grid-template-columns: auto 1fr auto !important; text-align: initial; }
   .mrep-head-meta { justify-items: end; }
+  .mrep-stable-path { flex-direction: row !important; align-items: center !important; gap: 0.45rem 0.65rem !important; padding: 0.42rem 0.65rem !important; }
+  .mrep-stable-node { font-size: 0.71rem !important; gap: 0.28rem !important; }
+  .mrep-stable-node .acct-composed-mark,
+  .mrep-stable-node .asset-logo-fallback,
+  .mrep-stable-node img { transform: none !important; }
+  .mrep-table { table-layout: auto !important; }
+  .mrep-table th, .mrep-table td { width: auto !important; padding: 0.5rem 0.65rem !important; font-size: 0.75rem !important; }
   .mrep-table th:nth-child(3), .mrep-table td:nth-child(3) { display: table-cell !important; }
+  .mrep-row-desc { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; font-size: 0.75rem !important; }
+  .mrep-row-badges { flex-wrap: wrap !important; overflow: visible !important; }
   .mrep-cat-mobile { display: none !important; }
   .mrep-table thead { display: table-header-group; }
   .mrep-keep, .mrep-kpis, .mrep-section h2 { break-inside: avoid; }
