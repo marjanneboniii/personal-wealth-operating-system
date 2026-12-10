@@ -157,14 +157,68 @@ export function humanizeEntry(e: LedgerRow): HumanTx {
   };
 }
 
-/** Human money-flow sentence — never uses debit/credit jargon. */
+function extractAccountPlace(account: string): string {
+  const parts = plainAccountName(account).trim().split(/\s+[-—–]\s+/);
+  return (parts.length >= 2 ? parts[parts.length - 1] : parts[0]).trim();
+}
+
+/** Human money-flow sentence — concise, Persian-first, and never uses debit/credit jargon. */
 export function moneyFlowLabel(from: string | null, to: string | null): string | null {
-  const pFrom = from != null ? plainAccountName(from) : null;
-  const pTo = to != null ? plainAccountName(to) : null;
-  if (pFrom && pTo) return `از ${pFrom} به ${pTo}`;
-  if (pFrom) return `از ${pFrom}`;
-  if (pTo) return `به ${pTo}`;
-  return null;
+  const pFrom = from != null ? plainAccountName(from).trim() : "";
+  const pTo = to != null ? plainAccountName(to).trim() : "";
+  if (!pFrom && !pTo) return null;
+  if (pFrom && !pTo) return `از ${pFrom}`;
+  if (!pFrom && pTo) return `به ${pTo}`;
+  const fParts = pFrom.split(/\s+[-—–]\s+/);
+  const tParts = pTo.split(/\s+[-—–]\s+/);
+  if (fParts.length === 2 && tParts.length === 2) {
+    const [fAsset, fPlace] = fParts;
+    const [tAsset, tPlace] = tParts;
+    if (fAsset === tAsset) return `${fAsset}: ${fPlace} ← ${tPlace}`;
+    if (fPlace === tPlace) return `${fPlace}: ${fAsset} ← ${tAsset}`;
+  }
+  if (fParts.length === 2) return `${fParts[0]} (${fParts[1]}) ← ${pTo}`;
+  if (tParts.length === 2) return `${pFrom} ← ${tParts[0]} (${tParts[1]})`;
+  return `${pFrom} ← ${pTo}`;
+}
+
+export function localizeStablecoinsInText(text: string): string {
+  return text
+    .replace(/\bUSDT\b/gi, "تتر")
+    .replace(/\bUSDC\b/gi, "یو اس دی سی")
+    .replace(/\bUSDS\b/gi, "یو‌اس‌دی‌اس")
+    .replace(/\bUSDE\b/gi, "اتنا یو‌اس‌دی‌ای")
+    .replace(/\bUSDG\b/gi, "یو اس دی جی")
+    .replace(/\bPYUSD\b/gi, "پی‌پل یو‌اس‌دی");
+}
+
+/**
+ * Makes verbose transfer / withdrawal / conversion descriptions concise and clear
+ * while replacing generic «صرافی» / «بانک» with actual account names when available.
+ */
+export function formatConciseTxDescription(
+  description: string,
+  from: string | null,
+  to: string | null
+): string {
+  const localized = localizeStablecoinsInText(description).trim();
+
+  const withdrawMatch = /^برداشت از صرافی به بانک(?:\s+برای\s+(?:تأمین\s+)?بودجه\s+«(.+?)»)?/.exec(localized);
+  if (withdrawMatch) {
+    const exchangeName = from ? extractAccountPlace(from) : "صرافی";
+    const bankName = to ? plainAccountName(to).trim() : "بانک";
+    const budgetTitle = withdrawMatch[1];
+    return budgetTitle
+      ? `برداشت از ${exchangeName} به ${bankName} (بودجه «${budgetTitle}»)`
+      : `برداشت از ${exchangeName} به ${bankName}`;
+  }
+
+  if (/^انتقال از\s+/.test(localized) && from && to) {
+    const concise = moneyFlowLabel(from, to);
+    if (concise) return `انتقال ${concise}`;
+  }
+
+  return localized;
 }
 
 /*

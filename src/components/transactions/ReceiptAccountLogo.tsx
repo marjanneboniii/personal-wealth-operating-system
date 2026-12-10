@@ -18,7 +18,7 @@ function inferSymbolFromName(rawName: string): string {
   return CRYPTO_SYMBOL_BY_NAME.get(key) ?? "";
 }
 
-type SpecialAccountKind = "salary" | "income" | "profit" | "rent" | "cash" | "opening" | "debt";
+type SpecialAccountKind = "salary" | "income" | "profit" | "rent" | "cash" | "opening" | "debt" | "installment";
 
 function detectSpecialAccountKind(name: string, entryType?: string | null): SpecialAccountKind | null {
   const n = name.trim().toLowerCase();
@@ -27,7 +27,8 @@ function detectSpecialAccountKind(name: string, entryType?: string | null): Spec
   if (/اجاره|رهن|ملک|rent/.test(n)) return "rent";
   if (/نقد|کیف\s*پول\s*نقد|صندوق\s*نقد|cash/.test(n)) return "cash";
   if (/موجودی\s*آغازین|افتتاحیه|سرمایه/.test(n)) return "opening";
-  if (/بدهی|وام|قسط|تسهیلات|چک/.test(n)) return "debt";
+  if (/قسط|اقساط|بازپرداخت|installment/.test(n)) return "installment";
+  if (/بدهی|وام|تسهیلات|چک/.test(n)) return "debt";
   if (/درآمد|فریلنس|پروژه|کسب|فروش|کارمزد|income|freelance/.test(n) || entryType === "income") return "income";
   return null;
 }
@@ -40,6 +41,7 @@ const SPECIAL_STYLES: Record<SpecialAccountKind, { bg: string; ink: string; labe
   cash: { bg: "#f5ebe4", ink: "#8b4c24", label: "نقد و صندوق" },
   opening: { bg: "#eef1f5", ink: "#334155", label: "موجودی آغازین" },
   debt: { bg: "#fdeced", ink: "#b4232c", label: "بدهی و تعهد" },
+  installment: { bg: "#fef7e8", ink: "#b87a1a", label: "پرداخت اقساط" },
 };
 
 /** Circular pastel minimal Tavazon logo for single-logo non-bank/non-exchange accounts (salary, income, etc.). */
@@ -113,6 +115,13 @@ function SpecialAccountMark({ kind, size, title }: { kind: SpecialAccountKind; s
           <>
             <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z" {...stroke} />
             <path d="M9.5 12h5" {...stroke} />
+          </>
+        )}
+        {kind === "installment" && (
+          <>
+            <rect x="4" y="5" width="16" height="15" rx="2.5" {...stroke} />
+            <path d="M8 3.5v3M16 3.5v3M4 9.5h16" {...stroke} />
+            <path d="m9.2 14.5 2 2 3.8-3.8" {...stroke} />
           </>
         )}
       </svg>

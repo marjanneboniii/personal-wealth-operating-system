@@ -25,7 +25,8 @@ import {
 import type { TxRow } from "@/features/ledger/queries";
 import { getSupportedCryptoBySymbol } from "@/features/pricing/supportedAssets";
 import { jalaliMonthLength, jalaliToIso, toJalali } from "@/lib/format";
-import { humanizeEntry, moneyFlowLabel, plainAccountName, type HumanTx } from "@/lib/tx";
+import { formatConciseTxDescription, humanizeEntry, moneyFlowLabel, plainAccountName, type HumanTx } from "@/lib/tx";
+import { currencyLabel } from "@/lib/format";
 
 export type ReportMonth = { y: number; m: number };
 
@@ -107,6 +108,8 @@ export type StablecoinConversionPath = {
   logoUrl: string | null;
   qty: string;
   toman: string;
+  netBankToman: string | null;
+  transferFeeToman: string;
   sourceAccount: string;
   intermediateAccount: string;
   destinationBank: string | null;
@@ -114,6 +117,8 @@ export type StablecoinConversionPath = {
 
 export type StablecoinLiquiditySummary = {
   totalTomanOut: string;
+  totalBankNetToman: string;
+  totalTransferFeeToman: string;
   items: StablecoinOutflowItem[];
   paths: StablecoinConversionPath[];
 };
@@ -124,6 +129,7 @@ export type CreditAndLoanItem = {
   kind: CreditActivityKind;
   providerName: string;
   logoPath: string | null;
+  sourceAccount: string | null;
   toman: string;
   count: number;
 };
@@ -280,19 +286,48 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       destinationBank: string | null;
       qty: Decimal;
       toman: Decimal;
+      netBankToman: Decimal | null;
+      transferFeeToman: Decimal;
     }
   >();
   const creditMap = new Map<
     string,
-    { kind: CreditActivityKind; providerName: string; logoPath: string | null; toman: Decimal; count: number }
+    {
+      kind: CreditActivityKind;
+      providerName: string;
+      logoPath: string | null;
+      sourceAccount: string | null;
+      toman: Decimal;
+      count: number;
+    }
   >();
-  const addCreditItem = (kind: CreditActivityKind, providerName: string, logoPath: string | null, amount: Decimal) => {
-    const key = `${kind}::${providerName}`;
-    const cur = creditMap.get(key) ?? { kind, providerName, logoPath, toman: Decimal.zero(), count: 0 };
+  const addCreditItem = (
+    kind: CreditActivityKind,
+    providerName: string,
+    logoPath: string | null,
+    amount: Decimal,
+    sourceAccount: string | null = null
+  ) => {
+    const key = `${kind}::${providerName}::${sourceAccount ?? ""}`;
+    const cur = creditMap.get(key) ?? {
+      kind,
+      providerName,
+      logoPath,
+      sourceAccount,
+      toman: Decimal.zero(),
+      count: 0,
+    };
     if (!cur.logoPath && logoPath) cur.logoPath = logoPath;
     cur.toman = cur.toman.add(amount);
     cur.count += 1;
     creditMap.set(key, cur);
+  };
+
+  const toTomanQty = (line: TxRow["lines"][number] | undefined): Decimal => {
+    if (!line) return Decimal.zero();
+    const sym = (line.symbol || "").toUpperCase();
+    const q = D(line.quantity).abs();
+    return sym === "IRR" ? q.div(10) : q;
   };
 
   const transferOutbounds = txs
@@ -303,18 +338,57 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       const toLine = tx.lines.find((l) => l.accountType === "asset" && D(l.quantity).gt(0));
       const from = plainAccountName(fromLine?.account ?? h.from ?? "");
       const to = plainAccountName(toLine?.account ?? h.to ?? "");
-      return { entryDate: tx.entryDate, from, to };
+      const fromSym = (fromLine?.symbol || "").toUpperCase();
+      const toSym = (toLine?.symbol || "").toUpperCase();
+      const grossFromExchange =
+        fromLine && (fromSym === "IRT" || fromSym === "IRR")
+          ? toTomanQty(fromLine)
+          : h.nativeIrt
+            ? D(h.nativeIrt)
+            : Decimal.zero();
+      const netToBank =
+        toLine && (toSym === "IRT" || toSym === "IRR")
+          ? toTomanQty(toLine)
+          : grossFromExchange;
+      const feeToman = grossFromExchange.gt(netToBank)
+        ? grossFromExchange.sub(netToBank)
+        : Decimal.zero();
+      return { entryDate: tx.entryDate, from, to, grossFromExchange, netToBank, feeToman };
     })
     .filter((t) => t.from && t.to && t.from !== t.to);
 
-  const findDestinationBank = (intermediateAccount: string, entryDate: string): string | null => {
+  const matchOutboundTransfer = (
+    intermediateAccount: string,
+    entryDate: string,
+    legToman: Decimal
+  ): { destinationBank: string; netBankToman: Decimal; transferFeeToman: Decimal } | null => {
     if (!intermediateAccount) return null;
-    const onOrAfter = transferOutbounds.find(
-      (t) => t.from === intermediateAccount && t.entryDate >= entryDate
+    const candidates = transferOutbounds.filter((t) => t.from === intermediateAccount);
+    if (candidates.length === 0) return null;
+    const onOrAfter = candidates.filter((t) => t.entryDate >= entryDate);
+    const pool = onOrAfter.length > 0 ? onOrAfter : candidates;
+    const sorted = [...pool].sort((a, b) =>
+      a.grossFromExchange.sub(legToman).abs().cmp(b.grossFromExchange.sub(legToman).abs())
     );
-    if (onOrAfter) return onOrAfter.to;
-    const anyInMonth = transferOutbounds.find((t) => t.from === intermediateAccount);
-    return anyInMonth ? anyInMonth.to : null;
+    const best = sorted[0];
+    if (
+      best.grossFromExchange.lte(0) ||
+      best.grossFromExchange.lte(legToman) ||
+      best.grossFromExchange.sub(legToman).abs().lte(1)
+    ) {
+      return {
+        destinationBank: best.to,
+        netBankToman: best.netToBank,
+        transferFeeToman: best.feeToman,
+      };
+    }
+    const ratio = legToman.div(best.grossFromExchange);
+    const feeShare = D(best.feeToman.mul(ratio).toFixed(0));
+    return {
+      destinationBank: best.to,
+      netBankToman: legToman.sub(feeShare),
+      transferFeeToman: feeShare,
+    };
   };
 
   const rows: ReportRow[] = txs.map((tx) => {
@@ -353,9 +427,11 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       } else if (DEBT_TYPES.has(tx.type)) {
         debtPaid = debtPaid.add(toman);
         const liabAcct = tx.lines.find((l) => l.accountType === "liability")?.account;
+        const paidFromAsset = tx.lines.find((l) => l.accountType === "asset" && D(l.quantity).lt(0))?.account;
+        const sourceAccount = plainAccountName(paidFromAsset || "").trim() || null;
         const rawProvider = plainAccountName(liabAcct || h.to || h.from || "").trim();
         const providerName = rawProvider || "پرداخت قسط و بدهی";
-        addCreditItem("repayment", providerName, resolveCreditLogo(providerName, tx.description), toman);
+        addCreditItem("repayment", providerName, resolveCreditLogo(providerName, tx.description), toman, sourceAccount);
       } else if (tx.type === "debt") {
         const liabAcct = tx.lines.find((l) => l.accountType === "liability")?.account;
         const rawProvider = plainAccountName(liabAcct || h.from || h.to || "").trim();
@@ -386,11 +462,12 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
     }
 
     if (tx.type === "sell" || tx.type === "fx" || tx.type === "fx_convert" || tx.type === "buy") {
-      const stableLines = tx.lines.filter(
-        (l) => l.accountType === "asset" && STABLECOIN_SYMBOLS.has((l.symbol || "").toUpperCase())
-      );
+      const assetLines = tx.lines.filter((l) => {
+        const sym = (l.symbol || "").toUpperCase();
+        return l.accountType === "asset" && sym !== "" && sym !== "IRT" && sym !== "IRR";
+      });
       if (tx.type === "buy") {
-        for (const line of stableLines) {
+        for (const line of assetLines) {
           const qty = D(line.quantity);
           if (qty.gt(0)) {
             const sym = line.symbol.toUpperCase();
@@ -405,17 +482,12 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
           }
         }
       } else {
-        const outLines = stableLines.filter((l) => D(l.quantity).lt(0));
+        const outLines = assetLines.filter((l) => D(l.quantity).lt(0));
         const irtLeg = tx.lines.find(
           (l) => l.accountType === "asset" && (l.symbol === "IRT" || l.symbol === "IRR") && D(l.quantity).gt(0)
         );
-        const legToman = irtLeg
-          ? irtLeg.symbol === "IRR"
-            ? D(irtLeg.quantity).div(10)
-            : D(irtLeg.quantity)
-          : toman ?? Decimal.zero();
-
-        if (outLines.length > 0) {
+        if (outLines.length > 0 && irtLeg) {
+          const legToman = irtLeg.symbol === "IRR" ? D(irtLeg.quantity).div(10) : D(irtLeg.quantity);
           const totalOutQty = outLines.reduce((s, l) => s.add(D(l.quantity).abs()), Decimal.zero());
           for (const outLine of outLines) {
             const sym = outLine.symbol.toUpperCase();
@@ -434,8 +506,9 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
             stablecoinMap.set(sym, cur);
 
             const sourceAccount = plainAccountName(outLine.account || h.from || "");
-            const intermediateAccount = plainAccountName(irtLeg?.account || h.to || "کیف پول ریالی");
-            const destinationBank = findDestinationBank(intermediateAccount, tx.entryDate);
+            const intermediateAccount = plainAccountName(irtLeg.account || h.to || "کیف پول ریالی");
+            const matched = matchOutboundTransfer(intermediateAccount, tx.entryDate, partToman);
+            const destinationBank = matched?.destinationBank ?? null;
             const routeKey = `${sym}::${sourceAccount}::${intermediateAccount}::${destinationBank ?? ""}`;
             const rCur = routeMap.get(routeKey) ?? {
               symbol: sym,
@@ -444,9 +517,15 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
               destinationBank,
               qty: Decimal.zero(),
               toman: Decimal.zero(),
+              netBankToman: null,
+              transferFeeToman: Decimal.zero(),
             };
             rCur.qty = rCur.qty.add(qty);
             rCur.toman = rCur.toman.add(partToman);
+            if (matched) {
+              rCur.netBankToman = (rCur.netBankToman ?? Decimal.zero()).add(matched.netBankToman);
+              rCur.transferFeeToman = rCur.transferFeeToman.add(matched.transferFeeToman);
+            }
             routeMap.set(routeKey, rCur);
           }
         }
@@ -465,17 +544,20 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       }
     }
 
+    const localizedDescription = formatConciseTxDescription(tx.description, h.from, h.to);
+    const conciseFlow = tx.type === "expense" ? null : moneyFlowLabel(h.from, h.to);
+
     return {
       id: tx.id,
       entryDate: tx.entryDate,
       day,
       type: tx.type,
       typeLabel: h.typeLabel,
-      description: tx.description,
+      description: localizedDescription,
       category: leaf,
       categoryCode,
       categoryParentCode,
-      flow: moneyFlowLabel(h.from, tx.type === "expense" ? null : h.to),
+      flow: conciseFlow,
       sign: h.sign,
       toman: toman ? toman.toFixed(0) : null,
       approx,
@@ -492,41 +574,46 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       const meta = getSupportedCryptoBySymbol(symbol);
       return {
         symbol,
-        persianName: STABLECOIN_PERSIAN[symbol] ?? meta?.displayName ?? symbol,
+        persianName: STABLECOIN_PERSIAN[symbol] ?? meta?.displayName ?? currencyLabel(symbol),
         logoUrl: meta?.logoUrl ?? null,
-        soldQty: v.soldQty.toFixed(2).replace(/\.?0+$/, ""),
-        boughtQty: v.boughtQty.toFixed(2).replace(/\.?0+$/, ""),
+        soldQty: v.soldQty.toFixed(6).replace(/\.?0+$/, ""),
+        boughtQty: v.boughtQty.toFixed(6).replace(/\.?0+$/, ""),
         tomanOut: v.tomanOut.toFixed(0),
         sellCount: v.sellCount,
       };
     })
     .sort((a, b) => D(b.tomanOut).cmp(D(a.tomanOut)));
 
-  const stablecoinPaths: StablecoinConversionPath[] = [...routeMap.values()]
+  const allAssetPaths: StablecoinConversionPath[] = [...routeMap.values()]
     .filter((r) => r.qty.gt(0))
     .map((r) => {
       const meta = getSupportedCryptoBySymbol(r.symbol);
       return {
         symbol: r.symbol,
-        persianName: STABLECOIN_PERSIAN[r.symbol] ?? meta?.displayName ?? r.symbol,
+        persianName: STABLECOIN_PERSIAN[r.symbol] ?? meta?.displayName ?? currencyLabel(r.symbol),
         logoUrl: meta?.logoUrl ?? null,
-        qty: r.qty.toFixed(2).replace(/\.?0+$/, ""),
+        qty: r.qty.toFixed(6).replace(/\.?0+$/, ""),
         toman: r.toman.toFixed(0),
+        netBankToman: r.netBankToman ? r.netBankToman.toFixed(0) : null,
+        transferFeeToman: r.transferFeeToman.toFixed(0),
         sourceAccount: r.sourceAccount,
         intermediateAccount: r.intermediateAccount,
         destinationBank: r.destinationBank,
       };
     })
-    .sort((a, b) => D(b.toman).cmp(D(a.toman)))
-    .slice(0, 4);
+    .sort((a, b) => D(b.netBankToman ?? b.toman).cmp(D(a.netBankToman ?? a.toman)));
 
+  const stablecoinPaths = allAssetPaths.slice(0, 4);
   const totalStablecoinTomanOut = stablecoinItems.reduce((s, item) => s.add(item.tomanOut), Decimal.zero());
+  const totalBankNetToman = allAssetPaths.reduce((s, p) => s.add(p.netBankToman ?? p.toman), Decimal.zero());
+  const totalTransferFeeToman = allAssetPaths.reduce((s, p) => s.add(p.transferFeeToman), Decimal.zero());
 
   const allCreditItems: CreditAndLoanItem[] = [...creditMap.values()]
     .map((c) => ({
       kind: c.kind,
       providerName: c.providerName,
       logoPath: c.logoPath,
+      sourceAccount: c.sourceAccount,
       toman: c.toman.toFixed(0),
       count: c.count,
     }))
@@ -567,6 +654,8 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       .sort((a, b) => D(b.inflow).add(b.outflow).cmp(D(a.inflow).add(a.outflow))),
     stablecoinLiquidity: {
       totalTomanOut: totalStablecoinTomanOut.toFixed(0),
+      totalBankNetToman: totalBankNetToman.toFixed(0),
+      totalTransferFeeToman: totalTransferFeeToman.toFixed(0),
       items: stablecoinItems,
       paths: stablecoinPaths,
     },

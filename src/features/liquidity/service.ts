@@ -906,10 +906,13 @@ export async function executeTransferStep(
     //   fromAccountId: -(netToBank + fee) = -grossAmount
     //   toAccountId:   +netToBank
     //   feeAccountId:  +fee
+    const fromParts = fromAcc.name.trim().split(/\s+[-—–]\s+/);
+    const exchangeLabel = (fromParts.length >= 2 ? fromParts[fromParts.length - 1] : fromAcc.name).trim();
+    const bankLabel = toAcc.name.trim();
     const entry = await recordTransfer(
       {
         entryDate,
-        description: `برداشت از صرافی به بانک برای بودجه «${flow.title}»`,
+        description: `برداشت از ${exchangeLabel} به ${bankLabel} (بودجه «${flow.title}»)`,
         fromAccountId: fromAcc.id,
         toAccountId: toAcc.id,
         assetId: fromAcc.assetId,

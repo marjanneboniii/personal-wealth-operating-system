@@ -251,20 +251,20 @@ const EXPENSE_BY_CODE: Record<string, ExpenseVisualSpec> = {
 const KEYWORD_VISUALS: Array<{ re: RegExp; spec: ExpenseVisualSpec }> = [
   // ── FOD custom & detailed items ──
   { re: /بستنی|فالوده|آیس|ice\s?cream/, spec: { key: "fod_icecream", color: "#ec4899" } },
-  { re: /آش\b|آش‌|آش رشته|آش شله/, spec: { key: "fod_ash", color: "#15803d" } },
+  { re: /آش(?:$|\s|[‌\-_])|آش‌|آش رشته|آش شله/, spec: { key: "fod_ash", color: "#15803d" } },
   { re: /حلیم|هلیم|شله/, spec: { key: "fod_haleem", color: "#b45309" } },
   { re: /تخم\s?مرغ|تخم‌مرغ/, spec: { key: "fod_egg", color: "#d97706" } },
-  { re: /مرغ\b|جوجه|بال|ران مرغ/, spec: { key: "fod_poultry", color: "#ea580c" } },
+  { re: /(?:^|[\s‌\-_«"(])مرغ(?!داری)(?=$|[\s‌\-_»").،,])|جوجه|بال|ران مرغ|مرغ کامل/, spec: { key: "fod_poultry", color: "#ea580c" } },
   { re: /ماهی|میگو|تن ماهی|آبزی/, spec: { key: "fod_fish", color: "#0284c7" } },
   { re: /گوشت|قصاب|استیک|چرخ‌کرده|پروتئین/, spec: { key: "fod_meat", color: "#dc2626" } },
   { re: /نخود|لوبیا|عدس|لپه|حبوبات|ماش/, spec: { key: "fod_legumes", color: "#ca8a04" } },
-  { re: /ترشی|خیارشور|زیتون‌پرورده|شور\b/, spec: { key: "fod_pickle", color: "#65a30d" } },
-  { re: /نان\b|نون|غلات|برنج|ماکارونی|پاستا|بربری|سنگک|لواش|نانوایی/, spec: { key: "fod_bread", color: "#d97706" } },
+  { re: /ترشی|خیارشور|زیتون‌پرورده|(?:^|\s)شور(?=$|\s)/, spec: { key: "fod_pickle", color: "#65a30d" } },
+  { re: /(?:^|\s)نان(?=$|\s)|نون|غلات|برنج|ماکارونی|پاستا|بربری|سنگک|لواش|نانوایی/, spec: { key: "fod_bread", color: "#d97706" } },
   { re: /شیرینی|دسر|کیک|باقلوا|قنادی|کلوچه|دونات/, spec: { key: "fod_dessert", color: "#db2777" } },
   { re: /نوشیدنی|آبمیوه|نوشابه|دلستر|دوغ|شربت|آب معدنی/, spec: { key: "fod_drink", color: "#0891b2" } },
   { re: /قهوه|چای|دمنوش|نسکافه|اسپرسو|چایخانه/, spec: { key: "fod_tea_coffee", color: "#78350f" } },
   { re: /کافه|کافی‌شاپ|لاته|کاپوچینو/, spec: { key: "fod_cafe", color: "#92400e" } },
-  { re: /لبنیات|شیر\b|ماست|پنیر|کره|خامه|کشک/, spec: { key: "fod_dairy", color: "#0284c7" } },
+  { re: /لبنیات|(?:^|\s)شیر(?=$|\s)|ماست|پنیر|کره|خامه|کشک/, spec: { key: "fod_dairy", color: "#0284c7" } },
   { re: /آجیل|خشکبار|پسته|بادام|گردو|فندق|تخمه|کشمش/, spec: { key: "fod_nuts", color: "#b45309" } },
   { re: /ادویه|چاشنی|روغن|رب|سس|نمک|زردچوبه|زعفران/, spec: { key: "fod_spice", color: "#d97706" } },
   { re: /تنقلات|چیپس|پفک|شکلات|پاستیل|بیسکویت/, spec: { key: "fod_snack", color: "#f97316" } },
@@ -377,11 +377,15 @@ export function resolveExpenseVisual(
   const exactByCode = c ? EXPENSE_BY_CODE[c] : undefined;
   const isGenericOrGroupCode = !exactByCode || exactByCode.key.startsWith("grp_") || c.endsWith("-OTHER");
 
+  const n = (categoryName ?? "").replace(/ي/g, "ی").replace(/ك/g, "ک").toLowerCase().trim();
+  if (n && /(?:^|[\s‌\-_«"(])مرغ(?!داری)(?=$|[\s‌\-_»").،,])|جوجه|ران مرغ|مرغ کامل/.test(n)) {
+    return { key: "fod_poultry", color: "#ea580c" };
+  }
+
   if (exactByCode && !isGenericOrGroupCode) {
     return exactByCode;
   }
 
-  const n = (categoryName ?? "").replace(/ي/g, "ی").replace(/ك/g, "ک").toLowerCase().trim();
   if (n) {
     for (const rule of KEYWORD_VISUALS) {
       if (rule.re.test(n)) return rule.spec;

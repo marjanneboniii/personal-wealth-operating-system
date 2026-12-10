@@ -721,6 +721,9 @@
   display: none;
   grid-area: flow;
 }
+.mny-tx-flow-mobile {
+  white-space: normal;
+}
 .mny-tx-amount {
   grid-area: amount;
   justify-self: end;
@@ -747,6 +750,9 @@
       "icon title flow amount"
       "icon meta  flow amount";
     min-height: 58px;
+  }
+  .mny-tx-flow-mobile {
+    display: none;
   }
   .mny-tx-flow {
     display: block;
@@ -3121,6 +3127,10 @@
   justify-content: center;
   flex-shrink: 0;
 }
+.acct-composed-mark > :first-child {
+  border-radius: 26%;
+  overflow: hidden;
+}
 .acct-composed-sub {
   position: absolute;
   inset-block-end: -3px;
@@ -3129,8 +3139,9 @@
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--border-strong, #cbd5e1) 78%, transparent);
   background: var(--surface-elev);
-  box-shadow: 0 0 0 2px var(--surface-elev), 0 1px 4px rgba(13, 23, 38, 0.18);
+  box-shadow: 0 0 0 1.5px var(--surface-elev), 0 1px 4px rgba(13, 23, 38, 0.18);
   overflow: hidden;
 }
 .acct-special-mark {
@@ -3687,6 +3698,8 @@ a.month-picker-cell:hover { background: var(--hover); }
    since it is a document), in print and PDF export it is colourful & crisp. */
 .mrep-page { display: grid; gap: var(--s-3); width: 100%; max-width: 52rem; margin-inline: auto; padding-block: var(--s-2) var(--s-8); }
 .mrep-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.mrep-print-wrap { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
+.mrep-print-err { font-size: 0.7rem; color: var(--negative); font-weight: 600; }
 .mrep-months { display: inline-flex; align-items: center; gap: var(--s-1); }
 .mrep-months b { min-width: 7.5rem; text-align: center; font-size: var(--fs-sm); }
 .mrep-months [data-disabled] { opacity: 0.35; }
@@ -4026,18 +4039,23 @@ a.month-picker-cell:hover { background: var(--hover); }
 .mrep-acct-in b { color: var(--p-pos); font-weight: 800; }
 .mrep-acct-out b { color: var(--p-neg); font-weight: 800; }
 .mrep .acct-composed-sub {
+  border: 1px solid #cbd5e1;
   background: #ffffff;
-  box-shadow: 0 0 0 2px #ffffff, 0 1px 3px rgba(13, 23, 38, 0.16);
+  box-shadow: 0 0 0 1.5px #ffffff, 0 1px 3px rgba(13, 23, 38, 0.14);
 }
 
 /* Stablecoin Liquidity & Conversion Path Card */
 .mrep-stable-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.65rem;
   padding: 0.78rem 0.9rem;
   border-radius: 13px;
   border: 1px solid #cfe7ee;
   background: linear-gradient(175deg, #f3fbfd 0%, #ffffff 70%);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 .mrep-stable-head {
   display: flex;
@@ -4071,46 +4089,70 @@ a.month-picker-cell:hover { background: var(--hover); }
 .mrep-stable-chip-info small { font-size: 0.66rem; color: var(--p-ink-3); font-weight: 600; }
 .mrep-stable-paths {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.38rem;
   margin: 0;
   padding: 0;
   list-style: none;
+  min-width: 0;
+  max-width: 100%;
 }
 .mrep-stable-path {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.4rem 0.65rem;
+  gap: 0.45rem 0.65rem;
   padding: 0.42rem 0.65rem;
   border-radius: 10px;
   border: 1px solid #e2ecf2;
   background: rgba(255, 255, 255, 0.88);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 .mrep-stable-route {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.32rem 0.4rem;
+  gap: 0.28rem 0.36rem;
   min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.mrep-stable-route::-webkit-scrollbar { display: none; }
 .mrep-stable-node {
   display: inline-flex;
   align-items: center;
-  gap: 0.32rem;
+  gap: 0.28rem;
   font-size: 0.71rem;
   font-weight: 700;
   color: var(--p-ink);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .mrep-stable-arrow {
   color: var(--p-ink-3);
   flex-shrink: 0;
 }
+.mrep-stable-path-amt-wrap {
+  display: grid;
+  justify-items: end;
+  gap: 0.08rem;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
 .mrep-stable-path-amt {
   font-size: 0.73rem;
   font-weight: 800;
   color: var(--p-pos);
-  margin-inline-start: auto;
+}
+.mrep-stable-path-sub {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--p-ink-3);
+  white-space: nowrap;
 }
 .mrep-stable-note {
   margin: 0;
@@ -4213,6 +4255,16 @@ a.month-picker-cell:hover { background: var(--hover); }
   color: var(--p-ink-3);
   font-weight: 600;
 }
+.mrep-credit-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.14rem;
+  font-size: 0.63rem;
+  font-weight: 700;
+  color: var(--p-ink-2);
+  white-space: nowrap;
+}
 .mrep-credit-note {
   margin: 0;
   font-size: 0.68rem;
@@ -4229,7 +4281,7 @@ a.month-picker-cell:hover { background: var(--hover); }
 .mrep-empty { padding: 2.5rem 1rem; text-align: center; color: var(--p-ink-3); border: 1px dashed var(--p-line); border-radius: 14px; background: var(--p-soft); }
 
 /* Section Headers */
-.mrep-section { display: grid; align-content: start; gap: 0.7rem; }
+.mrep-section { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.7rem; min-width: 0; max-width: 100%; }
 .mrep-section h2 {
   display: flex;
   align-items: center;
@@ -4513,8 +4565,38 @@ a.month-picker-cell:hover { background: var(--hover); }
   .mrep-kpi { padding: 0.72rem 0.65rem; }
   .mrep-kpi > b,
   .mrep-kpi-val { font-size: 0.95rem; }
+  .mrep-stable-card { padding: 0.68rem 0.7rem; }
+  .mrep-stable-path { flex-direction: column; align-items: stretch; gap: 0.28rem; padding: 0.42rem 0.5rem; }
+  .mrep-stable-route { gap: 0.16rem; max-width: 100%; }
+  .mrep-stable-node { font-size: 0.62rem; gap: 0.16rem; }
+  .mrep-stable-node .acct-composed-mark,
+  .mrep-stable-node .asset-logo-fallback,
+  .mrep-stable-node img { transform: scale(0.82); transform-origin: center; }
+  .mrep-stable-arrow { width: 11px; height: 11px; }
+  .mrep-stable-path-amt-wrap { align-self: flex-end; justify-items: end; }
+  .mrep-stable-path-amt { font-size: 0.7rem; }
+  .mrep-stable-path-sub { font-size: 0.59rem; }
+  .mrep-table { table-layout: fixed; }
+  .mrep-table th, .mrep-table td { padding: 0.48rem 0.36rem; }
+  .mrep-table th:nth-child(1), .mrep-table td:nth-child(1) { width: 3.05rem; font-size: 0.66rem; }
+  .mrep-table th:nth-child(2), .mrep-table td:nth-child(2) { width: auto; min-width: 0; }
   .mrep-table th:nth-child(3), .mrep-table td:nth-child(3) { display: none; }
-  .mrep-cat-mobile { display: inline-flex; }
+  .mrep-table th:nth-child(4), .mrep-table td:nth-child(4) { width: 5.75rem; font-size: 0.69rem; }
+  .mrep-row-desc { white-space: normal; overflow: visible; text-overflow: clip; font-size: 0.72rem; line-height: 1.5; }
+  .mrep-row-badges { flex-wrap: wrap; overflow: visible; max-width: 100%; gap: 0.25rem; }
+  .mrep-type { flex-shrink: 0; white-space: nowrap; font-size: 0.61rem; padding: 0.03rem 0.38rem; }
+  .mrep-cat-mobile {
+    display: inline-block;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: 0.61rem;
+    line-height: 1.45;
+    padding: 0.06rem 0.42rem;
+    border-radius: 8px;
+  }
 }
 
 /* The off-screen copy «دانلود PDF» draws: A4 width and the print layout,
@@ -4530,7 +4612,16 @@ a.month-picker-cell:hover { background: var(--hover); }
 .mrep[data-capture] .mrep-kpi > b,
 .mrep[data-capture] .mrep-kpi-val { font-size: 1.02rem; flex-wrap: nowrap; white-space: nowrap; }
 .mrep[data-capture] .mrep-kpi .money-unit { font-size: 0.68em; white-space: nowrap; flex-shrink: 0; }
+.mrep[data-capture] .mrep-stable-path { flex-direction: row; align-items: center; gap: 0.45rem 0.65rem; padding: 0.42rem 0.65rem; }
+.mrep[data-capture] .mrep-stable-node { font-size: 0.71rem; gap: 0.28rem; }
+.mrep[data-capture] .mrep-stable-node .acct-composed-mark,
+.mrep[data-capture] .mrep-stable-node .asset-logo-fallback,
+.mrep[data-capture] .mrep-stable-node img { transform: none; }
+.mrep[data-capture] .mrep-table { table-layout: auto; }
+.mrep[data-capture] .mrep-table th, .mrep[data-capture] .mrep-table td { width: auto; padding: 0.5rem 0.65rem; font-size: 0.75rem; }
 .mrep[data-capture] .mrep-table th:nth-child(3), .mrep[data-capture] .mrep-table td:nth-child(3) { display: table-cell; }
+.mrep[data-capture] .mrep-row-desc { white-space: normal; overflow: visible; text-overflow: clip; }
+.mrep[data-capture] .mrep-row-badges { flex-wrap: wrap; overflow: visible; }
 .mrep[data-capture] .mrep-cat-mobile { display: none; }
 html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) { filter: none !important; }
 
@@ -4555,7 +4646,16 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   .mrep-kpi .money-unit { font-size: 0.68em !important; white-space: nowrap !important; flex-shrink: 0 !important; }
   .mrep-head { grid-template-columns: auto 1fr auto !important; text-align: initial; }
   .mrep-head-meta { justify-items: end; }
+  .mrep-stable-path { flex-direction: row !important; align-items: center !important; gap: 0.45rem 0.65rem !important; padding: 0.42rem 0.65rem !important; }
+  .mrep-stable-node { font-size: 0.71rem !important; gap: 0.28rem !important; }
+  .mrep-stable-node .acct-composed-mark,
+  .mrep-stable-node .asset-logo-fallback,
+  .mrep-stable-node img { transform: none !important; }
+  .mrep-table { table-layout: auto !important; }
+  .mrep-table th, .mrep-table td { width: auto !important; padding: 0.5rem 0.65rem !important; font-size: 0.75rem !important; }
   .mrep-table th:nth-child(3), .mrep-table td:nth-child(3) { display: table-cell !important; }
+  .mrep-row-desc { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; font-size: 0.75rem !important; }
+  .mrep-row-badges { flex-wrap: wrap !important; overflow: visible !important; }
   .mrep-cat-mobile { display: none !important; }
   .mrep-table thead { display: table-header-group; }
   .mrep-keep, .mrep-kpis, .mrep-section h2 { break-inside: avoid; }

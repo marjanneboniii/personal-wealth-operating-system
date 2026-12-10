@@ -4,6 +4,7 @@
  * Never writes to ledger. Pure read from exchange_rates + settings fallback.
  * Now per-user: user_fx_settings takes priority, then exchange_rates, then settings.
  */
+import { cache } from "react";
 import { db } from "@/db";
 import { exchangeRates, settings, userFxSettings } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
@@ -69,7 +70,7 @@ export async function getWritableUsdIrtRateForUser(userId: string | null | undef
  * Get latest USD→IRT rate for a specific user (per-user isolation).
  * Priority: user_fx_settings → exchange_rates → settings.irt_rate → display fallback.
  */
-export async function getLatestUsdIrtRateForUser(
+async function readLatestUsdIrtRateForUser(
   userId: string | null | undefined,
   dbClient: any = db,
 ): Promise<FxSnapshot> {
@@ -122,6 +123,18 @@ export async function getLatestUsdIrtRateForUser(
 
   // Display placeholder — `source: "fallback"` makes every write refuse it.
   return { rate: FALLBACK_DISPLAY_RATE, effectiveDate: todayIso(), source: "fallback" };
+}
+
+const cachedUsdIrtRateForUser = cache(async (userId: string | null | undefined) =>
+  readLatestUsdIrtRateForUser(userId, db),
+);
+
+export async function getLatestUsdIrtRateForUser(
+  userId: string | null | undefined,
+  dbClient: any = db,
+): Promise<FxSnapshot> {
+  if (dbClient === db) return cachedUsdIrtRateForUser(userId);
+  return readLatestUsdIrtRateForUser(userId, dbClient);
 }
 
 /**
