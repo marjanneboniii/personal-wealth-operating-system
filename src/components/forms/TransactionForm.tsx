@@ -66,6 +66,7 @@ import { sameWallet, transferDestinationError, venueTradeError } from "@/feature
 import { isBareUnhostedStablecoin, isBareUsdg } from "@/lib/stablecoins";
 import { networksForHolding } from "@/features/trade/networks";
 import { jalaliDayOf } from "@/features/income/recurring";
+import { IncomeLogo, resolveIncomeVisual } from "./IncomeLogo";
 import { TxReviewEntityLogo, TxReviewTypeLogo } from "./TransactionReviewLogos";
 
 /** A property or vehicle the user owns, sellable from «فروش دارایی». */
@@ -1207,10 +1208,11 @@ export default function TransactionForm({
           }
         >
           {incomeParent && incomeCategory ? (
-            <div className="txr-picked" style={{ "--tile": incomeLook(incomeParent.code).color } as React.CSSProperties}>
-              <span className="txr-tile-icon" aria-hidden="true">
-                <Icon name={incomeLook(incomeParent.code).icon} size={18} />
-              </span>
+            <div
+              className="txr-picked"
+              style={{ "--tile": resolveIncomeVisual(incomeCategory.code, incomeCategory.name, incomeParent.code).color } as React.CSSProperties}
+            >
+              <IncomeLogo categoryCode={incomeCategory.code} categoryName={incomeCategory.name} groupCode={incomeParent.code} size={42} />
               <span className="txr-picked-text">
                 <b>{incomeCategory.name}</b>
                 <span className="txr-sub">{incomeCategory.description ?? incomeParent.name}</span>
@@ -1227,7 +1229,7 @@ export default function TransactionForm({
                   <div className="txr-tiles" role="radiogroup" aria-label="منبع‌های پرکاربرد">
                     {suggestedIncome.map((c) => {
                       const g = incomeGroups.find((x) => x.id === c.parentId);
-                      const look = g ? incomeLook(g.code) : FALLBACK_LOOK;
+                      const vis = resolveIncomeVisual(c.code, c.name, g?.code);
                       return (
                         <Tile
                           key={c.id}
@@ -1237,8 +1239,8 @@ export default function TransactionForm({
                             setIncomeCategoryId(c.id);
                           }}
                           label={c.name}
-                          icon={look.icon}
-                          color={look.color}
+                          mark={<IncomeLogo categoryCode={c.code} categoryName={c.name} groupCode={g?.code} size={42} />}
+                          color={vis.color}
                         />
                       );
                     })}
@@ -1258,16 +1260,19 @@ export default function TransactionForm({
                   </div>
                   {incomeParent.description && <p className="txr-sub">{incomeParent.description}</p>}
                   <div className="txr-tiles" role="radiogroup" aria-label="منبع درآمد">
-                    {incomeParent.children.map((c) => (
-                      <Tile
-                        key={c.id}
-                        on={incomeCategoryId === c.id}
-                        onClick={() => setIncomeCategoryId(c.id)}
-                        label={c.name}
-                        icon={incomeLook(incomeParent.code).icon}
-                        color={incomeLook(incomeParent.code).color}
-                      />
-                    ))}
+                    {incomeParent.children.map((c) => {
+                      const vis = resolveIncomeVisual(c.code, c.name, incomeParent.code);
+                      return (
+                        <Tile
+                          key={c.id}
+                          on={incomeCategoryId === c.id}
+                          onClick={() => setIncomeCategoryId(c.id)}
+                          label={c.name}
+                          mark={<IncomeLogo categoryCode={c.code} categoryName={c.name} groupCode={incomeParent.code} size={42} />}
+                          color={vis.color}
+                        />
+                      );
+                    })}
                     <NewCategoryTile onClick={() => setAddingIncome(true)} />
                   </div>
                   <NewCategorySheet
@@ -1289,20 +1294,23 @@ export default function TransactionForm({
                 <>
                   {suggestedIncome.length > 0 && <p className="txr-sub">همه انواع درآمد</p>}
                   <div className="txr-tiles" role="list" aria-label="نوع درآمد">
-                    {incomeGroups.map((g) => (
-                      <Tile
-                        key={g.id}
-                        role="button"
-                        onClick={() => {
-                          setIncomeParentId(g.id);
-                          setIncomeCategoryId("");
-                        }}
-                        label={g.name}
-                        meta={g.children.slice(0, 2).map((c) => c.name).join("، ")}
-                        icon={incomeLook(g.code).icon}
-                        color={incomeLook(g.code).color}
-                      />
-                    ))}
+                    {incomeGroups.map((g) => {
+                      const vis = resolveIncomeVisual(g.code, g.name, g.code);
+                      return (
+                        <Tile
+                          key={g.id}
+                          role="button"
+                          onClick={() => {
+                            setIncomeParentId(g.id);
+                            setIncomeCategoryId("");
+                          }}
+                          label={g.name}
+                          meta={g.children.slice(0, 2).map((c) => c.name).join("، ")}
+                          mark={<IncomeLogo categoryCode={g.code} categoryName={g.name} groupCode={g.code} size={42} />}
+                          color={vis.color}
+                        />
+                      );
+                    })}
                   </div>
                 </>
               )}
@@ -1408,7 +1416,14 @@ export default function TransactionForm({
               }
               case "income":
                 return {
-                  src: { kind: "income", incomeGroupCode: incomeParent?.code, incomeCategoryName: incomeCategory?.name, title: incomeCategory?.name ?? "درآمد", sub: incomeParent?.name ?? "منبع درآمد" },
+                  src: {
+                    kind: "income",
+                    incomeGroupCode: incomeParent?.code,
+                    incomeCategoryCode: incomeCategory?.code,
+                    incomeCategoryName: incomeCategory?.name,
+                    title: incomeCategory?.name ?? "درآمد",
+                    sub: incomeParent?.name ?? "منبع درآمد",
+                  },
                   dst: { kind: "account", account: moneyAccount, title: accountLabel(moneyAccount), sub: "واریز به" },
                 };
               case "transfer":

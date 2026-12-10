@@ -6,6 +6,7 @@ import { AccountMark, type PickerAccount } from "@/components/ui/AccountPicker";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import { getBankLogo } from "@/features/branding/persianIcons";
 import { faCount } from "@/lib/format";
+import { IncomeLogo } from "./IncomeLogo";
 
 export type ReviewTxType = "expense" | "income" | "transfer" | "buy" | "sell" | "debt_repayment";
 
@@ -428,130 +429,27 @@ export function TxReviewExpenseLogo({
   );
 }
 
-/* ── Income logos: Kashi 2.0 soft-tinted squircle + bespoke outline SVG per income type ── */
-
-type IncomeVisualKind = "salary" | "bonus" | "business" | "rent" | "dividend" | "pension" | "support" | "gift";
-
-function detectIncomeVisual(groupCode?: string | null, categoryName?: string | null): IncomeVisualKind {
-  const c = (groupCode ?? "INC-OTH").toUpperCase();
-  const n = (categoryName ?? "").toLowerCase();
-
-  if (/پاداش|عیدی|کارانه|اضافه‌کار|اضافه کار|بن/.test(n)) return "bonus";
-  if (/اجاره|رهن|ملک/.test(n)) return "rent";
-  if (/سود|سهام|بورس|صندوق|سپرده|بانکی/.test(n)) return "dividend";
-  if (/حقوق|دستمزد|فیش/.test(n) || c === "INC-SAL") return "salary";
-  if (c === "INC-BIZ") return "business";
-  if (c === "INC-INV") return "dividend";
-  if (c === "INC-PEN") return "pension";
-  if (c === "INC-SUP") return "support";
-  return "gift";
-}
-
-const INCOME_COLORS: Record<IncomeVisualKind, string> = {
-  salary: "#059669",
-  bonus: "#10b981",
-  business: "#3b82f6",
-  rent: "#6366f1",
-  dividend: "#8b5cf6",
-  pension: "#d97706",
-  support: "#ec4899",
-  gift: "#06b6d4",
-};
+/* ── Income logos: unique Kashi 2.0 soft-tinted squircle + bespoke outline SVG per income group & sub-category ── */
 
 export function TxReviewIncomeLogo({
   groupCode,
+  categoryCode,
   categoryName,
   size = 38,
 }: {
   groupCode?: string | null;
+  categoryCode?: string | null;
   categoryName?: string | null;
   size?: number;
 }) {
-  const kind = detectIncomeVisual(groupCode, categoryName);
-  const tone = INCOME_COLORS[kind];
-  const iconSize = Math.round(size * 0.56);
-
   return (
-    <span
-      className="txr-rv-node-logo txr-rv-kashi"
-      style={{ width: size, height: size, "--rv-c": tone } as CSSProperties}
-      aria-hidden="true"
-    >
-      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
-        {kind === "salary" && (
-          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="4" y="6.5" width="16" height="12" rx="2.4" fill="currentColor" fillOpacity="0.11" />
-            <path d="M4 10.5h16" />
-            <path d="M7.5 14.5h4.5" />
-            <circle cx="15.8" cy="14.5" r="1.3" fill="currentColor" stroke="none" />
-          </g>
-        )}
-
-        {kind === "bonus" && (
-          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <path
-              d="m12 4.2 2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7L12 4.2Z"
-              fill="currentColor"
-              fillOpacity="0.11"
-            />
-          </g>
-        )}
-
-        {kind === "business" && (
-          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4.5 9 6.5 4.8h11L19.5 9" fill="currentColor" fillOpacity="0.11" />
-            <path d="M4.5 9a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0" />
-            <path d="M6 12v7.2h12V12" />
-            <path d="M10.2 19.2v-4h3.6v4" />
-          </g>
-        )}
-
-        {kind === "rent" && (
-          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="8.2" cy="12" r="3.8" fill="currentColor" fillOpacity="0.11" />
-            <path d="M12 12h7.8M16.5 12v3M19.5 12v2.2" />
-          </g>
-        )}
-
-        {kind === "dividend" && (
-          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4.8 19.2h14.4" />
-            <path d="M7 16v-3.5M11.5 16v-6M16 16V8.5" />
-            <path d="m5.5 10.5 5-3.5 3.2 2 4.8-4.2" />
-          </g>
-        )}
-
-        {kind === "pension" && (
-          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M7.5 4.8h9M7.5 19.2h9" />
-            <path
-              d="M8.5 4.8v3.5c0 1.8 3.5 3.7 3.5 3.7s3.5-1.9 3.5-3.7V4.8M8.5 19.2v-3.5c0-1.8 3.5-3.7 3.5-3.7s3.5 1.9 3.5 3.7v3.5"
-              fill="currentColor"
-              fillOpacity="0.11"
-            />
-          </g>
-        )}
-
-        {kind === "support" && (
-          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <path
-              d="M12 17.5s-6.2-3.8-6.2-8.2A3.6 3.6 0 0 1 12 7a3.6 3.6 0 0 1 6.2 2.3c0 4.4-6.2 8.2-6.2 8.2Z"
-              fill="currentColor"
-              fillOpacity="0.11"
-            />
-            <path d="M5 19.5h14" />
-          </g>
-        )}
-
-        {kind === "gift" && (
-          <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="4" y="6.2" width="16" height="12" rx="2.4" fill="currentColor" fillOpacity="0.11" />
-            <path d="m4.5 7 7.5 5.5L19.5 7" />
-            <circle cx="12" cy="12.5" r="1.4" fill="currentColor" stroke="none" />
-          </g>
-        )}
-      </svg>
-    </span>
+    <IncomeLogo
+      groupCode={groupCode}
+      categoryCode={categoryCode}
+      categoryName={categoryName}
+      size={size}
+      variant="review"
+    />
   );
 }
 
@@ -797,6 +695,7 @@ export function TxReviewEntityLogo({
   assetCoingeckoId,
   assetClassName,
   incomeGroupCode,
+  incomeCategoryCode,
   incomeCategoryName,
   debtTitle,
   debtCreditor,
@@ -816,6 +715,7 @@ export function TxReviewEntityLogo({
   assetCoingeckoId?: string | null;
   assetClassName?: string | null;
   incomeGroupCode?: string | null;
+  incomeCategoryCode?: string | null;
   incomeCategoryName?: string | null;
   debtTitle?: string;
   debtCreditor?: string | null;
@@ -856,7 +756,14 @@ export function TxReviewEntityLogo({
     );
   }
   if (kind === "income") {
-    return <TxReviewIncomeLogo groupCode={incomeGroupCode} categoryName={incomeCategoryName} size={size} />;
+    return (
+      <TxReviewIncomeLogo
+        groupCode={incomeGroupCode}
+        categoryCode={incomeCategoryCode}
+        categoryName={incomeCategoryName}
+        size={size}
+      />
+    );
   }
   if (kind === "debt") {
     return (
