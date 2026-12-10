@@ -16,6 +16,7 @@ import BrandMark from "@/components/layout/BrandMark";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import FormattedMoney from "@/components/ui/FormattedMoney";
 import ReportPrint from "@/components/transactions/ReportPrint";
+import { TxReviewExpenseLogo, TxReviewIncomeLogo } from "@/components/forms/TransactionReviewLogos";
 import { D } from "@/domain/decimal";
 import { JALALI_MONTHS, faCount, formatJalaliIso, formatMoney, formatMoneyWithSign, formatPct, toFaDigits, toJalali, todayIso } from "@/lib/format";
 import { getLatestUsdIrtRate } from "@/lib/fx";
@@ -77,7 +78,17 @@ function SectionTitle({ icon, tone, title, count }: { icon: IconName; tone: stri
   );
 }
 
-function Shares({ items, leaves, palette }: { items: CategoryShare[]; leaves: boolean; palette: string[] }) {
+function Shares({
+  items,
+  leaves,
+  palette,
+  kind,
+}: {
+  items: CategoryShare[];
+  leaves: boolean;
+  palette: string[];
+  kind: "expense" | "income";
+}) {
   return (
     <ol className="mrep-shares">
       {items.map((g, idx) => {
@@ -86,8 +97,12 @@ function Shares({ items, leaves, palette }: { items: CategoryShare[]; leaves: bo
           <li key={g.name} style={{ "--share-tone": tone } as CSSProperties}>
             <div className="mrep-share">
               <span className="mrep-share-name">
-                <i className="mrep-share-dot" aria-hidden="true" />
-                {g.name}
+                {kind === "expense" ? (
+                  <TxReviewExpenseLogo groupCode={g.code} categoryName={g.name} size={24} />
+                ) : (
+                  <TxReviewIncomeLogo categoryCode={g.code} categoryName={g.name} size={24} />
+                )}
+                <span className="mrep-share-label">{g.name}</span>
               </span>
               <span className="mrep-share-pct num" dir="ltr">
                 {formatPct(g.share * 100, 0)}
@@ -97,21 +112,52 @@ function Shares({ items, leaves, palette }: { items: CategoryShare[]; leaves: bo
                 <span style={{ inlineSize: `${Math.max(g.share * 100, 1.5)}%` }} />
               </span>
             </div>
-            {leaves && g.leaves.length > 1 && (
-              <p className="mrep-leaves">
-                {g.leaves.slice(0, LEAVES_PER_GROUP).map((l, i) => (
-                  <span key={l.name}>
-                    {i > 0 && " · "}
-                    {l.name} <span className="money-nowrap">{toman(l.toman)}</span>
+            {leaves && g.leaves.length > 0 && (
+              <div className="mrep-leaves">
+                {g.leaves.slice(0, LEAVES_PER_GROUP).map((l) => (
+                  <span key={l.name} className="mrep-leaf-pill">
+                    <span>{l.name}</span>
+                    <b className="money-nowrap">{toman(l.toman)}</b>
                   </span>
                 ))}
-                {g.leaves.length > LEAVES_PER_GROUP && ` · و ${faCount(g.leaves.length - LEAVES_PER_GROUP)} مورد دیگر`}
-              </p>
+                {g.leaves.length > LEAVES_PER_GROUP && (
+                  <span className="mrep-leaf-more">+{faCount(g.leaves.length - LEAVES_PER_GROUP)} مورد دیگر</span>
+                )}
+              </div>
             )}
           </li>
         );
       })}
     </ol>
+  );
+}
+
+function AccountBadge({ name }: { name: string }) {
+  const isCash = /نقد|کیف|صندوق|تنخواه/.test(name);
+  const isExchange = /نوبیتکس|والکس|تترلند|رمزینکس|صرافی|بایننس|بیت‌پین/.test(name);
+  const tone = isCash ? "#b87a1a" : isExchange ? "#0f889e" : "#2d64b3";
+  return (
+    <span className="mrep-acct-badge" style={{ "--acct-tone": tone } as CSSProperties} aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        {isCash ? (
+          <>
+            <rect x="3.5" y="6.5" width="17" height="12" rx="2.5" fill="currentColor" fillOpacity="0.12" />
+            <path d="M15.5 12.5h5" />
+            <circle cx="16.5" cy="12.5" r="1" fill="currentColor" stroke="none" />
+          </>
+        ) : isExchange ? (
+          <>
+            <circle cx="9.5" cy="12" r="5" fill="currentColor" fillOpacity="0.12" />
+            <circle cx="15" cy="12" r="5" fill="currentColor" fillOpacity="0.12" />
+          </>
+        ) : (
+          <>
+            <path d="M4 9.5 12 5l8 4.5H4Z" fill="currentColor" fillOpacity="0.12" />
+            <path d="M6.5 11.5v6M10.2 11.5v6M13.8 11.5v6M17.5 11.5v6M4 19.5h16" />
+          </>
+        )}
+      </svg>
+    </span>
   );
 }
 
@@ -131,7 +177,7 @@ function rowTone(row: ReportRow): string {
   if (row.isPlannedPurchase) return "planned";
   if (row.type === "income") return "income";
   if (row.type === "expense") return "expense";
-  if (row.type === "debt_payment") return "debt";
+  if (row.type === "debt_payment" || row.type === "debt_repayment") return "debt";
   if (row.type === "transfer" || row.type === "fx_convert") return "transfer";
   return "asset";
 }
@@ -160,9 +206,39 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
   const prev = shiftReportMonth(month, -1);
   const next = shiftReportMonth(month, 1);
   const peak = r.dailyExpense.reduce((max, v) => (D(v).gt(max) ? v : max), "0");
+  const peakDayIndex = D(peak).gt(0) ? r.dailyExpense.findIndex((v) => D(v).gte(peak)) : -1;
   const activeDays = r.dailyExpense.filter((v) => D(v).gt(0)).length;
   const avgDaily = D(r.expense).div(days).toFixed(0);
-  const netTone = D(r.net).isNegative() ? "neg" : "pos";
+  const avgRatio = D(peak).gt(0) ? Math.min(1, Number(D(avgDaily).div(peak).toFixed(3))) : 0;
+
+  const netDec = D(r.net);
+  const netTone = netDec.isNegative() ? "neg" : "pos";
+  const balanceStatus =
+    D(r.income).isZero() && D(r.expense).isZero()
+      ? { label: "بدون گردش", tone: "neutral" }
+      : netDec.gt(0)
+        ? {
+            label: r.savingsRate != null ? `تراز مثبت · ${formatPct(r.savingsRate * 100, 0)} پس‌انداز` : "تراز مثبت",
+            tone: "pos",
+          }
+        : netDec.lt(0)
+          ? { label: "تراز منفی", tone: "neg" }
+          : { label: "متعادل", tone: "neutral" };
+
+  const hasFlowRatio = D(r.income).gt(0) || D(r.expense).gt(0);
+  const ratioTotal = D(r.income).gte(r.expense) ? D(r.income) : D(r.expense);
+  const expenseRatioPct = ratioTotal.gt(0)
+    ? Math.min(100, Number(D(r.expense).div(ratioTotal).mul(100).toFixed(1)))
+    : 0;
+  const surplusRatioPct =
+    D(r.income).gt(0) && netDec.gt(0)
+      ? Math.max(0, Number(netDec.div(D(r.income)).mul(100).toFixed(1)))
+      : 0;
+  const deficitRatioPct =
+    D(r.expense).gt(0) && netDec.lt(0)
+      ? Math.max(0, Number(netDec.abs().div(D(r.expense)).mul(100).toFixed(1)))
+      : 0;
+  const coveredRatioPct = Math.max(0, 100 - deficitRatioPct);
 
   return (
     <div className="mrep-page">
@@ -208,9 +284,15 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
               </span>
             </p>
           </div>
-          <div className="mrep-printed">
-            <small>تاریخ صدور</small>
-            <bdi className="num">{formatJalaliIso(todayIso())}</bdi>
+          <div className="mrep-head-meta">
+            <div className="mrep-printed">
+              <small>تاریخ صدور</small>
+              <bdi className="num">{formatJalaliIso(todayIso())}</bdi>
+            </div>
+            <span className="mrep-status-pill" data-tone={balanceStatus.tone}>
+              <i aria-hidden="true" />
+              {balanceStatus.label}
+            </span>
           </div>
         </header>
 
@@ -243,9 +325,9 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
               <span>مانده جاری</span>
             </div>
             <b className="mrep-kpi-val">
-              <FormattedMoney value={formatMoneyWithSign(D(r.net).isNegative() ? "−" : "", D(r.net).abs().toFixed(0), "IRT")} />
+              <FormattedMoney value={formatMoneyWithSign(netDec.isNegative() ? "−" : "", netDec.abs().toFixed(0), "IRT")} />
             </b>
-            <small>{D(r.net).isNegative() ? "بیش از درآمد خرج شده" : "پس‌انداز جاری این ماه"}</small>
+            <small>{netDec.isNegative() ? "بیش از درآمد خرج شده" : "پس‌انداز جاری این ماه"}</small>
           </div>
           <div className="mrep-kpi" data-tone="info">
             <div className="mrep-kpi-head">
@@ -262,6 +344,52 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
             </small>
           </div>
         </section>
+
+        {hasFlowRatio && (
+          <section className="mrep-ratio-card" aria-label="تناسب جریان نقدی">
+            <div className="mrep-ratio-head">
+              <b>تناسب جریان نقدی</b>
+              <div className="mrep-ratio-legend">
+                {netDec.gte(0) ? (
+                  <>
+                    <span className="mrep-ratio-key" data-kind="expense">
+                      <i aria-hidden="true" />
+                      هزینه جاری ({formatPct(expenseRatioPct, 0)})
+                    </span>
+                    <span className="mrep-ratio-key" data-kind="save">
+                      <i aria-hidden="true" />
+                      پس‌انداز ({formatPct(surplusRatioPct, 0)})
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="mrep-ratio-key" data-kind="save">
+                      <i aria-hidden="true" />
+                      پوشش با درآمد ({formatPct(coveredRatioPct, 0)})
+                    </span>
+                    <span className="mrep-ratio-key" data-kind="deficit">
+                      <i aria-hidden="true" />
+                      کسری ماه ({formatPct(deficitRatioPct, 0)})
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="mrep-ratio-bar" role="img" aria-label="نوار تناسب جریان نقدی">
+              {netDec.gte(0) ? (
+                <>
+                  {expenseRatioPct > 0 && <span className="mrep-ratio-seg" data-kind="expense" style={{ width: `${expenseRatioPct}%` }} />}
+                  {surplusRatioPct > 0 && <span className="mrep-ratio-seg" data-kind="save" style={{ width: `${surplusRatioPct}%` }} />}
+                </>
+              ) : (
+                <>
+                  {coveredRatioPct > 0 && <span className="mrep-ratio-seg" data-kind="save" style={{ width: `${coveredRatioPct}%` }} />}
+                  {deficitRatioPct > 0 && <span className="mrep-ratio-seg" data-kind="deficit" style={{ width: `${deficitRatioPct}%` }} />}
+                </>
+              )}
+            </div>
+          </section>
+        )}
 
         {(D(r.debtPaid).gt(0) || D(r.nonCash).gt(0) || D(r.plannedPurchase).gt(0)) && (
           <div className="mrep-aside">
@@ -289,6 +417,39 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
           </div>
         )}
 
+        {r.accountFlows.length > 0 && (
+          <section className="mrep-section mrep-keep">
+            <SectionTitle icon="wallet" tone="#0f8a7c" title="گردش حساب‌ها و بانک‌ها" count={r.accountFlows.length} />
+            <ul className="mrep-acct-grid">
+              {r.accountFlows.slice(0, 4).map((acct) => (
+                <li key={acct.name} className="mrep-acct-card">
+                  <div className="mrep-acct-head">
+                    <AccountBadge name={acct.name} />
+                    <div className="mrep-acct-title">
+                      <b>{acct.name}</b>
+                      <small>{faCount(acct.count)} تراکنش</small>
+                    </div>
+                  </div>
+                  <div className="mrep-acct-flows">
+                    {D(acct.inflow).gt(0) && (
+                      <span className="mrep-acct-in">
+                        <small>ورودی</small>
+                        <b className="money-nowrap">{toman(acct.inflow)}</b>
+                      </span>
+                    )}
+                    {D(acct.outflow).gt(0) && (
+                      <span className="mrep-acct-out">
+                        <small>خروجی</small>
+                        <b className="money-nowrap">{toman(acct.outflow)}</b>
+                      </span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {r.plannedPurchases.length > 0 && (
           <section className="mrep-section mrep-keep">
             <SectionTitle icon="budgets" tone="#b87a1a" title="خریدهای کلان و بودجه‌بندی‌شده" count={r.plannedPurchases.length} />
@@ -298,6 +459,11 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
                   <span className="mrep-rank num" aria-hidden="true">
                     {toFaDigits(String(idx + 1))}
                   </span>
+                  <TxReviewExpenseLogo
+                    groupCode={row.categoryParentCode ?? row.categoryCode}
+                    categoryName={row.category ?? row.description}
+                    size={24}
+                  />
                   <span className="mrep-top-text">
                     <b>{row.description}</b>
                     <small>
@@ -320,7 +486,7 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
             {r.expenseByGroup.length > 0 && (
               <section className="mrep-section">
                 <SectionTitle icon="pie" tone="#2d64b3" title="هزینه‌های جاری به تفکیک گروه" count={r.expenseByGroup.length} />
-                <Shares items={r.expenseByGroup} leaves palette={EXPENSE_PALETTE} />
+                <Shares items={r.expenseByGroup} leaves palette={EXPENSE_PALETTE} kind="expense" />
               </section>
             )}
 
@@ -328,25 +494,39 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
               <section className="mrep-section mrep-keep">
                 <SectionTitle icon="networth" tone="#0f889e" title="روند هزینهٔ روزانه" />
                 <div className="mrep-days-card">
-                  <p className="mrep-days-sub">
-                    در <b>{faCount(activeDays)}</b> روز از {faCount(days)} روز خرج داشته‌اید · اوج هزینه روزانه:{" "}
-                    <b className="mrep-peak-amt">{toman(peak)}</b>
-                  </p>
-                  <div className="mrep-days" role="img" aria-label="نمودار خرج روزانه">
-                    {r.dailyExpense.map((v, i) => {
-                      const isPeak = D(peak).gt(0) && D(v).gte(peak);
-                      return (
-                        <span
-                          key={i}
-                          className="mrep-day"
-                          data-peak={isPeak ? "true" : undefined}
-                          style={{ "--h": D(peak).gt(0) ? Number(D(v).div(peak).toFixed(3)) : 0 } as CSSProperties}
-                        >
-                          <i />
-                          <small className="num">{(i + 1) % 5 === 0 || i === 0 ? toFaDigits(String(i + 1)) : ""}</small>
-                        </span>
-                      );
-                    })}
+                  <div className="mrep-days-meta">
+                    <p className="mrep-days-sub">
+                      در <b>{faCount(activeDays)}</b> روز از {faCount(days)} روز خرج داشته‌اید · اوج هزینه روزانه:{" "}
+                      <b className="mrep-peak-amt">{toman(peak)}</b>
+                    </p>
+                    <span className="mrep-avg-badge">
+                      <i aria-hidden="true" />
+                      میانگین روزانه: <b className="money-nowrap">{toman(avgDaily)}</b>
+                    </span>
+                  </div>
+                  <div className="mrep-days-plot">
+                    {avgRatio > 0 && (
+                      <div className="mrep-avg-line" style={{ "--avg": avgRatio } as CSSProperties} aria-hidden="true">
+                        <span>میانگین</span>
+                      </div>
+                    )}
+                    <div className="mrep-days" role="img" aria-label="نمودار خرج روزانه">
+                      {r.dailyExpense.map((v, i) => {
+                        const isPeak = i === peakDayIndex;
+                        return (
+                          <span
+                            key={i}
+                            className="mrep-day"
+                            data-peak={isPeak ? "true" : undefined}
+                            style={{ "--h": D(peak).gt(0) ? Number(D(v).div(peak).toFixed(3)) : 0 } as CSSProperties}
+                          >
+                            {isPeak && <em className="mrep-peak-tag">روز اوج</em>}
+                            <i />
+                            <small className="num">{(i + 1) % 5 === 0 || i === 0 ? toFaDigits(String(i + 1)) : ""}</small>
+                          </span>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </section>
@@ -356,7 +536,7 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
               {r.incomeByCategory.length > 0 && (
                 <section className="mrep-section mrep-keep">
                   <SectionTitle icon="trend-up" tone="#0f8a7c" title="منابع درآمد" count={r.incomeByCategory.length} />
-                  <Shares items={r.incomeByCategory} leaves={false} palette={INCOME_PALETTE} />
+                  <Shares items={r.incomeByCategory} leaves={false} palette={INCOME_PALETTE} kind="income" />
                 </section>
               )}
               {r.topExpenses.length > 0 && (
@@ -368,6 +548,11 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
                         <span className="mrep-rank num" aria-hidden="true">
                           {toFaDigits(String(idx + 1))}
                         </span>
+                        <TxReviewExpenseLogo
+                          groupCode={row.categoryParentCode ?? row.categoryCode}
+                          categoryName={row.category ?? row.description}
+                          size={24}
+                        />
                         <span className="mrep-top-text">
                           <b>{row.description}</b>
                           <small>
@@ -399,20 +584,24 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
                 <tbody>
                   {r.rows.map((row) => {
                     const tone = rowTone(row);
+                    const categoryOrFlow = row.category ?? row.flow ?? "—";
                     return (
                       <tr key={row.id}>
                         <td className="num">{toFaDigits(`${row.day} ${JALALI_MONTHS[month.m - 1]}`)}</td>
                         <td>
                           <span className="mrep-row-desc">{row.description}</span>
-                          <span className="mrep-type" data-tone={tone} data-type={row.type}>
-                            {row.nonCash
-                              ? "غیرنقدی"
-                              : row.isPlannedPurchase
-                                ? `خرید بودجه‌ای${row.fundingLabel ? ` · ${row.fundingLabel}` : ""}`
-                                : row.typeLabel}
-                          </span>
+                          <div className="mrep-row-badges">
+                            <span className="mrep-type" data-tone={tone} data-type={row.type}>
+                              {row.nonCash
+                                ? "غیرنقدی"
+                                : row.isPlannedPurchase
+                                  ? `خرید بودجه‌ای${row.fundingLabel ? ` · ${row.fundingLabel}` : ""}`
+                                  : row.typeLabel}
+                            </span>
+                            {categoryOrFlow !== "—" && <span className="mrep-cat-mobile">{categoryOrFlow}</span>}
+                          </div>
                         </td>
-                        <td className="mrep-muted">{row.category ?? row.flow ?? "—"}</td>
+                        <td className="mrep-muted mrep-col-cat">{categoryOrFlow}</td>
                         <td className="mrep-amount">
                           <Amount row={row} />
                         </td>
