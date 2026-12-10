@@ -81,12 +81,12 @@ export function resolveExpenseGroupLook(code: string): { icon: IconName; color: 
 
 /** Income groups, the same way. */
 export const INCOME_GROUP_LOOK: Record<string, { icon: IconName; color: string }> = {
-  "INC-SAL": { icon: "wallet", color: "#12a594" },
-  "INC-BIZ": { icon: "briefcase", color: "#3e63dd" },
-  "INC-INV": { icon: "trend-up", color: "#8e4ec6" },
-  "INC-PEN": { icon: "calendar", color: "#f76b15" },
-  "INC-SUP": { icon: "heart", color: "#d6409f" },
-  "INC-OTH": { icon: "gift", color: "#e5484d" },
+  "INC-SAL": { icon: "wallet", color: "#2e7d5b" },
+  "INC-BIZ": { icon: "briefcase", color: "#15803d" },
+  "INC-INV": { icon: "trend-up", color: "#0f8a7c" },
+  "INC-PEN": { icon: "calendar", color: "#6c8c4c" },
+  "INC-SUP": { icon: "heart", color: "#26a67a" },
+  "INC-OTH": { icon: "gift", color: "#739e46" },
 };
 
 export const FALLBACK_LOOK = { icon: "layers" as IconName, color: "#8b8d98" };

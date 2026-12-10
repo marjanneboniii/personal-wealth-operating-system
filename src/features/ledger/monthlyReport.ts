@@ -55,6 +55,8 @@ export type ReportRow = {
   typeLabel: string;
   description: string;
   category: string | null;
+  categoryCode: string | null;
+  categoryParentCode: string | null;
   flow: string | null;
   sign: HumanTx["sign"];
   /** Toman, whole; null when neither a frozen figure nor a rate exists */
@@ -65,7 +67,21 @@ export type ReportRow = {
   fundingLabel: string | null;
 };
 
-export type CategoryShare = { name: string; toman: string; share: number; count: number; leaves: { name: string; toman: string; count: number }[] };
+export type CategoryShare = {
+  name: string;
+  code: string | null;
+  toman: string;
+  share: number;
+  count: number;
+  leaves: { name: string; toman: string; count: number }[];
+};
+
+export type AccountFlowSummary = {
+  name: string;
+  inflow: string;
+  outflow: string;
+  count: number;
+};
 
 export type MonthlyReport = {
   rows: ReportRow[];
@@ -87,6 +103,7 @@ export type MonthlyReport = {
   missingCount: number;
   expenseByGroup: CategoryShare[];
   incomeByCategory: CategoryShare[];
+  accountFlows: AccountFlowSummary[];
   /** cash operating expense per day of the month, index 0 = day ۱ */
   dailyExpense: string[];
   topExpenses: ReportRow[];
@@ -101,11 +118,12 @@ function tomanOf(h: HumanTx, rate: string | null): { toman: Decimal | null; appr
   return { toman: null, approx: false };
 }
 
-function shares(entries: { group: string; leaf: string; toman: Decimal }[]): CategoryShare[] {
+function shares(entries: { group: string; code: string | null; leaf: string; toman: Decimal }[]): CategoryShare[] {
   const total = entries.reduce((s, e) => s.add(e.toman), Decimal.zero());
-  const groups = new Map<string, { toman: Decimal; count: number; leaves: Map<string, { toman: Decimal; count: number }> }>();
+  const groups = new Map<string, { code: string | null; toman: Decimal; count: number; leaves: Map<string, { toman: Decimal; count: number }> }>();
   for (const e of entries) {
-    const g = groups.get(e.group) ?? { toman: Decimal.zero(), count: 0, leaves: new Map() };
+    const g = groups.get(e.group) ?? { code: e.code, toman: Decimal.zero(), count: 0, leaves: new Map() };
+    if (!g.code && e.code) g.code = e.code;
     g.toman = g.toman.add(e.toman);
     g.count += 1;
     const leaf = g.leaves.get(e.leaf) ?? { toman: Decimal.zero(), count: 0 };
@@ -117,6 +135,7 @@ function shares(entries: { group: string; leaf: string; toman: Decimal }[]): Cat
   return [...groups.entries()]
     .map(([name, g]) => ({
       name,
+      code: g.code,
       toman: g.toman.toFixed(0),
       share: total.gt(0) ? Number(g.toman.div(total).toFixed(4)) : 0,
       count: g.count,
@@ -140,8 +159,9 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
   let expenseCount = 0;
   let incomeCount = 0;
   const daily = Array.from({ length: days }, () => Decimal.zero());
-  const expenseParts: { group: string; leaf: string; toman: Decimal }[] = [];
-  const incomeParts: { group: string; leaf: string; toman: Decimal }[] = [];
+  const expenseParts: { group: string; code: string | null; leaf: string; toman: Decimal }[] = [];
+  const incomeParts: { group: string; code: string | null; leaf: string; toman: Decimal }[] = [];
+  const acctMap = new Map<string, { inflow: Decimal; outflow: Decimal; count: number }>();
 
   const rows: ReportRow[] = txs.map((tx) => {
     const h = humanizeEntry(tx);
@@ -153,12 +173,14 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
     const isPlannedPurchase = tx.type === "expense" && !nonCashRow && !!tx.isPlannedPurchase;
     const fundingLabel = isPlannedPurchase ? (tx.plannedPurchaseFundingLabel ?? "تأمین از موجودی نقد") : null;
     const leaf = tx.categoryName?.trim() || null;
+    const categoryCode = tx.categoryCode ?? null;
+    const categoryParentCode = tx.categoryParentCode ?? null;
 
     if (toman) {
       if (tx.type === "income") {
         income = income.add(toman);
         incomeCount += 1;
-        incomeParts.push({ group: leaf ?? "بدون دسته", leaf: leaf ?? "بدون دسته", toman });
+        incomeParts.push({ group: leaf ?? "بدون دسته", code: categoryCode, leaf: leaf ?? "بدون دسته", toman });
       } else if (tx.type === "expense" && nonCashRow) {
         nonCash = nonCash.add(toman);
       } else if (tx.type === "expense" && isPlannedPurchase) {
@@ -168,9 +190,35 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
         expense = expense.add(toman);
         expenseCount += 1;
         if (day >= 1 && day <= days) daily[day - 1] = daily[day - 1].add(toman);
-        expenseParts.push({ group: tx.categoryParentName?.trim() || "بدون دسته", leaf: leaf ?? "بدون دسته", toman });
+        expenseParts.push({
+          group: tx.categoryParentName?.trim() || "بدون دسته",
+          code: categoryParentCode ?? categoryCode,
+          leaf: leaf ?? "بدون دسته",
+          toman,
+        });
       } else if (DEBT_TYPES.has(tx.type)) {
         debtPaid = debtPaid.add(toman);
+      }
+
+      if ((tx.type === "income" || (tx.type === "expense" && !nonCashRow)) && tx.lines.length > 0) {
+        const assetLines = tx.lines.filter((l) => l.accountType === "asset" && l.account);
+        if (assetLines.length > 0) {
+          const totalAbs = assetLines.reduce((sum, l) => sum.add(D(l.baseValue).abs()), Decimal.zero());
+          const seen = new Set<string>();
+          for (const line of assetLines) {
+            const accName = line.account;
+            const ratio = totalAbs.gt(0) ? D(line.baseValue).abs().div(totalAbs) : D(1).div(assetLines.length);
+            const part = toman.mul(ratio);
+            const cur = acctMap.get(accName) ?? { inflow: Decimal.zero(), outflow: Decimal.zero(), count: 0 };
+            if (tx.type === "income") cur.inflow = cur.inflow.add(part);
+            else cur.outflow = cur.outflow.add(part);
+            if (!seen.has(accName)) {
+              cur.count += 1;
+              seen.add(accName);
+            }
+            acctMap.set(accName, cur);
+          }
+        }
       }
     }
 
@@ -182,6 +230,8 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       typeLabel: h.typeLabel,
       description: tx.description,
       category: leaf,
+      categoryCode,
+      categoryParentCode,
       flow: moneyFlowLabel(h.from, tx.type === "expense" ? null : h.to),
       sign: h.sign,
       toman: toman ? toman.toFixed(0) : null,
@@ -211,6 +261,14 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
     expenseByGroup: shares(expenseParts),
     // Income has few categories — one level is enough.
     incomeByCategory: shares(incomeParts),
+    accountFlows: [...acctMap.entries()]
+      .map(([name, v]) => ({
+        name,
+        inflow: v.inflow.toFixed(0),
+        outflow: v.outflow.toFixed(0),
+        count: v.count,
+      }))
+      .sort((a, b) => D(b.inflow).add(b.outflow).cmp(D(a.inflow).add(a.outflow))),
     dailyExpense: daily.map((d) => d.toFixed(0)),
     topExpenses: rows
       .filter((r) => r.type === "expense" && !r.nonCash && !r.isPlannedPurchase && r.toman)

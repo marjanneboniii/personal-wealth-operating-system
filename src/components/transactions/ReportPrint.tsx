@@ -1,14 +1,16 @@
 "use client";
 import { useState } from "react";
 import Icon from "@/components/ui/Icon";
+import { faCount } from "@/lib/format";
 
 /** The sheet is laid out at A4 width (210mm at 96dpi) whatever the screen. */
 const SHEET_PX = 794;
 const PAGE_MM = { w: 210, h: 297, x: 11, y: 12 };
+const FOOTER_PX = 28;
 /** iOS Safari refuses canvases above ~16.7M pixels; stay under it. */
 const MAX_CANVAS_PIXELS = 16_000_000;
 /** A page may end only where one of these begins — never through a line of text. */
-const BREAK_BEFORE = ".mrep > *, .mrep-section > *, .mrep-cols > *, .mrep-shares > li, .mrep-top > li, .mrep-table tr, .mrep-foot > p";
+const BREAK_BEFORE = ".mrep > *, .mrep-section > *, .mrep-cols > *, .mrep-shares > li, .mrep-top > li, .mrep-acct-grid > li, .mrep-table tr, .mrep-foot > p";
 
 /** Greedy page cuts at the last allowed break that fits; a block taller than a page is cut where it must be. */
 function pageCuts(height: number, pageHeight: number, breaks: number[]): number[] {
@@ -28,9 +30,7 @@ function pageCuts(height: number, pageHeight: number, breaks: number[]): number[
  * sheet. A copy of the sheet is laid out off-screen at A4 width, drawn to an
  * image (html-to-image renders through the browser itself, so Persian
  * shaping and the app's fonts come out exactly as on screen) and cut into
- * A4 pages between rows. Both libraries load on the first tap only. If the
- * browser cannot draw it, the print sheet opens instead, where «Save as PDF»
- * still works.
+ * A4 pages between rows with a crisp Persian footer on each page.
  */
 export default function ReportPrint({ targetId, fileName }: { targetId: string; fileName: string }) {
   const [busy, setBusy] = useState(false);
@@ -55,7 +55,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const height = Math.ceil(copy.scrollHeight);
       const breaks = [...copy.querySelectorAll<HTMLElement>(BREAK_BEFORE)].map((el) => Math.floor(el.getBoundingClientRect().top - top));
       const contentW = PAGE_MM.w - 2 * PAGE_MM.x;
-      const pagePx = Math.floor(((PAGE_MM.h - 2 * PAGE_MM.y) / contentW) * SHEET_PX);
+      const pagePx = Math.floor(((PAGE_MM.h - 2 * PAGE_MM.y) / contentW) * SHEET_PX) - FOOTER_PX;
       const cuts = pageCuts(height, pagePx, breaks);
 
       const ratio = Math.min(2, Math.sqrt(MAX_CANVAS_PIXELS / (SHEET_PX * height)));
@@ -66,17 +66,48 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
 
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
       const scale = canvas.width / SHEET_PX;
-      for (let i = 0; i < cuts.length - 1; i++) {
+      const footerH = Math.round(FOOTER_PX * scale);
+      const totalPages = cuts.length - 1;
+
+      for (let i = 0; i < totalPages; i++) {
         const sliceH = cuts[i + 1] - cuts[i];
+        const srcY = Math.floor(cuts[i] * scale);
+        const srcH = Math.min(Math.ceil(sliceH * scale), canvas.height - srcY);
         const page = document.createElement("canvas");
         page.width = canvas.width;
-        page.height = Math.ceil(sliceH * scale);
+        page.height = Math.ceil(sliceH * scale) + footerH;
         const ctx = page.getContext("2d")!;
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, page.width, page.height);
-        ctx.drawImage(canvas, 0, Math.floor(cuts[i] * scale), canvas.width, page.height, 0, 0, page.width, page.height);
+        if (srcH > 0) {
+          ctx.drawImage(canvas, 0, srcY, canvas.width, srcH, 0, 0, page.width, srcH);
+        }
+
+        // Crisp hairline + RTL Persian page footer rendered on canvas with Vazirmatn
+        const lineY = Math.ceil(sliceH * scale) + Math.round(6 * scale);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(0, lineY, page.width, Math.max(1, Math.round(scale)));
+
+        const textY = Math.ceil(sliceH * scale) + Math.round(18 * scale);
+        const padX = Math.round(4 * scale);
+        ctx.fillStyle = "#6c7e93";
+        ctx.font = `600 ${Math.round(10 * scale)}px Vazirmatn, sans-serif`;
+        ctx.textBaseline = "middle";
+        ctx.direction = "rtl";
+        ctx.textAlign = "right";
+        ctx.fillText(`توازن · ${fileName}`, page.width - padX, textY);
+        ctx.textAlign = "left";
+        ctx.fillText(`صفحه ${faCount(i + 1)} از ${faCount(totalPages)}`, padX, textY);
+
         if (i > 0) pdf.addPage();
-        pdf.addImage(page.toDataURL("image/jpeg", 0.92), "JPEG", PAGE_MM.x, PAGE_MM.y, contentW, (sliceH / SHEET_PX) * contentW);
+        pdf.addImage(
+          page.toDataURL("image/jpeg", 0.92),
+          "JPEG",
+          PAGE_MM.x,
+          PAGE_MM.y,
+          contentW,
+          ((sliceH + FOOTER_PX) / SHEET_PX) * contentW,
+        );
       }
       pdf.save(`${fileName}.pdf`);
     } catch {

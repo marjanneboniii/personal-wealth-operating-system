@@ -466,8 +466,12 @@ export type LedgerRow = {
   source: string;
   /** leaf category id (expense classification, reporting only) */
   categoryId?: string | null;
+  /** leaf category code, e.g. "FOD_GROCERY" */
+  categoryCode?: string | null;
   /** leaf category name, e.g. "سوخت خودرو" */
   categoryName?: string | null;
+  /** parent (top-level) category code, e.g. "TRN" */
+  categoryParentCode?: string | null;
   /** parent (top-level) category name, e.g. "خودرو و حمل‌ونقل" */
   categoryParentName?: string | null;
   /** true when the category is depreciation/reserve (no cash outflow) */
@@ -932,7 +936,9 @@ export async function getTransactions(filter: TxFilter = {}): Promise<TxRow[]> {
            je.entry_date::text as "entryDate",
            je.type, je.description, je.status, je.source,
            je.category_id::text as "categoryId",
+           ec.code as "categoryCode",
            ec.name as "categoryName",
+           epc.code as "categoryParentCode",
            epc.name as "categoryParentName",
            (coalesce(ec.nature, 'cash') = 'non_cash') as "categoryNonCash",
            coalesce(json_agg(json_build_object(
@@ -1033,7 +1039,7 @@ export async function getTransactions(filter: TxFilter = {}): Promise<TxRow[]> {
           : sql`and not exists (select 1 from balance_checkpoints bc where bc.resolution_entry_id = je.id)
                 and not (je.type = 'adjustment' and je.description like 'اصلاح موجودی%')`
       }
-    group by je.id, er.entry_id, ec.name, epc.name, ec.nature
+    group by je.id, er.entry_id, ec.name, ec.code, epc.name, epc.code, ec.nature
     ${orderBy}
     limit ${safeLimit}
   `);

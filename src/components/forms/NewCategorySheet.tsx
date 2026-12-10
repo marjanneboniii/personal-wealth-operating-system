@@ -23,6 +23,7 @@ import { solidFor } from "@/lib/toneColors";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
 import { faCount } from "@/lib/format";
+import { ExpenseLogo, resolveExpenseVisual } from "./ExpenseLogo";
 import type { CategoryGroupOption } from "./TransactionForm";
 
 const MAX = 40;
@@ -119,15 +120,22 @@ export default function NewCategorySheet({
     });
   };
 
-  const { solid, on } = solidFor(look.color);
+  const isExpense = noun === "دسته";
+  const autoVisual = isExpense ? resolveExpenseVisual("", trimmed, group.code, look.color) : null;
+  const activeColor = autoVisual?.color ?? look.color;
+  const { solid, on } = solidFor(activeColor);
 
   return (
     <Sheet open={open} onClose={close} title={`${noun} جدید`}>
-      <div className="ncat" style={{ "--tile": look.color, "--tx": look.color, "--tx-solid": solid, "--tx-on": on } as React.CSSProperties}>
+      <div className="ncat" style={{ "--tile": activeColor, "--tx": activeColor, "--tx-solid": solid, "--tx-on": on } as React.CSSProperties}>
         <div className="ncat-group">
-          <span className="txr-tile-icon" aria-hidden="true">
-            <Icon name={look.icon} size={18} />
-          </span>
+          {isExpense ? (
+            <ExpenseLogo categoryCode={group.code} groupCode={group.code} categoryName={group.name} customColor={look.color} size={38} variant="tile" />
+          ) : (
+            <span className="txr-tile-icon" aria-hidden="true">
+              <Icon name={look.icon} size={18} />
+            </span>
+          )}
           <span className="ncat-group-text">
             <span className="txr-sub">در گروه</span>
             <b>{group.name}</b>
@@ -140,12 +148,19 @@ export default function NewCategorySheet({
             <span className="txr-tick">
               <Icon name="check" size={10} strokeWidth={3} />
             </span>
-            <span className="txr-tile-icon">
-              <Icon name={look.icon} size={18} />
-            </span>
+            {isExpense ? (
+              <ExpenseLogo categoryCode="" groupCode={group.code} categoryName={trimmed} customColor={look.color} size={42} variant="tile" />
+            ) : (
+              <span className="txr-tile-icon">
+                <Icon name={look.icon} size={18} />
+              </span>
+            )}
             <span className="txr-tile-label">{trimmed || `نام ${noun}`}</span>
           </span>
         </div>
+        {isExpense && trimmed && (
+          <p className="txr-sub txr-center">لوگو و رنگ اختصاصی بر اساس عنوان شناسایی شد</p>
+        )}
 
         <label className="ncat-field">
           <span className="ncat-label">

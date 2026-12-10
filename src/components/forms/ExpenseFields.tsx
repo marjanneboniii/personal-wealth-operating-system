@@ -28,6 +28,7 @@ import { D } from "@/domain/decimal";
 import AmountInput from "@/components/ui/AmountInput";
 import Icon from "@/components/ui/Icon";
 import NewCategorySheet, { NewExpenseGroupSheet, norm } from "./NewCategorySheet";
+import { ExpenseLogo, resolveExpenseVisual } from "./ExpenseLogo";
 import { AccountTiles, AmountHero, DateChips, Presets, resolveExpenseGroupLook, TxCard } from "./txKit";
 import type { AccountOption, CategoryGroupOption } from "./TransactionForm";
 
@@ -169,11 +170,15 @@ export default function ExpenseFields({
               type="button"
               onClick={() => setBrowsing(true)}
               className="exp-cat-picked"
-              style={{ "--tile": lookOf(selected.group).color } as React.CSSProperties}
+              style={{ "--tile": resolveExpenseVisual(selected.code, selected.name, selected.group.code, lookOf(selected.group).color).color } as React.CSSProperties}
             >
-              <span className="exp-cat-ico" aria-hidden="true">
-                <Icon name={lookOf(selected.group).icon} size={18} />
-              </span>
+              <ExpenseLogo
+                categoryCode={selected.code}
+                categoryName={selected.name}
+                groupCode={selected.group.code}
+                customColor={lookOf(selected.group).color}
+                size={36}
+              />
               <span className="exp-cat-picked-copy">
                 <b>{selected.name}</b>
                 <span className="exp-cat-picked-group">{selected.group.name}</span>
@@ -189,18 +194,27 @@ export default function ExpenseFields({
                 {recent
                   .filter((l) => l.id !== selected.id)
                   .slice(0, 5)
-                  .map((l) => (
-                    <button
-                      key={l.id}
-                      type="button"
-                      onClick={() => pick(l)}
-                      className="exp-cat-chip"
-                      style={{ "--tile": lookOf(l.group).color } as React.CSSProperties}
-                    >
-                      <span className="exp-cat-chip-dot" aria-hidden="true" />
-                      <span>{l.name}</span>
-                    </button>
-                  ))}
+                  .map((l) => {
+                    const vis = resolveExpenseVisual(l.code, l.name, l.group.code, lookOf(l.group).color);
+                    return (
+                      <button
+                        key={l.id}
+                        type="button"
+                        onClick={() => pick(l)}
+                        className="exp-cat-chip"
+                        style={{ "--tile": vis.color } as React.CSSProperties}
+                      >
+                        <ExpenseLogo
+                          categoryCode={l.code}
+                          categoryName={l.name}
+                          groupCode={l.group.code}
+                          customColor={lookOf(l.group).color}
+                          size={20}
+                        />
+                        <span>{l.name}</span>
+                      </button>
+                    );
+                  })}
               </div>
             )}
           </div>
@@ -212,9 +226,7 @@ export default function ExpenseFields({
                 <span>همه گروه‌ها</span>
               </button>
               <div className="exp-cat-group-badge">
-                <span className="exp-cat-ico exp-cat-ico-sm" aria-hidden="true">
-                  <Icon name={lookOf(openGroup).icon} size={15} />
-                </span>
+                <ExpenseLogo groupCode={openGroup.code} customColor={lookOf(openGroup).color} size={28} />
                 <b>{openGroup.name}</b>
               </div>
             </div>
@@ -229,6 +241,7 @@ export default function ExpenseFields({
             <div className="exp-cat-sublist" role="radiogroup" aria-label={`زیردسته‌های ${openGroup.name}`}>
               {openGroup.children.map((c) => {
                 const isOn = c.id === categoryId;
+                const vis = resolveExpenseVisual(c.code, c.name, openGroup.code, lookOf(openGroup).color);
                 return (
                   <div key={c.id} className="exp-cat-leaf-row">
                     <button
@@ -236,11 +249,17 @@ export default function ExpenseFields({
                       role="radio"
                       aria-checked={isOn}
                       data-on={isOn ? "true" : undefined}
-                      style={{ "--tile": lookOf(openGroup).color } as React.CSSProperties}
+                      style={{ "--tile": vis.color } as React.CSSProperties}
                       onClick={() => pick({ ...c, group: openGroup })}
                       className="exp-cat-row exp-cat-leaf"
                     >
-                      <span className="exp-cat-row-dot" aria-hidden="true" />
+                      <ExpenseLogo
+                        categoryCode={c.code}
+                        categoryName={c.name}
+                        groupCode={openGroup.code}
+                        customColor={lookOf(openGroup).color}
+                        size={30}
+                      />
                       <span className="exp-cat-row-copy">
                         <span className="exp-cat-row-name">{c.name}</span>
                         {c.nature === "non_cash" && <span className="exp-cat-row-badge">غیرنقدی</span>}
@@ -327,6 +346,7 @@ export default function ExpenseFields({
                 <div className="exp-cat-sublist" role="radiogroup" aria-label="نتیجهٔ جست‌وجو">
                   {matches.map((l) => {
                     const isOn = l.id === categoryId;
+                    const vis = resolveExpenseVisual(l.code, l.name, l.group.code, lookOf(l.group).color);
                     return (
                       <button
                         key={l.id}
@@ -334,13 +354,17 @@ export default function ExpenseFields({
                         role="radio"
                         aria-checked={isOn}
                         data-on={isOn ? "true" : undefined}
-                        style={{ "--tile": lookOf(l.group).color } as React.CSSProperties}
+                        style={{ "--tile": vis.color } as React.CSSProperties}
                         onClick={() => pick(l)}
                         className="exp-cat-row"
                       >
-                        <span className="exp-cat-ico exp-cat-ico-sm" aria-hidden="true">
-                          <Icon name={lookOf(l.group).icon} size={15} />
-                        </span>
+                        <ExpenseLogo
+                          categoryCode={l.code}
+                          categoryName={l.name}
+                          groupCode={l.group.code}
+                          customColor={lookOf(l.group).color}
+                          size={30}
+                        />
                         <span className="exp-cat-row-copy">
                           <span className="exp-cat-row-name">{l.name}</span>
                           <span className="exp-cat-row-meta">{l.group.name}</span>
@@ -366,21 +390,30 @@ export default function ExpenseFields({
                   <div className="exp-cat-section">
                     <p className="exp-cat-kicker">پرکاربرد شما</p>
                     <div className="exp-cat-quick-strip" role="radiogroup" aria-label="دسته‌های پرکاربرد">
-                      {recent.map((l) => (
-                        <button
-                          key={l.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={l.id === categoryId}
-                          data-on={l.id === categoryId ? "true" : undefined}
-                          onClick={() => pick(l)}
-                          className="exp-cat-chip"
-                          style={{ "--tile": lookOf(l.group).color } as React.CSSProperties}
-                        >
-                          <span className="exp-cat-chip-dot" aria-hidden="true" />
-                          <span>{l.name}</span>
-                        </button>
-                      ))}
+                      {recent.map((l) => {
+                        const vis = resolveExpenseVisual(l.code, l.name, l.group.code, lookOf(l.group).color);
+                        return (
+                          <button
+                            key={l.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={l.id === categoryId}
+                            data-on={l.id === categoryId ? "true" : undefined}
+                            onClick={() => pick(l)}
+                            className="exp-cat-chip"
+                            style={{ "--tile": vis.color } as React.CSSProperties}
+                          >
+                            <ExpenseLogo
+                              categoryCode={l.code}
+                              categoryName={l.name}
+                              groupCode={l.group.code}
+                              customColor={lookOf(l.group).color}
+                              size={20}
+                            />
+                            <span>{l.name}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -390,6 +423,7 @@ export default function ExpenseFields({
                   <div className="exp-cat-groups" role="list" aria-label="گروه‌های هزینه">
                     {groups.map((g) => {
                       const isGroupSelected = g.id === selected?.group.id;
+                      const vis = resolveExpenseVisual(g.code, g.name, g.code, lookOf(g).color);
                       return (
                         <button
                           key={g.id}
@@ -399,12 +433,10 @@ export default function ExpenseFields({
                             setOpenGroupId(g.id);
                           }}
                           data-on={isGroupSelected ? "true" : undefined}
-                          style={{ "--tile": lookOf(g).color } as React.CSSProperties}
+                          style={{ "--tile": vis.color } as React.CSSProperties}
                           className="exp-cat-group-btn"
                         >
-                          <span className="exp-cat-ico exp-cat-ico-sm" aria-hidden="true">
-                            <Icon name={lookOf(g).icon} size={16} />
-                          </span>
+                          <ExpenseLogo groupCode={g.code} categoryName={g.name} customColor={lookOf(g).color} size={32} />
                           <span className="exp-cat-group-copy">
                             <b>{g.name}</b>
                             <small className="num">{g.children.length.toLocaleString("fa-IR")} زیرمجموعه</small>
