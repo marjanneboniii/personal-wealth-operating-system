@@ -234,7 +234,7 @@ export default function DebtForm({
               <div className="df-section-head justify-between">
                 <div className="flex items-center gap-2">
                   <Icon name="credit-card" size={16} className="text-[var(--action)]" />
-                  <h3 className="df-section-title">خرید اقساطی آماده (BNPL)</h3>
+                  <h3 className="df-section-title">خرید اقساطی آماده (اسنپ‌پی، دیجی‌پی، ترب‌پی و…)</h3>
                 </div>
                 <span className="df-hint-pill">
                   {faCount(BNPL_INSTALLMENTS)} قسط ماهانه بدون سود

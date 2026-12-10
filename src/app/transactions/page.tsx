@@ -12,6 +12,8 @@ import { normalizeTag } from "@/features/tags/normalize";
 import Icon from "@/components/ui/Icon";
 import MoneyHeader from "@/components/money/MoneyHeader";
 import TransactionsView, { type ClientTxRow } from "@/components/transactions/TransactionsView";
+import TransactionsBnplButton from "@/components/transactions/TransactionsBnplButton";
+import { listBnplCreditLines, listUserTomanBankAccounts } from "@/features/planning/bnplCreditService";
 import TxScopeSwitch from "@/components/transactions/TxScopeSwitch";
 import { countHistoryRecords } from "@/features/history/service";
 import { getLatestUsdIrtRate } from "@/lib/fx";
@@ -69,7 +71,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     : undefined;
   const to = range === "pm" ? dayBefore(thisMonth) : undefined;
 
-  const [rows, accounts, fx, categoryTree, tagCounts, tagSummary, historyCount] = await Promise.all([
+  const [rows, accounts, fx, categoryTree, tagCounts, tagSummary, historyCount, bnplLines, bnplBankAccounts] = await Promise.all([
     getTransactions({
       limit: ROW_LIMIT,
       q: q || undefined,
@@ -89,6 +91,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     listTags(userId),
     tag ? getTagSummary(tag, userId) : Promise.resolve(null),
     userId ? countHistoryRecords(userId).catch(() => 0) : Promise.resolve(0),
+    listBnplCreditLines(userId),
+    userId ? listUserTomanBankAccounts(userId) : Promise.resolve([]),
   ]);
 
   // FX freeze + installment linkage for the detail panel. The ids come from the
@@ -148,6 +152,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
               <Icon name="import" size={16} />
               <span className="mny-hide-phone">اتصال پیامک</span>
             </Link>
+            <TransactionsBnplButton
+              today={today}
+              creditLines={bnplLines}
+              bankAccounts={bnplBankAccounts.map((a) => ({ id: a.id, name: a.name, bankName: a.bankName }))}
+              categories={categoryTree.flatMap((g) => g.children.map((c) => ({ id: c.id, name: c.name, groupName: g.name })))}
+            />
             <Link href="/new" className="btn btn-primary">
               <Icon name="plus" size={16} />
               ثبت تراکنش

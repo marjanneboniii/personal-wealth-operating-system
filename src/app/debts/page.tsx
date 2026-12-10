@@ -14,6 +14,9 @@ import ObligationCard, { daysUntil } from "@/components/debts/ObligationCard";
 import NewObligationPanel from "@/components/debts/NewObligationPanel";
 import { faCount, formatDaysUntil, formatNumber, formatTomanPrimary, sumToman, todayIso } from "@/lib/format";
 import { listUndated } from "@/features/planning/planItems";
+import { listBnplCreditLines, listUserTomanBankAccounts } from "@/features/planning/bnplCreditService";
+import { listCategoryTree } from "@/features/categories/service";
+import BnplCreditLinesSection from "@/components/debts/BnplCreditLinesSection";
 import { AddUndatedButton } from "@/components/planning/AddPlanningSheet";
 import { UndatedDeleteButton } from "@/components/planning/PlanExtraForms";
 import UndatedItemMark, { resolveUndatedEmblem } from "@/components/planning/UndatedItemMark";
@@ -38,7 +41,18 @@ export const metadata = { title: "تعهدات مالی" };
 export default async function DebtsPage() {
   const user = await ensureAuth();
   await seedIfEmpty();
-  const [all, fx, undated] = await Promise.all([listDebts(), getLatestUsdIrtRate(), listUndated((user as { id?: string } | null)?.id ?? null)]);
+  const userId = (user as { id?: string } | null)?.id ?? null;
+  const [all, fx, undated, bnplLines, bankAccounts, categoryTree] = await Promise.all([
+    listDebts(),
+    getLatestUsdIrtRate(),
+    listUndated(userId),
+    listBnplCreditLines(userId),
+    userId ? listUserTomanBankAccounts(userId) : Promise.resolve([]),
+    userId ? listCategoryTree(userId) : Promise.resolve([]),
+  ]);
+  const bnplCategories = categoryTree.flatMap((g) =>
+    g.children.map((c) => ({ id: c.id, name: c.name, groupName: g.name })),
+  );
 
   const today = todayIso();
   // DIRECTION SPLIT. The two sides are never summed together: netting a
@@ -153,6 +167,13 @@ export default async function DebtsPage() {
           )}
         </>
       )}
+
+      <BnplCreditLinesSection
+        lines={bnplLines}
+        bankAccounts={bankAccounts.map((a) => ({ id: a.id, name: a.name, bankName: a.bankName }))}
+        categories={bnplCategories}
+        today={today}
+      />
 
       <Section title="بدهی بدون سررسید" action={undated.length > 0 ? <AddUndatedButton variant="soft" label="افزودن" /> : undefined}>
         {undated.length === 0 ? (

@@ -694,7 +694,7 @@ export default function Shell({
       {/* ───────────── Mobile top bar (app only) ───────────── */}
       {!hideAppNav && (
       <header
-        className="app-topbar sticky top-0 z-30 flex items-center justify-between px-4 py-2.5 backdrop-blur-xl lg:hidden"
+        className="app-topbar sticky top-0 z-30 flex items-center justify-between px-4 py-2.5 backdrop-blur-sm lg:hidden"
         style={{
           paddingTop: "max(0.625rem, env(safe-area-inset-top))",
         }}

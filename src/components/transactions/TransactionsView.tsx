@@ -12,7 +12,7 @@ import { markManyReviewedAction, markReviewedAction, setEntryTagsAction, tagEntr
 import { saveTemplateAction } from "@/app/actions/templates";
 import TagInput from "@/components/transactions/TagInput";
 import type { TagCount, TagSummary } from "@/features/tags/service";
-import { humanizeEntry, moneyFlowLabel, txAmountLabel, plainAccountName } from "@/lib/tx";
+import { formatConciseTxDescription, humanizeEntry, moneyFlowLabel, txAmountLabel, plainAccountName } from "@/lib/tx";
 import type { TxRow } from "@/features/ledger/queries";
 import type { EntryFxSnapshot } from "@/features/ledger/fxSnapshots";
 import {
@@ -81,11 +81,11 @@ function dayLabel(iso: string) {
 }
 
 /** Strip redundant type prefix in compact list rows when the type pill already shows it. */
-function compactRowTitle(description: string, type: string) {
-  if (type === "expense") return description.replace(/^هزینه\s*[—–-]\s*/, "").trim() || description;
-  if (type === "income") return description.replace(/^درآمد\s*[—–-]\s*/, "").trim() || description;
-  if (type === "transfer") return description.replace(/^انتقال\s*[—–-]\s*/, "").trim() || description;
-  return description;
+function compactRowTitle(description: string, type: string, from: string | null, to: string | null) {
+  const concise = formatConciseTxDescription(description, from, to);
+  if (type === "expense") return concise.replace(/^هزینه\s*[—–-]\s*/, "").trim() || concise;
+  if (type === "income") return concise.replace(/^درآمد\s*[—–-]\s*/, "").trim() || concise;
+  return concise;
 }
 
 
@@ -311,7 +311,7 @@ export default function TransactionsView({
     const flow = moneyFlowLabel(h.from, h.to);
     const category = e.categoryName ?? null;
     const compactCategory = e.categoryName ?? null;
-    const rowTitle = compactRowTitle(e.description, e.type);
+    const rowTitle = compactRowTitle(e.description, e.type, h.from, h.to);
     // A buy / sell / swap is recorded with its frozen quantity and unit prices.
     const trade = e.fx?.trade ?? null;
     // A property or vehicle sale is one whole asset: its label («ملک ۱») is the quantity.
@@ -380,6 +380,7 @@ export default function TransactionsView({
                 {!byDay && <span className="mny-tx-chip">{formatShortDate(e.entryDate)}</span>}
                 {compactCategory && <span className="mny-tx-chip">{compactCategory}</span>}
                 {tradeQty && <span className="mny-tx-chip num">{tradeQty}</span>}
+                {flow && !rowTitle.includes(flow) && <span className="mny-tx-chip mny-tx-flow-mobile">{flow}</span>}
               </span>
               {flow && <span className="mny-tx-flow">{flow}</span>}
               <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={h.sign}>

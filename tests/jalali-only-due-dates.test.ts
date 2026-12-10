@@ -155,6 +155,17 @@ const obligationFixture = [
 ];
 
 mock.module("@/features/planning/planItems", { namedExports: { eventBudgetLinks: async () => new Map(), listUndated: async () => [] } });
+mock.module("@/features/planning/bnplCreditService", {
+  namedExports: {
+    listBnplCreditLines: async () => [],
+    listUserTomanBankAccounts: async () => [],
+  },
+});
+mock.module("@/features/categories/service", {
+  namedExports: {
+    listCategoryTree: async () => [],
+  },
+});
 mock.module("@/features/planning/service", {
   namedExports: {
     listPlanned: async () => obligationFixture,
