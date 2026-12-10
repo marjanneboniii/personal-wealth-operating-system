@@ -67,6 +67,7 @@ import { isBareUnhostedStablecoin, isBareUsdg } from "@/lib/stablecoins";
 import { networksForHolding } from "@/features/trade/networks";
 import { jalaliDayOf } from "@/features/income/recurring";
 import { IncomeLogo, resolveIncomeVisual } from "./IncomeLogo";
+import { resolveExpenseVisual } from "./ExpenseLogo";
 import { TxReviewEntityLogo, TxReviewTypeLogo } from "./TransactionReviewLogos";
 
 /** A property or vehicle the user owns, sellable from «فروش دارایی». */
@@ -1407,11 +1408,12 @@ export default function TransactionForm({
             switch (type) {
               case "expense": {
                 const look = selectedParent ? resolveExpenseGroupLook(selectedParent.code) : FALLBACK_LOOK;
+                const vis = resolveExpenseVisual(selectedCategory?.code, selectedCategory?.name, selectedParent?.code, look.color);
                 return {
                   src: isNonCash
-                    ? { kind: "category", categoryCode: "MSC", icon: "note", color: "var(--tx)", title: "ثبت غیرنقدی", sub: "بدون کسر از حساب" }
+                    ? { kind: "category", categoryCode: "MSC-MISC", categoryParentCode: "MSC", icon: "note", color: "var(--tx)", title: "ثبت غیرنقدی", sub: "بدون کسر از حساب" }
                     : { kind: "account", account: moneyAccount, title: accountLabel(moneyAccount), sub: "پرداخت از" },
-                  dst: { kind: "category", categoryCode: selectedParent?.code, categoryName: selectedCategory?.name, icon: look.icon, color: look.color, title: selectedCategory?.name ?? "هزینه", sub: selectedParent?.name ?? "دسته هزینه" },
+                  dst: { kind: "category", categoryCode: selectedCategory?.code, categoryParentCode: selectedParent?.code, categoryName: selectedCategory?.name, icon: look.icon, color: vis.color, title: selectedCategory?.name ?? "هزینه", sub: selectedParent?.name ?? "دسته هزینه" },
                 };
               }
               case "income":
