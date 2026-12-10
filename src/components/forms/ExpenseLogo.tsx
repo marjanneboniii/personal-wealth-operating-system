@@ -253,10 +253,10 @@ const KEYWORD_VISUALS: Array<{ re: RegExp; spec: ExpenseVisualSpec }> = [
   { re: /بستنی|فالوده|آیس|ice\s?cream/, spec: { key: "fod_icecream", color: "#ec4899" } },
   { re: /آش\b|آش‌|آش رشته|آش شله/, spec: { key: "fod_ash", color: "#15803d" } },
   { re: /حلیم|هلیم|شله/, spec: { key: "fod_haleem", color: "#b45309" } },
+  { re: /تخم\s?مرغ|تخم‌مرغ/, spec: { key: "fod_egg", color: "#d97706" } },
   { re: /مرغ\b|جوجه|بال|ران مرغ/, spec: { key: "fod_poultry", color: "#ea580c" } },
   { re: /ماهی|میگو|تن ماهی|آبزی/, spec: { key: "fod_fish", color: "#0284c7" } },
   { re: /گوشت|قصاب|استیک|چرخ‌کرده|پروتئین/, spec: { key: "fod_meat", color: "#dc2626" } },
-  { re: /تخم\s?مرغ|تخم‌مرغ/, spec: { key: "fod_egg", color: "#d97706" } },
   { re: /نخود|لوبیا|عدس|لپه|حبوبات|ماش/, spec: { key: "fod_legumes", color: "#ca8a04" } },
   { re: /ترشی|خیارشور|زیتون‌پرورده|شور\b/, spec: { key: "fod_pickle", color: "#65a30d" } },
   { re: /نان\b|نون|غلات|برنج|ماکارونی|پاستا|بربری|سنگک|لواش|نانوایی/, spec: { key: "fod_bread", color: "#d97706" } },
@@ -374,7 +374,12 @@ export function resolveExpenseVisual(
   customColor?: string | null,
 ): ExpenseVisualSpec {
   const c = (categoryCode ?? "").trim().toUpperCase();
-  if (c && EXPENSE_BY_CODE[c]) return EXPENSE_BY_CODE[c];
+  const exactByCode = c ? EXPENSE_BY_CODE[c] : undefined;
+  const isGenericOrGroupCode = !exactByCode || exactByCode.key.startsWith("grp_") || c.endsWith("-OTHER");
+
+  if (exactByCode && !isGenericOrGroupCode) {
+    return exactByCode;
+  }
 
   const n = (categoryName ?? "").replace(/ي/g, "ی").replace(/ك/g, "ک").toLowerCase().trim();
   if (n) {
@@ -382,6 +387,8 @@ export function resolveExpenseVisual(
       if (rule.re.test(n)) return rule.spec;
     }
   }
+
+  if (exactByCode) return exactByCode;
 
   const g = (groupCode ?? "").trim().toUpperCase();
   if (g && EXPENSE_BY_CODE[g]) {
@@ -552,8 +559,12 @@ function ExpenseGlyph({ visualKey, size }: { visualKey: string; size: number }) 
       )}
       {visualKey === "fod_poultry" && (
         <g stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M14.8 4.8a4.5 4.5 0 0 1 4.4 7.6l-3.4 2.4a3.2 3.2 0 0 1-4.3-.6L9.8 12.5a3.2 3.2 0 0 1-.6-4.3l2.4-3.4a4.5 4.5 0 0 1 3.2 0Z" fill="currentColor" fillOpacity="0.14" />
-          <path d="m9.8 14.2-3.4 3.4M5.4 16.6a1.4 1.4 0 1 0 2 2 1.4 1.4 0 1 0 2 2" />
+          <path d="M13.8 6.2c-1.5.2-2.2 2-2.8 3.6-1.8-.3-3.8-2.2-5.5-3-.8 1.4-.6 3.1.8 4.3-1 .3-1.6 1.2-1.2 2.2.8 2 3.2 3.2 6.8 3.2 3.5 0 6-1.8 6-5.2 0-1.4-.4-2.5-.2-3.8-.3-1.2-1.8-1.6-3.9-1.3Z" fill="currentColor" fillOpacity="0.14" />
+          <path d="M13.5 5.8c0-1.1 1-1.7 1.8-.9.5-.9 1.7-.7 1.9.4.7-.3 1.3.4 1 1.1" />
+          <path d="M17.8 7.6l2.3.8-2.1.9" />
+          <circle cx="16.2" cy="7.5" r="0.8" fill="currentColor" stroke="none" />
+          <path d="M9.4 12.2c1.8-.9 3.6-.4 4.3 1.1-1.1 1.2-3.1 1.3-4.3-1.1Z" />
+          <path d="M10.4 16.5v3.2M9.1 19.7h2.6M13.9 16.5v3.2M12.6 19.7h2.6" />
         </g>
       )}
       {visualKey === "fod_fish" && (

@@ -14,11 +14,13 @@ import {
 } from "@/features/ledger/monthlyReport";
 import BrandMark from "@/components/layout/BrandMark";
 import Icon, { type IconName } from "@/components/ui/Icon";
+import AssetLogo from "@/components/ui/AssetLogo";
 import FormattedMoney from "@/components/ui/FormattedMoney";
 import ReportPrint from "@/components/transactions/ReportPrint";
+import ReceiptAccountLogo from "@/components/transactions/ReceiptAccountLogo";
 import { TxReviewExpenseLogo, TxReviewIncomeLogo } from "@/components/forms/TransactionReviewLogos";
 import { D } from "@/domain/decimal";
-import { JALALI_MONTHS, faCount, formatJalaliIso, formatMoney, formatMoneyWithSign, formatPct, toFaDigits, toJalali, todayIso } from "@/lib/format";
+import { JALALI_MONTHS, faCount, formatJalaliIso, formatMoney, formatMoneyWithSign, formatPct, formatQty, toFaDigits, toJalali, todayIso } from "@/lib/format";
 import { getLatestUsdIrtRate } from "@/lib/fx";
 
 export const dynamic = "force-dynamic";
@@ -132,34 +134,6 @@ function Shares({
   );
 }
 
-function AccountBadge({ name }: { name: string }) {
-  const isCash = /نقد|کیف|صندوق|تنخواه/.test(name);
-  const isExchange = /نوبیتکس|والکس|تترلند|رمزینکس|صرافی|بایننس|بیت‌پین/.test(name);
-  const tone = isCash ? "#b87a1a" : isExchange ? "#0f889e" : "#2d64b3";
-  return (
-    <span className="mrep-acct-badge" style={{ "--acct-tone": tone } as CSSProperties} aria-hidden="true">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        {isCash ? (
-          <>
-            <rect x="3.5" y="6.5" width="17" height="12" rx="2.5" fill="currentColor" fillOpacity="0.12" />
-            <path d="M15.5 12.5h5" />
-            <circle cx="16.5" cy="12.5" r="1" fill="currentColor" stroke="none" />
-          </>
-        ) : isExchange ? (
-          <>
-            <circle cx="9.5" cy="12" r="5" fill="currentColor" fillOpacity="0.12" />
-            <circle cx="15" cy="12" r="5" fill="currentColor" fillOpacity="0.12" />
-          </>
-        ) : (
-          <>
-            <path d="M4 9.5 12 5l8 4.5H4Z" fill="currentColor" fillOpacity="0.12" />
-            <path d="M6.5 11.5v6M10.2 11.5v6M13.8 11.5v6M17.5 11.5v6M4 19.5h16" />
-          </>
-        )}
-      </svg>
-    </span>
-  );
-}
 
 function Amount({ row }: { row: ReportRow }) {
   if (!row.toman) return <span className="mrep-muted">—</span>;
@@ -424,7 +398,7 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
               {r.accountFlows.slice(0, 4).map((acct) => (
                 <li key={acct.name} className="mrep-acct-card">
                   <div className="mrep-acct-head">
-                    <AccountBadge name={acct.name} />
+                    <ReceiptAccountLogo accountName={acct.name} size={28} />
                     <div className="mrep-acct-title">
                       <b>{acct.name}</b>
                       <small>{faCount(acct.count)} تراکنش</small>
@@ -447,6 +421,161 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+
+        {r.stablecoinLiquidity.items.length > 0 && D(r.stablecoinLiquidity.totalTomanOut).gt(0) && (
+          <section className="mrep-section mrep-keep">
+            <SectionTitle icon="coins" tone="#0f889e" title="تأمین نقدینگی و تبدیل استیبل‌کوین‌ها" count={r.stablecoinLiquidity.items.length} />
+            <div className="mrep-stable-card">
+              <div className="mrep-stable-head">
+                <b>تبدیل استیبل‌کوین به تومان در این ماه</b>
+                <span className="mrep-stable-total">
+                  مجموع نقدشده: <b className="money-nowrap">{toman(r.stablecoinLiquidity.totalTomanOut)}</b>
+                </span>
+              </div>
+
+              <div className="mrep-stable-chips">
+                {r.stablecoinLiquidity.items.map((item) => (
+                  <div key={item.symbol} className="mrep-stable-chip">
+                    <AssetLogo
+                      symbol={item.symbol}
+                      logoUrl={item.logoUrl ?? undefined}
+                      name={item.persianName}
+                      assetClassName="رمزارز"
+                      size={26}
+                    />
+                    <div className="mrep-stable-chip-info">
+                      <b>
+                        {toFaDigits(formatQty(item.soldQty))} {item.persianName}
+                      </b>
+                      <small className="money-nowrap">معادل {toman(item.tomanOut)}</small>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {r.stablecoinLiquidity.paths.length > 0 && (
+                <ul className="mrep-stable-paths">
+                  {r.stablecoinLiquidity.paths.map((p, idx) => (
+                    <li key={`${p.symbol}-${p.intermediateAccount}-${p.destinationBank ?? "none"}-${idx}`} className="mrep-stable-path">
+                      <div className="mrep-stable-route">
+                        <span className="mrep-stable-node">
+                          <AssetLogo
+                            symbol={p.symbol}
+                            logoUrl={p.logoUrl ?? undefined}
+                            name={p.persianName}
+                            assetClassName="رمزارز"
+                            size={22}
+                          />
+                          <span>
+                            {toFaDigits(formatQty(p.qty))} {p.persianName}
+                          </span>
+                        </span>
+                        <Icon name="chevronLeft" size={14} className="mrep-stable-arrow" />
+                        <span className="mrep-stable-node">
+                          <ReceiptAccountLogo accountName={p.intermediateAccount} symbol="IRT" size={22} />
+                          <span>{p.intermediateAccount}</span>
+                        </span>
+                        {p.destinationBank && (
+                          <>
+                            <Icon name="chevronLeft" size={14} className="mrep-stable-arrow" />
+                            <span className="mrep-stable-node">
+                              <ReceiptAccountLogo accountName={p.destinationBank} size={22} />
+                              <span>{p.destinationBank}</span>
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <span className="mrep-stable-path-amt money-nowrap">{toman(p.toman)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <p className="mrep-stable-note">
+                {D(r.debtPaid).gt(0)
+                  ? "بخشی از مخارج ماه و بازپرداخت اقساط و بدهی‌ها از محل تبدیل دارایی‌های دلاری تأمین شده است."
+                  : "بخشی از مخارج و هزینه‌های این ماه از محل تبدیل دارایی‌های دلاری تأمین شده است."}
+              </p>
+            </div>
+          </section>
+        )}
+
+        {r.creditSummary.hasActivity && (
+          <section className="mrep-section mrep-keep">
+            <SectionTitle
+              icon="scale"
+              tone="#2d64b3"
+              title="تسهیلات، اعتبار و بازپرداخت اقساط"
+              count={
+                r.creditSummary.disbursedItems.length +
+                r.creditSummary.bnplItems.length +
+                r.creditSummary.repaymentItems.length
+              }
+            />
+            <div className="mrep-credit-card">
+              <div className="mrep-credit-head">
+                <b>گردش تسهیلات و خریدهای اعتباری</b>
+                <div className="mrep-credit-totals">
+                  {D(r.creditSummary.totalDisbursed).gt(0) && (
+                    <span className="mrep-credit-kpi" data-kind="disbursed">
+                      تسهیلات: <b className="money-nowrap">{toman(r.creditSummary.totalDisbursed)}</b>
+                    </span>
+                  )}
+                  {D(r.creditSummary.totalBnpl).gt(0) && (
+                    <span className="mrep-credit-kpi" data-kind="bnpl">
+                      اعتباری: <b className="money-nowrap">{toman(r.creditSummary.totalBnpl)}</b>
+                    </span>
+                  )}
+                  {D(r.creditSummary.totalRepayment).gt(0) && (
+                    <span className="mrep-credit-kpi" data-kind="repayment">
+                      اقساط: <b className="money-nowrap">{toman(r.creditSummary.totalRepayment)}</b>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {([
+                { key: "disbursed" as const, label: "تسهیلات دریافتی", items: r.creditSummary.disbursedItems },
+                { key: "bnpl" as const, label: "خرید با اعتبار اقساطی", items: r.creditSummary.bnplItems },
+                { key: "repayment" as const, label: "اقساط و بدهی پرداخت‌شده", items: r.creditSummary.repaymentItems },
+              ]).map((group) =>
+                group.items.length > 0 ? (
+                  <div key={group.key} className="mrep-credit-group" data-kind={group.key}>
+                    <span className="mrep-credit-group-lbl">{group.label}</span>
+                    <div className="mrep-credit-chips">
+                      {group.items.map((item) => (
+                        <div key={`${group.key}-${item.providerName}`} className="mrep-credit-chip" data-kind={group.key}>
+                          {item.logoPath ? (
+                            <img
+                              src={item.logoPath}
+                              alt=""
+                              width={22}
+                              height={22}
+                              className="mrep-credit-logo"
+                            />
+                          ) : (
+                            <ReceiptAccountLogo accountName={item.providerName} size={22} />
+                          )}
+                          <div className="mrep-credit-chip-info">
+                            <b>{item.providerName}</b>
+                            <small className="money-nowrap">
+                              {toman(item.toman)}
+                              {item.count > 1 ? ` · ${faCount(item.count)}` : ""}
+                            </small>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null
+              )}
+
+              <p className="mrep-credit-note">
+                دریافت تسهیلات و بازپرداخت اقساط در نقدینگی مؤثرند؛ خریدهای اعتباری از سقف سرویس مربوطه کسر شده‌اند.
+              </p>
+            </div>
           </section>
         )}
 
@@ -600,6 +729,11 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
                                   ? `خرید بودجه‌ای${row.fundingLabel ? ` · ${row.fundingLabel}` : ""}`
                                   : row.typeLabel}
                             </span>
+                            {row.creditProvider && (
+                              <span className="mrep-type" data-tone="credit">
+                                اعتباری · {row.creditProvider}
+                              </span>
+                            )}
                             {categoryOrFlow !== "—" && <span className="mrep-cat-mobile">{categoryOrFlow}</span>}
                           </div>
                         </td>
