@@ -426,12 +426,22 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
 
         {r.stablecoinLiquidity.items.length > 0 && D(r.stablecoinLiquidity.totalTomanOut).gt(0) && (
           <section className="mrep-section mrep-keep">
-            <SectionTitle icon="coins" tone="#0f889e" title="تأمین نقدینگی و تبدیل استیبل‌کوین‌ها" count={r.stablecoinLiquidity.items.length} />
+            <SectionTitle icon="coins" tone="#0f889e" title="تأمین نقدینگی و تبدیل دارایی‌ها به تومان" count={r.stablecoinLiquidity.items.length} />
             <div className="mrep-stable-card">
               <div className="mrep-stable-head">
-                <b>تبدیل استیبل‌کوین به تومان در این ماه</b>
+                <b>تبدیل دارایی‌های ارزی و رمزارزی به تومان در این ماه</b>
                 <span className="mrep-stable-total">
-                  مجموع نقدشده: <b className="money-nowrap">{toman(r.stablecoinLiquidity.totalTomanOut)}</b>
+                  {D(r.stablecoinLiquidity.totalTransferFeeToman).gt(0) ? (
+                    <>
+                      خالص واریز به بانک:{" "}
+                      <b className="money-nowrap">{toman(r.stablecoinLiquidity.totalBankNetToman)}</b>
+                    </>
+                  ) : (
+                    <>
+                      مجموع نقدشده:{" "}
+                      <b className="money-nowrap">{toman(r.stablecoinLiquidity.totalTomanOut)}</b>
+                    </>
+                  )}
                 </span>
               </div>
 
@@ -449,7 +459,7 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
                       <b>
                         {toFaDigits(formatQty(item.soldQty))} {item.persianName}
                       </b>
-                      <small className="money-nowrap">معادل {toman(item.tomanOut)}</small>
+                      <small className="money-nowrap">در صرافی: {toman(item.tomanOut)}</small>
                     </div>
                   </div>
                 ))}
@@ -457,46 +467,59 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
 
               {r.stablecoinLiquidity.paths.length > 0 && (
                 <ul className="mrep-stable-paths">
-                  {r.stablecoinLiquidity.paths.map((p, idx) => (
-                    <li key={`${p.symbol}-${p.intermediateAccount}-${p.destinationBank ?? "none"}-${idx}`} className="mrep-stable-path">
-                      <div className="mrep-stable-route">
-                        <span className="mrep-stable-node">
-                          <AssetLogo
-                            symbol={p.symbol}
-                            logoUrl={p.logoUrl ?? undefined}
-                            name={p.persianName}
-                            assetClassName="رمزارز"
-                            size={22}
-                          />
-                          <span>
-                            {toFaDigits(formatQty(p.qty))} {p.persianName}
-                          </span>
-                        </span>
-                        <Icon name="chevronLeft" size={14} className="mrep-stable-arrow" />
-                        <span className="mrep-stable-node">
-                          <ReceiptAccountLogo accountName={p.intermediateAccount} symbol="IRT" size={22} />
-                          <span>{p.intermediateAccount}</span>
-                        </span>
-                        {p.destinationBank && (
-                          <>
-                            <Icon name="chevronLeft" size={14} className="mrep-stable-arrow" />
-                            <span className="mrep-stable-node">
-                              <ReceiptAccountLogo accountName={p.destinationBank} size={22} />
-                              <span>{p.destinationBank}</span>
+                  {r.stablecoinLiquidity.paths.map((p, idx) => {
+                    const hasBankNet = Boolean(p.destinationBank && p.netBankToman != null);
+                    const hasFee = hasBankNet && D(p.transferFeeToman).gt(0);
+                    const displayAmt = hasBankNet ? p.netBankToman! : p.toman;
+                    return (
+                      <li key={`${p.symbol}-${p.intermediateAccount}-${p.destinationBank ?? "none"}-${idx}`} className="mrep-stable-path">
+                        <div className="mrep-stable-route">
+                          <span className="mrep-stable-node">
+                            <AssetLogo
+                              symbol={p.symbol}
+                              logoUrl={p.logoUrl ?? undefined}
+                              name={p.persianName}
+                              assetClassName="رمزارز"
+                              size={22}
+                            />
+                            <span>
+                              {toFaDigits(formatQty(p.qty))} {p.persianName}
                             </span>
-                          </>
-                        )}
-                      </div>
-                      <span className="mrep-stable-path-amt money-nowrap">{toman(p.toman)}</span>
-                    </li>
-                  ))}
+                          </span>
+                          <Icon name="chevronLeft" size={14} className="mrep-stable-arrow" />
+                          <span className="mrep-stable-node">
+                            <ReceiptAccountLogo accountName={p.intermediateAccount} symbol="IRT" size={22} />
+                            <span>{p.intermediateAccount}</span>
+                          </span>
+                          {p.destinationBank && (
+                            <>
+                              <Icon name="chevronLeft" size={14} className="mrep-stable-arrow" />
+                              <span className="mrep-stable-node">
+                                <ReceiptAccountLogo accountName={p.destinationBank} size={22} />
+                                <span>{p.destinationBank}</span>
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <div className="mrep-stable-path-amt-wrap">
+                          <span className="mrep-stable-path-amt money-nowrap">{toman(displayAmt)}</span>
+                          {hasFee && (
+                            <small className="mrep-stable-path-sub">
+                              در صرافی <span className="money-nowrap">{toman(p.toman)}</span> · کارمزد انتقال{" "}
+                              <span className="money-nowrap">{toman(p.transferFeeToman)}</span>
+                            </small>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
 
               <p className="mrep-stable-note">
                 {D(r.debtPaid).gt(0)
-                  ? "بخشی از مخارج ماه و بازپرداخت اقساط و بدهی‌ها از محل تبدیل دارایی‌های دلاری تأمین شده است."
-                  : "بخشی از مخارج و هزینه‌های این ماه از محل تبدیل دارایی‌های دلاری تأمین شده است."}
+                  ? "بخشی از مخارج ماه و بازپرداخت اقساط و بدهی‌ها از محل تبدیل دارایی‌های ارزی و رمزارزی تأمین شده است."
+                  : "بخشی از مخارج و هزینه‌های این ماه از محل تبدیل دارایی‌های ارزی و رمزارزی تأمین شده است."}
               </p>
             </div>
           </section>
@@ -613,7 +636,7 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
                   <TxReviewExpenseLogo
                     categoryCode={row.categoryCode}
                     groupCode={row.categoryParentCode ?? row.categoryCode}
-                    categoryName={row.category ?? row.description}
+                    categoryName={row.category && row.description ? `${row.category} ${row.description}` : (row.category ?? row.description)}
                     size={24}
                   />
                   <span className="mrep-top-text">
@@ -703,7 +726,7 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
                         <TxReviewExpenseLogo
                           categoryCode={row.categoryCode}
                           groupCode={row.categoryParentCode ?? row.categoryCode}
-                          categoryName={row.category ?? row.description}
+                          categoryName={row.category && row.description ? `${row.category} ${row.description}` : (row.category ?? row.description)}
                           size={24}
                         />
                         <span className="mrep-top-text">

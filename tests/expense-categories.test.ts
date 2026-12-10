@@ -373,7 +373,7 @@ test("expenses from Tejarat and Shahr display their saved categories while the s
     const entry = transactions.find((row) => row.categoryName === categoryName)!;
     assert.ok(entry);
     const human = humanizeEntry(entry);
-    assert.equal(moneyFlowLabel(human.from, human.to), `از ${bankName} به ${categoryName}`);
+    assert.equal(moneyFlowLabel(human.from, human.to), `${bankName} ← ${categoryName}`);
     assert.equal(human.sign, -1);
     assert.ok(entry.lines.some((line) => line.account === "هزینه متفرقه"), "the original system expense account is preserved");
     const legs = before.filter((posting) => posting.entryId === entry.id);

@@ -218,7 +218,7 @@ test("§3 the minus sign LEADS the number in RTL — it is never left dangling a
 test("§2 the human money-flow sentence never uses accounting jargon", async () => {
   await modulesReady;
   const label = tx.moneyFlowLabel("حساب بانکی", "هزینه‌ها › بیمه");
-  assert.equal(label, "از حساب بانکی به هزینه‌ها › بیمه");
+  assert.equal(label, "حساب بانکی ← هزینه‌ها › بیمه");
   for (const banned of ["بدهکار", "بستانکار", "Debit", "Credit", "کد معین"]) {
     assert.ok(!label.includes(banned), `jargon «${banned}» leaked into the human layer`);
   }
@@ -333,11 +333,11 @@ test("§4 the UX pipe sanitizes bookkeeping account names in the human layer onl
   // The exact phrase from the directive is censored into a smooth title…
   assert.equal(
     tx.moneyFlowLabel("سرمایه افتتاحیه", "بانک سامان — سپرده"),
-    "از موجودی آغازین به بانک سامان — سپرده",
+    "موجودی آغازین ← بانک سامان (سپرده)",
   );
   assert.equal(
     tx.moneyFlowLabel("سرمایه افتتاحیه تملک‌های تاریخی (املاک)", "دارایی‌ها"),
-    "از موجودی آغازین به دارایی‌ها",
+    "موجودی آغازین ← دارایی‌ها",
   );
   // …non-cash reserves and realized-capital gains read as plain categories…
   assert.equal(tx.plainAccountName("ذخیره استهلاک و تعمیرات آتی"), "ذخیره هزینه‌های آتی (غیرنقدی)");

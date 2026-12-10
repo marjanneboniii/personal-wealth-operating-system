@@ -14,7 +14,7 @@ const row: LedgerRow = {
 test("expense flow displays the saved category and preserves native amounts and input postings", () => {
   const before = structuredClone(row);
   const human = humanizeEntry(row);
-  assert.equal(moneyFlowLabel(human.from, human.to), "از بانک تجارت به سوخت خودرو");
+  assert.equal(moneyFlowLabel(human.from, human.to), "بانک تجارت ← سوخت خودرو");
   assert.equal(human.nativeIrt, "200000");
   assert.equal(human.amountExact, "2");
   assert.equal(human.sign, -1);

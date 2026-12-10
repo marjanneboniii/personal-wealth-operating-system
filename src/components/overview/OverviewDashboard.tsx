@@ -103,7 +103,6 @@ export default async function OverviewDashboard() {
 
   const userId = (user as { id?: string } | null)?.id;
 
-  const nw = await getCurrentNetWorth(userId);
   const unavailableWidgets: string[] = [];
   const optionalRead = async <T,>(widget: string, fallback: T, read: () => Promise<T>): Promise<T> => {
     try {
@@ -115,44 +114,83 @@ export default async function OverviewDashboard() {
     }
   };
 
-  const [setupState, snaps, tx, insts, flow, projection, unreviewed, fx] = await Promise.all([
-    optionalRead("setup state", { completed: false, currentStep: 1 }, () => getSetupState(userId)),
-    optionalRead("net-worth history", [], () => getSnapshotSeries(40, userId)),
-    optionalRead("recent activity", [], () => getRecent(6, userId)),
-    optionalRead("upcoming installments", [] as InstallmentRows, () => upcomingInstallments(3, userId)),
-    optionalRead("cash flow", [] as CashflowRows, () => getCashflow(6, userId)),
-    optionalRead("cash-flow projection", { startingLiquidity: "0", netWorth: "0", startingLiquidityToman: "0", netWorthToman: "0", startingLiquidityUsd: "0", netWorthUsd: "0", points: [], scenario: "base" as const, unit: "IRT" as const }, () => projectCashflow(6, "base", userId)),
-    optionalRead("unreviewed transactions", 0, () => countUnreviewed(userId)),
-    optionalRead("exchange rate", { rate: "", effectiveDate: "", source: "unavailable" }, () => getLatestUsdIrtRateForUser(userId)),
-  ]);
-  // The recent rows show their frozen commit-time Toman, exactly like the
-  // transactions page — not a current-rate guess.
-  const frozenByEntry = await optionalRead("recent activity", new Map<string, EntryFxSnapshot>(), () =>
-    getEntryFxSnapshots(tx.map((e) => e.id)),
-  );
+  const fallbackNw = {
+    netWorth: "0",
+    netWorthToman: "0",
+    totalAssets: "0",
+    totalAssetsToman: "0",
+    totalDebtUsd: "0",
+    totalDebtToman: "0",
+    totalReceivableUsd: "0",
+    totalReceivableToman: "0",
+    liquid: "0",
+    liquidToman: "0",
+    byClass: [],
+    valuation: {
+      totalNetWorth: "0",
+      totalNetWorthToman: "0",
+      totalCostBasis: "0",
+      totalCostBasisToman: "0",
+      totalUnrealizedPnl: "0",
+      totalUnrealizedPnlToman: "0",
+      allocationByClass: [],
+      assetValuations: [],
+      priceStatus: { fresh: 0, stale: 0, unavailable: 0 },
+    },
+  } as unknown as Awaited<ReturnType<typeof getCurrentNetWorth>>;
 
-  // Saved shortcuts, and the quick actions in the order the user reaches for them.
-  const [templates, usage] = userId
-    ? await Promise.all([
-        optionalRead("shortcuts", [] as TemplateRow[], () => listTemplates(userId)),
-        optionalRead("shortcuts", {} as Record<string, number>, () => quickActionUsage(userId)),
-      ])
-    : [[] as TemplateRow[], {} as Record<string, number>];
+  const [nw, setupState, snaps, tx, insts, flow, projection, unreviewed, fx, templates, usage, dueIncome] =
+    await Promise.all([
+      optionalRead("net worth", fallbackNw, () => getCurrentNetWorth(userId)),
+      optionalRead("setup state", { completed: false, currentStep: 1 }, () => getSetupState(userId)),
+      optionalRead("net-worth history", [], () => getSnapshotSeries(40, userId)),
+      optionalRead("recent activity", [], () => getRecent(6, userId)),
+      optionalRead("upcoming installments", [] as InstallmentRows, () => upcomingInstallments(3, userId)),
+      optionalRead("cash flow", [] as CashflowRows, () => getCashflow(6, userId)),
+      optionalRead(
+        "cash-flow projection",
+        {
+          startingLiquidity: "0",
+          netWorth: "0",
+          startingLiquidityToman: "0",
+          netWorthToman: "0",
+          startingLiquidityUsd: "0",
+          netWorthUsd: "0",
+          points: [],
+          scenario: "base" as const,
+          unit: "IRT" as const,
+        },
+        () => projectCashflow(6, "base", userId),
+      ),
+      optionalRead("unreviewed transactions", 0, () => countUnreviewed(userId)),
+      optionalRead("exchange rate", { rate: "", effectiveDate: "", source: "unavailable" }, () =>
+        getLatestUsdIrtRateForUser(userId),
+      ),
+      userId ? optionalRead("shortcuts", [] as TemplateRow[], () => listTemplates(userId)) : Promise.resolve([] as TemplateRow[]),
+      userId
+        ? optionalRead("shortcuts", {} as Record<string, number>, () => quickActionUsage(userId))
+        : Promise.resolve({} as Record<string, number>),
+      userId
+        ? optionalRead("recurring income", [] as IncomePlan[], () => listDueIncomePlans(userId))
+        : Promise.resolve([] as IncomePlan[]),
+    ]);
+
+  const staleCount = nw.valuation.priceStatus.stale + nw.valuation.priceStatus.unavailable;
+
+  const [frozenByEntry, coverage] = await Promise.all([
+    optionalRead("recent activity", new Map<string, EntryFxSnapshot>(), () =>
+      getEntryFxSnapshots(tx.map((e) => e.id)),
+    ),
+    userId
+      ? optionalRead("data coverage", null as Coverage | null, () => dataCoverage(userId, { stalePrices: staleCount }))
+      : Promise.resolve(null),
+  ]);
+
   const quick = QUICK.map((q, i) => ({ q, i, n: usage[new URLSearchParams(q.href.split("?")[1]).get("type") ?? ""] ?? 0 }))
     .sort((a, b) => b.n - a.n || a.i - b.i)
     .map((x) => x.q);
 
-  // Recurring incomes due within three days (or overdue) — recorded only on a tap.
-  const dueIncome = userId
-    ? await optionalRead("recurring income", [] as IncomePlan[], () => listDueIncomePlans(userId))
-    : [];
-
   const rate = fx.rate && D(fx.rate).gt(0) ? fx.rate : "";
-  const staleCount = nw.valuation.priceStatus.stale + nw.valuation.priceStatus.unavailable;
-  // How complete and current the books are — shown only while something is missing.
-  const coverage = userId
-    ? await optionalRead("data coverage", null as Coverage | null, () => dataCoverage(userId, { stalePrices: staleCount }))
-    : null;
 
   const series = [...snaps]
     .reverse()

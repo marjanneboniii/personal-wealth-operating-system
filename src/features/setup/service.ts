@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { resolveAutomaticPurchaseRate } from "@/features/rwa/vehicle/fx";
 import { normalizeBankText } from "@/features/bankImport/parser";
 import { validateSetupBankAccounts, type SetupBankAccount } from "./bankAccounts";
@@ -291,16 +292,16 @@ async function bookUsdFromAccountNative(
   return { assetId: row.assetId, symbol: row.symbol, quantity: qty.toString(), baseValue: baseValue.toString() };
 }
 
-export async function getSetupState(userId?: string) {
+export const getSetupState = cache(async (userId?: string) => {
   const rows = await db
     .select()
     .from(userSetupState)
     .where(userId ? eq(userSetupState.userId, userId) : sql`1=1`)
-    .orderBy(desc(userSetupState.completed),desc(userSetupState.updatedAt))
+    .orderBy(desc(userSetupState.completed), desc(userSetupState.updatedAt))
     .limit(1);
   if (!rows.length) return { completed: false, currentStep: 1 };
   return { completed: rows[0].completed, currentStep: rows[0].currentStep };
-}
+});
 
 type OpenLot = { accountId: string; assetId: string; quantity: string; costBase: string; openedAt?: string; purchaseFxRate?: string };
 

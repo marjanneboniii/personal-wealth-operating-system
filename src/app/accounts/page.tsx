@@ -82,10 +82,21 @@ function walletSubtitleOf(wallet: { name: string | null; kind: string | null; in
 export default async function AccountsPage() {
   const user = await ensureAuth();
   const userId = (user as { id?: string } | null)?.id ?? null;
-  const pro = await getUserProMode(userId);
   await seedIfEmpty();
-  const currencyRows = await listMoneyAccountCurrencies();
-  const [balances, walletRows, fx] = await Promise.all([
+  const [
+    pro,
+    currencyRows,
+    balances,
+    walletRows,
+    fx,
+    reconcileRows,
+    tradingAccounts,
+    cookieStore,
+    bankProfileAccounts,
+    bankProfileIdentifiers,
+  ] = await Promise.all([
+    getUserProMode(userId),
+    listMoneyAccountCurrencies(),
     getAccountBalances(userId ?? undefined),
     db
       .select({
@@ -103,13 +114,13 @@ export default async function AccountsPage() {
       .where(and(sql`${wallets.deletedAt} is null`, userId ? eq(wallets.userId, userId) : sql`1=1`))
       .orderBy(asc(wallets.name)),
     getLatestUsdIrtRate(),
+    userId ? listReconciliation(userId).catch(() => []) : Promise.resolve([] as Awaited<ReturnType<typeof listReconciliation>>),
+    userId ? listTradingAccounts(userId).catch(() => []) : Promise.resolve([] as Awaited<ReturnType<typeof listTradingAccounts>>),
+    cookies(),
+    listSmsBankAccounts(user.id),
+    listBankIdentifiers(user.id),
   ]);
-  const reconcileMismatchCount = userId
-    ? (await listReconciliation(userId).catch(() => [])).filter((r) => r.state === "mismatch").length
-    : 0;
-  // Perp margin accounts (هایپرلیکوئید، لایتر…). Empty until the migration
-  // that creates the marks table has run — the page then simply has no section.
-  const tradingAccounts = userId ? await listTradingAccounts(userId).catch(() => []) : [];
+  const reconcileMismatchCount = reconcileRows.filter((r) => r.state === "mismatch").length;
   const fxRate = fx.rate && Number(fx.rate) > 0 ? String(fx.rate) : null;
 
   type Balance = (typeof balances)[number];
@@ -200,7 +211,7 @@ export default async function AccountsPage() {
     moneyById.set(row.accountId, isIrt(row) && !isIrt(prev) ? row : prev);
   }
   // An account emptied by a transfer keeps a zero balance; the viewer decides whether it is listed.
-  const showZeroBalances = (await cookies()).get(SHOW_ZERO_BALANCES_COOKIE)?.value !== "0";
+  const showZeroBalances = cookieStore.get(SHOW_ZERO_BALANCES_COOKIE)?.value !== "0";
   const allMoneyAccounts = [...moneyById.values()];
   const moneyAccounts = showZeroBalances ? allMoneyAccounts : allMoneyAccounts.filter((b) => !D(b.quantity).isZero());
   const zeroBalanceCount = allMoneyAccounts.length - allMoneyAccounts.filter((b) => !D(b.quantity).isZero()).length;
@@ -255,7 +266,6 @@ export default async function AccountsPage() {
     // Largest balance first — the list reads as «where is most of my money».
     .sort((a, b) => Number((rate ? (b.toman ?? b.usd) : b.usd).sub(rate ? (a.toman ?? a.usd) : a.usd).toString()));
 
-  const [bankProfileAccounts, bankProfileIdentifiers] = await Promise.all([listSmsBankAccounts(user.id),listBankIdentifiers(user.id)]);
   // «•• ۴۲۴۲» (MetalForge's card picker): the last four digits of the card the
   // user saved for an account — only ever the stored suffix, never a number.
   const cardTail = new Map<string, string>();
