@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { userPreferences } from "@/db/schema";
@@ -48,7 +49,7 @@ export async function setUserOccupations(userId: string, input: unknown, client:
 
 export const PRO_MODE_DEFAULT = false;
 
-export async function getUserProMode(userId: string | null | undefined): Promise<boolean> {
+export const getUserProMode = cache(async function getUserProMode(userId: string | null | undefined): Promise<boolean> {
   if (!userId) return PRO_MODE_DEFAULT;
   try {
     const [row] = await db
@@ -61,7 +62,7 @@ export async function getUserProMode(userId: string | null | undefined): Promise
     // Fail-safe: any error resolves to the simple, non-jargon view.
     return PRO_MODE_DEFAULT;
   }
-}
+});
 
 export async function setUserProMode(
   userId: string,
@@ -115,7 +116,7 @@ export async function setUserProMode(
  * the same person the tour twice. Any error reads as «seen» — a tour that
  * fails to stay dismissed is worse than one that never appears.
  */
-export async function hasSeenTour(userId: string | null | undefined): Promise<boolean> {
+export const hasSeenTour = cache(async function hasSeenTour(userId: string | null | undefined): Promise<boolean> {
   if (!userId) return true;
   try {
     const [row] = await db
@@ -127,7 +128,7 @@ export async function hasSeenTour(userId: string | null | undefined): Promise<bo
   } catch {
     return true;
   }
-}
+});
 
 export async function markTourSeen(userId: string): Promise<void> {
   await db.insert(userPreferences).values({ userId, tourSeenAt: new Date() }).onConflictDoNothing();

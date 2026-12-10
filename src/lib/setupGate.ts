@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 
@@ -8,7 +9,7 @@ import { db } from "@/db";
  *
  * Fail-closed: database errors propagate to the caller.
  */
-export async function isSetupRequired(userId: string): Promise<boolean> {
+export const isSetupRequired = cache(async function isSetupRequired(userId: string): Promise<boolean> {
   const result = await db.execute(sql`
     select (
       exists (select 1 from user_setup_state s where s.user_id = ${userId} and s.completed)
@@ -16,4 +17,4 @@ export async function isSetupRequired(userId: string): Promise<boolean> {
   `);
   const ready = (result.rows[0] as { ready?: boolean | string } | undefined)?.ready;
   return !(ready === true || ready === "t" || ready === "true");
-}
+});

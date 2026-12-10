@@ -74,6 +74,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  images: { unoptimized: true },
   env: {
     NEXT_PUBLIC_BUILD_COMMIT: buildCommit(),
     NEXT_PUBLIC_BUILD_TIME: new Date().toISOString(),
