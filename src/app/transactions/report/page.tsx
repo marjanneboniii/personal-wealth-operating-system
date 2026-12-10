@@ -460,6 +460,7 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
                     {toFaDigits(String(idx + 1))}
                   </span>
                   <TxReviewExpenseLogo
+                    categoryCode={row.categoryCode}
                     groupCode={row.categoryParentCode ?? row.categoryCode}
                     categoryName={row.category ?? row.description}
                     size={24}
@@ -549,6 +550,7 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
                           {toFaDigits(String(idx + 1))}
                         </span>
                         <TxReviewExpenseLogo
+                          categoryCode={row.categoryCode}
                           groupCode={row.categoryParentCode ?? row.categoryCode}
                           categoryName={row.category ?? row.description}
                           size={24}
