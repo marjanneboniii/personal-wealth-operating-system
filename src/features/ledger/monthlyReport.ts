@@ -16,9 +16,16 @@
  *   everything else (transfers, buys, sells…) is listed, never summed.
  */
 import { D, Decimal } from "@/domain/decimal";
+import {
+  getBankLogo,
+  getIranianBrandLogo,
+  getPaymentGatewayLogo,
+  normalizeBrandKey,
+} from "@/features/branding/persianIcons";
 import type { TxRow } from "@/features/ledger/queries";
+import { getSupportedCryptoBySymbol } from "@/features/pricing/supportedAssets";
 import { jalaliMonthLength, jalaliToIso, toJalali } from "@/lib/format";
-import { humanizeEntry, moneyFlowLabel, type HumanTx } from "@/lib/tx";
+import { humanizeEntry, moneyFlowLabel, plainAccountName, type HumanTx } from "@/lib/tx";
 
 export type ReportMonth = { y: number; m: number };
 
@@ -65,6 +72,7 @@ export type ReportRow = {
   nonCash: boolean;
   isPlannedPurchase: boolean;
   fundingLabel: string | null;
+  creditProvider: string | null;
 };
 
 export type CategoryShare = {
@@ -81,6 +89,53 @@ export type AccountFlowSummary = {
   inflow: string;
   outflow: string;
   count: number;
+};
+
+export type StablecoinOutflowItem = {
+  symbol: string;
+  persianName: string;
+  logoUrl: string | null;
+  soldQty: string;
+  boughtQty: string;
+  tomanOut: string;
+  sellCount: number;
+};
+
+export type StablecoinConversionPath = {
+  symbol: string;
+  persianName: string;
+  logoUrl: string | null;
+  qty: string;
+  toman: string;
+  sourceAccount: string;
+  intermediateAccount: string;
+  destinationBank: string | null;
+};
+
+export type StablecoinLiquiditySummary = {
+  totalTomanOut: string;
+  items: StablecoinOutflowItem[];
+  paths: StablecoinConversionPath[];
+};
+
+export type CreditActivityKind = "disbursed" | "bnpl" | "repayment";
+
+export type CreditAndLoanItem = {
+  kind: CreditActivityKind;
+  providerName: string;
+  logoPath: string | null;
+  toman: string;
+  count: number;
+};
+
+export type CreditAndLoanSummary = {
+  hasActivity: boolean;
+  totalDisbursed: string;
+  totalBnpl: string;
+  totalRepayment: string;
+  disbursedItems: CreditAndLoanItem[];
+  bnplItems: CreditAndLoanItem[];
+  repaymentItems: CreditAndLoanItem[];
 };
 
 export type MonthlyReport = {
@@ -104,6 +159,8 @@ export type MonthlyReport = {
   expenseByGroup: CategoryShare[];
   incomeByCategory: CategoryShare[];
   accountFlows: AccountFlowSummary[];
+  stablecoinLiquidity: StablecoinLiquiditySummary;
+  creditSummary: CreditAndLoanSummary;
   /** cash operating expense per day of the month, index 0 = day ۱ */
   dailyExpense: string[];
   topExpenses: ReportRow[];
@@ -111,6 +168,54 @@ export type MonthlyReport = {
 
 const DEBT_TYPES = new Set(["debt_repayment", "installment"]);
 const TOP_EXPENSES = 5;
+const STABLECOIN_SYMBOLS = new Set(["USDT", "USDC", "USDS", "USDE", "USDG", "PYUSD"]);
+const STABLECOIN_PERSIAN: Record<string, string> = {
+  USDT: "تتر",
+  USDC: "یو اس دی سی",
+  USDS: "یو‌اس‌دی‌اس",
+  USDE: "اتنا یو‌اس‌دی‌ای",
+  USDG: "یو اس دی جی",
+  PYUSD: "پی‌پل یو‌اس‌دی",
+};
+
+const ACTIVE_BNPL_PROVIDERS: { nameFa: string; logoPath: string; aliases: string[] }[] = [
+  { nameFa: "اسنپ‌پی", logoPath: "/ir-icons/payment-gateways/snap-pay.svg", aliases: ["اسنپ پی", "اسنپپی", "snapppay", "snapp pay", "snap pay", "snappay"] },
+  { nameFa: "دیجی‌پی", logoPath: "/ir-icons/payment-gateways/digipay.svg", aliases: ["دیجی پی", "دیجیپی", "digipay", "تکنوپی", "تکنو پی"] },
+  { nameFa: "تارا", logoPath: "/ir-icons/payment-gateways/tara.svg", aliases: ["تارا", "tara"] },
+  { nameFa: "ازکی‌وام", logoPath: "/ir-icons/payment-gateways/azkivam.svg", aliases: ["ازکی وام", "ازکیوام", "azkivam", "azki vam"] },
+  { nameFa: "ترب‌پی", logoPath: "/ir-icons/payment-gateways/torobpay.svg", aliases: ["ترب پی", "تربپی", "torobpay", "torob pay"] },
+  { nameFa: "مینی‌پی", logoPath: "/ir-icons/payment-gateways/minipay.svg", aliases: ["مینی پی", "مینیپی", "minipay", "mini pay"] },
+  { nameFa: "دکترپی", logoPath: "/ir-icons/payment-gateways/doctorpay.svg", aliases: ["دکترپی", "دکتر پی", "doctorpay", "doctor pay"] },
+  { nameFa: "زرین‌پلاس", logoPath: "/ir-icons/payment-gateways/zarinplus.svg", aliases: ["زرین پلاس", "زرینپلاس", "zarinplus", "zarin plus"] },
+];
+
+function detectBnplProvider(text: string | null | undefined): { nameFa: string; logoPath: string } | null {
+  const norm = normalizeBrandKey(text);
+  if (!norm) return null;
+  const haystack = ` ${norm} `;
+  for (const p of ACTIVE_BNPL_PROVIDERS) {
+    for (const alias of p.aliases) {
+      const normAlias = normalizeBrandKey(alias);
+      if (normAlias && haystack.includes(` ${normAlias} `)) {
+        return { nameFa: p.nameFa, logoPath: p.logoPath };
+      }
+    }
+  }
+  return null;
+}
+
+function resolveCreditLogo(name: string | null | undefined, fallbackText?: string | null): string | null {
+  const bnpl = detectBnplProvider(name) ?? detectBnplProvider(fallbackText);
+  if (bnpl) return bnpl.logoPath;
+  return (
+    getPaymentGatewayLogo(name) ??
+    getBankLogo(name) ??
+    getIranianBrandLogo(name) ??
+    getPaymentGatewayLogo(fallbackText) ??
+    getBankLogo(fallbackText) ??
+    getIranianBrandLogo(fallbackText)
+  );
+}
 
 function tomanOf(h: HumanTx, rate: string | null): { toman: Decimal | null; approx: boolean } {
   if (h.nativeIrt) return { toman: D(h.nativeIrt), approx: false };
@@ -162,6 +267,55 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
   const expenseParts: { group: string; code: string | null; leaf: string; toman: Decimal }[] = [];
   const incomeParts: { group: string; code: string | null; leaf: string; toman: Decimal }[] = [];
   const acctMap = new Map<string, { inflow: Decimal; outflow: Decimal; count: number }>();
+  const stablecoinMap = new Map<
+    string,
+    { soldQty: Decimal; boughtQty: Decimal; tomanOut: Decimal; sellCount: number }
+  >();
+  const routeMap = new Map<
+    string,
+    {
+      symbol: string;
+      sourceAccount: string;
+      intermediateAccount: string;
+      destinationBank: string | null;
+      qty: Decimal;
+      toman: Decimal;
+    }
+  >();
+  const creditMap = new Map<
+    string,
+    { kind: CreditActivityKind; providerName: string; logoPath: string | null; toman: Decimal; count: number }
+  >();
+  const addCreditItem = (kind: CreditActivityKind, providerName: string, logoPath: string | null, amount: Decimal) => {
+    const key = `${kind}::${providerName}`;
+    const cur = creditMap.get(key) ?? { kind, providerName, logoPath, toman: Decimal.zero(), count: 0 };
+    if (!cur.logoPath && logoPath) cur.logoPath = logoPath;
+    cur.toman = cur.toman.add(amount);
+    cur.count += 1;
+    creditMap.set(key, cur);
+  };
+
+  const transferOutbounds = txs
+    .filter((tx) => tx.type === "transfer")
+    .map((tx) => {
+      const h = humanizeEntry(tx);
+      const fromLine = tx.lines.find((l) => l.accountType === "asset" && D(l.quantity).lt(0));
+      const toLine = tx.lines.find((l) => l.accountType === "asset" && D(l.quantity).gt(0));
+      const from = plainAccountName(fromLine?.account ?? h.from ?? "");
+      const to = plainAccountName(toLine?.account ?? h.to ?? "");
+      return { entryDate: tx.entryDate, from, to };
+    })
+    .filter((t) => t.from && t.to && t.from !== t.to);
+
+  const findDestinationBank = (intermediateAccount: string, entryDate: string): string | null => {
+    if (!intermediateAccount) return null;
+    const onOrAfter = transferOutbounds.find(
+      (t) => t.from === intermediateAccount && t.entryDate >= entryDate
+    );
+    if (onOrAfter) return onOrAfter.to;
+    const anyInMonth = transferOutbounds.find((t) => t.from === intermediateAccount);
+    return anyInMonth ? anyInMonth.to : null;
+  };
 
   const rows: ReportRow[] = txs.map((tx) => {
     const h = humanizeEntry(tx);
@@ -198,6 +352,15 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
         });
       } else if (DEBT_TYPES.has(tx.type)) {
         debtPaid = debtPaid.add(toman);
+        const liabAcct = tx.lines.find((l) => l.accountType === "liability")?.account;
+        const rawProvider = plainAccountName(liabAcct || h.to || h.from || "").trim();
+        const providerName = rawProvider || "پرداخت قسط و بدهی";
+        addCreditItem("repayment", providerName, resolveCreditLogo(providerName, tx.description), toman);
+      } else if (tx.type === "debt") {
+        const liabAcct = tx.lines.find((l) => l.accountType === "liability")?.account;
+        const rawProvider = plainAccountName(liabAcct || h.from || h.to || "").trim();
+        const providerName = rawProvider || "تسهیلات جدید";
+        addCreditItem("disbursed", providerName, resolveCreditLogo(providerName, tx.description), toman);
       }
 
       if ((tx.type === "income" || (tx.type === "expense" && !nonCashRow)) && tx.lines.length > 0) {
@@ -222,6 +385,86 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       }
     }
 
+    if (tx.type === "sell" || tx.type === "fx" || tx.type === "fx_convert" || tx.type === "buy") {
+      const stableLines = tx.lines.filter(
+        (l) => l.accountType === "asset" && STABLECOIN_SYMBOLS.has((l.symbol || "").toUpperCase())
+      );
+      if (tx.type === "buy") {
+        for (const line of stableLines) {
+          const qty = D(line.quantity);
+          if (qty.gt(0)) {
+            const sym = line.symbol.toUpperCase();
+            const cur = stablecoinMap.get(sym) ?? {
+              soldQty: Decimal.zero(),
+              boughtQty: Decimal.zero(),
+              tomanOut: Decimal.zero(),
+              sellCount: 0,
+            };
+            cur.boughtQty = cur.boughtQty.add(qty);
+            stablecoinMap.set(sym, cur);
+          }
+        }
+      } else {
+        const outLines = stableLines.filter((l) => D(l.quantity).lt(0));
+        const irtLeg = tx.lines.find(
+          (l) => l.accountType === "asset" && (l.symbol === "IRT" || l.symbol === "IRR") && D(l.quantity).gt(0)
+        );
+        const legToman = irtLeg
+          ? irtLeg.symbol === "IRR"
+            ? D(irtLeg.quantity).div(10)
+            : D(irtLeg.quantity)
+          : toman ?? Decimal.zero();
+
+        if (outLines.length > 0) {
+          const totalOutQty = outLines.reduce((s, l) => s.add(D(l.quantity).abs()), Decimal.zero());
+          for (const outLine of outLines) {
+            const sym = outLine.symbol.toUpperCase();
+            const qty = D(outLine.quantity).abs();
+            const partToman = totalOutQty.gt(0) ? legToman.mul(qty.div(totalOutQty)) : legToman;
+
+            const cur = stablecoinMap.get(sym) ?? {
+              soldQty: Decimal.zero(),
+              boughtQty: Decimal.zero(),
+              tomanOut: Decimal.zero(),
+              sellCount: 0,
+            };
+            cur.soldQty = cur.soldQty.add(qty);
+            cur.tomanOut = cur.tomanOut.add(partToman);
+            cur.sellCount += 1;
+            stablecoinMap.set(sym, cur);
+
+            const sourceAccount = plainAccountName(outLine.account || h.from || "");
+            const intermediateAccount = plainAccountName(irtLeg?.account || h.to || "کیف پول ریالی");
+            const destinationBank = findDestinationBank(intermediateAccount, tx.entryDate);
+            const routeKey = `${sym}::${sourceAccount}::${intermediateAccount}::${destinationBank ?? ""}`;
+            const rCur = routeMap.get(routeKey) ?? {
+              symbol: sym,
+              sourceAccount,
+              intermediateAccount,
+              destinationBank,
+              qty: Decimal.zero(),
+              toman: Decimal.zero(),
+            };
+            rCur.qty = rCur.qty.add(qty);
+            rCur.toman = rCur.toman.add(partToman);
+            routeMap.set(routeKey, rCur);
+          }
+        }
+      }
+    }
+
+    let creditProvider: string | null = null;
+    if (tx.type === "expense" && !nonCashRow) {
+      const acctCandidate = tx.lines.find((l) => l.accountType === "asset" || l.accountType === "liability")?.account;
+      const bnpl = detectBnplProvider(acctCandidate) ?? detectBnplProvider(tx.description);
+      if (bnpl) {
+        creditProvider = bnpl.nameFa;
+        if (toman) {
+          addCreditItem("bnpl", bnpl.nameFa, bnpl.logoPath, toman);
+        }
+      }
+    }
+
     return {
       id: tx.id,
       entryDate: tx.entryDate,
@@ -239,8 +482,61 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       nonCash: nonCashRow,
       isPlannedPurchase,
       fundingLabel,
+      creditProvider,
     };
   });
+
+  const stablecoinItems: StablecoinOutflowItem[] = [...stablecoinMap.entries()]
+    .filter(([, v]) => v.soldQty.gt(0))
+    .map(([symbol, v]) => {
+      const meta = getSupportedCryptoBySymbol(symbol);
+      return {
+        symbol,
+        persianName: STABLECOIN_PERSIAN[symbol] ?? meta?.displayName ?? symbol,
+        logoUrl: meta?.logoUrl ?? null,
+        soldQty: v.soldQty.toFixed(2).replace(/\.?0+$/, ""),
+        boughtQty: v.boughtQty.toFixed(2).replace(/\.?0+$/, ""),
+        tomanOut: v.tomanOut.toFixed(0),
+        sellCount: v.sellCount,
+      };
+    })
+    .sort((a, b) => D(b.tomanOut).cmp(D(a.tomanOut)));
+
+  const stablecoinPaths: StablecoinConversionPath[] = [...routeMap.values()]
+    .filter((r) => r.qty.gt(0))
+    .map((r) => {
+      const meta = getSupportedCryptoBySymbol(r.symbol);
+      return {
+        symbol: r.symbol,
+        persianName: STABLECOIN_PERSIAN[r.symbol] ?? meta?.displayName ?? r.symbol,
+        logoUrl: meta?.logoUrl ?? null,
+        qty: r.qty.toFixed(2).replace(/\.?0+$/, ""),
+        toman: r.toman.toFixed(0),
+        sourceAccount: r.sourceAccount,
+        intermediateAccount: r.intermediateAccount,
+        destinationBank: r.destinationBank,
+      };
+    })
+    .sort((a, b) => D(b.toman).cmp(D(a.toman)))
+    .slice(0, 4);
+
+  const totalStablecoinTomanOut = stablecoinItems.reduce((s, item) => s.add(item.tomanOut), Decimal.zero());
+
+  const allCreditItems: CreditAndLoanItem[] = [...creditMap.values()]
+    .map((c) => ({
+      kind: c.kind,
+      providerName: c.providerName,
+      logoPath: c.logoPath,
+      toman: c.toman.toFixed(0),
+      count: c.count,
+    }))
+    .sort((a, b) => D(b.toman).cmp(D(a.toman)));
+  const disbursedItems = allCreditItems.filter((c) => c.kind === "disbursed");
+  const bnplItems = allCreditItems.filter((c) => c.kind === "bnpl");
+  const repaymentItems = allCreditItems.filter((c) => c.kind === "repayment");
+  const totalDisbursed = disbursedItems.reduce((s, c) => s.add(c.toman), Decimal.zero());
+  const totalBnpl = bnplItems.reduce((s, c) => s.add(c.toman), Decimal.zero());
+  const totalRepayment = repaymentItems.reduce((s, c) => s.add(c.toman), Decimal.zero());
 
   const net = income.sub(expense);
   return {
@@ -269,6 +565,20 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
         count: v.count,
       }))
       .sort((a, b) => D(b.inflow).add(b.outflow).cmp(D(a.inflow).add(a.outflow))),
+    stablecoinLiquidity: {
+      totalTomanOut: totalStablecoinTomanOut.toFixed(0),
+      items: stablecoinItems,
+      paths: stablecoinPaths,
+    },
+    creditSummary: {
+      hasActivity: disbursedItems.length > 0 || bnplItems.length > 0 || repaymentItems.length > 0,
+      totalDisbursed: totalDisbursed.toFixed(0),
+      totalBnpl: totalBnpl.toFixed(0),
+      totalRepayment: totalRepayment.toFixed(0),
+      disbursedItems,
+      bnplItems,
+      repaymentItems,
+    },
     dailyExpense: daily.map((d) => d.toFixed(0)),
     topExpenses: rows
       .filter((r) => r.type === "expense" && !r.nonCash && !r.isPlannedPurchase && r.toman)
