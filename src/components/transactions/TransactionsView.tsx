@@ -85,6 +85,7 @@ function compactRowTitle(description: string, type: string, from: string | null,
   const concise = formatConciseTxDescription(description, from, to);
   if (type === "expense") return concise.replace(/^هزینه\s*[—–-]\s*/, "").trim() || concise;
   if (type === "income") return concise.replace(/^درآمد\s*[—–-]\s*/, "").trim() || concise;
+  if (type === "transfer") return concise.replace(/^انتقال\s+/, "").trim() || concise;
   return concise;
 }
 
@@ -379,10 +380,14 @@ export default function TransactionsView({
                 <span className="mny-tx-kind">{h.typeLabel}</span>
                 {!byDay && <span className="mny-tx-chip">{formatShortDate(e.entryDate)}</span>}
                 {compactCategory && <span className="mny-tx-chip">{compactCategory}</span>}
+                {e.type === "expense" && h.from && (
+                  <span className="mny-tx-chip">{plainAccountName(h.from)}</span>
+                )}
                 {tradeQty && <span className="mny-tx-chip num">{tradeQty}</span>}
-                {flow && !rowTitle.includes(flow) && <span className="mny-tx-chip mny-tx-flow-mobile">{flow}</span>}
+                {e.type !== "expense" && flow && !rowTitle.includes(flow) && (
+                  <span className="mny-tx-chip mny-tx-flow-inline">{flow}</span>
+                )}
               </span>
-              {flow && <span className="mny-tx-flow">{flow}</span>}
               <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={h.sign}>
                 {amount}
               </span>
@@ -705,7 +710,7 @@ export default function TransactionsView({
                 </span>
               )}
             </span>
-            {first.from && <span className="mny-tx-flow">{moneyFlowLabel(first.from, first.to)}</span>}
+            {first.from && <span className="mny-tx-chip">{plainAccountName(first.from)}</span>}
             <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={first.sign}>
               {total}
             </span>
