@@ -124,6 +124,7 @@ export type CreditAndLoanItem = {
   kind: CreditActivityKind;
   providerName: string;
   logoPath: string | null;
+  sourceAccount: string | null;
   toman: string;
   count: number;
 };
@@ -284,11 +285,31 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
   >();
   const creditMap = new Map<
     string,
-    { kind: CreditActivityKind; providerName: string; logoPath: string | null; toman: Decimal; count: number }
+    {
+      kind: CreditActivityKind;
+      providerName: string;
+      logoPath: string | null;
+      sourceAccount: string | null;
+      toman: Decimal;
+      count: number;
+    }
   >();
-  const addCreditItem = (kind: CreditActivityKind, providerName: string, logoPath: string | null, amount: Decimal) => {
-    const key = `${kind}::${providerName}`;
-    const cur = creditMap.get(key) ?? { kind, providerName, logoPath, toman: Decimal.zero(), count: 0 };
+  const addCreditItem = (
+    kind: CreditActivityKind,
+    providerName: string,
+    logoPath: string | null,
+    amount: Decimal,
+    sourceAccount: string | null = null
+  ) => {
+    const key = `${kind}::${providerName}::${sourceAccount ?? ""}`;
+    const cur = creditMap.get(key) ?? {
+      kind,
+      providerName,
+      logoPath,
+      sourceAccount,
+      toman: Decimal.zero(),
+      count: 0,
+    };
     if (!cur.logoPath && logoPath) cur.logoPath = logoPath;
     cur.toman = cur.toman.add(amount);
     cur.count += 1;
@@ -353,9 +374,11 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       } else if (DEBT_TYPES.has(tx.type)) {
         debtPaid = debtPaid.add(toman);
         const liabAcct = tx.lines.find((l) => l.accountType === "liability")?.account;
+        const paidFromAsset = tx.lines.find((l) => l.accountType === "asset" && D(l.quantity).lt(0))?.account;
+        const sourceAccount = plainAccountName(paidFromAsset || "").trim() || null;
         const rawProvider = plainAccountName(liabAcct || h.to || h.from || "").trim();
         const providerName = rawProvider || "پرداخت قسط و بدهی";
-        addCreditItem("repayment", providerName, resolveCreditLogo(providerName, tx.description), toman);
+        addCreditItem("repayment", providerName, resolveCreditLogo(providerName, tx.description), toman, sourceAccount);
       } else if (tx.type === "debt") {
         const liabAcct = tx.lines.find((l) => l.accountType === "liability")?.account;
         const rawProvider = plainAccountName(liabAcct || h.from || h.to || "").trim();
@@ -527,6 +550,7 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       kind: c.kind,
       providerName: c.providerName,
       logoPath: c.logoPath,
+      sourceAccount: c.sourceAccount,
       toman: c.toman.toFixed(0),
       count: c.count,
     }))
