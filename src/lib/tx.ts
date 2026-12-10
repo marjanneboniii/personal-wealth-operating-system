@@ -162,6 +162,12 @@ function extractAccountPlace(account: string): string {
   return (parts.length >= 2 ? parts[parts.length - 1] : parts[0]).trim();
 }
 
+function isCurrencyPrefixedAccount(assetPart: string): boolean {
+  return /^(?:تومان|ریال|دلار|یورو|تتر|یو\s*اس\s*دی\s*سی|یو‌اس‌دی‌اس|اتنا|پی‌پل|بیت‌کوین|اتریوم)$/.test(
+    assetPart.trim(),
+  );
+}
+
 /** Human money-flow sentence — concise, Persian-first, and never uses debit/credit jargon. */
 export function moneyFlowLabel(from: string | null, to: string | null): string | null {
   const pFrom = from != null ? plainAccountName(from).trim() : "";
@@ -177,9 +183,9 @@ export function moneyFlowLabel(from: string | null, to: string | null): string |
     if (fAsset === tAsset) return `${fAsset}: ${fPlace} ← ${tPlace}`;
     if (fPlace === tPlace) return `${fPlace}: ${fAsset} ← ${tAsset}`;
   }
-  if (fParts.length === 2) return `${fParts[0]} (${fParts[1]}) ← ${pTo}`;
-  if (tParts.length === 2) return `${pFrom} ← ${tParts[0]} (${tParts[1]})`;
-  return `${pFrom} ← ${pTo}`;
+  const left = fParts.length === 2 && !isCurrencyPrefixedAccount(fParts[0]) ? `${fParts[0]} (${fParts[1]})` : pFrom;
+  const right = tParts.length === 2 && !isCurrencyPrefixedAccount(tParts[0]) ? `${tParts[0]} (${tParts[1]})` : pTo;
+  return `${left} ← ${right}`;
 }
 
 export function localizeStablecoinsInText(text: string): string {
