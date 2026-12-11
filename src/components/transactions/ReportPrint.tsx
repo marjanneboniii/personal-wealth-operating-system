@@ -8,7 +8,7 @@ const SHEET_PX = 794;
 const PAGE_MM = { w: 210, h: 297, x: 11, y: 12 };
 const FOOTER_PX = 40;
 /** Per-page canvas pixel ceiling (keeps iOS Safari/PWA well within WebKit limits). */
-const MAX_CANVAS_PIXELS = 4_000_000;
+const MAX_CANVAS_PIXELS = 3_000_000;
 const TRANSPARENT_PIXEL =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 /** A page may end only where one of these begins — never through a line of text. */
@@ -65,7 +65,26 @@ async function fetchAsDataUrl(url: string, timeoutMs = 6000): Promise<string | n
     if (!res.ok) return null;
     const blob = await res.blob();
     if (!blob.type.startsWith("image/")) return null;
-    return await blobToDataUrl(blob);
+    const rawUrl = await blobToDataUrl(blob);
+    if (blob.size <= 40_000 || blob.type === "image/svg+xml") return rawUrl;
+    try {
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("img load failed"));
+        img.src = rawUrl;
+      });
+      const dim = 96;
+      const c = document.createElement("canvas");
+      c.width = dim;
+      c.height = dim;
+      const ctx = c.getContext("2d");
+      if (!ctx) return rawUrl;
+      ctx.drawImage(img, 0, 0, dim, dim);
+      return c.toDataURL("image/png");
+    } catch {
+      return rawUrl;
+    }
   } catch {
     return null;
   } finally {
@@ -360,7 +379,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const cuts = pageCuts(height, pagePx, breaks);
       const totalPages = cuts.length - 1;
       const ios = isIosDevice();
-      const maxRatio = ios ? 1.5 : 2;
+      const maxRatio = ios ? 1.35 : 2;
 
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
       const viewport = document.createElement("div");
@@ -385,6 +404,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
         const sliceH = Math.max(1, sliceBottom - sliceTop);
         viewport.style.height = `${sliceH}px`;
         copy.style.marginTop = `${-sliceTop}px`;
+
 
         for (const wb of windowedBodies) {
           const firstIdx = wb.rows.findIndex((r) => r.bottom > sliceTop - 8);
@@ -416,7 +436,8 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           wb.tbody.replaceChildren(frag);
         }
 
-        const ratio = Math.min(maxRatio, Math.sqrt(MAX_CANVAS_PIXELS / (SHEET_PX * sliceH)));
+        const maxPx = ios ? 2_200_000 : MAX_CANVAS_PIXELS;
+        const ratio = Math.min(maxRatio, Math.sqrt(maxPx / (SHEET_PX * sliceH)));
         const baseOptions = {
           width: SHEET_PX,
           height: sliceH,
@@ -470,11 +491,11 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           ctx.fillRect(0, 0, page.width, page.height);
           ctx.drawImage(sliceCanvas, 0, 0);
           drawCenteredPageFooter(ctx, page.width, sliceCanvas.height, scale, i + 1, totalPages);
-          pageDataUrl = page.toDataURL("image/jpeg", 0.92);
+          pageDataUrl = page.toDataURL("image/jpeg", 0.85);
           page.width = 0;
           page.height = 0;
         } else {
-          pageDataUrl = sliceCanvas.toDataURL("image/jpeg", 0.92);
+          pageDataUrl = sliceCanvas.toDataURL("image/jpeg", 0.85);
         }
 
         sliceCanvas.width = 0;
@@ -514,7 +535,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       {pendingBlob && (
         <button type="button" className="btn btn-primary" onClick={savePendingBlob}>
           <Icon name="download" size={15} />
-          ذخیره PDF آماده
+          فایل PDF آماده است — برای ذخیره بزنید
         </button>
       )}
       {error && <small className="mrep-print-err">{error}</small>}

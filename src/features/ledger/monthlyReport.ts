@@ -174,7 +174,7 @@ export type MonthlyReport = {
 };
 
 const DEBT_TYPES = new Set(["debt_repayment", "installment"]);
-const TOP_EXPENSES = 5;
+const TOP_EXPENSES = 25;
 const STABLECOIN_SYMBOLS = new Set(["USDT", "USDC", "USDS", "USDE", "USDG", "PYUSD"]);
 const STABLECOIN_PERSIAN: Record<string, string> = {
   USDT: "تتر",
@@ -258,7 +258,17 @@ function shares(entries: { group: string; code: string | null; leaf: string; tom
     .sort((a, b) => D(b.toman).cmp(D(a.toman)));
 }
 
-export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: string | null): MonthlyReport {
+export type BuildMonthlyReportOptions = {
+  contextTxs?: TxRow[];
+  consumedTransferGross?: Map<string, Decimal>;
+};
+
+export function buildMonthlyReport(
+  txs: TxRow[],
+  month: ReportMonth,
+  rate: string | null,
+  options?: BuildMonthlyReportOptions,
+): MonthlyReport {
   const { days } = reportMonthRange(month);
   let income = Decimal.zero();
   let expense = Decimal.zero();
@@ -331,7 +341,10 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
     return sym === "IRR" ? q.div(10) : q;
   };
 
-  const transferOutbounds = txs
+  const transferPoolTxs = options?.contextTxs ?? txs;
+  const consumedMap = options?.consumedTransferGross ?? new Map<string, Decimal>();
+
+  const transferOutbounds = transferPoolTxs
     .filter((tx) => tx.type === "transfer")
     .map((tx) => {
       const h = humanizeEntry(tx);
@@ -354,41 +367,111 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       const feeToman = grossFromExchange.gt(netToBank)
         ? grossFromExchange.sub(netToBank)
         : Decimal.zero();
-      return { entryDate: tx.entryDate, from, to, grossFromExchange, netToBank, feeToman };
+      const alreadyConsumed = consumedMap.get(tx.id) ?? Decimal.zero();
+      const remRaw = grossFromExchange.sub(alreadyConsumed);
+      const remainingGross = remRaw.gt(0) ? remRaw : Decimal.zero();
+      let remainingFee = Decimal.zero();
+      let remainingNet = Decimal.zero();
+      if (remainingGross.gt(0) && grossFromExchange.gt(0)) {
+        if (alreadyConsumed.lte(0)) {
+          remainingFee = feeToman;
+          remainingNet = netToBank;
+        } else {
+          const ratio = remainingGross.div(grossFromExchange);
+          remainingFee = D(feeToman.mul(ratio).toFixed(0));
+          remainingNet = remainingGross.sub(remainingFee);
+        }
+      }
+      return {
+        txId: tx.id,
+        entryDate: tx.entryDate,
+        from,
+        to,
+        grossFromExchange,
+        netToBank,
+        feeToman,
+        remainingGross,
+        remainingNet,
+        remainingFee,
+      };
     })
     .filter((t) => t.from && t.to && t.from !== t.to);
 
-  const matchOutboundTransfer = (
+  type MatchedOutboundLeg = {
+    destinationBank: string;
+    grossMatched: Decimal;
+    netBankToman: Decimal;
+    transferFeeToman: Decimal;
+  };
+
+  const matchOutboundTransfers = (
     intermediateAccount: string,
     entryDate: string,
-    legToman: Decimal
-  ): { destinationBank: string; netBankToman: Decimal; transferFeeToman: Decimal } | null => {
-    if (!intermediateAccount) return null;
-    const candidates = transferOutbounds.filter((t) => t.from === intermediateAccount);
-    if (candidates.length === 0) return null;
-    const onOrAfter = candidates.filter((t) => t.entryDate >= entryDate);
-    const pool = onOrAfter.length > 0 ? onOrAfter : candidates;
-    const sorted = [...pool].sort((a, b) =>
-      a.grossFromExchange.sub(legToman).abs().cmp(b.grossFromExchange.sub(legToman).abs())
-    );
-    const best = sorted[0];
-    if (
-      best.grossFromExchange.lte(0) ||
-      best.grossFromExchange.lte(legToman) ||
-      best.grossFromExchange.sub(legToman).abs().lte(1)
-    ) {
-      return {
-        destinationBank: best.to,
-        netBankToman: best.netToBank,
-        transferFeeToman: best.feeToman,
-      };
+    legToman: Decimal,
+  ): { results: MatchedOutboundLeg[]; unmatchedGross: Decimal } => {
+    if (!intermediateAccount || legToman.lte(0)) {
+      return { results: [], unmatchedGross: legToman };
     }
-    const ratio = legToman.div(best.grossFromExchange);
-    const feeShare = D(best.feeToman.mul(ratio).toFixed(0));
+    const candidates = transferOutbounds.filter(
+      (t) => t.from === intermediateAccount && t.remainingGross.gt(1),
+    );
+    if (candidates.length === 0) return { results: [], unmatchedGross: legToman };
+    const onOrAfter = candidates.filter((t) => t.entryDate >= entryDate);
+    const pool = (onOrAfter.length > 0 ? onOrAfter : candidates).sort((a, b) =>
+      a.entryDate.localeCompare(b.entryDate),
+    );
+
+    const exact = pool.find((t) => t.remainingGross.sub(legToman).abs().lte(1));
+    if (exact) {
+      const matched: MatchedOutboundLeg = {
+        destinationBank: exact.to,
+        grossMatched: exact.remainingGross,
+        netBankToman: exact.remainingNet,
+        transferFeeToman: exact.remainingFee,
+      };
+      exact.remainingGross = Decimal.zero();
+      exact.remainingNet = Decimal.zero();
+      exact.remainingFee = Decimal.zero();
+      consumedMap.set(exact.txId, exact.grossFromExchange);
+      return { results: [matched], unmatchedGross: Decimal.zero() };
+    }
+
+    const results: MatchedOutboundLeg[] = [];
+    let remainingToMatch = legToman;
+    for (const t of pool) {
+      if (remainingToMatch.lte(1)) break;
+      if (t.remainingGross.lte(1)) continue;
+      const takeGross = t.remainingGross.lte(remainingToMatch) ? t.remainingGross : remainingToMatch;
+      let netBankToman: Decimal;
+      let transferFeeToman: Decimal;
+      if (t.remainingGross.sub(takeGross).abs().lte(1)) {
+        netBankToman = t.remainingNet;
+        transferFeeToman = t.remainingFee;
+        t.remainingGross = Decimal.zero();
+        t.remainingNet = Decimal.zero();
+        t.remainingFee = Decimal.zero();
+        consumedMap.set(t.txId, t.grossFromExchange);
+      } else {
+        const ratio = takeGross.div(t.remainingGross);
+        transferFeeToman = D(t.remainingFee.mul(ratio).toFixed(0));
+        netBankToman = takeGross.sub(transferFeeToman);
+        t.remainingGross = t.remainingGross.sub(takeGross);
+        t.remainingFee = t.remainingFee.sub(transferFeeToman);
+        t.remainingNet = t.remainingNet.sub(netBankToman);
+        consumedMap.set(t.txId, (consumedMap.get(t.txId) ?? Decimal.zero()).add(takeGross));
+      }
+      results.push({
+        destinationBank: t.to,
+        grossMatched: takeGross,
+        netBankToman,
+        transferFeeToman,
+      });
+      remainingToMatch = remainingToMatch.sub(takeGross);
+    }
+
     return {
-      destinationBank: best.to,
-      netBankToman: legToman.sub(feeShare),
-      transferFeeToman: feeShare,
+      results,
+      unmatchedGross: remainingToMatch.gt(1) ? remainingToMatch : Decimal.zero(),
     };
   };
 
@@ -508,26 +591,56 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
 
             const sourceAccount = plainAccountName(outLine.account || h.from || "");
             const intermediateAccount = plainAccountName(irtLeg.account || h.to || "کیف پول ریالی");
-            const matched = matchOutboundTransfer(intermediateAccount, tx.entryDate, partToman);
-            const destinationBank = matched?.destinationBank ?? null;
-            const routeKey = `${sym}::${sourceAccount}::${intermediateAccount}::${destinationBank ?? ""}`;
-            const rCur = routeMap.get(routeKey) ?? {
-              symbol: sym,
-              sourceAccount,
+            const { results: matchedLegs, unmatchedGross } = matchOutboundTransfers(
               intermediateAccount,
-              destinationBank,
-              qty: Decimal.zero(),
-              toman: Decimal.zero(),
-              netBankToman: null,
-              transferFeeToman: Decimal.zero(),
+              tx.entryDate,
+              partToman,
+            );
+            const pushRoute = (
+              destinationBank: string | null,
+              legQty: Decimal,
+              legTomanVal: Decimal,
+              netBankToman: Decimal | null,
+              transferFeeToman: Decimal,
+            ) => {
+              const routeKey = `${sym}::${sourceAccount}::${intermediateAccount}::${destinationBank ?? ""}`;
+              const rCur = routeMap.get(routeKey) ?? {
+                symbol: sym,
+                sourceAccount,
+                intermediateAccount,
+                destinationBank,
+                qty: Decimal.zero(),
+                toman: Decimal.zero(),
+                netBankToman: null,
+                transferFeeToman: Decimal.zero(),
+              };
+              rCur.qty = rCur.qty.add(legQty);
+              rCur.toman = rCur.toman.add(legTomanVal);
+              if (netBankToman !== null) {
+                rCur.netBankToman = (rCur.netBankToman ?? Decimal.zero()).add(netBankToman);
+                rCur.transferFeeToman = rCur.transferFeeToman.add(transferFeeToman);
+              }
+              routeMap.set(routeKey, rCur);
             };
-            rCur.qty = rCur.qty.add(qty);
-            rCur.toman = rCur.toman.add(partToman);
-            if (matched) {
-              rCur.netBankToman = (rCur.netBankToman ?? Decimal.zero()).add(matched.netBankToman);
-              rCur.transferFeeToman = rCur.transferFeeToman.add(matched.transferFeeToman);
+
+            if (matchedLegs.length === 0) {
+              pushRoute(null, qty, partToman, null, Decimal.zero());
+            } else {
+              for (const mLeg of matchedLegs) {
+                const legQty = partToman.gt(0) ? qty.mul(mLeg.grossMatched.div(partToman)) : qty;
+                pushRoute(
+                  mLeg.destinationBank,
+                  legQty,
+                  mLeg.grossMatched,
+                  mLeg.netBankToman,
+                  mLeg.transferFeeToman,
+                );
+              }
+              if (unmatchedGross.gt(1)) {
+                const remQty = partToman.gt(0) ? qty.mul(unmatchedGross.div(partToman)) : Decimal.zero();
+                pushRoute(null, remQty, unmatchedGross, null, Decimal.zero());
+              }
             }
-            routeMap.set(routeKey, rCur);
           }
         }
       }
