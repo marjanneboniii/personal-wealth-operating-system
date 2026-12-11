@@ -4763,6 +4763,96 @@ a.month-picker-cell:hover { background: var(--hover); }
   font-weight: 800;
   border-bottom: 0;
 }
+.mrep-fx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.55rem;
+}
+.mrep-fx-box {
+  display: grid;
+  gap: 0.18rem;
+  padding: 0.6rem 0.72rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+.mrep-fx-box span {
+  font-size: 0.66rem;
+  color: var(--p-ink-3);
+  font-weight: 600;
+}
+.mrep-fx-box b {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--p-ink);
+}
+.mrep-fx-box small {
+  font-size: 0.64rem;
+  color: var(--p-ink-2);
+}
+.mrep-fx-box[data-tone="pos"] { border-color: #c7ece5; background: #f8fdfc; }
+.mrep-fx-box[data-tone="pos"] b { color: var(--p-pos); }
+.mrep-fx-box[data-tone="neg"] { border-color: #f9d5de; background: #fff9fa; }
+.mrep-fx-box[data-tone="neg"] b { color: var(--p-neg); }
+
+.mrep-purpose-box {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+}
+.mrep-purpose-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+}
+.mrep-purpose-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 0.45rem;
+}
+.mrep-purpose-pill {
+  display: grid;
+  gap: 0.14rem;
+  padding: 0.52rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+.mrep-purpose-pill[data-kind="operating"] { border-color: #f9d5de; background: #fff9fa; }
+.mrep-purpose-pill[data-kind="debt"] { border-color: #cfe0fa; background: #f8fbff; }
+.mrep-purpose-pill[data-kind="budget"] { border-color: #f3dfb8; background: #fffdf7; }
+.mrep-purpose-pill[data-kind="reserve"] { border-color: #bceae2; background: #f6fcfb; }
+.mrep-purpose-pill > span {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--p-ink-2);
+}
+.mrep-purpose-pill > b {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--p-ink);
+}
+.mrep-purpose-pill > small {
+  font-size: 0.63rem;
+  color: var(--p-ink-3);
+}
+.mrep-inline-delta {
+  display: inline-block;
+  margin-inline-start: 0.25rem;
+  font-size: 0.64rem;
+  font-weight: 800;
+}
+.mrep-inline-delta[data-tone="pos"] { color: var(--p-pos); }
+.mrep-inline-delta[data-tone="neg"] { color: var(--p-neg); }
+.mrep-tbl-sub {
+  display: block;
+  font-size: 0.61rem;
+  font-weight: 600;
+  color: var(--p-ink-3);
+}
 
 @media (max-width: 640px) {
   .mrep-page { width: calc(100% + 1rem); margin-inline: -0.5rem; }

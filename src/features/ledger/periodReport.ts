@@ -128,26 +128,98 @@ export type BankEngineeringSummary = {
   accounts: BankEngineeringAccount[];
 };
 
+export type StablecoinPurposeSplit = {
+  operatingToman: string;
+  debtToman: string;
+  budgetToman: string;
+  reserveToman: string;
+  operatingPct: number;
+  debtPct: number;
+  budgetPct: number;
+  reservePct: number;
+};
+
 export type StablecoinMonthlyRow = {
   monthKey: string;
   monthLabel: string;
+  shortLabel: string;
+  soldCoins: string;
+  boughtCoins: string;
+  netCoins: string;
   soldToman: string;
   bankNetToman: string;
   transferFeeToman: string;
   sellCount: number;
+  impliedRate: string | null;
+  sellCoinsDeltaPct: number | null;
+  purpose: StablecoinPurposeSplit;
+};
+
+export type StablecoinPurposeTrend = {
+  operatingDirection: "increasing" | "decreasing" | "stable" | "insufficient";
+  debtDirection: "increasing" | "decreasing" | "stable" | "insufficient";
+  budgetDirection: "increasing" | "decreasing" | "stable" | "insufficient";
+  operatingHalfShiftPct: number | null;
+  debtHalfShiftPct: number | null;
+  budgetHalfShiftPct: number | null;
 };
 
 export type StablecoinEngineeringSummary = {
   totalTomanOut: string;
   totalBankNetToman: string;
   totalTransferFeeToman: string;
+  totalSoldCoins: string;
+  totalBoughtCoins: string;
+  netCoins: string;
+  replacementRatioPct: number | null;
+  liquidationTrend: "increasing" | "decreasing" | "stable" | "insufficient";
+  liquidationHalfShiftPct: number | null;
   feeRatioPct: number | null;
   fundingDependencyPct: number | null;
   weightedAvgUsdRate: string | null;
+  fxOpportunityDeltaToman: string | null;
   netCoinFlowLabel: "liquidation" | "accumulation" | "balanced";
+  purposeTotals: StablecoinPurposeSplit;
+  purposeTrend: StablecoinPurposeTrend;
   items: StablecoinOutflowItem[];
   paths: StablecoinConversionPath[];
   byMonth: StablecoinMonthlyRow[];
+};
+
+export type FxMacroMonthlyRow = {
+  monthKey: string;
+  monthLabel: string;
+  shortLabel: string;
+  tetherRate: string | null;
+  tetherMoMPct: number | null;
+  incomeToman: string;
+  incomeUsd: string;
+  expenseToman: string;
+  expenseUsd: string;
+  debtPaidToman: string;
+  plannedPurchaseToman: string;
+  dsrPct: number | null;
+};
+
+export type FxMacroEngineeringSummary = {
+  startRate: string | null;
+  endRate: string | null;
+  currentRate: string | null;
+  tetherGrowthPct: number | null;
+  totalIncomeUsd: string;
+  totalExpenseUsd: string;
+  nominalExpenseHalfShiftPct: number | null;
+  realExpenseUsdHalfShiftPct: number | null;
+  nominalIncomeHalfShiftPct: number | null;
+  realIncomeUsdHalfShiftPct: number | null;
+  fxPriceEffectToman: string | null;
+  realVolumeEffectToman: string | null;
+  fxPassThroughElasticity: number | null;
+  incomePurchasingPowerDeltaToman: string | null;
+  dsrPct: number | null;
+  expenseCoveragePct: number | null;
+  avgMonthlyBurnUsd: string;
+  byMonth: FxMacroMonthlyRow[];
 };
 
 export type PeriodFinancialReport = {
@@ -166,8 +238,10 @@ export type PeriodFinancialReport = {
   expenseTrajectory: ExpenseTrajectoryAnalysis;
   /** Deep financial engineering of bank & cash accounts (monthly + cumulative). */
   bankEngineering: BankEngineeringSummary;
-  /** Deep financial engineering of stablecoins (monthly + cumulative). */
+  /** Deep financial engineering of stablecoins (monthly + cumulative + purpose split). */
   stablecoinEngineering: StablecoinEngineeringSummary;
+  /** Macro Tether/FX impact on expenses, real USD purchasing power & financial ratios. */
+  fxMacroEngineering: FxMacroEngineeringSummary;
 };
 
 function shortMonthLabel(m: ReportMonth): string {
@@ -445,28 +519,361 @@ export function buildPeriodFinancialReport(
     (s, item) => s.add(item.soldQty),
     Decimal.zero(),
   );
-  const totalBoughtCoins = aggregate.stablecoinLiquidity.items.reduce(
-    (s, item) => s.add(item.boughtQty),
-    Decimal.zero(),
-  );
   const weightedAvgUsdRate =
     totalSoldCoins.gt(0) && stTotalOut.gt(0) ? stTotalOut.div(totalSoldCoins).toFixed(0) : null;
-  const netCoinFlowLabel: StablecoinEngineeringSummary["netCoinFlowLabel"] = totalSoldCoins.gt(
-    totalBoughtCoins,
-  )
-    ? "liquidation"
-    : totalBoughtCoins.gt(totalSoldCoins)
-      ? "accumulation"
-      : "balanced";
 
-  const stablecoinByMonth: StablecoinMonthlyRow[] = perMonthReports.map((m) => ({
-    monthKey: m.key,
-    monthLabel: fullMonthLabel(m.month),
-    soldToman: m.report.stablecoinLiquidity.totalTomanOut,
-    bankNetToman: m.report.stablecoinLiquidity.totalBankNetToman,
-    transferFeeToman: m.report.stablecoinLiquidity.totalTransferFeeToman,
-    sellCount: m.report.stablecoinLiquidity.items.reduce((s, it) => s + it.sellCount, 0),
-  }));
+  const STABLE_SET = new Set(["USDT", "USDC", "USDS", "USDE", "USDG", "PYUSD"]);
+  const classifyTrend = (
+    vals: number[],
+  ): { direction: "increasing" | "decreasing" | "stable" | "insufficient"; halfShiftPct: number | null } => {
+    if (vals.length < 2) return { direction: "insufficient", halfShiftPct: null };
+    const nonZero = vals.filter((v) => v > 0);
+    if (nonZero.length < 2) return { direction: "insufficient", halfShiftPct: null };
+    const mid = Math.max(1, Math.floor(nonZero.length / 2));
+    const f = nonZero.slice(0, mid);
+    const s = nonZero.slice(mid);
+    const fAvg = f.reduce((a, b) => a + b, 0) / f.length;
+    const sAvg = s.reduce((a, b) => a + b, 0) / s.length;
+    const halfShift = fAvg > 0 ? Number((((sAvg - fAvg) / fAvg) * 100).toFixed(1)) : null;
+    if (halfShift !== null && halfShift >= 5) return { direction: "increasing", halfShiftPct: halfShift };
+    if (halfShift !== null && halfShift <= -5) return { direction: "decreasing", halfShiftPct: halfShift };
+    return { direction: "stable", halfShiftPct: halfShift };
+  };
+
+  // Monthly stablecoin quantities, implied rates, and purpose attribution
+  const stablecoinByMonthRaw = perMonthReports.map((m) => {
+    const mTxs = byMonthTx.get(m.key) ?? [];
+    let boughtCoins = Decimal.zero();
+    let directBudget = Decimal.zero();
+    let directDebt = Decimal.zero();
+    let directGeneral = Decimal.zero();
+
+    for (const tx of mTxs) {
+      if (tx.type === "buy") {
+        for (const l of tx.lines) {
+          const sym = (l.symbol || "").toUpperCase();
+          if (l.accountType === "asset" && STABLE_SET.has(sym) && D(l.quantity).gt(0)) {
+            boughtCoins = boughtCoins.add(l.quantity);
+          }
+        }
+      } else if (tx.type === "sell" || tx.type === "fx" || tx.type === "fx_convert") {
+        const outLines = tx.lines.filter((l) => {
+          const sym = (l.symbol || "").toUpperCase();
+          return l.accountType === "asset" && sym !== "" && sym !== "IRT" && sym !== "IRR" && D(l.quantity).lt(0);
+        });
+        const irtLeg = tx.lines.find(
+          (l) => l.accountType === "asset" && (l.symbol === "IRT" || l.symbol === "IRR") && D(l.quantity).gt(0),
+        );
+        if (outLines.length > 0 && irtLeg) {
+          const legToman = irtLeg.symbol === "IRR" ? D(irtLeg.quantity).div(10) : D(irtLeg.quantity);
+          const desc = tx.description ?? "";
+          const tagsStr = (tx.tags ?? []).join(" ");
+          if (/بودجه|خرید کلان|خرید بودجه/i.test(desc) || /budget|planned/i.test(tagsStr)) {
+            directBudget = directBudget.add(legToman);
+          } else if (/قسط|اقساط|بدهی|وام|تسهیلات/i.test(desc) || /debt|installment/i.test(tagsStr)) {
+            directDebt = directDebt.add(legToman);
+          } else {
+            directGeneral = directGeneral.add(legToman);
+          }
+        }
+      }
+    }
+
+    const soldCoins = m.report.stablecoinLiquidity.items.reduce(
+      (s, it) => s.add(it.soldQty),
+      Decimal.zero(),
+    );
+    const soldToman = D(m.report.stablecoinLiquidity.totalTomanOut);
+    const bankNet = D(m.report.stablecoinLiquidity.totalBankNetToman);
+    const impliedRate = soldCoins.gt(0) && soldToman.gt(0) ? soldToman.div(soldCoins).toFixed(0) : null;
+
+    // Scale direct attributions to bankNet ratio so purpose split sums exactly to bankNet
+    const rawSum = directBudget.add(directDebt).add(directGeneral);
+    const scale = rawSum.gt(0) && bankNet.gt(0) ? bankNet.div(rawSum) : Decimal.zero();
+    const scaledDirectBudget = directBudget.mul(scale);
+    const scaledDirectDebt = directDebt.mul(scale);
+    const generalPool = directGeneral.mul(scale);
+
+    const remBudgetRaw = D(m.report.plannedPurchase).sub(scaledDirectBudget);
+    const remBudget = remBudgetRaw.gt(0) ? remBudgetRaw : Decimal.zero();
+    const remDebtRaw = D(m.report.debtPaid).sub(scaledDirectDebt);
+    const remDebt = remDebtRaw.gt(0) ? remDebtRaw : Decimal.zero();
+    const remOp = D(m.report.expense);
+    const totalRem = remBudget.add(remDebt).add(remOp);
+
+    let allocOp = Decimal.zero();
+    let allocDebt = Decimal.zero();
+    let allocBudget = Decimal.zero();
+    let allocReserve = Decimal.zero();
+
+    if (generalPool.gt(0)) {
+      if (totalRem.gt(0)) {
+        if (generalPool.lte(totalRem)) {
+          allocBudget = generalPool.mul(remBudget.div(totalRem));
+          allocDebt = generalPool.mul(remDebt.div(totalRem));
+          allocOp = generalPool.sub(allocBudget).sub(allocDebt);
+        } else {
+          allocBudget = remBudget;
+          allocDebt = remDebt;
+          allocOp = remOp;
+          allocReserve = generalPool.sub(totalRem);
+        }
+      } else {
+        allocReserve = generalPool;
+      }
+    }
+
+    const opToman = allocOp;
+    const debtToman = scaledDirectDebt.add(allocDebt);
+    const budgetToman = scaledDirectBudget.add(allocBudget);
+    const resToman = allocReserve;
+    const pTotal = opToman.add(debtToman).add(budgetToman).add(resToman);
+
+    const purpose: StablecoinPurposeSplit = {
+      operatingToman: opToman.toFixed(0),
+      debtToman: debtToman.toFixed(0),
+      budgetToman: budgetToman.toFixed(0),
+      reserveToman: resToman.toFixed(0),
+      operatingPct: pTotal.gt(0) ? Number(opToman.div(pTotal).mul(100).toFixed(1)) : 0,
+      debtPct: pTotal.gt(0) ? Number(debtToman.div(pTotal).mul(100).toFixed(1)) : 0,
+      budgetPct: pTotal.gt(0) ? Number(budgetToman.div(pTotal).mul(100).toFixed(1)) : 0,
+      reservePct: pTotal.gt(0) ? Number(resToman.div(pTotal).mul(100).toFixed(1)) : 0,
+    };
+
+    return {
+      monthKey: m.key,
+      monthLabel: fullMonthLabel(m.month),
+      shortLabel: shortMonthLabel(m.month),
+      soldCoins: soldCoins.toFixed(2).replace(/\.?0+$/, "") || "0",
+      boughtCoins: boughtCoins.toFixed(2).replace(/\.?0+$/, "") || "0",
+      netCoins: boughtCoins.sub(soldCoins).toFixed(2).replace(/\.?0+$/, "") || "0",
+      soldToman: m.report.stablecoinLiquidity.totalTomanOut,
+      bankNetToman: m.report.stablecoinLiquidity.totalBankNetToman,
+      transferFeeToman: m.report.stablecoinLiquidity.totalTransferFeeToman,
+      sellCount: m.report.stablecoinLiquidity.items.reduce((s, it) => s + it.sellCount, 0),
+      impliedRate,
+      purpose,
+    };
+  });
+
+  const stablecoinByMonth: StablecoinMonthlyRow[] = stablecoinByMonthRaw.map((row, idx) => {
+    const prev = idx > 0 ? stablecoinByMonthRaw[idx - 1] : null;
+    const curCoins = D(row.soldCoins);
+    const prevCoins = prev ? D(prev.soldCoins) : Decimal.zero();
+    const sellCoinsDeltaPct =
+      prev && prevCoins.gt(0)
+        ? Number(curCoins.sub(prevCoins).div(prevCoins).mul(100).toFixed(1))
+        : null;
+    return { ...row, sellCoinsDeltaPct };
+  });
+
+  const totalBoughtCoinsAll = stablecoinByMonth.reduce((s, r) => s.add(r.boughtCoins), Decimal.zero());
+  const netCoinsAll = totalBoughtCoinsAll.sub(totalSoldCoins);
+  const replacementRatioPct = totalSoldCoins.gt(0)
+    ? Number(totalBoughtCoinsAll.div(totalSoldCoins).mul(100).toFixed(1))
+    : null;
+
+  const liqTrend = classifyTrend(stablecoinByMonth.map((m) => Number(m.soldCoins)));
+  const opPurposeTrend = classifyTrend(stablecoinByMonth.map((m) => Number(m.purpose.operatingToman)));
+  const debtPurposeTrend = classifyTrend(stablecoinByMonth.map((m) => Number(m.purpose.debtToman)));
+  const budgetPurposeTrend = classifyTrend(stablecoinByMonth.map((m) => Number(m.purpose.budgetToman)));
+
+  const sumOp = stablecoinByMonth.reduce((s, m) => s.add(m.purpose.operatingToman), Decimal.zero());
+  const sumDebt = stablecoinByMonth.reduce((s, m) => s.add(m.purpose.debtToman), Decimal.zero());
+  const sumBudget = stablecoinByMonth.reduce((s, m) => s.add(m.purpose.budgetToman), Decimal.zero());
+  const sumReserve = stablecoinByMonth.reduce((s, m) => s.add(m.purpose.reserveToman), Decimal.zero());
+  const sumPurposeTotal = sumOp.add(sumDebt).add(sumBudget).add(sumReserve);
+
+  const purposeTotals: StablecoinPurposeSplit = {
+    operatingToman: sumOp.toFixed(0),
+    debtToman: sumDebt.toFixed(0),
+    budgetToman: sumBudget.toFixed(0),
+    reserveToman: sumReserve.toFixed(0),
+    operatingPct: sumPurposeTotal.gt(0) ? Number(sumOp.div(sumPurposeTotal).mul(100).toFixed(1)) : 0,
+    debtPct: sumPurposeTotal.gt(0) ? Number(sumDebt.div(sumPurposeTotal).mul(100).toFixed(1)) : 0,
+    budgetPct: sumPurposeTotal.gt(0) ? Number(sumBudget.div(sumPurposeTotal).mul(100).toFixed(1)) : 0,
+    reservePct: sumPurposeTotal.gt(0) ? Number(sumReserve.div(sumPurposeTotal).mul(100).toFixed(1)) : 0,
+  };
+
+  const fxOpportunityDeltaToman =
+    rate && D(rate).gt(0) && totalSoldCoins.gt(0)
+      ? stTotalOut.sub(totalSoldCoins.mul(rate)).toFixed(0)
+      : null;
+
+  // ── 4. Macro Tether/FX Impact & Real Purchasing Power Engineering ──
+  const fxByMonthRaw = perMonthReports.map((m, idx) => {
+    const mTxs = byMonthTx.get(m.key) ?? [];
+    let incomeUsd = Decimal.zero();
+    let expenseUsd = Decimal.zero();
+
+    for (const tx of mTxs) {
+      if (tx.type === "income") {
+        const assetPos = tx.lines
+          .filter((l) => l.accountType === "asset" && D(l.baseValue).gt(0))
+          .reduce((s, l) => s.add(l.baseValue), Decimal.zero());
+        if (assetPos.gt(0)) {
+          incomeUsd = incomeUsd.add(assetPos);
+        } else {
+          const incAbs = tx.lines
+            .filter((l) => l.accountType === "income")
+            .reduce((s, l) => s.add(D(l.baseValue).abs()), Decimal.zero());
+          incomeUsd = incomeUsd.add(incAbs);
+        }
+      } else if (tx.type === "expense" && !tx.categoryNonCash && !tx.isPlannedPurchase) {
+        const expPos = tx.lines
+          .filter((l) => l.accountType === "expense" && D(l.baseValue).gt(0))
+          .reduce((s, l) => s.add(l.baseValue), Decimal.zero());
+        if (expPos.gt(0)) {
+          expenseUsd = expenseUsd.add(expPos);
+        } else {
+          const outAbs = tx.lines
+            .filter((l) => l.accountType === "asset" || l.accountType === "liability")
+            .reduce((s, l) => s.add(D(l.baseValue).abs()), Decimal.zero());
+          expenseUsd = expenseUsd.add(outAbs);
+        }
+      }
+    }
+
+    const stImplied = stablecoinByMonth[idx]?.impliedRate;
+    const expToman = D(m.report.expense);
+    const incToman = D(m.report.income);
+    let tetherRate: string | null = stImplied;
+    if (!tetherRate && expenseUsd.gt(0) && expToman.gt(0)) {
+      tetherRate = expToman.div(expenseUsd).toFixed(0);
+    } else if (!tetherRate && incomeUsd.gt(0) && incToman.gt(0)) {
+      tetherRate = incToman.div(incomeUsd).toFixed(0);
+    } else if (!tetherRate && (expToman.gt(0) || incToman.gt(0)) && rate && D(rate).gt(0)) {
+      tetherRate = D(rate).toFixed(0);
+    }
+
+    const debtPaidToman = D(m.report.debtPaid);
+    const dsrPct = incToman.gt(0) ? Number(debtPaidToman.div(incToman).mul(100).toFixed(1)) : null;
+
+    return {
+      monthKey: m.key,
+      monthLabel: fullMonthLabel(m.month),
+      shortLabel: shortMonthLabel(m.month),
+      tetherRate,
+      incomeToman: m.report.income,
+      incomeUsd: incomeUsd.toFixed(2),
+      expenseToman: m.report.expense,
+      expenseUsd: expenseUsd.toFixed(2),
+      debtPaidToman: m.report.debtPaid,
+      plannedPurchaseToman: m.report.plannedPurchase,
+      dsrPct,
+    };
+  });
+
+  const fxByMonth: FxMacroMonthlyRow[] = fxByMonthRaw.map((row, idx) => {
+    const prevRate = idx > 0 ? fxByMonthRaw[idx - 1].tetherRate : null;
+    const tetherMoMPct =
+      row.tetherRate && prevRate && D(prevRate).gt(0)
+        ? Number(D(row.tetherRate).sub(prevRate).div(prevRate).mul(100).toFixed(1))
+        : null;
+    return { ...row, tetherMoMPct };
+  });
+
+  const ratedMonths = fxByMonth.filter((m) => m.tetherRate && D(m.tetherRate).gt(0));
+  const startRate = ratedMonths[0]?.tetherRate ?? null;
+  const endRate = ratedMonths[ratedMonths.length - 1]?.tetherRate ?? null;
+  const tetherGrowthPct =
+    startRate && endRate && D(startRate).gt(0) && ratedMonths.length >= 2
+      ? Number(D(endRate).sub(startRate).div(startRate).mul(100).toFixed(1))
+      : null;
+
+  const totalIncomeUsd = fxByMonth.reduce((s, m) => s.add(m.incomeUsd), Decimal.zero());
+  const totalExpenseUsd = fxByMonth.reduce((s, m) => s.add(m.expenseUsd), Decimal.zero());
+
+  const activeFx = fxByMonth.filter(
+    (m) => D(m.expenseUsd).gt(0) && m.tetherRate && D(m.tetherRate).gt(0),
+  );
+  const fxSource = activeFx.length >= 2 ? activeFx : fxByMonth;
+  const fxSplitIdx = Math.max(1, Math.floor(fxSource.length / 2));
+  const fxFirstHalf = fxSource.slice(0, fxSplitIdx);
+  const fxSecondHalf = fxSource.slice(fxSplitIdx);
+
+  const avgDec = (arr: FxMacroMonthlyRow[], pick: (r: FxMacroMonthlyRow) => string) =>
+    arr.length > 0 ? arr.reduce((s, r) => s.add(pick(r)), Decimal.zero()).div(arr.length) : Decimal.zero();
+
+  const expUsd1 = avgDec(fxFirstHalf, (r) => r.expenseUsd);
+  const expUsd2 = avgDec(fxSecondHalf, (r) => r.expenseUsd);
+  const expToman1 = avgDec(fxFirstHalf, (r) => r.expenseToman);
+  const expToman2 = avgDec(fxSecondHalf, (r) => r.expenseToman);
+
+  const activeIncFx = fxByMonth.filter(
+    (m) => D(m.incomeUsd).gt(0) || D(m.incomeToman).gt(0),
+  );
+  const incSource = activeIncFx.length >= 2 ? activeIncFx : fxByMonth;
+  const incSplitIdx = Math.max(1, Math.floor(incSource.length / 2));
+  const incFirstHalf = incSource.slice(0, incSplitIdx);
+  const incSecondHalf = incSource.slice(incSplitIdx);
+  const incUsd1 = avgDec(incFirstHalf, (r) => r.incomeUsd);
+  const incUsd2 = avgDec(incSecondHalf, (r) => r.incomeUsd);
+  const incToman1 = avgDec(incFirstHalf, (r) => r.incomeToman);
+  const incToman2 = avgDec(incSecondHalf, (r) => r.incomeToman);
+
+  const activeNominalExpHalfShiftPct =
+    fxSource.length >= 2 && expToman1.gt(0)
+      ? Number(expToman2.sub(expToman1).div(expToman1).mul(100).toFixed(1))
+      : null;
+  const effectiveNominalExpHalfShiftPct = halfShiftPct ?? activeNominalExpHalfShiftPct;
+
+  const realExpenseUsdHalfShiftPct =
+    fxSource.length >= 2 && expUsd1.gt(0)
+      ? Number(expUsd2.sub(expUsd1).div(expUsd1).mul(100).toFixed(1))
+      : null;
+  const nominalIncomeHalfShiftPct =
+    incSource.length >= 2 && incToman1.gt(0)
+      ? Number(incToman2.sub(incToman1).div(incToman1).mul(100).toFixed(1))
+      : null;
+  const realIncomeUsdHalfShiftPct =
+    incSource.length >= 2 && incUsd1.gt(0)
+      ? Number(incUsd2.sub(incUsd1).div(incUsd1).mul(100).toFixed(1))
+      : null;
+
+  const rate1 =
+    fxFirstHalf.filter((r) => r.tetherRate).length > 0
+      ? fxFirstHalf
+          .filter((r) => r.tetherRate)
+          .reduce((s, r) => s.add(r.tetherRate!), Decimal.zero())
+          .div(fxFirstHalf.filter((r) => r.tetherRate).length)
+      : Decimal.zero();
+  const rate2 =
+    fxSecondHalf.filter((r) => r.tetherRate).length > 0
+      ? fxSecondHalf
+          .filter((r) => r.tetherRate)
+          .reduce((s, r) => s.add(r.tetherRate!), Decimal.zero())
+          .div(fxSecondHalf.filter((r) => r.tetherRate).length)
+      : Decimal.zero();
+
+  const fxPriceEffectToman =
+    fxSource.length >= 2 && expUsd1.gt(0) && rate1.gt(0) && rate2.gt(0)
+      ? expUsd1.mul(rate2.sub(rate1)).toFixed(0)
+      : null;
+  const realVolumeEffectToman =
+    fxSource.length >= 2 && expUsd1.gt(0) && rate2.gt(0)
+      ? expUsd2.sub(expUsd1).mul(rate2).toFixed(0)
+      : null;
+
+  const fxPassThroughElasticity =
+    effectiveNominalExpHalfShiftPct !== null &&
+    tetherGrowthPct !== null &&
+    Math.abs(tetherGrowthPct) >= 1
+      ? Number((effectiveNominalExpHalfShiftPct / tetherGrowthPct).toFixed(2))
+      : null;
+
+  const refRate = rate && D(rate).gt(0) ? D(rate) : endRate ? D(endRate) : null;
+  const incomePurchasingPowerDeltaToman =
+    refRate && totalIncomeUsd.gt(0) && D(aggregate.income).gt(0)
+      ? D(aggregate.income).sub(totalIncomeUsd.mul(refRate)).toFixed(0)
+      : null;
+
+  const totalIncDec = D(aggregate.income);
+  const dsrPct = totalIncDec.gt(0) ? Number(D(aggregate.debtPaid).div(totalIncDec).mul(100).toFixed(1)) : null;
+  const expenseCoveragePct = totalExpDec.gt(0)
+    ? Number(totalIncDec.div(totalExpDec).mul(100).toFixed(1))
+    : null;
+  const avgMonthlyBurnUsd = totalExpenseUsd.div(periodMonths).toFixed(1);
 
   return {
     periodMonths,
@@ -504,13 +911,53 @@ export function buildPeriodFinancialReport(
       totalTomanOut: aggregate.stablecoinLiquidity.totalTomanOut,
       totalBankNetToman: aggregate.stablecoinLiquidity.totalBankNetToman,
       totalTransferFeeToman: aggregate.stablecoinLiquidity.totalTransferFeeToman,
+      totalSoldCoins: totalSoldCoins.toFixed(2).replace(/\.?0+$/, "") || "0",
+      totalBoughtCoins: totalBoughtCoinsAll.toFixed(2).replace(/\.?0+$/, "") || "0",
+      netCoins: netCoinsAll.toFixed(2).replace(/\.?0+$/, "") || "0",
+      replacementRatioPct,
+      liquidationTrend: liqTrend.direction,
+      liquidationHalfShiftPct: liqTrend.halfShiftPct,
       feeRatioPct,
       fundingDependencyPct,
       weightedAvgUsdRate,
-      netCoinFlowLabel,
+      fxOpportunityDeltaToman,
+      netCoinFlowLabel: totalSoldCoins.gt(totalBoughtCoinsAll)
+        ? "liquidation"
+        : totalBoughtCoinsAll.gt(totalSoldCoins)
+          ? "accumulation"
+          : "balanced",
+      purposeTotals,
+      purposeTrend: {
+        operatingDirection: opPurposeTrend.direction,
+        debtDirection: debtPurposeTrend.direction,
+        budgetDirection: budgetPurposeTrend.direction,
+        operatingHalfShiftPct: opPurposeTrend.halfShiftPct,
+        debtHalfShiftPct: debtPurposeTrend.halfShiftPct,
+        budgetHalfShiftPct: budgetPurposeTrend.halfShiftPct,
+      },
       items: aggregate.stablecoinLiquidity.items,
       paths: aggregate.stablecoinLiquidity.paths,
       byMonth: stablecoinByMonth,
+    },
+    fxMacroEngineering: {
+      startRate,
+      endRate,
+      currentRate: rate ? D(rate).toFixed(0) : null,
+      tetherGrowthPct,
+      totalIncomeUsd: totalIncomeUsd.toFixed(2),
+      totalExpenseUsd: totalExpenseUsd.toFixed(2),
+      nominalExpenseHalfShiftPct: halfShiftPct,
+      realExpenseUsdHalfShiftPct,
+      nominalIncomeHalfShiftPct,
+      realIncomeUsdHalfShiftPct,
+      fxPriceEffectToman,
+      realVolumeEffectToman,
+      fxPassThroughElasticity,
+      incomePurchasingPowerDeltaToman,
+      dsrPct,
+      expenseCoveragePct,
+      avgMonthlyBurnUsd,
+      byMonth: fxByMonth,
     },
   };
 }
