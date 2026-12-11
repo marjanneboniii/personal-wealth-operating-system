@@ -233,10 +233,12 @@ export default function FinancialReportSheet({
   report,
   issuedDateIso,
   sheetId = "monthly-report-sheet",
+  allRows,
 }: {
   report: PeriodFinancialReport;
   issuedDateIso: string;
   sheetId?: string;
+  allRows?: ReportRow[];
 }) {
   const r = report.aggregate;
   const isMultiMonth = report.periodMonths > 1;
@@ -268,7 +270,7 @@ export default function FinancialReportSheet({
   const stEng = report.stablecoinEngineering;
   const fxEng = report.fxMacroEngineering;
 
-  const displayRows = r.rows;
+  const displayRows = allRows ?? r.rows;
 
   const creditCount =
     r.creditSummary.disbursedItems.length +
@@ -1671,7 +1673,7 @@ export default function FinancialReportSheet({
           icon="ledger"
           tone="#3b5998"
           title="همهٔ تراکنش‌ها"
-          countLabel={`${faCount(r.rows.length)} تراکنش`}
+          countLabel={`${faCount(displayRows.length)} تراکنش`}
         />
         <ul className="mrep-tx-mobile-list">
           {displayRows.map((row) => {

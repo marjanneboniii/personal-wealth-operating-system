@@ -26,7 +26,7 @@ export const metadata = { title: "تراکنش‌ها" };
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /** Rows fetched per view. Hitting it is announced — never a silent cut-off. */
-const ROW_LIMIT = 2000;
+const ROW_LIMIT = 5000;
 
 function dayBefore(iso: string) {
   const d = new Date(iso + "T00:00:00Z");
