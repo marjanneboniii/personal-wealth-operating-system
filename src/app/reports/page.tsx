@@ -29,7 +29,7 @@ import RowAction from "@/components/RowAction";
 import PdfButton from "@/components/reports/PdfButton";
 import Icon from "@/components/ui/Icon";
 import { D, Decimal } from "@/domain/decimal";
-import { currencyLabel, faCount, formatJalaliIso, formatMoney, formatNumber, formatPct, formatSignedMoney, formatSignedMoneyFromUsd, jalaliMonthKey, jalaliMonthLabel, jalaliToIso, toFaDigits, toIrtMoney, toJalali, todayIso, toneColor, trendTone, JALALI_MONTHS } from "@/lib/format";
+import { currencyLabel, faCount, formatJalaliIso, formatMoney, formatNumber, formatPct, formatSignedMoney, formatSignedMoneyFromUsd, jalaliMonthKey, jalaliMonthLabel, jalaliMonthLength, jalaliToIso, toFaDigits, toIrtMoney, toJalali, todayIso, toneColor, trendTone, JALALI_MONTHS } from "@/lib/format";
 import { getLatestUsdIrtRate } from "@/lib/fx";
 import { getCurrentNetWorth } from "@/features/portfolio/service";
 
@@ -64,6 +64,45 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
   const heatYearRaw = Number(typeof sp.hy === "string" ? sp.hy : NaN);
   const heatYear = Number.isInteger(heatYearRaw) && heatYearRaw >= 1390 && heatYearRaw <= nowJ.y ? heatYearRaw : nowJ.y;
 
+  const fetchWindowTxs = async () => {
+    if (typeof ledgerQueries.getTransactions !== "function") return [];
+    if (periodMonths <= 3) {
+      return ledgerQueries.getTransactions({
+        from: periodWin.from,
+        to: periodWin.to,
+        sort: "old",
+        limit: 500,
+        userId: authUser?.id,
+      });
+    }
+    const chunks: { from: string; to: string }[] = [];
+    for (let i = 0; i < periodWin.months.length; i += 3) {
+      const slice = periodWin.months.slice(i, i + 3);
+      const first = slice[0];
+      const last = slice[slice.length - 1];
+      chunks.push({
+        from: jalaliToIso(first.y, first.m, 1),
+        to: jalaliToIso(last.y, last.m, jalaliMonthLength(last.y, last.m)),
+      });
+    }
+    const results = await Promise.all(
+      chunks.map((c) =>
+        ledgerQueries.getTransactions({
+          from: c.from,
+          to: c.to,
+          sort: "old",
+          limit: 500,
+          userId: authUser?.id,
+        }),
+      ),
+    );
+    const seen = new Map<string, (typeof results)[number][number]>();
+    for (const list of results) {
+      for (const tx of list) seen.set(tx.id, tx);
+    }
+    return [...seen.values()].sort((a, b) => a.entryDate.localeCompare(b.entryDate));
+  };
+
   const [nw, flow, pnl, totals, debts, projection, fx, monthCats, monthIncome, daily, periodTxs] = await Promise.all([
     getCurrentNetWorth(),
     getCashflow(12),
@@ -75,9 +114,7 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
     getFlowByCategory(0, undefined, "expense", { from: monthFrom, to: monthTo }, true),
     getFlowByCategory(0, undefined, "income", { from: monthFrom, to: monthTo }),
     getDailyOutflow(jalaliToIso(heatYear, 1, 1), jalaliToIso(heatYear + 1, 1, 1)),
-    typeof ledgerQueries.getTransactions === "function"
-      ? ledgerQueries.getTransactions({ from: periodWin.from, to: periodWin.to, sort: "old", limit: 2500, userId: authUser?.id })
-      : Promise.resolve([]),
+    fetchWindowTxs(),
   ]);
 
   const rate = fx.rate;

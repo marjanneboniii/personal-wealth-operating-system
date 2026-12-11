@@ -113,4 +113,103 @@ test("buildPeriodFinancialReport detects decreasing expense trajectory and bank/
   assert.equal(report.stablecoinEngineering.totalBankNetToman, "9950000");
   assert.equal(report.stablecoinEngineering.totalTransferFeeToman, "50000");
   assert.equal(report.stablecoinEngineering.byMonth.length, 3);
+  assert.equal(report.fxMacroEngineering.byMonth.length, 3);
+  assert.equal(report.fxMacroEngineering.totalIncomeUsd, "50.00");
+  assert.equal(report.fxMacroEngineering.totalExpenseUsd, "30.00");
+  assert.ok(report.fxMacroEngineering.expenseCoveragePct !== null);
+});
+
+test("buildPeriodFinancialReport computes Tether FX price decomposition & stablecoin purpose attribution", () => {
+  // 1405-08 (Aban): 2026-10-23..2026-11-21
+  // 1405-09 (Azar): 2026-11-22..2026-12-21
+  const txs: TxRow[] = [
+    makeIncome("inc-1", "2026-11-01", "10000000", "بانک سامان"),
+    // Aban: 100 USD expense = 6,000,000 IRT (rate ~60,000)
+    {
+      id: "exp-aban",
+      entryDate: "2026-11-05",
+      type: "expense",
+      description: "خرید خوراک",
+      status: "posted",
+      source: "manual",
+      categoryName: "خوراک",
+      categoryParentName: "خوراک",
+      categoryCode: "5100",
+      categoryParentCode: "5000",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "6000000",
+      lines: [
+        { account: "خوراک", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "6000000", baseValue: "100", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-6000000", baseValue: "-100", memo: null },
+      ],
+    },
+    // Azar: 100 USD expense = 10,000,000 IRT (rate ~100,000) -> pure FX inflation!
+    {
+      id: "exp-azar",
+      entryDate: "2026-12-05",
+      type: "expense",
+      description: "خرید خوراک",
+      status: "posted",
+      source: "manual",
+      categoryName: "خوراک",
+      categoryParentName: "خوراک",
+      categoryCode: "5100",
+      categoryParentCode: "5000",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "10000000",
+      lines: [
+        { account: "خوراک", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "10000000", baseValue: "100", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-10000000", baseValue: "-100", memo: null },
+      ],
+    },
+    // Stablecoin sell explicitly for budget in Azar
+    {
+      id: "fx-budget",
+      entryDate: "2026-12-06",
+      type: "fx",
+      description: "فروش ۵۰ تتر برای تأمین بودجه «خرید جاروبرقی»",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "5000000",
+      lines: [
+        { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: "-50", baseValue: "-50", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "5000000", baseValue: "50", memo: null },
+      ],
+    },
+    // Stablecoin sell for general operating expenses in Aban
+    {
+      id: "fx-op",
+      entryDate: "2026-11-06",
+      type: "fx",
+      description: "فروش ۲۰ تتر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "1200000",
+      lines: [
+        { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: "-20", baseValue: "-20", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "1200000", baseValue: "20", memo: null },
+      ],
+    },
+  ];
+
+  // Aban+Azar -> use 3m ending Azar (1405-07, 1405-08, 1405-09) with current rate 110,000
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 9 }, 3, "110000");
+  assert.ok(report.fxMacroEngineering.tetherGrowthPct !== null && report.fxMacroEngineering.tetherGrowthPct > 0);
+  assert.equal(report.fxMacroEngineering.totalExpenseUsd, "200.00");
+  assert.ok(report.fxMacroEngineering.fxPriceEffectToman !== null && Number(report.fxMacroEngineering.fxPriceEffectToman) > 0);
+  assert.equal(report.stablecoinEngineering.liquidationTrend, "increasing");
+  assert.equal(report.stablecoinEngineering.purposeTotals.budgetToman, "5000000");
+  assert.equal(report.stablecoinEngineering.purposeTotals.operatingToman, "1200000");
 });
