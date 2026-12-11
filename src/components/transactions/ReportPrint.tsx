@@ -165,12 +165,18 @@ function drawCenteredPageFooter(
   ctx.restore();
 }
 
-function isIosStandalonePwa(): boolean {
-  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
-  const isStandalone =
+function isIosDevice(): boolean {
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  );
+}
+
+function isStandalonePwa(): boolean {
+  return (
     window.matchMedia?.("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return isIos && isStandalone;
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
 }
 
 async function triggerPdfDownload(
@@ -178,9 +184,12 @@ async function triggerPdfDownload(
   fileName: string,
 ): Promise<"done" | "needs-gesture"> {
   const safeName = `${fileName}.pdf`;
+  const ios = isIosDevice();
+  const standalone = isStandalonePwa();
 
-  // On iOS PWA standalone mode, <a download> is ignored by WebKit; Web Share saves directly to Files.
-  if (isIosStandalonePwa() && typeof navigator.share === "function") {
+  // On iOS (especially PWA standalone mode), <a download> on blob URLs is often ignored;
+  // Web Share lets the user save directly to Files or share.
+  if (ios && typeof navigator.share === "function") {
     try {
       const file = new File([blob], safeName, { type: "application/pdf" });
       if (navigator.canShare?.({ files: [file] })) {
@@ -197,6 +206,12 @@ async function triggerPdfDownload(
   }
 
   const url = URL.createObjectURL(blob);
+  if (ios && standalone) {
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return "done";
+  }
+
   const link = document.createElement("a");
   link.href = url;
   link.download = safeName;
@@ -255,7 +270,10 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
     setPendingBlob(null);
     const frame = document.createElement("div");
     try {
-      const [{ toCanvas }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
+      const [{ toCanvas, getFontEmbedCSS }, { jsPDF }] = await Promise.all([
+        import("html-to-image"),
+        import("jspdf"),
+      ]);
       await document.fonts.ready;
 
       frame.className = "mrep-capture";
@@ -264,7 +282,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       copy.dataset.capture = "";
       await prepareImagesForCapture(copy);
       frame.appendChild(copy);
-      sheet.parentElement!.appendChild(frame);
+      (sheet.parentElement ?? document.body).appendChild(frame);
 
       const top = copy.getBoundingClientRect().top;
       const height = Math.ceil(copy.scrollHeight);
@@ -278,8 +296,8 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const pagePx = maxPagePx - footerPx;
       const cuts = pageCuts(height, pagePx, breaks);
       const totalPages = cuts.length - 1;
-      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
-      const maxRatio = isIos ? 1.5 : 2;
+      const ios = isIosDevice();
+      const maxRatio = ios ? 1.5 : 2;
 
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
       const viewport = document.createElement("div");
@@ -291,6 +309,12 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       viewport.appendChild(copy);
 
       let useSkipFonts = false;
+      let fontEmbedCSS: string | undefined;
+      try {
+        fontEmbedCSS = await getFontEmbedCSS(copy);
+      } catch {
+        useSkipFonts = true;
+      }
 
       for (let i = 0; i < totalPages; i++) {
         const sliceH = Math.max(1, cuts[i + 1] - cuts[i]);
@@ -303,16 +327,8 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           height: sliceH,
           backgroundColor: "#ffffff",
           imagePlaceholder: TRANSPARENT_PIXEL,
+          skipAutoScale: true,
         };
-
-        // Safari draws web fonts only from the second render on: a cheap first pass loads them.
-        if (i === 0) {
-          try {
-            await toCanvas(viewport, { ...baseOptions, pixelRatio: 0.1 });
-          } catch {
-            // Ignore warm-up pass errors
-          }
-        }
 
         let sliceCanvas: HTMLCanvasElement;
         try {
@@ -320,6 +336,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
             ...baseOptions,
             pixelRatio: ratio,
             skipFonts: useSkipFonts,
+            ...(fontEmbedCSS && !useSkipFonts ? { fontEmbedCSS } : {}),
           });
         } catch {
           useSkipFonts = true;

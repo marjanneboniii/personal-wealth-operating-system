@@ -8,13 +8,13 @@ import {
   REPORT_PERIOD_OPTIONS,
   reportPeriodWindow,
 } from "@/features/ledger/periodReport";
-import { reportMonthKey, shiftReportMonth } from "@/features/ledger/monthlyReport";
+import { buildMonthlyReport, reportMonthKey, shiftReportMonth } from "@/features/ledger/monthlyReport";
 import FinancialReportSheet from "@/components/reports/FinancialReportSheet";
 import ReportPrint from "@/components/transactions/ReportPrint";
 import { PageHeader } from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import { Decimal } from "@/domain/decimal";
-import { JALALI_MONTHS, jalaliMonthLength, jalaliToIso, toFaDigits, toJalali, todayIso } from "@/lib/format";
+import { JALALI_MONTHS, toFaDigits, toJalali, todayIso } from "@/lib/format";
 import { getLatestUsdIrtRate } from "@/lib/fx";
 import { getFxRateHistory } from "@/features/fx/rates";
 import { getCurrentNetWorth } from "@/features/portfolio/service";
@@ -43,53 +43,39 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
   const month = picked && (picked.y < nowJ.y || (picked.y === nowJ.y && picked.m <= nowJ.m)) ? picked : { y: nowJ.y, m: nowJ.m };
   const periodMonths = parseReportPeriod(sp.period);
   const periodWin = reportPeriodWindow(month, periodMonths);
+  const isCurrentOrFuture = month.y > nowJ.y || (month.y === nowJ.y && month.m >= nowJ.m);
 
-  const fetchWindowTxs = async () => {
+  const fetchReportTxs = async () => {
     if (typeof ledgerQueries.getTransactions !== "function") return [];
-    if (periodMonths <= 3) {
+    if (periodMonths === 1) {
       return ledgerQueries.getTransactions({
         from: periodWin.from,
         to: periodWin.to,
         sort: "old",
-        limit: 500,
+        limit: 5000,
         userId: authUser?.id,
       });
     }
-    const chunks: { from: string; to: string }[] = [];
-    for (let i = 0; i < periodWin.months.length; i += 3) {
-      const slice = periodWin.months.slice(i, i + 3);
-      const first = slice[0];
-      const last = slice[slice.length - 1];
-      chunks.push({
-        from: jalaliToIso(first.y, first.m, 1),
-        to: jalaliToIso(last.y, last.m, jalaliMonthLength(last.y, last.m)),
-      });
-    }
-    const results = await Promise.all(
-      chunks.map((c) =>
-        ledgerQueries.getTransactions({
-          from: c.from,
-          to: c.to,
-          sort: "old",
-          limit: 500,
-          userId: authUser?.id,
-        }),
-      ),
-    );
-    const seen = new Map<string, (typeof results)[number][number]>();
-    for (const list of results) {
-      for (const tx of list) seen.set(tx.id, tx);
-    }
-    return [...seen.values()].sort((a, b) => a.entryDate.localeCompare(b.entryDate));
+    return ledgerQueries.getTransactions({
+      to: isCurrentOrFuture ? undefined : periodWin.to,
+      sort: "old",
+      limit: 5000,
+      userId: authUser?.id,
+    });
   };
 
-  const [nw, pnl, fx, fxHistory, periodTxs] = await Promise.all([
+  const [nw, pnl, fx, fxHistory, fetchedTxs] = await Promise.all([
     getCurrentNetWorth(),
     ledgerQueries.getRealizedPnl(),
     getLatestUsdIrtRate(),
     getFxRateHistory("USD", "IRT", 400).catch(() => []),
-    fetchWindowTxs(),
+    fetchReportTxs(),
   ]);
+
+  const periodTxs =
+    periodMonths === 1
+      ? fetchedTxs
+      : fetchedTxs.filter((tx) => tx.entryDate >= periodWin.from && tx.entryDate <= periodWin.to);
 
   const rate = fx.rate;
   const STABLE_SYMBOLS = new Set(["USDT", "USDC", "USDS", "USDE", "USDG", "PYUSD"]);
@@ -105,10 +91,11 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
     realizedStablecoinPnlToman,
   });
 
+  const allRows = periodMonths >= 3 ? buildMonthlyReport(fetchedTxs, month, rate).rows : undefined;
+
   const monthName = `${JALALI_MONTHS[month.m - 1]} ${toFaDigits(String(month.y))}`;
   const prevMonth = shiftReportMonth(month, -1);
   const nextMonth = shiftReportMonth(month, 1);
-  const isCurrentOrFuture = month.y > nowJ.y || (month.y === nowJ.y && month.m >= nowJ.m);
   const pdfFileName = `${periodReport.periodLabel} ${monthName}`;
 
   return (
@@ -164,7 +151,12 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
             <ReportPrint targetId="financial-report-sheet" fileName={pdfFileName} />
           </div>
         </div>
-        <FinancialReportSheet report={periodReport} issuedDateIso={today} sheetId="financial-report-sheet" />
+        <FinancialReportSheet
+          report={periodReport}
+          issuedDateIso={today}
+          sheetId="financial-report-sheet"
+          allRows={allRows}
+        />
       </section>
     </div>
   );

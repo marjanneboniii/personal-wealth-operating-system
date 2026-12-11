@@ -5498,6 +5498,14 @@ a.month-picker-cell:hover { background: var(--hover); }
 .mrep[data-capture] .mrep-table { table-layout: auto; }
 .mrep[data-capture] .mrep-table th, .mrep[data-capture] .mrep-table td { width: auto; padding: 0.5rem 0.65rem; font-size: 0.75rem; }
 .mrep[data-capture] .mrep-table th:nth-child(3), .mrep[data-capture] .mrep-table td:nth-child(3) { display: table-cell; }
+.mrep[data-capture] .mrep-gpp-desktop-table,
+.mrep[data-capture] .mrep-st-desktop-table,
+.mrep[data-capture] .mrep-fx-desktop-table { display: block !important; }
+.mrep[data-capture] .mrep-tx-desktop-table { display: table !important; }
+.mrep[data-capture] .mrep-gpp-mobile-list,
+.mrep[data-capture] .mrep-st-mobile-list,
+.mrep[data-capture] .mrep-fx-mobile-list,
+.mrep[data-capture] .mrep-tx-mobile-list { display: none !important; }
 .mrep[data-capture] .mrep-row-desc { white-space: normal; overflow: visible; text-overflow: clip; }
 .mrep[data-capture] .mrep-row-badges { flex-wrap: wrap; overflow: visible; }
 .mrep[data-capture] .mrep-cat-mobile { display: none; }
