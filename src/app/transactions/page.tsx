@@ -26,7 +26,7 @@ export const metadata = { title: "تراکنش‌ها" };
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /** Rows fetched per view. Hitting it is announced — never a silent cut-off. */
-const ROW_LIMIT = 150;
+const ROW_LIMIT = 2000;
 
 function dayBefore(iso: string) {
   const d = new Date(iso + "T00:00:00Z");
@@ -54,7 +54,16 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const tag = normalizeTag(s("tag")) ?? "";
   const review = s("review") === "reviewed" || s("review") === "unreviewed" ? (s("review") as "reviewed" | "unreviewed") : "";
   const sort = ["new", "old", "amount"].includes(s("sort")) ? s("sort") : "new";
-  const range = ["tm", "pm", "m1", "m3", "m6", "ytd", "all"].includes(s("range")) ? s("range") : "m3";
+  const isoRe = /^\d{4}-\d{2}-\d{2}$/;
+  const rawFrom = isoRe.test(s("from")) ? s("from") : "";
+  const rawTo = isoRe.test(s("to")) ? s("to") : "";
+  const [normFrom, normTo] = rawFrom && rawTo && rawFrom > rawTo ? [rawTo, rawFrom] : [rawFrom, rawTo];
+  const hasCustomDates = Boolean(normFrom || normTo);
+  const range = hasCustomDates
+    ? "custom"
+    : ["tm", "pm", "m1", "m3", "m6", "ytd", "all"].includes(s("range"))
+      ? s("range")
+      : "all";
 
   const today = todayIso();
   // «این ماه» / «ماه قبل» / «امسال» follow the Jalali calendar: a month runs
@@ -62,14 +71,18 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const thisMonth = jalaliMonthStartIso(today);
   const prevMonth = jalaliMonthStartIso(dayBefore(thisMonth));
   const from =
-    range === "tm" ? thisMonth
+    range === "custom" ? (normFrom || undefined)
+    : range === "tm" ? thisMonth
     : range === "pm" ? prevMonth
     : range === "m1" ? monthShift(today, -1)
     : range === "m3" ? monthShift(today, -3)
     : range === "m6" ? monthShift(today, -6)
     : range === "ytd" ? jalaliToIso(toJalali(today).y, 1, 1)
     : undefined;
-  const to = range === "pm" ? dayBefore(thisMonth) : undefined;
+  const to =
+    range === "custom" ? (normTo || undefined)
+    : range === "pm" ? dayBefore(thisMonth)
+    : undefined;
 
   const [rows, accounts, fx, categoryTree, tagCounts, tagSummary, historyCount, bnplLines, bnplBankAccounts] = await Promise.all([
     getTransactions({
@@ -173,7 +186,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         rate={String(fx.rate ?? "")}
         tags={tagCounts}
         tagSummary={tagSummary}
-        filters={{ q, type, accountId, categoryId, tag, review, range, sort }}
+        filters={{ q, type, accountId, categoryId, tag, review, range, from: normFrom, to: normTo, sort }}
         truncated={rows.length >= ROW_LIMIT}
       />
     </div>

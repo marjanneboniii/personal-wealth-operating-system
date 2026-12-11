@@ -11,6 +11,8 @@ import {
   faCount,
   formatJalaliIso,
   formatMoney,
+  formatMoneyWithSign,
+  formatNumber,
   formatPct,
   formatSignedMoney,
   JALALI_MONTHS,
@@ -30,6 +32,11 @@ function signedToman(v: string) {
   return formatSignedMoney(v, "IRT");
 }
 
+function signedTomanWithSign(sign: number, v: string, approx?: boolean) {
+  const s = sign > 0 ? "+" : sign < 0 ? "−" : "";
+  return formatMoneyWithSign(s, v, "IRT", approx ? "≈ " : "");
+}
+
 function SignedPct({ value, decimals = 0 }: { value: number; decimals?: number }) {
   const sign = value > 0 ? "+" : value < 0 ? "−" : "";
   return (
@@ -38,6 +45,10 @@ function SignedPct({ value, decimals = 0 }: { value: number; decimals?: number }
       {formatPct(Math.abs(value), decimals)}
     </span>
   );
+}
+
+function compactMonthLabel(monthLabel: string, sameYear: boolean) {
+  return sameYear ? monthLabel.replace(/\s+[۰-۹\d]{4}$/, "") : monthLabel;
 }
 
 function compactToman(v: string) {
@@ -234,6 +245,7 @@ export default function FinancialReportSheet({
 }) {
   const r = report.aggregate;
   const isMultiMonth = report.periodMonths > 1;
+  const sameYear = report.startMonth.y === report.endMonth.y;
   const isBalanced = D(r.net).gte(0);
   const totalInOut = D(r.income).add(r.expense);
   const incomePct = totalInOut.gt(0) ? Math.round(D(r.income).div(totalInOut).mul(100).toNumber()) : 0;
@@ -261,7 +273,7 @@ export default function FinancialReportSheet({
   const stEng = report.stablecoinEngineering;
   const fxEng = report.fxMacroEngineering;
 
-  const displayRows = isMultiMonth ? r.rows.slice(0, 35) : r.rows;
+  const displayRows = r.rows;
 
   const creditCount =
     r.creditSummary.disbursedItems.length +
@@ -310,7 +322,6 @@ export default function FinancialReportSheet({
             <span>درآمد</span>
           </div>
           <b className="mrep-kpi-val num money-nowrap">{toman(r.income)}</b>
-          <small>{faCount(r.incomeCount)} تراکنش</small>
         </div>
 
         <div className="mrep-kpi" data-tone="neg">
@@ -321,10 +332,6 @@ export default function FinancialReportSheet({
             <span>هزینه جاری</span>
           </div>
           <b className="mrep-kpi-val num money-nowrap">{toman(r.expense)}</b>
-          <small>
-            {faCount(r.expenseCount)} تراکنش
-            {isMultiMonth ? ` · میانگین ماهانه ${toman(traj.avgMonthlyExpense)}` : ""}
-          </small>
         </div>
 
         <div className="mrep-kpi" data-tone={isBalanced ? "pos" : "neg"}>
@@ -335,7 +342,6 @@ export default function FinancialReportSheet({
             <span>مانده جاری</span>
           </div>
           <b className="mrep-kpi-val num money-nowrap">{signedToman(r.net)}</b>
-          <small>{isBalanced ? "مازاد بر هزینه" : "بیش از درآمد خرج شده"}</small>
         </div>
 
         <div className="mrep-kpi" data-tone="info">
@@ -346,7 +352,6 @@ export default function FinancialReportSheet({
             <span>نرخ پس‌انداز</span>
           </div>
           <b className="mrep-kpi-val num">{r.savingsRate == null ? "—" : formatPct(r.savingsRate * 100, 0)}</b>
-          <small>میانگین روزانه: {toman(traj.avgDailyExpense)}</small>
         </div>
       </section>
 
@@ -533,95 +538,124 @@ export default function FinancialReportSheet({
           />
           <div className="mrep-eng-card">
             <div className="mrep-fx-grid">
-              {(fxEng.currentRate || fxEng.endRate) && (
-                <div
-                  className="mrep-fx-box"
-                  data-tone={
-                    fxEng.tetherGrowthPct !== null && fxEng.tetherGrowthPct > 0
-                      ? "neg"
-                      : fxEng.tetherGrowthPct !== null && fxEng.tetherGrowthPct < 0
-                        ? "pos"
-                        : undefined
-                  }
-                >
-                  <span>{fxEng.currentRate ? "نرخ زنده تتر در اپ" : "نرخ تتر دوره"}</span>
-                  <b className="num money-nowrap">{toman(fxEng.currentRate ?? fxEng.endRate!)}</b>
-                  {isMultiMonth && fxEng.tetherGrowthPct !== null && fxEng.startRate && fxEng.endRate ? (
-                    <small className="num">
-                      تغییر دوره: <SignedPct value={fxEng.tetherGrowthPct} decimals={1} /> (از {toman(fxEng.startRate)} به {toman(fxEng.endRate)})
-                    </small>
-                  ) : (
-                    fxEng.tetherGrowthPct !== null && (
-                      <small className="num">
-                        تغییر دوره: <SignedPct value={fxEng.tetherGrowthPct} decimals={1} />
-                      </small>
-                    )
-                  )}
-                </div>
-              )}
+              {(fxEng.currentRate || fxEng.endRate) && (() => {
+                const toRate = fxEng.currentRate ?? fxEng.endRate!;
+                const fromRate = fxEng.startRate;
+                const hasRange = Boolean(fromRate && toRate && D(fromRate).cmp(D(toRate)) !== 0);
+                const fxTone =
+                  fxEng.tetherGrowthPct !== null && fxEng.tetherGrowthPct > 0
+                    ? "neg"
+                    : fxEng.tetherGrowthPct !== null && fxEng.tetherGrowthPct < 0
+                      ? "pos"
+                      : undefined;
+                return (
+                  <div className="mrep-fx-box" data-kind="fx" data-tone={fxTone}>
+                    <div className="mrep-fx-head">
+                      <span className="mrep-fx-id">
+                        <span className="mrep-fx-icon" aria-hidden="true">
+                          <Icon name="refresh" size={14} />
+                        </span>
+                        <span className="mrep-fx-title">{hasRange ? "تغییر نرخ تتر" : "نرخ تتر دوره"}</span>
+                      </span>
+                      {fxEng.tetherGrowthPct !== null && (
+                        <span className="mrep-fx-pct" data-tone={fxTone}>
+                          <SignedPct value={fxEng.tetherGrowthPct} decimals={1} />
+                        </span>
+                      )}
+                    </div>
+                    <b className="mrep-fx-val num money-nowrap">
+                      {hasRange ? (
+                        <span className="mrep-fx-range">
+                          <span className="num">{formatNumber(fromRate!, { decimals: 0 })}</span>
+                          <span className="mrep-fx-arrow" aria-hidden="true">←</span>
+                          <span className="num money-nowrap">{toman(toRate)}</span>
+                        </span>
+                      ) : (
+                        toman(toRate)
+                      )}
+                    </b>
+                  </div>
+                );
+              })()}
 
-              <div className="mrep-fx-box">
-                <span>جمع هزینه‌های جاری به دلار</span>
-                <b className="num money-nowrap">{formatMoney(fxEng.totalExpenseUsd, "USD")}</b>
-                <small className="num">
-                  میانگین ماهانه: {formatMoney(fxEng.avgMonthlyBurnUsd, "USD")}
-                  {isMultiMonth && fxEng.realExpenseUsdHalfShiftPct !== null && (
-                    <>
-                      {" "}
-                      · تغییر مصرف واقعی: <SignedPct value={fxEng.realExpenseUsdHalfShiftPct} decimals={1} />
-                    </>
-                  )}
-                </small>
+              <div className="mrep-fx-box" data-kind="expense">
+                <div className="mrep-fx-head">
+                  <span className="mrep-fx-id">
+                    <span className="mrep-fx-icon" aria-hidden="true">
+                      <Icon name="trend-down" size={14} />
+                    </span>
+                    <span className="mrep-fx-title">جمع هزینه‌های جاری به دلار</span>
+                  </span>
+                </div>
+                <b className="mrep-fx-val num money-nowrap">{formatMoney(fxEng.totalExpenseUsd, "USD")}</b>
               </div>
 
               {fxEng.hasActiveIncome ? (
                 <div
                   className="mrep-fx-box"
+                  data-kind="income"
                   data-tone={
                     fxEng.incomePurchasingPowerDeltaToman && D(fxEng.incomePurchasingPowerDeltaToman).lt(0)
                       ? "neg"
                       : "pos"
                   }
                 >
-                  <span>ارزش دلاری درآمدها</span>
-                  <b className="num money-nowrap">{formatMoney(fxEng.totalIncomeUsd, "USD")}</b>
-                  <small className="num">
-                    {fxEng.incomeCoverageWithDebtPct !== null
-                      ? `پوشش مخارج و اقساط با درآمد: ${formatPct(fxEng.incomeCoverageWithDebtPct, 0)}`
-                      : ""}
-                    {fxEng.incomePurchasingPowerDeltaToman
-                      ? ` · افت/رشد قدرت خرید: ${signedToman(fxEng.incomePurchasingPowerDeltaToman)}`
-                      : ""}
-                  </small>
+                  <div className="mrep-fx-head">
+                    <span className="mrep-fx-id">
+                      <span className="mrep-fx-icon" aria-hidden="true">
+                        <Icon name="trend-up" size={14} />
+                      </span>
+                      <span className="mrep-fx-title">ارزش دلاری درآمدها</span>
+                    </span>
+                  </div>
+                  <b className="mrep-fx-val num money-nowrap">{formatMoney(fxEng.totalIncomeUsd, "USD")}</b>
                 </div>
               ) : (
-                <div className="mrep-fx-box">
-                  <span>وضعیت درآمد دوره</span>
-                  <b>بدون درآمد جدید</b>
-                  <small>مخارج و اقساط از نقدینگی یا فروش دارایی تأمین شده است</small>
+                <div className="mrep-fx-box" data-kind="income">
+                  <div className="mrep-fx-head">
+                    <span className="mrep-fx-id">
+                      <span className="mrep-fx-icon" aria-hidden="true">
+                        <Icon name="coins" size={14} />
+                      </span>
+                      <span className="mrep-fx-title">وضعیت درآمد دوره</span>
+                    </span>
+                  </div>
+                  <b className="mrep-fx-val">بدون درآمد جدید</b>
                 </div>
               )}
 
               {fxEng.runwayMonths !== null ? (
                 <div
                   className="mrep-fx-box"
+                  data-kind="runway"
                   data-tone={fxEng.runwayMonths >= 6 ? "pos" : fxEng.runwayMonths < 2 ? "neg" : undefined}
                 >
-                  <span>دوام نقدینگی (بدون درآمد جدید)</span>
-                  <b className="num">{toFaDigits(String(fxEng.runwayMonths))} ماه</b>
-                  <small className="num">
-                    نقدینگی فعلی: {fxEng.liquidToman ? toman(fxEng.liquidToman) : "—"} · نیاز ماهانه:{" "}
-                    {toman(fxEng.avgMonthlyNeedToman)}
-                  </small>
+                  <div className="mrep-fx-head">
+                    <span className="mrep-fx-id">
+                      <span className="mrep-fx-icon" aria-hidden="true">
+                        <Icon name="scale" size={14} />
+                      </span>
+                      <span className="mrep-fx-title">دوام نقدینگی (بدون درآمد جدید)</span>
+                    </span>
+                  </div>
+                  <b className="mrep-fx-val num">{toFaDigits(String(fxEng.runwayMonths))} ماه</b>
                 </div>
               ) : (
                 fxEng.expenseCoveragePct !== null && (
-                  <div className="mrep-fx-box" data-tone={fxEng.expenseCoveragePct >= 100 ? "pos" : "neg"}>
-                    <span>پوشش مخارج با درآمد</span>
-                    <b className="num">{formatPct(fxEng.expenseCoveragePct, 0)}</b>
-                    <small className="num">
-                      سهم اقساط از درآمد: {fxEng.dsrPct !== null ? formatPct(fxEng.dsrPct, 1) : "—"}
-                    </small>
+                  <div
+                    className="mrep-fx-box"
+                    data-kind="runway"
+                    data-tone={fxEng.expenseCoveragePct >= 100 ? "pos" : "neg"}
+                  >
+                    <div className="mrep-fx-head">
+                      <span className="mrep-fx-id">
+                        <span className="mrep-fx-icon" aria-hidden="true">
+                          <Icon name="pie" size={14} />
+                        </span>
+                        <span className="mrep-fx-title">پوشش مخارج با درآمد</span>
+                      </span>
+                    </div>
+                    <b className="mrep-fx-val num">{formatPct(fxEng.expenseCoveragePct, 0)}</b>
                   </div>
                 )
               )}
@@ -663,7 +697,7 @@ export default function FinancialReportSheet({
                     <div className="mrep-stress-pill">
                       <span>اگر تتر ۲۰٪ گران‌تر شود</span>
                       <b className="num money-nowrap">
-                        <span dir="ltr">+{toman(fxEng.stress20ExtraMonthlyToman)}</span> در ماه
+                        {formatMoneyWithSign("+", fxEng.stress20ExtraMonthlyToman, "IRT")} در ماه
                       </b>
                       {fxEng.stress20ExtraMonthlyUsd && (
                         <small className="num">معادل {formatMoney(fxEng.stress20ExtraMonthlyUsd, "USD")} فشار بیشتر</small>
@@ -674,7 +708,7 @@ export default function FinancialReportSheet({
                     <div className="mrep-stress-pill" data-tone="high">
                       <span>اگر تتر ۴۰٪ گران‌تر شود</span>
                       <b className="num money-nowrap">
-                        <span dir="ltr">+{toman(fxEng.stress40ExtraMonthlyToman)}</span> در ماه
+                        {formatMoneyWithSign("+", fxEng.stress40ExtraMonthlyToman, "IRT")} در ماه
                       </b>
                       {fxEng.stress40ExtraMonthlyUsd && (
                         <small className="num">معادل {formatMoney(fxEng.stress40ExtraMonthlyUsd, "USD")} فشار بیشتر</small>
@@ -686,55 +720,132 @@ export default function FinancialReportSheet({
             )}
 
             {isMultiMonth && fxEng.byMonth.some((m) => D(m.expenseToman).gt(0) || D(m.incomeToman).gt(0)) && (
-              <div className="mrep-st-table-wrap">
-                <table className="mrep-st-table">
-                  <thead>
-                    <tr>
-                      <th>ماه</th>
-                      <th>نرخ تتر</th>
-                      <th>درآمد به دلار</th>
-                      <th>هزینه به تومان</th>
-                      <th>هزینه به دلار</th>
-                      <th>سهم اقساط از درآمد</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {fxEng.byMonth
-                      .filter((m) => D(m.expenseToman).gt(0) || D(m.incomeToman).gt(0) || m.tetherRate !== null)
-                      .map((m) => (
-                        <tr key={m.monthKey}>
-                          <td>{m.monthLabel}</td>
-                          <td className="num">
+              <>
+                <ul className="mrep-fx-mobile-list">
+                  {fxEng.byMonth
+                    .filter((m) => D(m.expenseToman).gt(0) || D(m.incomeToman).gt(0) || m.tetherRate !== null)
+                    .map((m) => (
+                      <li key={m.monthKey} className="mrep-fx-mcard">
+                        <div className="mrep-fx-mhead">
+                          <b>{compactMonthLabel(m.monthLabel, sameYear)}</b>
+                          <span className="mrep-fx-mrate num">
                             {m.tetherRate ? toman(m.tetherRate) : "—"}
                             {m.tetherMoMPct !== null && (
-                              <small className="mrep-tbl-sub">
+                              <span
+                                className="mrep-inline-delta"
+                                data-tone={m.tetherMoMPct > 0 ? "neg" : "pos"}
+                              >
                                 <SignedPct value={m.tetherMoMPct} decimals={1} />
-                              </small>
+                              </span>
                             )}
-                          </td>
-                          <td className="num">{D(m.incomeUsd).gt(0) ? formatMoney(m.incomeUsd, "USD") : "—"}</td>
-                          <td className="num">{toman(m.expenseToman)}</td>
-                          <td className="num font-bold">{formatMoney(m.expenseUsd, "USD")}</td>
-                          <td className="num">{m.dsrPct !== null ? formatPct(m.dsrPct, 1) : "—"}</td>
-                        </tr>
-                      ))}
-                    <tr className="mrep-st-total">
-                      <td>تجمیع {report.periodLabel}</td>
-                      <td>
-                        {fxEng.tetherGrowthPct !== null ? (
-                          <SignedPct value={fxEng.tetherGrowthPct} decimals={1} />
-                        ) : (
-                          "—"
+                          </span>
+                        </div>
+                        <div className="mrep-fx-mvals">
+                          <span className="num money-nowrap">
+                            هزینه: <b>{toman(m.expenseToman)}</b>
+                          </span>
+                          <small className="num money-nowrap">{formatMoney(m.expenseUsd, "USD")}</small>
+                        </div>
+                        {(D(m.incomeUsd).gt(0) || m.dsrPct !== null) && (
+                          <div className="mrep-fx-mpills">
+                            {D(m.incomeUsd).gt(0) && (
+                              <span className="mrep-delta-pill" data-tone="pos">
+                                درآمد: {formatMoney(m.incomeUsd, "USD")}
+                              </span>
+                            )}
+                            {m.dsrPct !== null && (
+                              <span className="mrep-delta-pill" data-tone="info">
+                                سهم اقساط: {formatPct(m.dsrPct, 1)}
+                              </span>
+                            )}
+                          </div>
                         )}
-                      </td>
-                      <td className="num">{formatMoney(fxEng.totalIncomeUsd, "USD")}</td>
-                      <td className="num">{toman(r.expense)}</td>
-                      <td className="num">{formatMoney(fxEng.totalExpenseUsd, "USD")}</td>
-                      <td className="num">{fxEng.dsrPct !== null ? formatPct(fxEng.dsrPct, 1) : "—"}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+                      </li>
+                    ))}
+                  <li className="mrep-fx-mcard" data-total="true">
+                    <div className="mrep-fx-mhead">
+                      <b>جمع دوره</b>
+                      {fxEng.tetherGrowthPct !== null && (
+                        <span
+                          className="mrep-delta-pill"
+                          data-tone={fxEng.tetherGrowthPct > 0 ? "neg" : "pos"}
+                        >
+                          رشد تتر: <SignedPct value={fxEng.tetherGrowthPct} decimals={1} />
+                        </span>
+                      )}
+                    </div>
+                    <div className="mrep-fx-mvals">
+                      <span className="num money-nowrap">
+                        کل هزینه: <b>{toman(r.expense)}</b>
+                      </span>
+                      <small className="num money-nowrap">{formatMoney(fxEng.totalExpenseUsd, "USD")}</small>
+                    </div>
+                    {(D(fxEng.totalIncomeUsd).gt(0) || fxEng.dsrPct !== null) && (
+                      <div className="mrep-fx-mpills">
+                        {D(fxEng.totalIncomeUsd).gt(0) && (
+                          <span className="mrep-delta-pill" data-tone="pos">
+                            کل درآمد: {formatMoney(fxEng.totalIncomeUsd, "USD")}
+                          </span>
+                        )}
+                        {fxEng.dsrPct !== null && (
+                          <span className="mrep-delta-pill" data-tone="info">
+                            سهم اقساط: {formatPct(fxEng.dsrPct, 1)}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                </ul>
+                <div className="mrep-st-table-wrap mrep-fx-desktop-table">
+                  <table className="mrep-st-table mrep-fx-table">
+                    <thead>
+                      <tr>
+                        <th>ماه</th>
+                        <th>نرخ تتر</th>
+                        <th>درآمد به دلار</th>
+                        <th>هزینه به تومان</th>
+                        <th>هزینه به دلار</th>
+                        <th>سهم اقساط از درآمد</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {fxEng.byMonth
+                        .filter((m) => D(m.expenseToman).gt(0) || D(m.incomeToman).gt(0) || m.tetherRate !== null)
+                        .map((m) => (
+                          <tr key={m.monthKey}>
+                            <td className="mrep-col-month">{compactMonthLabel(m.monthLabel, sameYear)}</td>
+                            <td className="num">
+                              {m.tetherRate ? toman(m.tetherRate) : "—"}
+                              {m.tetherMoMPct !== null && (
+                                <small className="mrep-tbl-sub">
+                                  <SignedPct value={m.tetherMoMPct} decimals={1} />
+                                </small>
+                              )}
+                            </td>
+                            <td className="num">{D(m.incomeUsd).gt(0) ? formatMoney(m.incomeUsd, "USD") : "—"}</td>
+                            <td className="num money-nowrap">{toman(m.expenseToman)}</td>
+                            <td className="num font-bold money-nowrap">{formatMoney(m.expenseUsd, "USD")}</td>
+                            <td className="num">{m.dsrPct !== null ? formatPct(m.dsrPct, 1) : "—"}</td>
+                          </tr>
+                        ))}
+                      <tr className="mrep-st-total">
+                        <td className="mrep-col-month">جمع دوره</td>
+                        <td>
+                          {fxEng.tetherGrowthPct !== null ? (
+                            <SignedPct value={fxEng.tetherGrowthPct} decimals={1} />
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="num money-nowrap">{formatMoney(fxEng.totalIncomeUsd, "USD")}</td>
+                        <td className="num money-nowrap">{toman(r.expense)}</td>
+                        <td className="num money-nowrap">{formatMoney(fxEng.totalExpenseUsd, "USD")}</td>
+                        <td className="num">{fxEng.dsrPct !== null ? formatPct(fxEng.dsrPct, 1) : "—"}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         </section>
@@ -969,7 +1080,7 @@ export default function FinancialReportSheet({
                     .map((m) => (
                       <li key={m.monthKey} className="mrep-st-mcard">
                         <div className="mrep-st-mhead">
-                          <b>{m.monthLabel}</b>
+                          <b>{compactMonthLabel(m.monthLabel, sameYear)}</b>
                           <span className="num money-nowrap mrep-st-mnet">{toman(m.bankNetToman)}</span>
                         </div>
                         <div className="mrep-st-mmeta">
@@ -1009,7 +1120,7 @@ export default function FinancialReportSheet({
                     ))}
                   <li className="mrep-st-mcard" data-total="true">
                     <div className="mrep-st-mhead">
-                      <b>تجمیع {report.periodLabel}</b>
+                      <b>جمع دوره</b>
                       <span className="num money-nowrap mrep-st-mnet">{toman(stEng.totalBankNetToman)}</span>
                     </div>
                     <div className="mrep-st-mmeta">
@@ -1038,7 +1149,7 @@ export default function FinancialReportSheet({
                         .filter((m) => D(m.soldToman).gt(0) || D(m.boughtCoins).gt(0))
                         .map((m) => (
                           <tr key={m.monthKey}>
-                            <td>{m.monthLabel}</td>
+                            <td className="mrep-col-month">{compactMonthLabel(m.monthLabel, sameYear)}</td>
                             <td className="num">
                               {toFaDigits(m.soldCoins)}
                               {m.sellCoinsDeltaPct !== null && (
@@ -1058,7 +1169,7 @@ export default function FinancialReportSheet({
                           </tr>
                         ))}
                       <tr className="mrep-st-total">
-                        <td>تجمیع {report.periodLabel}</td>
+                        <td className="mrep-col-month">جمع دوره</td>
                         <td className="num">{toFaDigits(stEng.totalSoldCoins)}</td>
                         <td className="num">{stEng.weightedAvgUsdRate ? toman(stEng.weightedAvgUsdRate) : "—"}</td>
                         <td className="num mrep-cell-pos">{toman(stEng.totalBankNetToman)}</td>
@@ -1564,10 +1675,55 @@ export default function FinancialReportSheet({
         <SectionTitle
           icon="ledger"
           tone="#3b5998"
-          title={isMultiMonth ? `تراکنش‌های اخیر دوره (${faCount(displayRows.length)} از ${faCount(r.rows.length)})` : "همهٔ تراکنش‌ها"}
+          title="همهٔ تراکنش‌ها"
           countLabel={`${faCount(r.rows.length)} تراکنش`}
         />
-        <table className="mrep-table">
+        <ul className="mrep-tx-mobile-list">
+          {displayRows.map((row) => {
+            const tone = rowTone(row);
+            const bankName = row.accountName ? plainAccountName(row.accountName) : null;
+            const showCategoryPill = Boolean(row.category && !row.description.includes(row.category));
+            const j = toJalali(row.entryDate);
+            const typeText = row.nonCash
+              ? "غیرنقدی"
+              : row.isPlannedPurchase
+                ? `خرید بودجه‌ای${row.fundingLabel ? ` · ${row.fundingLabel}` : ""}`
+                : row.typeLabel;
+            return (
+              <li key={row.id} className="mrep-tx-mcard" data-tone={tone}>
+                <div className="mrep-tx-mtop">
+                  <div className="mrep-tx-mid">
+                    <TxRowLogo row={row} tone={tone} />
+                    <span className="mrep-tx-mdesc">{row.description}</span>
+                  </div>
+                  <span className="mrep-tx-mamt num money-nowrap" data-sign={row.sign}>
+                    {row.toman ? signedTomanWithSign(row.sign, row.toman, row.approx) : <span className="mrep-muted">—</span>}
+                  </span>
+                </div>
+                <div className="mrep-tx-mfoot">
+                  <div className="mrep-tx-mmeta">
+                    <span className="mrep-tx-mdate num">{toFaDigits(`${row.day} ${JALALI_MONTHS[j.m - 1]}`)}</span>
+                    <span className="mrep-type" data-tone={tone} data-type={row.type}>
+                      {typeText}
+                    </span>
+                    {row.creditProvider && (
+                      <span className="mrep-type" data-tone="credit">
+                        اعتباری · {row.creditProvider}
+                      </span>
+                    )}
+                    {showCategoryPill && <span className="mrep-cat-mobile">{row.category}</span>}
+                  </div>
+                  {bankName && (
+                    <span className="mrep-tx-mbank" title={bankName}>
+                      <ReceiptAccountLogo accountName={bankName} size={18} />
+                    </span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <table className="mrep-table mrep-tx-desktop-table">
           <thead>
             <tr>
               <th scope="col">تاریخ</th>
@@ -1627,11 +1783,7 @@ export default function FinancialReportSheet({
                       )}
                       {row.toman ? (
                         <span data-sign={row.sign}>
-                          {row.approx ? "≈ " : ""}
-                          <span dir="ltr">
-                            {row.sign > 0 ? "+" : row.sign < 0 ? "−" : ""}
-                            {toman(row.toman)}
-                          </span>
+                          {signedTomanWithSign(row.sign, row.toman, row.approx)}
                         </span>
                       ) : (
                         <span className="mrep-muted">—</span>

@@ -921,7 +921,7 @@ export async function getRecent(limit = 6, userId?: string): Promise<TxRow[]> {
 
 export async function getTransactions(filter: TxFilter = {}): Promise<TxRow[]> {
   const { type, q, accountId, categoryId, tag, from, to } = filter;
-  const safeLimit = Math.min(Math.max(1, filter.limit || 120), 500);
+  const safeLimit = Math.min(Math.max(1, filter.limit || 120), 5000);
   const u = await resolveQueryUserId(filter.userId);
   // Fail-closed: never blend tenants' transactions.
   if (!u && (await hasMultipleUsers())) return [];
