@@ -435,9 +435,9 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         href: "/periodic-reports",
         since: "2026-12-11",
-        label: "گزارش‌های دوره‌ای PDF",
+        label: "گزارش‌های دوره‌ای",
         icon: "download",
-        question: "گزارش ماهانه، ۳ ماهه، ۶ ماهه، ۹ ماهه و یک‌ساله PDF چیست؟",
+        question: "گزارش ماهانه، ۳ ماهه، ۶ ماهه، ۹ ماهه و یک‌ساله چیست؟",
         keywords: [
           "pdf",
           "periodic reports",

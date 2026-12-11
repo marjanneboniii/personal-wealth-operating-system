@@ -20,11 +20,12 @@ const row: ClientTxRow = {
   ],
 };
 
-test("transaction presentation keeps native money, category and bank flow without mutating posted rows", async () => {
+test("transaction presentation keeps native money, category and concise row without bank flow clutter", async () => {
   const before = structuredClone(row);
   const View = (await import("../src/components/transactions/TransactionsView")).default;
   const html = renderToStaticMarkup(createElement(View, { rows: [row], accountGroups: [], rate: "300000", filters, truncated: true }));
-  for (const text of [row.description, "سوخت خودرو", "بانک تجارت", "فقط موارد اخیر"]) assert.ok(html.includes(text), text);
+  for (const text of [row.description, "سوخت خودرو", "فقط موارد اخیر"]) assert.ok(html.includes(text), text);
+  assert.ok(!html.includes("بانک تجارت"), "collapsed list row omits bank flow clutter");
   assert.ok(html.includes(formatMoneyWithSign("−", "200000", "IRT")), "native Toman does not change with current FX");
   assert.ok(html.includes("۱ مورد در فهرست فعلی"), "counts are explicitly scoped to loaded rows");
   assert.deepEqual(row, before);

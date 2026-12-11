@@ -21,7 +21,7 @@ import { getCurrentNetWorth } from "@/features/portfolio/service";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "گزارش‌های دوره‌ای PDF" };
+export const metadata = { title: "گزارش‌های دوره‌ای" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -114,9 +114,9 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
   return (
     <div className="mny-page">
       <PageHeader
-        title="گزارش‌های دوره‌ای PDF"
+        title="گزارش‌های دوره‌ای"
         action={
-          <Link href="/reports" className="btn btn-ghost">
+          <Link href="/reports" className="btn btn-ghost mny-hide-phone">
             <Icon name="reports" size={16} />
             <span>گزارش‌های مالی</span>
           </Link>
@@ -137,30 +137,32 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
               </Link>
             ))}
           </div>
-          <div className="mrep-months">
-            <Link
-              href={`/periodic-reports?period=${periodMonths}&month=${reportMonthKey(prevMonth)}`}
-              className="icon-btn"
-              aria-label={`ماه قبل، ${JALALI_MONTHS[prevMonth.m - 1]} ${toFaDigits(String(prevMonth.y))}`}
-            >
-              <Icon name="chevron-right" size={16} />
-            </Link>
-            <b>{monthName}</b>
-            {isCurrentOrFuture ? (
-              <span className="icon-btn" data-disabled aria-disabled="true">
-                <Icon name="chevron-left" size={16} />
-              </span>
-            ) : (
+          <div className="mrep-toolbar-row">
+            <div className="mrep-months">
               <Link
-                href={`/periodic-reports?period=${periodMonths}&month=${reportMonthKey(nextMonth)}`}
+                href={`/periodic-reports?period=${periodMonths}&month=${reportMonthKey(prevMonth)}`}
                 className="icon-btn"
-                aria-label={`ماه بعد، ${JALALI_MONTHS[nextMonth.m - 1]} ${toFaDigits(String(nextMonth.y))}`}
+                aria-label={`ماه قبل، ${JALALI_MONTHS[prevMonth.m - 1]} ${toFaDigits(String(prevMonth.y))}`}
               >
-                <Icon name="chevron-left" size={16} />
+                <Icon name="chevron-right" size={16} />
               </Link>
-            )}
+              <b>{monthName}</b>
+              {isCurrentOrFuture ? (
+                <span className="icon-btn" data-disabled aria-disabled="true">
+                  <Icon name="chevron-left" size={16} />
+                </span>
+              ) : (
+                <Link
+                  href={`/periodic-reports?period=${periodMonths}&month=${reportMonthKey(nextMonth)}`}
+                  className="icon-btn"
+                  aria-label={`ماه بعد، ${JALALI_MONTHS[nextMonth.m - 1]} ${toFaDigits(String(nextMonth.y))}`}
+                >
+                  <Icon name="chevron-left" size={16} />
+                </Link>
+              )}
+            </div>
+            <ReportPrint targetId="financial-report-sheet" fileName={pdfFileName} />
           </div>
-          <ReportPrint targetId="financial-report-sheet" fileName={pdfFileName} />
         </div>
         <FinancialReportSheet report={periodReport} issuedDateIso={today} sheetId="financial-report-sheet" />
       </section>

@@ -380,9 +380,7 @@ export default function TransactionsView({
                 {!byDay && <span className="mny-tx-chip">{formatShortDate(e.entryDate)}</span>}
                 {compactCategory && <span className="mny-tx-chip">{compactCategory}</span>}
                 {tradeQty && <span className="mny-tx-chip num">{tradeQty}</span>}
-                {flow && !rowTitle.includes(flow) && <span className="mny-tx-chip mny-tx-flow-mobile">{flow}</span>}
               </span>
-              {flow && <span className="mny-tx-flow">{flow}</span>}
               <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={h.sign}>
                 {amount}
               </span>
@@ -705,7 +703,6 @@ export default function TransactionsView({
                 </span>
               )}
             </span>
-            {first.from && <span className="mny-tx-flow">{moneyFlowLabel(first.from, first.to)}</span>}
             <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={first.sign}>
               {total}
             </span>
