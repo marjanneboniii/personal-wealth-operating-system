@@ -162,7 +162,7 @@ export default function ReceiptAccountLogo({
   const effectiveSymbol = explicitSymbol || inferSymbolFromName(assetPart);
   const isToman = effectiveSymbol === "IRT" || effectiveSymbol === "IRR";
   const isCrypto = Boolean(effectiveSymbol && getCryptoLogo(effectiveSymbol));
-  const subSize = Math.max(13, Math.round(size * 0.54));
+  const subSize = Math.max(9, Math.round(size * 0.4));
 
   // 1) Exchange/Wallet + Cryptocurrency (e.g. «یو اس دی سی - بیت‌پین»):
   //    Exchange logo as base, currency logo nested inside its corner.

@@ -66,6 +66,7 @@ export type ReportRow = {
   categoryCode: string | null;
   categoryParentCode: string | null;
   flow: string | null;
+  accountName?: string | null;
   sign: HumanTx["sign"];
   /** Toman, whole; null when neither a frozen figure nor a rate exists */
   toman: string | null;
@@ -546,6 +547,7 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
 
     const localizedDescription = formatConciseTxDescription(tx.description, h.from, h.to);
     const conciseFlow = tx.type === "expense" ? null : moneyFlowLabel(h.from, h.to);
+    const accountName = tx.type === "income" ? (h.to ?? h.from ?? null) : (h.from ?? h.to ?? null);
 
     return {
       id: tx.id,
@@ -558,6 +560,7 @@ export function buildMonthlyReport(txs: TxRow[], month: ReportMonth, rate: strin
       categoryCode,
       categoryParentCode,
       flow: conciseFlow,
+      accountName,
       sign: h.sign,
       toman: toman ? toman.toFixed(0) : null,
       approx,
