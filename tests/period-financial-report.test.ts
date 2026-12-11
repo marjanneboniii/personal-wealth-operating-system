@@ -321,3 +321,114 @@ test("buildPeriodFinancialReport computes runway, tether stress tests, realized 
   assert.ok(report.groupPurchasingPower.priceInflationGroups.some((g) => g.name === "خوراک"));
   assert.ok(report.groupPurchasingPower.reducedConsumptionGroups.some((g) => g.name === "تفریح"));
 });
+
+test("buildPeriodFinancialReport keeps byMonth bankNetToman, totalBankNetToman, and purposeTotals strictly consistent across split and cross-month transfers", () => {
+  // 1405-06 (Shahrivar): 2026-08-23..2026-09-22 -> 1405-06-28 = 2026-09-19
+  // 1405-07 (Mehr): 2026-09-23..2026-10-22
+  const txs: TxRow[] = [
+    // Sale on 28 Shahrivar: 109 USDT -> 24,938,110 IRT in Bitpin
+    {
+      id: "fx-shahrivar",
+      entryDate: "2026-09-19",
+      type: "fx",
+      description: "فروش ۱۰۹ تتر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "24938110",
+      lines: [
+        { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: "-109", baseValue: "-109", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "24938110", baseValue: "109", memo: null },
+      ],
+    },
+    // Split transfer 1 in Shahrivar
+    {
+      id: "tr-shahrivar-1",
+      entryDate: "2026-09-19",
+      type: "transfer",
+      description: "انتقال به بانک شهر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "13788310",
+      lines: [
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-13788310", baseValue: "-60", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "13788310", baseValue: "60", memo: null },
+      ],
+    },
+    // Split transfer 2 crosses into Mehr (1405-07-02 = 2026-09-24) with a 50k fee
+    {
+      id: "tr-mehr-2",
+      entryDate: "2026-09-24",
+      type: "transfer",
+      description: "انتقال به بانک سامان",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "11099800",
+      lines: [
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-11149800", baseValue: "-49", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "11099800", baseValue: "48.8", memo: null },
+      ],
+    },
+    // Mehr sale (100 USDT -> 26,000,000 IRT), withdrawn to بانک شهر (25,900,000 net)
+    {
+      id: "fx-mehr",
+      entryDate: "2026-10-05",
+      type: "fx",
+      description: "فروش ۱۰۰ تتر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "26000000",
+      lines: [
+        { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: "-100", baseValue: "-100", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "26000000", baseValue: "100", memo: null },
+      ],
+    },
+    {
+      id: "tr-mehr-3",
+      entryDate: "2026-10-06",
+      type: "transfer",
+      description: "انتقال به بانک شهر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "25900000",
+      lines: [
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-26000000", baseValue: "-100", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "25900000", baseValue: "99.6", memo: null },
+      ],
+    },
+    makeExpense("exp-mehr", "2026-10-10", "10000000", "بانک شهر", "خوراک", "خوراک"),
+  ];
+
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 7 }, 3, "260000");
+  const st = report.stablecoinEngineering;
+  const sumMonthlyBankNet = st.byMonth.reduce((s, m) => s + Number(m.bankNetToman), 0);
+  const sumPurposes =
+    Number(st.purposeTotals.operatingToman) +
+    Number(st.purposeTotals.debtToman) +
+    Number(st.purposeTotals.budgetToman) +
+    Number(st.purposeTotals.reserveToman);
+
+  assert.equal(st.byMonth[1].bankNetToman, String(13788310 + 11099800));
+  assert.equal(st.byMonth[2].bankNetToman, "25900000");
+  assert.equal(Number(st.totalBankNetToman), sumMonthlyBankNet);
+  assert.equal(sumPurposes, Number(st.totalBankNetToman));
+});

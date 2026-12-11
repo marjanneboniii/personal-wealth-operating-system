@@ -20,7 +20,7 @@ const row: ClientTxRow = {
   ],
 };
 
-test("transaction presentation keeps native money, category logo and bank logo without text clutter", async () => {
+test("transaction presentation keeps native money, type badge and bank logo without category logo or text clutter", async () => {
   const before = structuredClone(row);
   const View = (await import("../src/components/transactions/TransactionsView")).default;
   const html = renderToStaticMarkup(createElement(View, { rows: [row], accountGroups: [], rate: "300000", filters, truncated: true }));
@@ -28,7 +28,8 @@ test("transaction presentation keeps native money, category logo and bank logo w
   assert.ok(!html.includes(">سوخت خودرو<"), "collapsed list row omits subcategory text chip");
   assert.ok(!html.includes(">بانک تجارت<"), "collapsed list row omits bank name text");
   assert.ok(html.includes('aria-label="بانک تجارت"'), "collapsed list row renders bank logo");
-  assert.ok(html.includes("txr-rv-node-logo"), "collapsed list row renders expense subcategory logo");
+  assert.ok(!html.includes("txr-rv-node-logo"), "collapsed list row omits expense subcategory logo");
+  assert.ok(html.includes('class="mny-tx-kind"') && html.includes(">هزینه<"), "collapsed list row renders transaction type badge");
   assert.ok(html.includes(formatMoneyWithSign("−", "200000", "IRT")), "native Toman does not change with current FX");
   assert.ok(html.includes("۱ مورد در فهرست فعلی"), "counts are explicitly scoped to loaded rows");
   assert.deepEqual(row, before);
@@ -36,7 +37,7 @@ test("transaction presentation keeps native money, category logo and bank logo w
   const dairyRow: ClientTxRow = { ...row, id: "dairy", description: "شیر پرچرب رامک", categoryName: "لبنیات", categoryParentName: "خوراک و خواربار" };
   const dairyHtml = renderToStaticMarkup(createElement(View, { rows: [dairyRow], accountGroups: [], rate: "300000", filters }));
   assert.ok(!dairyHtml.includes(">لبنیات<"), "collapsed list row omits dairy subcategory chip");
-  assert.ok(dairyHtml.includes("txr-rv-node-logo"), "dairy row renders expense subcategory logo");
+  assert.ok(!dairyHtml.includes("txr-rv-node-logo"), "dairy row omits expense subcategory logo");
 });
 
 test("empty filtered transaction list keeps clear-filter recovery", async () => {

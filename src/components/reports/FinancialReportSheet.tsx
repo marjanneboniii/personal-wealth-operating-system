@@ -71,35 +71,6 @@ function rowTone(row: ReportRow): "income" | "expense" | "planned" | "debt" | "t
   return "asset";
 }
 
-function TxRowLogo({ row, tone, size = 24 }: { row: ReportRow; tone: ReturnType<typeof rowTone>; size?: number }) {
-  if (row.type === "expense" || row.isPlannedPurchase) {
-    return (
-      <TxReviewExpenseLogo
-        categoryCode={row.categoryCode}
-        groupCode={row.categoryParentCode ?? row.categoryCode}
-        categoryName={row.category && row.description ? `${row.category} ${row.description}` : (row.category ?? row.description)}
-        size={size}
-      />
-    );
-  }
-  if (row.type === "income") {
-    return (
-      <TxReviewIncomeLogo
-        categoryCode={row.categoryCode}
-        categoryName={row.category ?? row.description}
-        size={size}
-      />
-    );
-  }
-  const iconName: IconName =
-    tone === "debt" ? "scale" : tone === "transfer" ? "refresh" : "coins";
-  return (
-    <span className="mrep-tx-type-logo" data-tone={tone} style={{ width: size, height: size }} aria-hidden="true">
-      <Icon name={iconName} size={Math.round(size * 0.56)} />
-    </span>
-  );
-}
-
 function SectionTitle({
   icon,
   tone,
@@ -1071,6 +1042,9 @@ export default function FinancialReportSheet({
 
             {isMultiMonth && stEng.byMonth.some((m) => D(m.soldToman).gt(0) || D(m.boughtCoins).gt(0)) && (
               <>
+                <p className="mrep-st-note">
+                  تفکیک محل مصرف خالص بانکی حاصل از فروش استیبل‌کوین در هر ماه (جمع ۴ ستون مصرف = خالص بانکی)
+                </p>
                 <ul className="mrep-st-mobile-list">
                   {stEng.byMonth
                     .filter((m) => D(m.soldToman).gt(0) || D(m.boughtCoins).gt(0))
@@ -1099,17 +1073,22 @@ export default function FinancialReportSheet({
                         <div className="mrep-st-mpills">
                           {D(m.purpose.operatingToman).gt(0) && (
                             <span className="mrep-delta-pill" data-tone="neg">
-                              هزینه: {toman(m.purpose.operatingToman)}
+                              سهم هزینه: {toman(m.purpose.operatingToman)}
                             </span>
                           )}
                           {D(m.purpose.debtToman).gt(0) && (
                             <span className="mrep-delta-pill" data-tone="info">
-                              اقساط: {toman(m.purpose.debtToman)}
+                              سهم اقساط: {toman(m.purpose.debtToman)}
                             </span>
                           )}
                           {D(m.purpose.budgetToman).gt(0) && (
                             <span className="mrep-delta-pill" data-tone="amber">
-                              بودجه: {toman(m.purpose.budgetToman)}
+                              سهم بودجه: {toman(m.purpose.budgetToman)}
+                            </span>
+                          )}
+                          {D(m.purpose.reserveToman).gt(0) && (
+                            <span className="mrep-delta-pill" data-tone="pos">
+                              مانده در حساب: {toman(m.purpose.reserveToman)}
                             </span>
                           )}
                         </div>
@@ -1126,6 +1105,28 @@ export default function FinancialReportSheet({
                         <span className="num">میانگین نرخ: <b>{toman(stEng.weightedAvgUsdRate)}</b></span>
                       )}
                     </div>
+                    <div className="mrep-st-mpills">
+                      {D(stEng.purposeTotals.operatingToman).gt(0) && (
+                        <span className="mrep-delta-pill" data-tone="neg">
+                          سهم هزینه: {toman(stEng.purposeTotals.operatingToman)}
+                        </span>
+                      )}
+                      {D(stEng.purposeTotals.debtToman).gt(0) && (
+                        <span className="mrep-delta-pill" data-tone="info">
+                          سهم اقساط: {toman(stEng.purposeTotals.debtToman)}
+                        </span>
+                      )}
+                      {D(stEng.purposeTotals.budgetToman).gt(0) && (
+                        <span className="mrep-delta-pill" data-tone="amber">
+                          سهم بودجه: {toman(stEng.purposeTotals.budgetToman)}
+                        </span>
+                      )}
+                      {D(stEng.purposeTotals.reserveToman).gt(0) && (
+                        <span className="mrep-delta-pill" data-tone="pos">
+                          مانده در حساب: {toman(stEng.purposeTotals.reserveToman)}
+                        </span>
+                      )}
+                    </div>
                   </li>
                 </ul>
                 <div className="mrep-st-table-wrap mrep-st-desktop-table">
@@ -1136,9 +1137,10 @@ export default function FinancialReportSheet({
                         <th>فروش (واحد)</th>
                         <th>نرخ تتر</th>
                         <th>خالص بانکی</th>
-                        <th>هزینه جاری</th>
-                        <th>اقساط/بدهی</th>
-                        <th>تأمین بودجه</th>
+                        <th>سهم هزینه جاری</th>
+                        <th>سهم اقساط/بدهی</th>
+                        <th>سهم تأمین بودجه</th>
+                        <th>مانده در حساب</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1163,6 +1165,7 @@ export default function FinancialReportSheet({
                             <td className="num">{toman(m.purpose.operatingToman)}</td>
                             <td className="num">{toman(m.purpose.debtToman)}</td>
                             <td className="num">{toman(m.purpose.budgetToman)}</td>
+                            <td className="num">{toman(m.purpose.reserveToman)}</td>
                           </tr>
                         ))}
                       <tr className="mrep-st-total">
@@ -1173,6 +1176,7 @@ export default function FinancialReportSheet({
                         <td className="num">{toman(stEng.purposeTotals.operatingToman)}</td>
                         <td className="num">{toman(stEng.purposeTotals.debtToman)}</td>
                         <td className="num">{toman(stEng.purposeTotals.budgetToman)}</td>
+                        <td className="num">{toman(stEng.purposeTotals.reserveToman)}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -1680,14 +1684,21 @@ export default function FinancialReportSheet({
             const tone = rowTone(row);
             const bankName = row.accountName ? plainAccountName(row.accountName) : null;
             const j = toJalali(row.entryDate);
+            const typeText = row.nonCash
+              ? "غیرنقدی"
+              : row.isPlannedPurchase
+                ? `خرید بودجه‌ای${row.fundingLabel ? ` · ${row.fundingLabel}` : ""}`
+                : row.typeLabel;
             return (
               <li key={row.id} className="mrep-tx-mcard" data-tone={tone}>
-                <span className="mrep-tx-mlogo">
-                  <TxRowLogo row={row} tone={tone} size={28} />
-                </span>
                 <div className="mrep-tx-mbody">
                   <span className="mrep-tx-mdesc">{row.description}</span>
-                  <span className="mrep-tx-mdate num">{toFaDigits(`${row.day} ${JALALI_MONTHS[j.m - 1]}`)}</span>
+                  <div className="mrep-tx-mmeta">
+                    <span className="mrep-tx-mdate num">{toFaDigits(`${row.day} ${JALALI_MONTHS[j.m - 1]}`)}</span>
+                    <span className="mrep-type" data-tone={tone} data-type={row.type}>
+                      {typeText}
+                    </span>
+                  </div>
                 </div>
                 <div className="mrep-tx-mend">
                   {bankName && (
@@ -1719,13 +1730,22 @@ export default function FinancialReportSheet({
               const tone = rowTone(row);
               const bankName = row.accountName ? plainAccountName(row.accountName) : null;
               const j = toJalali(row.entryDate);
+              const typeText = row.nonCash
+                ? "غیرنقدی"
+                : row.isPlannedPurchase
+                  ? `خرید بودجه‌ای${row.fundingLabel ? ` · ${row.fundingLabel}` : ""}`
+                  : row.typeLabel;
               return (
                 <tr key={row.id}>
                   <td className="num">{toFaDigits(`${row.day} ${JALALI_MONTHS[j.m - 1]}`)}</td>
                   <td>
                     <div className="mrep-row-main">
-                      <TxRowLogo row={row} tone={tone} size={24} />
                       <span className="mrep-row-desc">{row.description}</span>
+                    </div>
+                    <div className="mrep-row-badges">
+                      <span className="mrep-type" data-tone={tone} data-type={row.type}>
+                        {typeText}
+                      </span>
                     </div>
                   </td>
                   <td>

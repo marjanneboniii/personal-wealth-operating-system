@@ -7,7 +7,6 @@ import Icon from "@/components/ui/Icon";
 import RowAction from "@/components/RowAction";
 import AdvancedFilter from "@/components/ui/AdvancedFilter";
 import ReceiptAccountLogo from "@/components/transactions/ReceiptAccountLogo";
-import { TxReviewExpenseLogo, TxReviewIncomeLogo } from "@/components/forms/TransactionReviewLogos";
 import SwipeRow from "@/components/money/SwipeRow";
 import { markManyReviewedAction, markReviewedAction, setEntryTagsAction, tagEntriesAction } from "@/app/actions";
 import { saveTemplateAction } from "@/app/actions/templates";
@@ -89,55 +88,6 @@ function compactRowTitle(description: string, type: string, from: string | null,
   return concise;
 }
 
-function TxListLogo({ entry }: { entry: ClientTxRow }) {
-  if (entry.type === "expense" || entry.isPlannedPurchase) {
-    const label = entry.categoryName && entry.description
-      ? `${entry.categoryName} ${entry.description}`
-      : (entry.categoryName ?? entry.description);
-    return (
-      <span className="mny-tx-logo">
-        <TxReviewExpenseLogo
-          categoryCode={entry.categoryCode}
-          groupCode={entry.categoryParentCode ?? entry.categoryCode}
-          categoryName={label}
-          size={34}
-        />
-      </span>
-    );
-  }
-  if (entry.type === "income") {
-    return (
-      <span className="mny-tx-logo">
-        <TxReviewIncomeLogo
-          groupCode={entry.categoryParentCode}
-          categoryCode={entry.categoryCode}
-          categoryName={entry.categoryName ?? entry.description}
-          size={34}
-        />
-      </span>
-    );
-  }
-  const iconName =
-    entry.type === "debt_repayment" || entry.type === "installment"
-      ? "scale"
-      : entry.type === "transfer" || entry.type === "fx"
-        ? "refresh"
-        : entry.type === "buy" || entry.type === "sell"
-          ? "coins"
-          : entry.type === "adjustment"
-            ? "sliders"
-            : "arrowRight";
-  return (
-    <span className="mny-tx-logo">
-      <span className="mny-tx-type-logo" data-type={entry.type} aria-hidden="true">
-        <Icon name={iconName} size={17} />
-      </span>
-    </span>
-  );
-}
-
-
-/** «چهارشنبه، ۶ آبان» — weekday first, as Persian dates are read — and a red occasion chip on an official holiday. */
 function DayHeading({ iso, label }: { iso: string; label: string }) {
   const holiday = iranHoliday(iso);
   return (
@@ -420,7 +370,6 @@ export default function TransactionsView({
               aria-expanded={open}
               className="tx-item-main mny-tx-main"
             >
-              <TxListLogo entry={e} />
               <span className="mny-tx-title">
                 <span className={`mny-tx-text${isVoid ? " line-through" : ""}`}>{rowTitle}</span>
                 {!e.reviewed && (
@@ -750,7 +699,6 @@ export default function TransactionsView({
               })
             }
           >
-            <TxListLogo entry={firstRow} />
             <span className="mny-tx-title">
               <span className="mny-tx-text">{run.title}</span>
               {unreviewed && (

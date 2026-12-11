@@ -97,3 +97,48 @@ test("monthly report — an entry without a frozen Toman is estimated at today's
   assert.equal(noRate.missingCount, 1);
   assert.equal(noRate.savingsRate, null);
 });
+
+test("monthly report — split outbound bank transfers from a single stablecoin sale are summed completely", () => {
+  const sellUsdt = tx({
+    id: "fx-sell-109",
+    type: "fx",
+    day: 5,
+    toman: "24938110",
+    lines: [
+      { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: "-109", baseValue: "-109", memo: null },
+      { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "24938110", baseValue: "109", memo: null },
+    ],
+  });
+  const trShahr = tx({
+    id: "tr-shahr",
+    type: "transfer",
+    day: 5,
+    toman: "13788310",
+    lines: [
+      { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-13788310", baseValue: "-60", memo: null },
+      { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "13788310", baseValue: "60", memo: null },
+    ],
+  });
+  const trSaman = tx({
+    id: "tr-saman",
+    type: "transfer",
+    day: 5,
+    toman: "11149800",
+    lines: [
+      { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-11149800", baseValue: "-49", memo: null },
+      { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "11149800", baseValue: "49", memo: null },
+    ],
+  });
+
+  const r = buildMonthlyReport([sellUsdt, trShahr, trSaman], ABAN, "230000");
+  assert.equal(r.stablecoinLiquidity.totalTomanOut, "24938110");
+  assert.equal(r.stablecoinLiquidity.totalBankNetToman, "24938110");
+  assert.equal(r.stablecoinLiquidity.paths.length, 2);
+  assert.deepEqual(
+    r.stablecoinLiquidity.paths.map((p) => [p.destinationBank, p.netBankToman]),
+    [
+      ["بانک شهر", "13788310"],
+      ["بانک سامان", "11149800"],
+    ],
+  );
+});
