@@ -1,0 +1,323 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { buildPeriodFinancialReport, parseReportPeriod } from "../src/features/ledger/periodReport";
+import type { TxRow } from "../src/features/ledger/queries";
+
+function makeExpense(id: string, entryDate: string, toman: string, bank: string, category: string, parent: string): TxRow {
+  return {
+    id,
+    entryDate,
+    type: "expense",
+    description: `${category}`,
+    status: "posted",
+    source: "manual",
+    categoryName: category,
+    categoryParentName: parent,
+    categoryCode: "5100",
+    categoryParentCode: "5000",
+    categoryNonCash: false,
+    reviewed: true,
+    tags: [],
+    fxIrtAmount: toman,
+    lines: [
+      { account: "هزینه متفرقه", accountType: "expense", symbol: "IRT", decimals: 0, quantity: toman, baseValue: "10", memo: null },
+      { account: bank, accountType: "asset", symbol: "IRT", decimals: 0, quantity: `-${toman}`, baseValue: "-10", memo: null },
+    ],
+  };
+}
+
+function makeIncome(id: string, entryDate: string, toman: string, bank: string): TxRow {
+  return {
+    id,
+    entryDate,
+    type: "income",
+    description: "درآمد ماهانه",
+    status: "posted",
+    source: "manual",
+    categoryName: "حقوق",
+    categoryParentName: "درآمد",
+    categoryCode: "4100",
+    categoryParentCode: "4000",
+    categoryNonCash: false,
+    reviewed: true,
+    tags: [],
+    fxIrtAmount: toman,
+    lines: [
+      { account: bank, accountType: "asset", symbol: "IRT", decimals: 0, quantity: toman, baseValue: "50", memo: null },
+      { account: "درآمد", accountType: "income", symbol: "IRT", decimals: 0, quantity: `-${toman}`, baseValue: "-50", memo: null },
+    ],
+  };
+}
+
+test("parseReportPeriod supports 1m, 3m, 6m, 9m and 12m", () => {
+  assert.equal(parseReportPeriod(undefined), 1);
+  assert.equal(parseReportPeriod("3"), 3);
+  assert.equal(parseReportPeriod("6m"), 6);
+  assert.equal(parseReportPeriod("9"), 9);
+  assert.equal(parseReportPeriod("12m"), 12);
+});
+
+test("buildPeriodFinancialReport detects decreasing expense trajectory and bank/stablecoin engineering", () => {
+  // 1405-07 (Mehr): 2026-09-23..2026-10-22
+  // 1405-08 (Aban): 2026-10-23..2026-11-21
+  // 1405-09 (Azar): 2026-11-22..2026-12-21
+  const txs: TxRow[] = [
+    makeIncome("inc-1", "2026-10-01", "20000000", "بانک سامان"),
+    makeExpense("exp-1", "2026-10-05", "10000000", "بانک شهر", "مرغ", "خوراک"),
+    makeExpense("exp-2", "2026-11-05", "6000000", "بانک شهر", "مرغ", "خوراک"),
+    makeExpense("exp-3", "2026-12-05", "3000000", "بانک سامان", "دارو", "سلامت"),
+    {
+      id: "fx-1",
+      entryDate: "2026-12-06",
+      type: "fx",
+      description: "فروش ۱۰۰ تتر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "10000000",
+      lines: [
+        { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: "-100", baseValue: "-100", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "10000000", baseValue: "100", memo: null },
+      ],
+    },
+    {
+      id: "tr-1",
+      entryDate: "2026-12-07",
+      type: "transfer",
+      description: "انتقال از تومان - بیت‌پین به بانک شهر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "9950000",
+      lines: [
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-10000000", baseValue: "-100", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "9950000", baseValue: "99.5", memo: null },
+        { account: "کارمزد بانکی", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "50000", baseValue: "0.5", memo: null },
+      ],
+    },
+  ];
+
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 9 }, 3, "100000");
+  assert.equal(report.periodMonths, 3);
+  assert.equal(report.monthlySeries.length, 3);
+  assert.equal(report.expenseTrajectory.direction, "decreasing");
+  assert.equal(report.expenseTrajectory.decreasingCategories[0]?.name, "خوراک");
+  assert.equal(report.bankEngineering.accounts.length, 2);
+  assert.equal(report.stablecoinEngineering.totalTomanOut, "10000000");
+  assert.equal(report.stablecoinEngineering.totalBankNetToman, "9950000");
+  assert.equal(report.stablecoinEngineering.totalTransferFeeToman, "50000");
+  assert.equal(report.stablecoinEngineering.byMonth.length, 3);
+  assert.equal(report.fxMacroEngineering.byMonth.length, 3);
+  assert.equal(report.fxMacroEngineering.totalIncomeUsd, "50.00");
+  assert.equal(report.fxMacroEngineering.totalExpenseUsd, "30.00");
+  assert.ok(report.fxMacroEngineering.expenseCoveragePct !== null);
+});
+
+test("buildPeriodFinancialReport computes Tether FX price decomposition & stablecoin purpose attribution", () => {
+  // 1405-08 (Aban): 2026-10-23..2026-11-21
+  // 1405-09 (Azar): 2026-11-22..2026-12-21
+  const txs: TxRow[] = [
+    makeIncome("inc-1", "2026-11-01", "10000000", "بانک سامان"),
+    // Aban: 100 USD expense = 6,000,000 IRT (rate ~60,000)
+    {
+      id: "exp-aban",
+      entryDate: "2026-11-05",
+      type: "expense",
+      description: "خرید خوراک",
+      status: "posted",
+      source: "manual",
+      categoryName: "خوراک",
+      categoryParentName: "خوراک",
+      categoryCode: "5100",
+      categoryParentCode: "5000",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "6000000",
+      lines: [
+        { account: "خوراک", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "6000000", baseValue: "100", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-6000000", baseValue: "-100", memo: null },
+      ],
+    },
+    // Azar: 100 USD expense = 10,000,000 IRT (rate ~100,000) -> pure FX inflation!
+    {
+      id: "exp-azar",
+      entryDate: "2026-12-05",
+      type: "expense",
+      description: "خرید خوراک",
+      status: "posted",
+      source: "manual",
+      categoryName: "خوراک",
+      categoryParentName: "خوراک",
+      categoryCode: "5100",
+      categoryParentCode: "5000",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "10000000",
+      lines: [
+        { account: "خوراک", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "10000000", baseValue: "100", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-10000000", baseValue: "-100", memo: null },
+      ],
+    },
+    // Stablecoin sell explicitly for budget in Azar
+    {
+      id: "fx-budget",
+      entryDate: "2026-12-06",
+      type: "fx",
+      description: "فروش ۵۰ تتر برای تأمین بودجه «خرید جاروبرقی»",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "5000000",
+      lines: [
+        { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: "-50", baseValue: "-50", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "5000000", baseValue: "50", memo: null },
+      ],
+    },
+    // Stablecoin sell for general operating expenses in Aban
+    {
+      id: "fx-op",
+      entryDate: "2026-11-06",
+      type: "fx",
+      description: "فروش ۲۰ تتر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "1200000",
+      lines: [
+        { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: "-20", baseValue: "-20", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "1200000", baseValue: "20", memo: null },
+      ],
+    },
+  ];
+
+  // Aban+Azar -> use 3m ending Azar (1405-07, 1405-08, 1405-09) with current rate 110,000
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 9 }, 3, "110000");
+  assert.ok(report.fxMacroEngineering.tetherGrowthPct !== null && report.fxMacroEngineering.tetherGrowthPct > 0);
+  assert.equal(report.fxMacroEngineering.totalExpenseUsd, "200.00");
+  assert.ok(report.fxMacroEngineering.fxPriceEffectToman !== null && Number(report.fxMacroEngineering.fxPriceEffectToman) > 0);
+  assert.equal(report.stablecoinEngineering.liquidationTrend, "increasing");
+  assert.equal(report.stablecoinEngineering.purposeTotals.budgetToman, "5000000");
+  assert.equal(report.stablecoinEngineering.purposeTotals.operatingToman, "1200000");
+});
+
+test("buildPeriodFinancialReport computes runway, tether stress tests, realized P&L, and group purchasing power", () => {
+  // 1405-08 (Aban): 2026-10-23..2026-11-21
+  // 1405-09 (Azar): 2026-11-22..2026-12-21
+  const txs: TxRow[] = [
+    // Mehr (first half): خوراک 50 USD = 3,000,000 IRT (unit rate 60k); تفریح 50 USD = 3,000,000 IRT
+    {
+      id: "exp-food-1",
+      entryDate: "2026-10-05",
+      type: "expense",
+      description: "خوراک مهر",
+      status: "posted",
+      source: "manual",
+      categoryName: "مرغ",
+      categoryParentName: "خوراک",
+      categoryCode: "5101",
+      categoryParentCode: "5100",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "3000000",
+      lines: [
+        { account: "خوراک", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "3000000", baseValue: "50", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-3000000", baseValue: "-50", memo: null },
+      ],
+    },
+    {
+      id: "exp-fun-1",
+      entryDate: "2026-10-08",
+      type: "expense",
+      description: "تفریح مهر",
+      status: "posted",
+      source: "manual",
+      categoryName: "کافه",
+      categoryParentName: "تفریح",
+      categoryCode: "5201",
+      categoryParentCode: "5200",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "3000000",
+      lines: [
+        { account: "تفریح", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "3000000", baseValue: "50", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-3000000", baseValue: "-50", memo: null },
+      ],
+    },
+    // Second half (2 months): خوراک 100 USD = 10,000,000 IRT (50 USD/mo avg, unit rate 100k -> price_inflation!)
+    // تفریح reduced to 10 USD = 1,000,000 IRT (5 USD/mo avg -> reduced_consumption!)
+    {
+      id: "exp-food-2",
+      entryDate: "2026-12-05",
+      type: "expense",
+      description: "خوراک آذر",
+      status: "posted",
+      source: "manual",
+      categoryName: "مرغ",
+      categoryParentName: "خوراک",
+      categoryCode: "5101",
+      categoryParentCode: "5100",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "10000000",
+      lines: [
+        { account: "خوراک", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "10000000", baseValue: "100", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-10000000", baseValue: "-100", memo: null },
+      ],
+    },
+    {
+      id: "exp-fun-2",
+      entryDate: "2026-12-08",
+      type: "expense",
+      description: "تفریح آذر",
+      status: "posted",
+      source: "manual",
+      categoryName: "کافه",
+      categoryParentName: "تفریح",
+      categoryCode: "5201",
+      categoryParentCode: "5200",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "1000000",
+      lines: [
+        { account: "تفریح", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "1000000", baseValue: "10", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-1000000", baseValue: "-10", memo: null },
+      ],
+    },
+  ];
+
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 9 }, 3, "100000", {
+    liquidToman: "24000000",
+    realizedStablecoinPnlToman: "1500000",
+    fxHistory: [
+      { effectiveDate: "2026-11-01", rate: "60000" },
+      { effectiveDate: "2026-12-10", rate: "100000" },
+    ],
+  });
+
+  assert.equal(report.fxMacroEngineering.hasActiveIncome, false);
+  assert.ok(report.fxMacroEngineering.runwayMonths !== null && report.fxMacroEngineering.runwayMonths > 0);
+  assert.ok(report.fxMacroEngineering.stress20ExtraMonthlyToman !== null && Number(report.fxMacroEngineering.stress20ExtraMonthlyToman) > 0);
+  assert.ok(report.fxMacroEngineering.stress40ExtraMonthlyToman !== null && Number(report.fxMacroEngineering.stress40ExtraMonthlyToman) > 0);
+  assert.equal(report.stablecoinEngineering.realizedPnlToman, "1500000");
+  assert.equal(report.groupPurchasingPower.hasComparison, true);
+  assert.ok(report.groupPurchasingPower.priceInflationGroups.some((g) => g.name === "خوراک"));
+  assert.ok(report.groupPurchasingPower.reducedConsumptionGroups.some((g) => g.name === "تفریح"));
+});

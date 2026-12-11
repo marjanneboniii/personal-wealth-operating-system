@@ -1,0 +1,1432 @@
+import type { CSSProperties } from "react";
+import BrandMark from "@/components/layout/BrandMark";
+import AssetLogo from "@/components/ui/AssetLogo";
+import Icon, { type IconName } from "@/components/ui/Icon";
+import ReceiptAccountLogo from "@/components/transactions/ReceiptAccountLogo";
+import { TxReviewExpenseLogo, TxReviewIncomeLogo } from "@/components/forms/TransactionReviewLogos";
+import type { CategoryShare, ReportRow } from "@/features/ledger/monthlyReport";
+import type { PeriodFinancialReport } from "@/features/ledger/periodReport";
+import { D } from "@/domain/decimal";
+import {
+  faCount,
+  formatJalaliIso,
+  formatMoney,
+  formatPct,
+  formatSignedMoney,
+  JALALI_MONTHS,
+  toFaDigits,
+  toJalali,
+} from "@/lib/format";
+import { plainAccountName } from "@/lib/tx";
+
+const EXPENSE_PALETTE = ["#e11d48", "#ea580c", "#d97706", "#0284c7", "#7c3aed", "#0d9488", "#475569"];
+const INCOME_PALETTE = ["#0f8a7c", "#0284c7", "#059669", "#2563eb"];
+
+function toman(v: string) {
+  return formatMoney(v, "IRT");
+}
+
+function signedToman(v: string) {
+  return formatSignedMoney(v, "IRT");
+}
+
+function rowTone(row: ReportRow): "income" | "expense" | "planned" | "debt" | "transfer" | "noncash" | "asset" {
+  if (row.nonCash) return "noncash";
+  if (row.isPlannedPurchase) return "planned";
+  if (row.type === "income") return "income";
+  if (row.type === "expense") return "expense";
+  if (row.type === "debt_repayment" || row.type === "installment") return "debt";
+  if (row.type === "transfer" || row.type === "fx") return "transfer";
+  return "asset";
+}
+
+function SectionTitle({ icon, tone, title, count }: { icon: IconName; tone: string; title: string; count?: number }) {
+  return (
+    <h2 style={{ "--sec-tone": tone } as CSSProperties}>
+      <span className="mrep-sec-icon" aria-hidden="true">
+        <Icon name={icon} size={15} />
+      </span>
+      <span className="mrep-sec-text">{title}</span>
+      {count != null && <span className="mrep-sec-count num">{faCount(count)}</span>}
+    </h2>
+  );
+}
+
+function Shares({
+  items,
+  leaves,
+  palette,
+  kind = "expense",
+}: {
+  items: CategoryShare[];
+  leaves: boolean;
+  palette: string[];
+  kind?: "expense" | "income";
+}) {
+  return (
+    <ul className="mrep-shares">
+      {items.map((g, idx) => {
+        const color = palette[idx % palette.length];
+        const pct = Math.round(g.share * 100);
+        return (
+          <li key={g.name} style={{ "--c": color } as CSSProperties}>
+            <div className="mrep-share-row">
+              <span className="mrep-share-name">
+                {kind === "expense" ? (
+                  <TxReviewExpenseLogo groupCode={g.code} categoryName={g.name} size={24} />
+                ) : (
+                  <TxReviewIncomeLogo categoryCode={g.code} categoryName={g.name} size={24} />
+                )}
+                <b>{g.name}</b>
+              </span>
+              <span className="mrep-share-right">
+                <span className="mrep-pct num">{formatPct(pct, 0)}</span>
+                <span className="money-nowrap">{toman(g.toman)}</span>
+              </span>
+            </div>
+            <div className="mrep-bar" aria-hidden="true">
+              <i style={{ width: `${Math.min(100, Math.max(2, g.share * 100))}%` }} />
+            </div>
+            {leaves && g.leaves.length > 0 && (
+              <div className="mrep-leaves">
+                {g.leaves.slice(0, 4).map((l) => (
+                  <span key={l.name} className="mrep-leaf">
+                    <span>{l.name}</span>
+                    <b className="money-nowrap">{toman(l.toman)}</b>
+                  </span>
+                ))}
+                {g.leaves.length > 4 && (
+                  <span className="mrep-leaf-more">+{faCount(g.leaves.length - 4)} مورد دیگر</span>
+                )}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const ROLE_LABELS: Record<"accumulation" | "pass-through" | "spending", { text: string; tone: string }> = {
+  accumulation: { text: "حساب پس‌انداز", tone: "pos" },
+  "pass-through": { text: "حساب واسط", tone: "info" },
+  spending: { text: "حساب هزینه‌کرد", tone: "neg" },
+};
+
+const TRAJECTORY_META = {
+  decreasing: {
+    label: "مسیر کاهشی هزینه‌ها",
+    tone: "pos",
+    icon: "trend-down" as IconName,
+    desc: "روند مخارج جاری در نیمه دوم دوره نسبت به نیمه اول کاهش یافته است.",
+  },
+  increasing: {
+    label: "مسیر افزایشی هزینه‌ها",
+    tone: "neg",
+    icon: "trend-up" as IconName,
+    desc: "روند مخارج جاری در نیمه دوم دوره شتاب افزایشی داشته است.",
+  },
+  stable: {
+    label: "مسیر پایدار هزینه‌ها",
+    tone: "info",
+    icon: "activity" as IconName,
+    desc: "مخارج جاری در این بازه نوسان جهت‌دار محسوسی نداشته است.",
+  },
+  insufficient: {
+    label: "داده تک‌دوره‌ای",
+    tone: "info",
+    icon: "calendar" as IconName,
+    desc: "برای سنجش شیب روند، بازه‌های سه‌ماهه تا یک‌ساله را مقایسه کنید.",
+  },
+};
+
+function trendBadgeText(dir: "increasing" | "decreasing" | "stable" | "insufficient", shiftPct: number | null) {
+  if (dir === "increasing") {
+    return `افزایشی${shiftPct !== null ? ` (+${formatPct(shiftPct, 1)})` : ""}`;
+  }
+  if (dir === "decreasing") {
+    return `کاهشی${shiftPct !== null ? ` (${formatPct(shiftPct, 1)})` : ""}`;
+  }
+  if (dir === "stable") {
+    return "پایدار";
+  }
+  return "تک‌دوره‌ای";
+}
+
+function trendBadgeTone(dir: "increasing" | "decreasing" | "stable" | "insufficient", invertGood = false) {
+  if (dir === "increasing") return invertGood ? "pos" : "neg";
+  if (dir === "decreasing") return invertGood ? "neg" : "pos";
+  return "info";
+}
+
+export default function FinancialReportSheet({
+  report,
+  issuedDateIso,
+  sheetId = "monthly-report-sheet",
+}: {
+  report: PeriodFinancialReport;
+  issuedDateIso: string;
+  sheetId?: string;
+}) {
+  const r = report.aggregate;
+  const isMultiMonth = report.periodMonths > 1;
+  const isBalanced = D(r.net).gte(0);
+  const totalInOut = D(r.income).add(r.expense);
+  const incomePct = totalInOut.gt(0) ? Math.round(D(r.income).div(totalInOut).mul(100).toNumber()) : 0;
+  const expensePct = totalInOut.gt(0) ? 100 - incomePct : 0;
+
+  const titleLabel = isMultiMonth
+    ? `${JALALI_MONTHS[report.startMonth.m - 1]} ${toFaDigits(String(report.startMonth.y))} تا ${JALALI_MONTHS[report.endMonth.m - 1]} ${toFaDigits(String(report.endMonth.y))}`
+    : `${JALALI_MONTHS[report.endMonth.m - 1]} ${toFaDigits(String(report.endMonth.y))}`;
+
+  const traj = report.expenseTrajectory;
+  const trajMeta = TRAJECTORY_META[traj.direction];
+  const monthlyMaxExpense = report.monthlySeries.reduce(
+    (m, p) => (D(p.expense).gt(m) ? D(p.expense) : m),
+    D("0"),
+  );
+
+  // Daily trend for 1m
+  const peak = r.dailyExpense.reduce((m, v) => (D(v).gt(m) ? D(v) : m), D("0"));
+  const peakDayIndex = peak.gt(0) ? r.dailyExpense.findIndex((v) => D(v).cmp(peak) === 0) : -1;
+  const activeDays = r.dailyExpense.filter((v) => D(v).gt(0)).length;
+  const avgDaily = D(r.dailyExpense.length).gt(0) ? D(r.expense).div(r.dailyExpense.length) : D("0");
+  const avgRatio = peak.gt(0) ? Number(avgDaily.div(peak).toFixed(3)) : 0;
+
+  const bankEng = report.bankEngineering;
+  const stEng = report.stablecoinEngineering;
+  const fxEng = report.fxMacroEngineering;
+
+  // For multi-month reports, list up to 35 most impactful transactions to keep PDF crisp & fast
+  const displayRows = isMultiMonth ? r.rows.slice(0, 35) : r.rows;
+
+  return (
+    <article className="mrep" id={sheetId} aria-label={`${report.periodLabel} ${titleLabel}`}>
+      <header className="mrep-head">
+        <div className="mrep-brand">
+          <BrandMark size={38} framed />
+          <div className="mrep-brand-copy">
+            <span>توازن</span>
+            <small>گزارش رسمی و مهندسی مالی</small>
+          </div>
+        </div>
+        <div className="mrep-heading">
+          <span className="mrep-kicker">{report.periodLabel}</span>
+          <h1>{titleLabel}</h1>
+          <p className="mrep-range">
+            <Icon name="calendar" size={13} />
+            <span>
+              از <bdi className="num">{formatJalaliIso(report.from)}</bdi> تا <bdi className="num">{formatJalaliIso(report.to)}</bdi>
+            </span>
+          </p>
+        </div>
+        <div className="mrep-head-meta">
+          <div className="mrep-printed">
+            <small>تاریخ صدور</small>
+            <span className="num">{formatJalaliIso(issuedDateIso)}</span>
+          </div>
+          <span className="mrep-status-pill" data-tone={isBalanced ? "pos" : "neg"}>
+            <i aria-hidden="true" />
+            {isBalanced ? "تراز مثبت" : "تراز منفی"}
+          </span>
+        </div>
+      </header>
+
+      {/* Primary KPIs */}
+      <section className="mrep-kpis" aria-label="خلاصهٔ اعداد دوره">
+        <div className="mrep-kpi" data-tone="pos">
+          <div className="mrep-kpi-top">
+            <span className="mrep-kpi-icon" aria-hidden="true">
+              <Icon name="trend-up" size={14} />
+            </span>
+            <span>درآمد</span>
+          </div>
+          <b className="mrep-kpi-val num money-nowrap">{toman(r.income)}</b>
+          <small>{faCount(r.incomeCount)} تراکنش</small>
+        </div>
+
+        <div className="mrep-kpi" data-tone="neg">
+          <div className="mrep-kpi-top">
+            <span className="mrep-kpi-icon" aria-hidden="true">
+              <Icon name="trend-down" size={14} />
+            </span>
+            <span>هزینه جاری</span>
+          </div>
+          <b className="mrep-kpi-val num money-nowrap">{toman(r.expense)}</b>
+          <small>
+            {faCount(r.expenseCount)} تراکنش
+            {isMultiMonth ? ` · میانگین ماهانه ${toman(traj.avgMonthlyExpense)}` : ""}
+          </small>
+        </div>
+
+        <div className="mrep-kpi" data-tone={isBalanced ? "pos" : "neg"}>
+          <div className="mrep-kpi-top">
+            <span className="mrep-kpi-icon" aria-hidden="true">
+              <Icon name="scale" size={14} />
+            </span>
+            <span>مانده جاری</span>
+          </div>
+          <b className="mrep-kpi-val num money-nowrap">{signedToman(r.net)}</b>
+          <small>{isBalanced ? "مازاد بر هزینه" : "بیش از درآمد خرج شده"}</small>
+        </div>
+
+        <div className="mrep-kpi" data-tone="info">
+          <div className="mrep-kpi-top">
+            <span className="mrep-kpi-icon" aria-hidden="true">
+              <Icon name="pie" size={14} />
+            </span>
+            <span>نرخ پس‌انداز</span>
+          </div>
+          <b className="mrep-kpi-val num">{r.savingsRate == null ? "—" : formatPct(r.savingsRate * 100, 0)}</b>
+          <small>میانگین روزانه: {toman(traj.avgDailyExpense)}</small>
+        </div>
+      </section>
+
+      {totalInOut.gt(0) && (
+        <section className="mrep-ratio mrep-keep" aria-label="نسبت درآمد و هزینه">
+          <div className="mrep-ratio-head">
+            <span>تناسب جریان نقدی</span>
+            <div className="mrep-ratio-legend">
+              <span data-tone="pos">
+                <i /> پوشش با درآمد ({formatPct(incomePct, 0)})
+              </span>
+              <span data-tone="neg">
+                <i /> کسری دوره ({formatPct(expensePct, 0)})
+              </span>
+            </div>
+          </div>
+          <div className="mrep-ratio-track" aria-hidden="true">
+            <i style={{ width: `${incomePct}%` }} data-tone="pos" />
+            <i style={{ width: `${expensePct}%` }} data-tone="neg" />
+          </div>
+        </section>
+      )}
+
+      {(D(r.plannedPurchase).gt(0) || D(r.debtPaid).gt(0) || D(r.nonCash).gt(0)) && (
+        <div className="mrep-context mrep-keep">
+          {D(r.plannedPurchase).gt(0) && (
+            <span className="mrep-context-pill" data-tone="planned">
+              <i /> خریدهای کلان و بودجه‌بندی‌شده: <b className="money-nowrap">{toman(r.plannedPurchase)}</b> (جدا از هزینه جاری)
+            </span>
+          )}
+          {D(r.debtPaid).gt(0) && (
+            <span className="mrep-context-pill" data-tone="debt">
+              <i /> بازپرداخت بدهی و اقساط: <b className="money-nowrap">{toman(r.debtPaid)}</b> (خروج پول، جزو هزینه نیست)
+            </span>
+          )}
+          {D(r.nonCash).gt(0) && (
+            <span className="mrep-context-pill" data-tone="noncash">
+              <i /> استهلاک و غیرنقدی: <b className="money-nowrap">{toman(r.nonCash)}</b>
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* ── Expense Trajectory & Decreasing/Increasing Path Analysis (Multi-Month) ── */}
+      {isMultiMonth && (
+        <section className="mrep-section mrep-keep">
+          <SectionTitle
+            icon={trajMeta.icon}
+            tone={trajMeta.tone === "pos" ? "#0f8a7c" : trajMeta.tone === "neg" ? "#be123c" : "#2d64b3"}
+            title="تحلیل مسیر کاهشی یا افزایشی هزینه‌ها"
+            count={report.periodMonths}
+          />
+          <div className="mrep-eng-card" data-tone={trajMeta.tone}>
+            <div className="mrep-eng-head">
+              <div>
+                <span className="mrep-traj-badge" data-tone={trajMeta.tone}>
+                  <Icon name={trajMeta.icon} size={13} />
+                  {trajMeta.label}
+                  {traj.halfShiftPct !== null && (
+                    <b className="num">
+                      {" "}
+                      ({traj.halfShiftPct > 0 ? "+" : ""}
+                      {formatPct(traj.halfShiftPct, 1)})
+                    </b>
+                  )}
+                </span>
+                <p className="mrep-eng-desc">{trajMeta.desc}</p>
+              </div>
+              <div className="mrep-eng-metrics">
+                <div>
+                  <span>میانگین نیمه اول</span>
+                  <b className="num money-nowrap">{toman(traj.firstHalfAvgExpense)}</b>
+                </div>
+                <div>
+                  <span>میانگین نیمه دوم</span>
+                  <b className="num money-nowrap">{toman(traj.secondHalfAvgExpense)}</b>
+                </div>
+                {traj.volatilityPct !== null && (
+                  <div>
+                    <span>نوسان ماهانه</span>
+                    <b className="num">{formatPct(traj.volatilityPct, 1)}</b>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Monthly Expense Trajectory Bars */}
+            {report.monthlySeries.length > 0 && (
+              <div className="mrep-traj-bars" role="img" aria-label="روند ماهانه هزینه‌ها">
+                {report.monthlySeries.map((pt) => {
+                  const ratio = monthlyMaxExpense.gt(0)
+                    ? Math.max(0.04, Number(D(pt.expense).div(monthlyMaxExpense).toFixed(3)))
+                    : 0;
+                  const deltaUp = pt.expenseDeltaPct !== null && pt.expenseDeltaPct > 0;
+                  const deltaDown = pt.expenseDeltaPct !== null && pt.expenseDeltaPct < 0;
+                  return (
+                    <div key={pt.key} className="mrep-traj-col">
+                      <span className="mrep-traj-amt num">
+                        {D(pt.expense).gt(0) ? toman(pt.expense).replace(" تومان", "") : "۰"}
+                      </span>
+                      <div className="mrep-traj-track">
+                        <i
+                          style={{ height: `${Math.round(ratio * 100)}%` }}
+                          data-tone={deltaUp ? "neg" : deltaDown ? "pos" : "info"}
+                        />
+                      </div>
+                      <small className="mrep-traj-lbl">{pt.shortLabel}</small>
+                      {pt.expenseDeltaPct !== null && (
+                        <em className="mrep-traj-delta num" data-tone={deltaUp ? "neg" : deltaDown ? "pos" : "flat"}>
+                          {pt.expenseDeltaPct > 0 ? "+" : ""}
+                          {formatPct(pt.expenseDeltaPct, 0)}
+                        </em>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {(traj.peakMonth || traj.troughMonth || traj.increasingCategories.length > 0 || traj.decreasingCategories.length > 0) && (
+              <div className="mrep-traj-drivers">
+                {(traj.peakMonth || traj.troughMonth) && (
+                  <div className="mrep-traj-extremes">
+                    {traj.peakMonth && (
+                      <span>
+                        اوج هزینه: <b>{traj.peakMonth.label}</b> ({toman(traj.peakMonth.expense)})
+                      </span>
+                    )}
+                    {traj.troughMonth && (
+                      <span>
+                        کم‌ترین هزینه: <b>{traj.troughMonth.label}</b> ({toman(traj.troughMonth.expense)})
+                      </span>
+                    )}
+                  </div>
+                )}
+                <div className="mrep-driver-cols">
+                  {traj.increasingCategories.length > 0 && (
+                    <div className="mrep-driver-box" data-tone="neg">
+                      <b>دسته‌های با مسیر افزایشی</b>
+                      <ul>
+                        {traj.increasingCategories.map((c) => (
+                          <li key={c.name}>
+                            <span>{c.name}</span>
+                            <em className="num">+{formatPct(c.deltaPct ?? 0, 0)}</em>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {traj.decreasingCategories.length > 0 && (
+                    <div className="mrep-driver-box" data-tone="pos">
+                      <b>دسته‌های با مسیر کاهشی</b>
+                      <ul>
+                        {traj.decreasingCategories.map((c) => (
+                          <li key={c.name}>
+                            <span>{c.name}</span>
+                            <em className="num">{formatPct(c.deltaPct ?? 0, 0)}</em>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ── Macro Tether/FX Impact on Expenses & Real Income Purchasing Power ── */}
+      {(D(fxEng.totalExpenseUsd).gt(0) || D(fxEng.totalIncomeUsd).gt(0) || fxEng.endRate !== null || fxEng.runwayMonths !== null) && (
+        <section className="mrep-section mrep-keep">
+          <SectionTitle
+            icon="activity"
+            tone="#7c3aed"
+            title={
+              isMultiMonth
+                ? "اثر رشد قیمت تتر بر هزینه‌ها، درآمد و دوام نقدینگی"
+                : "وضعیت نرخ تتر، ارزش دلاری مخارج و دوام نقدینگی"
+            }
+            count={isMultiMonth ? report.periodMonths : undefined}
+          />
+          <div className="mrep-eng-card">
+            <div className="mrep-fx-grid">
+              {(fxEng.currentRate || fxEng.endRate) && (
+                <div
+                  className="mrep-fx-box"
+                  data-tone={
+                    fxEng.tetherGrowthPct !== null && fxEng.tetherGrowthPct > 0
+                      ? "neg"
+                      : fxEng.tetherGrowthPct !== null && fxEng.tetherGrowthPct < 0
+                        ? "pos"
+                        : undefined
+                  }
+                >
+                  <span>{fxEng.currentRate ? "نرخ زنده تتر در اپ" : "نرخ تتر دوره"}</span>
+                  <b className="num money-nowrap">{toman(fxEng.currentRate ?? fxEng.endRate!)}</b>
+                  {isMultiMonth && fxEng.tetherGrowthPct !== null && fxEng.startRate && fxEng.endRate ? (
+                    <small className="num">
+                      تغییر دوره: {fxEng.tetherGrowthPct > 0 ? "+" : ""}
+                      {formatPct(fxEng.tetherGrowthPct, 1)} (از {toman(fxEng.startRate)} به {toman(fxEng.endRate)})
+                    </small>
+                  ) : (
+                    fxEng.tetherGrowthPct !== null && (
+                      <small className="num">
+                        تغییر دوره: {fxEng.tetherGrowthPct > 0 ? "+" : ""}
+                        {formatPct(fxEng.tetherGrowthPct, 1)}
+                      </small>
+                    )
+                  )}
+                </div>
+              )}
+
+              <div className="mrep-fx-box">
+                <span>جمع هزینه‌های جاری به دلار</span>
+                <b className="num money-nowrap">{formatMoney(fxEng.totalExpenseUsd, "USD")}</b>
+                <small className="num">
+                  میانگین ماهانه: {formatMoney(fxEng.avgMonthlyBurnUsd, "USD")}
+                  {isMultiMonth && fxEng.realExpenseUsdHalfShiftPct !== null && (
+                    <>
+                      {" "}
+                      · تغییر مصرف واقعی: {fxEng.realExpenseUsdHalfShiftPct > 0 ? "+" : ""}
+                      {formatPct(fxEng.realExpenseUsdHalfShiftPct, 1)}
+                    </>
+                  )}
+                </small>
+              </div>
+
+              {fxEng.hasActiveIncome ? (
+                <div
+                  className="mrep-fx-box"
+                  data-tone={
+                    fxEng.incomePurchasingPowerDeltaToman && D(fxEng.incomePurchasingPowerDeltaToman).lt(0)
+                      ? "neg"
+                      : "pos"
+                  }
+                >
+                  <span>ارزش دلاری درآمدها</span>
+                  <b className="num money-nowrap">{formatMoney(fxEng.totalIncomeUsd, "USD")}</b>
+                  <small className="num">
+                    {fxEng.incomeCoverageWithDebtPct !== null
+                      ? `پوشش مخارج و اقساط با درآمد: ${formatPct(fxEng.incomeCoverageWithDebtPct, 0)}`
+                      : ""}
+                    {fxEng.incomePurchasingPowerDeltaToman
+                      ? ` · افت/رشد قدرت خرید: ${signedToman(fxEng.incomePurchasingPowerDeltaToman)}`
+                      : ""}
+                  </small>
+                </div>
+              ) : (
+                <div className="mrep-fx-box">
+                  <span>وضعیت درآمد دوره</span>
+                  <b>بدون درآمد جدید</b>
+                  <small>مخارج و اقساط از نقدینگی یا فروش دارایی تأمین شده است</small>
+                </div>
+              )}
+
+              {fxEng.runwayMonths !== null ? (
+                <div
+                  className="mrep-fx-box"
+                  data-tone={fxEng.runwayMonths >= 6 ? "pos" : fxEng.runwayMonths < 2 ? "neg" : undefined}
+                >
+                  <span>دوام نقدینگی (بدون درآمد جدید)</span>
+                  <b className="num">{toFaDigits(String(fxEng.runwayMonths))} ماه</b>
+                  <small className="num">
+                    نقدینگی فعلی: {fxEng.liquidToman ? toman(fxEng.liquidToman) : "—"} · نیاز ماهانه:{" "}
+                    {toman(fxEng.avgMonthlyNeedToman)}
+                  </small>
+                </div>
+              ) : (
+                fxEng.expenseCoveragePct !== null && (
+                  <div className="mrep-fx-box" data-tone={fxEng.expenseCoveragePct >= 100 ? "pos" : "neg"}>
+                    <span>پوشش مخارج با درآمد</span>
+                    <b className="num">{formatPct(fxEng.expenseCoveragePct, 0)}</b>
+                    <small className="num">
+                      سهم اقساط از درآمد: {fxEng.dsrPct !== null ? formatPct(fxEng.dsrPct, 1) : "—"}
+                    </small>
+                  </div>
+                )
+              )}
+            </div>
+
+            {/* Plain-language Income & Debt Situation Note */}
+            <p className="mrep-status-note">
+              {fxEng.hasActiveIncome ? (
+                <>
+                  {fxEng.incomeCoverageWithDebtPct !== null && fxEng.incomeCoverageWithDebtPct >= 100
+                    ? "درآمدهای ثبت‌شده در این دوره کل هزینه‌های جاری و اقساط را پوشش داده است."
+                    : "درآمد تومانی این دوره به تنهایی کل هزینه‌ها و اقساط را پوشش نداده و بخشی از مخارج از پس‌انداز یا فروش دارایی تأمین شده است."}
+                  {fxEng.dsrPct !== null && (
+                    <>
+                      {" "}
+                      حدود <b className="num">{formatPct(fxEng.dsrPct, 1)}</b> از درآمد صرف بازپرداخت اقساط و بدهی شده است.
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  در این دوره درآمد فعال یا حقوقی ثبت نشده است؛ تمام مخارج جاری، اقساط و خریدهای بودجه‌بندی‌شده به طور میانگین ماهی{" "}
+                  <b className="num money-nowrap">{toman(fxEng.avgMonthlyNeedToman)}</b> از موجودی نقد یا فروش استیبل‌کوین تأمین شده است.
+                </>
+              )}
+            </p>
+
+            {isMultiMonth && (fxEng.fxPriceEffectToman !== null || fxEng.realVolumeEffectToman !== null) && (
+              <div className="mrep-eng-summary">
+                {fxEng.fxPriceEffectToman !== null && (
+                  <span>
+                    اثر گران‌شدن تتر روی هزینه ماهانه:{" "}
+                    <b className={`num ${D(fxEng.fxPriceEffectToman).gt(0) ? "text-[#be123c]" : "text-[#0f8a7c]"}`}>
+                      {signedToman(fxEng.fxPriceEffectToman)}
+                    </b>
+                  </span>
+                )}
+                {fxEng.realVolumeEffectToman !== null && (
+                  <span>
+                    اثر تغییر حجم واقعی خرید:{" "}
+                    <b className={`num ${D(fxEng.realVolumeEffectToman).gt(0) ? "text-[#be123c]" : "text-[#0f8a7c]"}`}>
+                      {signedToman(fxEng.realVolumeEffectToman)}
+                    </b>
+                  </span>
+                )}
+                {fxEng.dsrPct !== null && (
+                  <span>
+                    سهم اقساط از درآمد: <b className="num">{formatPct(fxEng.dsrPct, 1)}</b>
+                  </span>
+                )}
+              </div>
+            )}
+
+            {(fxEng.stress20ExtraMonthlyToman || fxEng.stress40ExtraMonthlyToman) && (
+              <div className="mrep-stress-wrap">
+                <b className="mrep-stress-title">پیش‌بینی فشار افزایش قیمت تتر بر مخارج ماهانه</b>
+                <div className="mrep-stress-grid">
+                  {fxEng.stress20ExtraMonthlyToman && (
+                    <div className="mrep-stress-pill">
+                      <span>اگر تتر ۲۰٪ گران‌تر شود</span>
+                      <b className="num money-nowrap">+{toman(fxEng.stress20ExtraMonthlyToman)} در ماه</b>
+                      {fxEng.stress20ExtraMonthlyUsd && (
+                        <small className="num">معادل {formatMoney(fxEng.stress20ExtraMonthlyUsd, "USD")} فشار بیشتر</small>
+                      )}
+                    </div>
+                  )}
+                  {fxEng.stress40ExtraMonthlyToman && (
+                    <div className="mrep-stress-pill" data-tone="high">
+                      <span>اگر تتر ۴۰٪ گران‌تر شود</span>
+                      <b className="num money-nowrap">+{toman(fxEng.stress40ExtraMonthlyToman)} در ماه</b>
+                      {fxEng.stress40ExtraMonthlyUsd && (
+                        <small className="num">معادل {formatMoney(fxEng.stress40ExtraMonthlyUsd, "USD")} فشار بیشتر</small>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {isMultiMonth && fxEng.byMonth.some((m) => D(m.expenseToman).gt(0) || D(m.incomeToman).gt(0)) && (
+              <div className="mrep-st-table-wrap">
+                <table className="mrep-st-table">
+                  <thead>
+                    <tr>
+                      <th>ماه</th>
+                      <th>نرخ تتر</th>
+                      <th>درآمد به دلار</th>
+                      <th>هزینه به تومان</th>
+                      <th>هزینه به دلار</th>
+                      <th>سهم اقساط از درآمد</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fxEng.byMonth
+                      .filter((m) => D(m.expenseToman).gt(0) || D(m.incomeToman).gt(0) || m.tetherRate !== null)
+                      .map((m) => (
+                        <tr key={m.monthKey}>
+                          <td>{m.monthLabel}</td>
+                          <td className="num">
+                            {m.tetherRate ? toman(m.tetherRate) : "—"}
+                            {m.tetherMoMPct !== null && (
+                              <small className="mrep-tbl-sub num">
+                                {m.tetherMoMPct > 0 ? "+" : ""}
+                                {formatPct(m.tetherMoMPct, 1)}
+                              </small>
+                            )}
+                          </td>
+                          <td className="num">{D(m.incomeUsd).gt(0) ? formatMoney(m.incomeUsd, "USD") : "—"}</td>
+                          <td className="num">{toman(m.expenseToman)}</td>
+                          <td className="num font-bold">{formatMoney(m.expenseUsd, "USD")}</td>
+                          <td className="num">{m.dsrPct !== null ? formatPct(m.dsrPct, 1) : "—"}</td>
+                        </tr>
+                      ))}
+                    <tr className="mrep-st-total">
+                      <td>تجمیع {report.periodLabel}</td>
+                      <td className="num">
+                        {fxEng.tetherGrowthPct !== null
+                          ? `${fxEng.tetherGrowthPct > 0 ? "+" : ""}${formatPct(fxEng.tetherGrowthPct, 1)}`
+                          : "—"}
+                      </td>
+                      <td className="num">{formatMoney(fxEng.totalIncomeUsd, "USD")}</td>
+                      <td className="num">{toman(r.expense)}</td>
+                      <td className="num">{formatMoney(fxEng.totalExpenseUsd, "USD")}</td>
+                      <td className="num">{fxEng.dsrPct !== null ? formatPct(fxEng.dsrPct, 1) : "—"}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ── Deep Financial Engineering of Bank Accounts ── */}
+      {bankEng.accounts.length > 0 && (
+        <section className="mrep-section mrep-keep">
+          <SectionTitle
+            icon="bank"
+            tone="#0f889e"
+            title="گردش و نقش حساب‌های بانکی"
+            count={bankEng.accounts.length}
+          />
+          <div className="mrep-eng-summary">
+            <span>
+              کل ورودی: <b className="num text-[#0f8a7c]">{toman(bankEng.totalInflow)}</b>
+            </span>
+            <span>
+              کل خروجی: <b className="num text-[#be123c]">{toman(bankEng.totalOutflow)}</b>
+            </span>
+            <span>
+              تمرکز خرج روی یک حساب: <b className="num">{formatPct(bankEng.concentrationPct, 0)}</b>
+              {bankEng.topOutflowBank ? ` (${bankEng.topOutflowBank})` : ""}
+            </span>
+          </div>
+
+          <ul className="mrep-acct-grid">
+            {bankEng.accounts.map((acct) => {
+              const name = plainAccountName(acct.name);
+              const roleMeta = ROLE_LABELS[acct.role];
+              return (
+                <li key={acct.name} className="mrep-acct-card">
+                  <div className="mrep-acct-head">
+                    <ReceiptAccountLogo accountName={name} size={28} />
+                    <div className="mrep-acct-title">
+                      <b>{name}</b>
+                      <small>
+                        {faCount(acct.count)} تراکنش · سهم خروجی {formatPct(acct.outflowShare, 0)}
+                      </small>
+                    </div>
+                    <span className="mrep-role-pill" data-tone={roleMeta.tone}>
+                      {roleMeta.text}
+                    </span>
+                  </div>
+                  <div className="mrep-acct-flows">
+                    {D(acct.inflow).gt(0) && (
+                      <span data-tone="pos">
+                        ورودی <b className="money-nowrap">{toman(acct.inflow)}</b>
+                      </span>
+                    )}
+                    {D(acct.outflow).gt(0) && (
+                      <span data-tone="neg">
+                        خروجی <b className="money-nowrap">{toman(acct.outflow)}</b>
+                      </span>
+                    )}
+                    <span data-tone={D(acct.net).gte(0) ? "pos" : "neg"}>
+                      خالص <b className="money-nowrap">{signedToman(acct.net)}</b>
+                    </span>
+                  </div>
+                  {isMultiMonth && acct.monthly.some((m) => D(m.inflow).gt(0) || D(m.outflow).gt(0)) && (
+                    <div className="mrep-acct-monthly">
+                      {acct.monthly
+                        .filter((m) => D(m.inflow).gt(0) || D(m.outflow).gt(0))
+                        .slice(-4)
+                        .map((m) => (
+                          <span key={m.monthKey} className="mrep-acct-mchip">
+                            <small>{m.monthLabel}</small>
+                            <b className="num">{signedToman(m.net)}</b>
+                          </span>
+                        ))}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {/* ── Deep Financial Engineering of Stablecoins (Monthly + Cumulative) ── */}
+      {(stEng.items.length > 0 || stEng.paths.length > 0 || D(stEng.totalBoughtCoins).gt(0)) && (
+        <section className="mrep-section mrep-keep">
+          <SectionTitle
+            icon="coins"
+            tone="#0f889e"
+            title={
+              isMultiMonth
+                ? "فروش استیبل‌کوین‌ها و محل مصرف پول آن‌ها (ماهانه و تجمیعی)"
+                : "تبدیل استیبل‌کوین و محل مصرف نقدینگی"
+            }
+            count={stEng.items.length || stEng.paths.length}
+          />
+          <div className="mrep-stable-card">
+            <div className="mrep-stable-head">
+              <div className="flex flex-wrap items-center gap-2">
+                <b>خلاصه تبدیل استیبل‌کوین و دارایی‌های ارزی</b>
+                {isMultiMonth && stEng.liquidationTrend !== "insufficient" && (
+                  <span className="mrep-traj-badge" data-tone={trendBadgeTone(stEng.liquidationTrend)}>
+                    روند فروش: {trendBadgeText(stEng.liquidationTrend, stEng.liquidationHalfShiftPct)}
+                  </span>
+                )}
+              </div>
+              <span className="mrep-stable-total">
+                خالص واریز به بانک: <b className="money-nowrap">{toman(stEng.totalBankNetToman)}</b>
+              </span>
+            </div>
+
+            <div className="mrep-eng-summary">
+              <span>
+                حجم فروش: <b className="num">{toFaDigits(stEng.totalSoldCoins)} واحد</b>
+              </span>
+              {D(stEng.totalBoughtCoins).gt(0) && (
+                <span>
+                  خرید مجدد: <b className="num text-[#0f8a7c]">{toFaDigits(stEng.totalBoughtCoins)} واحد</b>
+                  {stEng.replacementRatioPct !== null && (
+                    <> (جبران با خرید جدید: <b className="num">{formatPct(stEng.replacementRatioPct, 0)}</b>)</>
+                  )}
+                </span>
+              )}
+              {stEng.weightedAvgUsdRate && (
+                <span>
+                  میانگین نرخ فروش: <b className="num">{toman(stEng.weightedAvgUsdRate)}</b>
+                </span>
+              )}
+              {stEng.fundingDependencyPct !== null && (
+                <span>
+                  سهم استیبل‌کوین از کل مخارج و اقساط: <b className="num">{formatPct(stEng.fundingDependencyPct, 1)}</b>
+                </span>
+              )}
+              {stEng.feeRatioPct !== null && (
+                <span>
+                  کارمزد انتقال ({toman(stEng.totalTransferFeeToman)}):{" "}
+                  <b className="num">{formatPct(stEng.feeRatioPct, 2)}</b>
+                </span>
+              )}
+              {stEng.realizedPnlToman !== null && D(stEng.realizedPnlToman).abs().gt(0) && (
+                <span>
+                  سود و زیان واقعی فروش استیبل‌کوین:{" "}
+                  <b className={`num ${D(stEng.realizedPnlToman).lt(0) ? "text-[#be123c]" : "text-[#0f8a7c]"}`}>
+                    {signedToman(stEng.realizedPnlToman)}
+                  </b>
+                </span>
+              )}
+              {stEng.fxOpportunityDeltaToman !== null && D(stEng.fxOpportunityDeltaToman).abs().gt(0) && (
+                <span>
+                  اختلاف با نرخ روز:{" "}
+                  <b className={`num ${D(stEng.fxOpportunityDeltaToman).lt(0) ? "text-[#be123c]" : "text-[#0f8a7c]"}`}>
+                    {signedToman(stEng.fxOpportunityDeltaToman)}
+                  </b>
+                </span>
+              )}
+            </div>
+
+            {/* ── Stablecoin Liquidation Purpose Attribution ── */}
+            {D(stEng.totalBankNetToman).gt(0) && (
+              <div className="mrep-purpose-box">
+                <div className="mrep-purpose-head">
+                  <b>پول فروش استیبل‌کوین صرف چه مواردی شده است؟</b>
+                </div>
+                <div className="mrep-purpose-grid">
+                  <div className="mrep-purpose-pill" data-kind="operating">
+                    <span>هزینه‌های جاری</span>
+                    <b className="num money-nowrap">{toman(stEng.purposeTotals.operatingToman)}</b>
+                    <small className="num">
+                      {formatPct(stEng.purposeTotals.operatingPct, 1)}
+                      {isMultiMonth && stEng.purposeTrend.operatingDirection !== "insufficient" && (
+                        <> · {trendBadgeText(stEng.purposeTrend.operatingDirection, stEng.purposeTrend.operatingHalfShiftPct)}</>
+                      )}
+                    </small>
+                  </div>
+                  <div className="mrep-purpose-pill" data-kind="debt">
+                    <span>اقساط و بدهی</span>
+                    <b className="num money-nowrap">{toman(stEng.purposeTotals.debtToman)}</b>
+                    <small className="num">
+                      {formatPct(stEng.purposeTotals.debtPct, 1)}
+                      {isMultiMonth && stEng.purposeTrend.debtDirection !== "insufficient" && (
+                        <> · {trendBadgeText(stEng.purposeTrend.debtDirection, stEng.purposeTrend.debtHalfShiftPct)}</>
+                      )}
+                    </small>
+                  </div>
+                  <div className="mrep-purpose-pill" data-kind="budget">
+                    <span>خریدهای بودجه‌بندی‌شده</span>
+                    <b className="num money-nowrap">{toman(stEng.purposeTotals.budgetToman)}</b>
+                    <small className="num">
+                      {formatPct(stEng.purposeTotals.budgetPct, 1)}
+                      {isMultiMonth && stEng.purposeTrend.budgetDirection !== "insufficient" && (
+                        <> · {trendBadgeText(stEng.purposeTrend.budgetDirection, stEng.purposeTrend.budgetHalfShiftPct)}</>
+                      )}
+                    </small>
+                  </div>
+                  {D(stEng.purposeTotals.reserveToman).gt(0) && (
+                    <div className="mrep-purpose-pill" data-kind="reserve">
+                      <span>باقی‌مانده در حساب بانکی</span>
+                      <b className="num money-nowrap">{toman(stEng.purposeTotals.reserveToman)}</b>
+                      <small className="num">{formatPct(stEng.purposeTotals.reservePct, 1)}</small>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {stEng.items.length > 0 && (
+              <div className="mrep-stable-chips">
+                {stEng.items.map((item) => (
+                  <div key={item.symbol} className="mrep-stable-chip">
+                    <AssetLogo
+                      symbol={item.symbol}
+                      name={item.persianName}
+                      logoUrl={item.logoUrl}
+                      assetType="crypto"
+                      size={26}
+                    />
+                    <div className="mrep-stable-chip-info">
+                      <b>
+                        <span className="num">{toFaDigits(item.soldQty)}</span> {item.persianName}
+                      </b>
+                      <small>
+                        در صرافی: <span className="money-nowrap">{toman(item.tomanOut)}</span>
+                        {D(item.boughtQty).gt(0) && (
+                          <> · خرید: <span className="num">{toFaDigits(item.boughtQty)}</span></>
+                        )}
+                      </small>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {isMultiMonth && stEng.byMonth.some((m) => D(m.soldToman).gt(0) || D(m.boughtCoins).gt(0)) && (
+              <div className="mrep-st-table-wrap">
+                <table className="mrep-st-table">
+                  <thead>
+                    <tr>
+                      <th>ماه</th>
+                      <th>فروش (واحد)</th>
+                      <th>نرخ تتر</th>
+                      <th>خالص بانکی</th>
+                      <th>هزینه جاری</th>
+                      <th>اقساط/بدهی</th>
+                      <th>تأمین بودجه</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stEng.byMonth
+                      .filter((m) => D(m.soldToman).gt(0) || D(m.boughtCoins).gt(0))
+                      .map((m) => (
+                        <tr key={m.monthKey}>
+                          <td>{m.monthLabel}</td>
+                          <td className="num">
+                            {toFaDigits(m.soldCoins)}
+                            {m.sellCoinsDeltaPct !== null && (
+                              <span
+                                className="mrep-inline-delta num"
+                                data-tone={m.sellCoinsDeltaPct > 0 ? "neg" : "pos"}
+                              >
+                                {m.sellCoinsDeltaPct > 0 ? "+" : ""}
+                                {formatPct(m.sellCoinsDeltaPct, 0)}
+                              </span>
+                            )}
+                          </td>
+                          <td className="num">{m.impliedRate ? toman(m.impliedRate) : "—"}</td>
+                          <td className="num text-[#0f8a7c] font-bold">{toman(m.bankNetToman)}</td>
+                          <td className="num">{toman(m.purpose.operatingToman)}</td>
+                          <td className="num">{toman(m.purpose.debtToman)}</td>
+                          <td className="num">{toman(m.purpose.budgetToman)}</td>
+                        </tr>
+                      ))}
+                    <tr className="mrep-st-total">
+                      <td>تجمیع {report.periodLabel}</td>
+                      <td className="num">{toFaDigits(stEng.totalSoldCoins)}</td>
+                      <td className="num">{stEng.weightedAvgUsdRate ? toman(stEng.weightedAvgUsdRate) : "—"}</td>
+                      <td className="num text-[#0f8a7c]">{toman(stEng.totalBankNetToman)}</td>
+                      <td className="num">{toman(stEng.purposeTotals.operatingToman)}</td>
+                      <td className="num">{toman(stEng.purposeTotals.debtToman)}</td>
+                      <td className="num">{toman(stEng.purposeTotals.budgetToman)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {stEng.paths.length > 0 && (
+              <ul className="mrep-stable-paths">
+                {stEng.paths.map((p, idx) => (
+                  <li key={`${p.symbol}-${p.sourceAccount}-${idx}`} className="mrep-stable-path">
+                    <span className="mrep-stable-route">
+                      <span className="mrep-stable-node">
+                        <AssetLogo
+                          symbol={p.symbol}
+                          name={p.persianName}
+                          logoUrl={p.logoUrl}
+                          assetType="crypto"
+                          size={18}
+                        />
+                        <span>
+                          <span className="num">{toFaDigits(p.qty)}</span> {p.persianName}
+                        </span>
+                      </span>
+                      <Icon name="chevron-left" size={12} className="mrep-stable-arrow" />
+                      <span className="mrep-stable-node">
+                        <ReceiptAccountLogo accountName={p.intermediateAccount} symbol="IRT" size={18} />
+                        <span>{p.intermediateAccount}</span>
+                      </span>
+                      {p.destinationBank && (
+                        <>
+                          <Icon name="chevron-left" size={12} className="mrep-stable-arrow" />
+                          <span className="mrep-stable-node">
+                            <ReceiptAccountLogo accountName={p.destinationBank} size={18} />
+                            <span>{p.destinationBank}</span>
+                          </span>
+                        </>
+                      )}
+                    </span>
+                    <span className="mrep-stable-path-amt-wrap">
+                      <b className="mrep-stable-path-amt money-nowrap">
+                        {toman(p.netBankToman ?? p.toman)}
+                      </b>
+                      {p.netBankToman && D(p.transferFeeToman).gt(0) && (
+                        <small className="mrep-stable-path-sub">
+                          در صرافی {toman(p.toman)} · کارمزد انتقال {toman(p.transferFeeToman)}
+                        </small>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Credit & Installment Repayments */}
+      {r.creditSummary.hasActivity && (
+        <section className="mrep-section mrep-keep">
+          <SectionTitle
+            icon="scale"
+            tone="#b87a1a"
+            title="اقساط، اعتبارها و بازپرداخت بدهی"
+            count={
+              r.creditSummary.disbursedItems.length +
+              r.creditSummary.bnplItems.length +
+              r.creditSummary.repaymentItems.length
+            }
+          />
+          <div className="mrep-credit-grid">
+            {[
+              {
+                key: "disbursed",
+                title: "تسهیلات و اعتبارهای دریافت‌شده",
+                totalLabel: "دریافت‌شده",
+                total: r.creditSummary.totalDisbursed,
+                items: r.creditSummary.disbursedItems,
+              },
+              {
+                key: "bnpl",
+                title: "خریدهای اعتباری (اقساط پلتفرمی)",
+                totalLabel: "خرید اعتباری",
+                total: r.creditSummary.totalBnpl,
+                items: r.creditSummary.bnplItems,
+              },
+              {
+                key: "repayment",
+                title: "اقساط و بدهی پرداخت‌شده از حساب بانکی",
+                totalLabel: "اقساط",
+                total: r.creditSummary.totalRepayment,
+                items: r.creditSummary.repaymentItems,
+              },
+            ]
+              .filter((g) => g.items.length > 0)
+              .map((group) => (
+                <div key={group.key} className="mrep-credit-card" data-kind={group.key}>
+                  <div className="mrep-credit-head">
+                    <b>{group.title}</b>
+                    <span className="mrep-credit-total money-nowrap">
+                      {group.totalLabel}: {toman(group.total)}
+                    </span>
+                  </div>
+                  <div className="mrep-credit-chips">
+                    {group.items.map((item) => (
+                      <div
+                        key={`${group.key}-${item.providerName}-${item.sourceAccount ?? ""}`}
+                        className="mrep-credit-chip"
+                        data-kind={group.key}
+                      >
+                        {item.logoPath ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={item.logoPath} alt="" width={22} height={22} className="mrep-credit-logo" />
+                        ) : (
+                          <ReceiptAccountLogo accountName={item.providerName} size={22} />
+                        )}
+                        <div className="mrep-credit-chip-info">
+                          <b>{item.providerName}</b>
+                          <small className="money-nowrap">
+                            {toman(item.toman)}
+                            {item.count > 1 ? ` · ${faCount(item.count)}` : ""}
+                          </small>
+                          {item.sourceAccount && (
+                            <span className="mrep-credit-source">
+                              <ReceiptAccountLogo accountName={item.sourceAccount} size={14} />
+                              <span>از {item.sourceAccount}</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+          </div>
+        </section>
+      )}
+
+      {/* ── Group Purchasing Power, Real Consumption & Price Inflation (Separate from Transactions) ── */}
+      {report.groupPurchasingPower.items.length > 0 && (
+        <section className="mrep-section mrep-keep">
+          <SectionTitle
+            icon="pie"
+            tone="#be123c"
+            title="تغییر قدرت خرید، مصرف واقعی و گرانی در گروه‌های هزینه"
+            count={report.groupPurchasingPower.items.length}
+          />
+          <div className="mrep-eng-card">
+            {report.groupPurchasingPower.hasComparison ? (
+              <div className="mrep-gpp-grid">
+                <div className="mrep-gpp-card" data-tone="neg">
+                  <b>گروه‌هایی که گران‌تر شده‌اند</b>
+                  {report.groupPurchasingPower.priceInflationGroups.length > 0 ? (
+                    <ul>
+                      {report.groupPurchasingPower.priceInflationGroups.slice(0, 4).map((g) => (
+                        <li key={g.name}>
+                          <span>{g.name}</span>
+                          <em className="num">
+                            {g.priceInflationPct !== null
+                              ? `${g.priceInflationPct > 0 ? "+" : ""}${formatPct(g.priceInflationPct, 0)}`
+                              : g.tomanDeltaPct !== null
+                                ? `${g.tomanDeltaPct > 0 ? "+" : ""}${formatPct(g.tomanDeltaPct, 0)}`
+                                : "—"}
+                          </em>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <small>در این دوره جهش قیمتی محسوسی ثبت نشده است.</small>
+                  )}
+                </div>
+
+                <div className="mrep-gpp-card" data-tone="amber">
+                  <b>گروه‌هایی که قدرت خریدشان کم شده</b>
+                  {report.groupPurchasingPower.reducedConsumptionGroups.length > 0 ? (
+                    <ul>
+                      {report.groupPurchasingPower.reducedConsumptionGroups.slice(0, 4).map((g) => (
+                        <li key={g.name}>
+                          <span>{g.name}</span>
+                          <em className="num">
+                            {g.usdDeltaPct !== null ? `${formatPct(g.usdDeltaPct, 0)}` : "—"}
+                          </em>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <small>مصرف واقعی در گروه‌ها کاهش محسوسی نداشته است.</small>
+                  )}
+                </div>
+
+                <div className="mrep-gpp-card" data-tone="info">
+                  <b>گروه‌هایی که مصرفشان بیشتر شده</b>
+                  {report.groupPurchasingPower.expandedGroups.length > 0 ? (
+                    <ul>
+                      {report.groupPurchasingPower.expandedGroups.slice(0, 4).map((g) => (
+                        <li key={g.name}>
+                          <span>{g.name}</span>
+                          <em className="num">
+                            {g.usdDeltaPct !== null
+                              ? `${g.usdDeltaPct > 0 ? "+" : ""}${formatPct(g.usdDeltaPct, 0)}`
+                              : "—"}
+                          </em>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <small>رشد مصرف واقعی محسوسی ثبت نشده است.</small>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="mrep-status-note">
+                برای مقایسه تغییر قیمت و قدرت خرید در نیمه اول و دوم، لازم است در هر دو نیمه دوره تراکنش هزینه ثبت شده باشد.
+              </p>
+            )}
+
+            <div className="mrep-st-table-wrap">
+              <table className="mrep-st-table">
+                <thead>
+                  <tr>
+                    <th>گروه هزینه</th>
+                    <th>جمع تومانی</th>
+                    <th>معادل دلاری</th>
+                    <th>تغییر تومانی</th>
+                    <th>تغییر مصرف واقعی</th>
+                    <th>تغییر قیمت واحد</th>
+                    <th>وضعیت</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.groupPurchasingPower.items.slice(0, 8).map((g) => {
+                    const statusLabel =
+                      g.status === "price_inflation"
+                        ? "گران‌تر شده"
+                        : g.status === "reduced_consumption"
+                          ? "کاهش قدرت خرید"
+                          : g.status === "expanded"
+                            ? "رشد مصرف"
+                            : "پایدار";
+                    const statusTone =
+                      g.status === "price_inflation"
+                        ? "neg"
+                        : g.status === "reduced_consumption"
+                          ? "amber"
+                          : g.status === "expanded"
+                            ? "info"
+                            : "pos";
+                    return (
+                      <tr key={g.name}>
+                        <td>
+                          <span className="font-bold">{g.name}</span>
+                        </td>
+                        <td className="num money-nowrap">{toman(g.totalToman)}</td>
+                        <td className="num money-nowrap">{formatMoney(g.totalUsd, "USD")}</td>
+                        <td className="num">
+                          {g.tomanDeltaPct !== null
+                            ? `${g.tomanDeltaPct > 0 ? "+" : ""}${formatPct(g.tomanDeltaPct, 0)}`
+                            : "—"}
+                        </td>
+                        <td className="num">
+                          {g.usdDeltaPct !== null
+                            ? `${g.usdDeltaPct > 0 ? "+" : ""}${formatPct(g.usdDeltaPct, 0)}`
+                            : "—"}
+                        </td>
+                        <td className="num">
+                          {g.priceInflationPct !== null
+                            ? `${g.priceInflationPct > 0 ? "+" : ""}${formatPct(g.priceInflationPct, 0)}`
+                            : "—"}
+                        </td>
+                        <td>
+                          <span className="mrep-gpp-status" data-tone={statusTone}>
+                            {statusLabel}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Planned Purchases */}
+      {r.plannedPurchases.length > 0 && (
+        <section className="mrep-section mrep-keep">
+          <SectionTitle icon="target" tone="#b87a1a" title="خریدهای کلان و بودجه‌بندی‌شده" count={r.plannedPurchases.length} />
+          <ol className="mrep-top">
+            {r.plannedPurchases.map((row, idx) => (
+              <li key={row.id}>
+                <span className="mrep-rank num" aria-hidden="true">
+                  {toFaDigits(String(idx + 1))}
+                </span>
+                <TxReviewExpenseLogo
+                  categoryCode={row.categoryCode}
+                  groupCode={row.categoryParentCode ?? row.categoryCode}
+                  categoryName={row.category && row.description ? `${row.category} ${row.description}` : (row.category ?? row.description)}
+                  size={24}
+                />
+                <span className="mrep-top-text">
+                  <b>{row.description}</b>
+                  <small>
+                    <bdi className="num">{formatJalaliIso(row.entryDate)}</bdi>
+                    {row.fundingLabel && <span className="mrep-planned-badge">{row.fundingLabel}</span>}
+                  </small>
+                </span>
+                <span className="money-nowrap mrep-top-amt">{toman(row.toman!)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {/* Expense Breakdown by Group */}
+      {r.expenseByGroup.length > 0 && (
+        <section className="mrep-section">
+          <SectionTitle icon="pie" tone="#2d64b3" title="هزینه‌های جاری به تفکیک گروه" count={r.expenseByGroup.length} />
+          <Shares items={r.expenseByGroup} leaves palette={EXPENSE_PALETTE} kind="expense" />
+        </section>
+      )}
+
+      {/* Daily Trend for 1-Month Report */}
+      {!isMultiMonth && peak.gt(0) && (
+        <section className="mrep-section mrep-keep">
+          <SectionTitle icon="trend-up" tone="#0f889e" title="روند هزینهٔ روزانه" />
+          <div className="mrep-days-card">
+            <div className="mrep-days-summary">
+              <span>
+                در <b className="num">{faCount(activeDays)}</b> روز از <b className="num">{faCount(r.dailyExpense.length)}</b> روز خرج داشته‌اید · اوج هزینه روزانه:{" "}
+                <b className="money-nowrap text-[#be123c]">{toman(peak.toFixed(0))}</b>
+              </span>
+              <span className="mrep-avg-pill">
+                <i /> میانگین روزانه: <b className="money-nowrap">{toman(avgDaily.toFixed(0))}</b>
+              </span>
+            </div>
+            <div className="mrep-days-plot">
+              {avgRatio > 0 && (
+                <div className="mrep-avg-line" style={{ "--avg": avgRatio } as CSSProperties} aria-hidden="true">
+                  <span>میانگین</span>
+                </div>
+              )}
+              <div className="mrep-days" role="img" aria-label="نمودار خرج روزانه">
+                {r.dailyExpense.map((v, i) => {
+                  const isPeak = i === peakDayIndex;
+                  return (
+                    <span
+                      key={i}
+                      className="mrep-day"
+                      data-peak={isPeak ? "true" : undefined}
+                      style={{ "--h": D(peak).gt(0) ? Number(D(v).div(peak).toFixed(3)) : 0 } as CSSProperties}
+                    >
+                      {isPeak && <em className="mrep-peak-tag">روز اوج</em>}
+                      <i />
+                      <small className="num">{(i + 1) % 5 === 0 || i === 0 ? toFaDigits(String(i + 1)) : ""}</small>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div className="mrep-cols">
+        {r.incomeByCategory.length > 0 && (
+          <section className="mrep-section mrep-keep">
+            <SectionTitle icon="trend-up" tone="#0f8a7c" title="منابع درآمد" count={r.incomeByCategory.length} />
+            <Shares items={r.incomeByCategory} leaves={false} palette={INCOME_PALETTE} kind="income" />
+          </section>
+        )}
+        {r.topExpenses.length > 0 && (
+          <section className="mrep-section mrep-keep">
+            <SectionTitle icon="receipt" tone="#be123c" title="بزرگ‌ترین هزینه‌های جاری" count={r.topExpenses.length} />
+            <ol className="mrep-top">
+              {r.topExpenses.map((row, idx) => (
+                <li key={row.id}>
+                  <span className="mrep-rank num" aria-hidden="true">
+                    {toFaDigits(String(idx + 1))}
+                  </span>
+                  <TxReviewExpenseLogo
+                    categoryCode={row.categoryCode}
+                    groupCode={row.categoryParentCode ?? row.categoryCode}
+                    categoryName={row.category && row.description ? `${row.category} ${row.description}` : (row.category ?? row.description)}
+                    size={24}
+                  />
+                  <span className="mrep-top-text">
+                    <b>{row.description}</b>
+                    <small>
+                      <bdi className="num">{formatJalaliIso(row.entryDate)}</bdi>
+                      {row.category && ` · ${row.category}`}
+                    </small>
+                  </span>
+                  <span className="money-nowrap mrep-top-amt">{toman(row.toman!)}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </div>
+
+      {/* Transactions Table */}
+      <section className="mrep-section">
+        <SectionTitle
+          icon="ledger"
+          tone="#3b5998"
+          title={isMultiMonth ? `تراکنش‌های اخیر دوره (${faCount(displayRows.length)} از ${faCount(r.rows.length)})` : "همهٔ تراکنش‌ها"}
+          count={r.rows.length}
+        />
+        <table className="mrep-table">
+          <thead>
+            <tr>
+              <th scope="col">تاریخ</th>
+              <th scope="col">شرح</th>
+              <th scope="col">دسته / مسیر</th>
+              <th scope="col" className="mrep-amount">
+                مبلغ
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {displayRows.map((row) => {
+              const tone = rowTone(row);
+              const categoryOrFlow = row.category ?? row.flow ?? "—";
+              const j = toJalali(row.entryDate);
+              return (
+                <tr key={row.id}>
+                  <td className="num">{toFaDigits(`${row.day} ${JALALI_MONTHS[j.m - 1]}`)}</td>
+                  <td>
+                    <span className="mrep-row-desc">{row.description}</span>
+                    <div className="mrep-row-badges">
+                      <span className="mrep-type" data-tone={tone} data-type={row.type}>
+                        {row.nonCash
+                          ? "غیرنقدی"
+                          : row.isPlannedPurchase
+                            ? `خرید بودجه‌ای${row.fundingLabel ? ` · ${row.fundingLabel}` : ""}`
+                            : row.typeLabel}
+                      </span>
+                      {row.creditProvider && (
+                        <span className="mrep-type" data-tone="credit">
+                          اعتباری · {row.creditProvider}
+                        </span>
+                      )}
+                      {categoryOrFlow !== "—" && <span className="mrep-cat-mobile">{categoryOrFlow}</span>}
+                    </div>
+                  </td>
+                  <td>{categoryOrFlow}</td>
+                  <td className="mrep-amount num money-nowrap">
+                    {row.toman ? (
+                      <span data-sign={row.sign}>
+                        {row.approx ? "≈ " : ""}
+                        {row.sign > 0 ? "+" : row.sign < 0 ? "−" : ""}
+                        {toman(row.toman)}
+                      </span>
+                    ) : (
+                      <span className="mrep-muted">—</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+
+      <footer className="mrep-foot mrep-keep">
+        <p>مبلغ‌ها به تومان است و همان رقمی است که هنگام ثبت ذخیره شده؛ تغییر نرخ دلار آن‌ها را عوض نمی‌کند.</p>
+        <p>انتقال بین حساب‌ها و خرید و فروش دارایی در فهرست آمده‌اند ولی جزو درآمد یا هزینه نیستند.</p>
+      </footer>
+    </article>
+  );
+}

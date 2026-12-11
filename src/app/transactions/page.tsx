@@ -144,9 +144,9 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         active="/transactions"
         actions={
           <>
-            <Link href="/transactions/report" className="btn btn-ghost" title="گزارش ماهانه PDF" aria-label="گزارش ماهانه PDF">
+            <Link href="/reports" className="btn btn-ghost" title="گزارش‌های مالی PDF" aria-label="گزارش‌های مالی PDF">
               <Icon name="download" size={16} />
-              <span className="mny-hide-phone">گزارش ماهانه PDF</span>
+              <span className="mny-hide-phone">گزارش‌های مالی PDF</span>
             </Link>
             <Link href="/transactions/import" className="btn btn-ghost" title="اتصال پیامک" aria-label="اتصال پیامک">
               <Icon name="import" size={16} />
