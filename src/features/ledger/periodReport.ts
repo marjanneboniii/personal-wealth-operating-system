@@ -178,6 +178,7 @@ export type StablecoinEngineeringSummary = {
   fundingDependencyPct: number | null;
   weightedAvgUsdRate: string | null;
   fxOpportunityDeltaToman: string | null;
+  realizedPnlToman: string | null;
   netCoinFlowLabel: "liquidation" | "accumulation" | "balanced";
   purposeTotals: StablecoinPurposeSplit;
   purposeTrend: StablecoinPurposeTrend;
@@ -218,8 +219,50 @@ export type FxMacroEngineeringSummary = {
   incomePurchasingPowerDeltaToman: string | null;
   dsrPct: number | null;
   expenseCoveragePct: number | null;
+  incomeCoverageWithDebtPct: number | null;
+  hasActiveIncome: boolean;
   avgMonthlyBurnUsd: string;
+  avgMonthlyNeedToman: string;
+  liquidToman: string | null;
+  runwayMonths: number | null;
+  stress20ExtraMonthlyToman: string | null;
+  stress20ExtraMonthlyUsd: string | null;
+  stress40ExtraMonthlyToman: string | null;
+  stress40ExtraMonthlyUsd: string | null;
   byMonth: FxMacroMonthlyRow[];
+};
+
+export type GroupPurchasingPowerStatus =
+  | "price_inflation"
+  | "reduced_consumption"
+  | "expanded"
+  | "stable";
+
+export type GroupPurchasingPowerItem = {
+  name: string;
+  code: string | null;
+  totalToman: string;
+  totalUsd: string;
+  share: number;
+  tomanDeltaPct: number | null;
+  usdDeltaPct: number | null;
+  priceInflationPct: number | null;
+  status: GroupPurchasingPowerStatus;
+};
+
+export type GroupPurchasingPowerSummary = {
+  hasComparison: boolean;
+  items: GroupPurchasingPowerItem[];
+  priceInflationGroups: GroupPurchasingPowerItem[];
+  reducedConsumptionGroups: GroupPurchasingPowerItem[];
+  expandedGroups: GroupPurchasingPowerItem[];
+};
+
+export type PeriodReportContext = {
+  fxHistory?: { effectiveDate: string; rate: string }[];
+  liquidToman?: string | null;
+  totalLiabilitiesToman?: string | null;
+  realizedStablecoinPnlToman?: string | null;
 };
 
 export type PeriodFinancialReport = {
@@ -242,6 +285,8 @@ export type PeriodFinancialReport = {
   stablecoinEngineering: StablecoinEngineeringSummary;
   /** Macro Tether/FX impact on expenses, real USD purchasing power & financial ratios. */
   fxMacroEngineering: FxMacroEngineeringSummary;
+  /** Group-by-group purchasing power, consumption shift & price inflation analysis. */
+  groupPurchasingPower: GroupPurchasingPowerSummary;
 };
 
 function shortMonthLabel(m: ReportMonth): string {
@@ -257,6 +302,7 @@ export function buildPeriodFinancialReport(
   endMonth: ReportMonth,
   periodMonths: ReportPeriodMonths,
   rate: string | null,
+  context?: PeriodReportContext,
 ): PeriodFinancialReport {
   const window = reportPeriodWindow(endMonth, periodMonths);
   const periodMeta =
@@ -701,6 +747,18 @@ export function buildPeriodFinancialReport(
       : null;
 
   // ── 4. Macro Tether/FX Impact & Real Purchasing Power Engineering ──
+  const sortedFxHistory = [...(context?.fxHistory ?? [])]
+    .filter((f) => Number(f.rate) > 0)
+    .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+  const lookupHistoricalRate = (isoDate: string): string | null => {
+    let best: string | null = null;
+    for (const h of sortedFxHistory) {
+      if (h.effectiveDate <= isoDate) best = D(h.rate).toFixed(0);
+      else break;
+    }
+    return best;
+  };
+
   const fxByMonthRaw = perMonthReports.map((m, idx) => {
     const mTxs = byMonthTx.get(m.key) ?? [];
     let incomeUsd = Decimal.zero();
@@ -737,11 +795,18 @@ export function buildPeriodFinancialReport(
     const stImplied = stablecoinByMonth[idx]?.impliedRate;
     const expToman = D(m.report.expense);
     const incToman = D(m.report.income);
+    const mRange = reportMonthRange(m.month);
+    const histRate = lookupHistoricalRate(mRange.to);
+    const isLastMonth = idx === perMonthReports.length - 1;
     let tetherRate: string | null = stImplied;
     if (!tetherRate && expenseUsd.gt(0) && expToman.gt(0)) {
       tetherRate = expToman.div(expenseUsd).toFixed(0);
     } else if (!tetherRate && incomeUsd.gt(0) && incToman.gt(0)) {
       tetherRate = incToman.div(incomeUsd).toFixed(0);
+    } else if (!tetherRate && isLastMonth && rate && D(rate).gt(0)) {
+      tetherRate = D(rate).toFixed(0);
+    } else if (!tetherRate && histRate) {
+      tetherRate = histRate;
     } else if (!tetherRate && (expToman.gt(0) || incToman.gt(0)) && rate && D(rate).gt(0)) {
       tetherRate = D(rate).toFixed(0);
     }
@@ -774,10 +839,11 @@ export function buildPeriodFinancialReport(
   });
 
   const ratedMonths = fxByMonth.filter((m) => m.tetherRate && D(m.tetherRate).gt(0));
-  const startRate = ratedMonths[0]?.tetherRate ?? null;
-  const endRate = ratedMonths[ratedMonths.length - 1]?.tetherRate ?? null;
+  const startHistRate = lookupHistoricalRate(window.from);
+  const startRate = startHistRate ?? ratedMonths[0]?.tetherRate ?? null;
+  const endRate = rate && D(rate).gt(0) ? D(rate).toFixed(0) : (ratedMonths[ratedMonths.length - 1]?.tetherRate ?? null);
   const tetherGrowthPct =
-    startRate && endRate && D(startRate).gt(0) && ratedMonths.length >= 2
+    startRate && endRate && D(startRate).gt(0) && (ratedMonths.length >= 2 || startHistRate !== null)
       ? Number(D(endRate).sub(startRate).div(startRate).mul(100).toFixed(1))
       : null;
 
@@ -869,11 +935,165 @@ export function buildPeriodFinancialReport(
       : null;
 
   const totalIncDec = D(aggregate.income);
+  const hasActiveIncome = totalIncDec.gt(0);
   const dsrPct = totalIncDec.gt(0) ? Number(D(aggregate.debtPaid).div(totalIncDec).mul(100).toFixed(1)) : null;
   const expenseCoveragePct = totalExpDec.gt(0)
     ? Number(totalIncDec.div(totalExpDec).mul(100).toFixed(1))
     : null;
+  const totalOutflowWithDebt = totalExpDec.add(aggregate.debtPaid);
+  const incomeCoverageWithDebtPct = totalOutflowWithDebt.gt(0)
+    ? Number(totalIncDec.div(totalOutflowWithDebt).mul(100).toFixed(1))
+    : null;
   const avgMonthlyBurnUsd = totalExpenseUsd.div(periodMonths).toFixed(1);
+  const avgMonthlyNeedTomanDec = totalOutflowWithDebt.div(periodMonths);
+  const avgMonthlyNeedToman = avgMonthlyNeedTomanDec.toFixed(0);
+
+  const liquidTomanVal = context?.liquidToman && D(context.liquidToman).gte(0) ? D(context.liquidToman) : null;
+  const runwayMonths =
+    liquidTomanVal && avgMonthlyNeedTomanDec.gt(0)
+      ? Number(liquidTomanVal.div(avgMonthlyNeedTomanDec).toFixed(1))
+      : null;
+
+  const stressFactor =
+    fxPassThroughElasticity !== null && fxPassThroughElasticity > 0 && fxPassThroughElasticity <= 1.5
+      ? Math.max(0.25, fxPassThroughElasticity)
+      : 0.7;
+  const avgMonthlyExpTomanDec = totalExpDec.div(periodMonths);
+  const stress20Extra = avgMonthlyExpTomanDec.gt(0) ? avgMonthlyExpTomanDec.mul(0.2 * stressFactor) : null;
+  const stress40Extra = avgMonthlyExpTomanDec.gt(0) ? avgMonthlyExpTomanDec.mul(0.4 * stressFactor) : null;
+  const stress20ExtraMonthlyToman = stress20Extra ? stress20Extra.toFixed(0) : null;
+  const stress40ExtraMonthlyToman = stress40Extra ? stress40Extra.toFixed(0) : null;
+  const stress20ExtraMonthlyUsd =
+    stress20Extra && refRate ? stress20Extra.div(refRate.mul(1.2)).toFixed(1) : null;
+  const stress40ExtraMonthlyUsd =
+    stress40Extra && refRate ? stress40Extra.div(refRate.mul(1.4)).toFixed(1) : null;
+
+  // ── 5. Group-by-Group Purchasing Power, Consumption Shift & Price Inflation ──
+  const txUsdValue = (tx: TxRow): Decimal => {
+    const expPos = tx.lines
+      .filter((l) => l.accountType === "expense" && D(l.baseValue).gt(0))
+      .reduce((s, l) => s.add(l.baseValue), Decimal.zero());
+    if (expPos.gt(0)) return expPos;
+    return tx.lines
+      .filter((l) => l.accountType === "asset" || l.accountType === "liability")
+      .reduce((s, l) => s.add(D(l.baseValue).abs()), Decimal.zero());
+  };
+
+  const txTomanValue = (tx: TxRow): Decimal => {
+    if (tx.fxIrtAmount && D(tx.fxIrtAmount).gt(0)) return D(tx.fxIrtAmount);
+    const irtLeg = tx.lines.find(
+      (l) => (l.symbol === "IRT" || l.symbol === "IRR") && D(l.quantity).lt(0),
+    );
+    if (irtLeg) return irtLeg.symbol === "IRR" ? D(irtLeg.quantity).abs().div(10) : D(irtLeg.quantity).abs();
+    const usd = txUsdValue(tx);
+    return refRate ? usd.mul(refRate) : usd;
+  };
+
+  const firstHalfKeys = new Set(firstHalf.map((m) => m.key));
+  const secondHalfKeys = new Set(secondHalf.map((m) => m.key));
+  const groupStats = new Map<
+    string,
+    {
+      name: string;
+      code: string | null;
+      totalToman: Decimal;
+      totalUsd: Decimal;
+      firstToman: Decimal;
+      secondToman: Decimal;
+      firstUsd: Decimal;
+      secondUsd: Decimal;
+    }
+  >();
+
+  for (const tx of inWindowTxs) {
+    if (tx.type !== "expense" || tx.categoryNonCash || tx.isPlannedPurchase) continue;
+    const grpName = tx.categoryParentName ?? tx.categoryName ?? "سایر هزینه‌ها";
+    const grpCode = tx.categoryParentCode ?? tx.categoryCode ?? null;
+    const j = toJalali(tx.entryDate);
+    const mKey = reportMonthKey({ y: j.y, m: j.m });
+    const usdVal = txUsdValue(tx);
+    const tomanVal = txTomanValue(tx);
+
+    const cur = groupStats.get(grpName) ?? {
+      name: grpName,
+      code: grpCode,
+      totalToman: Decimal.zero(),
+      totalUsd: Decimal.zero(),
+      firstToman: Decimal.zero(),
+      secondToman: Decimal.zero(),
+      firstUsd: Decimal.zero(),
+      secondUsd: Decimal.zero(),
+    };
+    cur.totalToman = cur.totalToman.add(tomanVal);
+    cur.totalUsd = cur.totalUsd.add(usdVal);
+    if (periodMonths > 1) {
+      if (firstHalfKeys.has(mKey)) {
+        cur.firstToman = cur.firstToman.add(tomanVal);
+        cur.firstUsd = cur.firstUsd.add(usdVal);
+      } else if (secondHalfKeys.has(mKey)) {
+        cur.secondToman = cur.secondToman.add(tomanVal);
+        cur.secondUsd = cur.secondUsd.add(usdVal);
+      }
+    } else {
+      if (j.d <= 15) {
+        cur.firstToman = cur.firstToman.add(tomanVal);
+        cur.firstUsd = cur.firstUsd.add(usdVal);
+      } else {
+        cur.secondToman = cur.secondToman.add(tomanVal);
+        cur.secondUsd = cur.secondUsd.add(usdVal);
+      }
+    }
+    groupStats.set(grpName, cur);
+  }
+
+  const fDiv = periodMonths > 1 ? Math.max(1, firstHalf.length) : 1;
+  const sDiv = periodMonths > 1 ? Math.max(1, secondHalf.length) : 1;
+  const groupItems: GroupPurchasingPowerItem[] = [...groupStats.values()]
+    .map((g) => {
+      const fT = g.firstToman.div(fDiv);
+      const sT = g.secondToman.div(sDiv);
+      const fU = g.firstUsd.div(fDiv);
+      const sU = g.secondUsd.div(sDiv);
+      const tomanDeltaPct = fT.gt(0) && sT.gt(0) ? Number(sT.sub(fT).div(fT).mul(100).toFixed(1)) : null;
+      const usdDeltaPct = fU.gt(0) && sU.gt(0) ? Number(sU.sub(fU).div(fU).mul(100).toFixed(1)) : null;
+      const fRate = fU.gt(0) ? fT.div(fU) : Decimal.zero();
+      const sRate = sU.gt(0) ? sT.div(sU) : Decimal.zero();
+      const priceInflationPct =
+        fRate.gt(0) && sRate.gt(0) ? Number(sRate.sub(fRate).div(fRate).mul(100).toFixed(1)) : null;
+
+      let status: GroupPurchasingPowerStatus = "stable";
+      if (usdDeltaPct !== null && usdDeltaPct <= -8) {
+        status = "reduced_consumption";
+      } else if (
+        priceInflationPct !== null &&
+        priceInflationPct >= 8 &&
+        (usdDeltaPct === null || usdDeltaPct < 8 || (tomanDeltaPct ?? 0) > usdDeltaPct + 8)
+      ) {
+        status = "price_inflation";
+      } else if (usdDeltaPct !== null && usdDeltaPct >= 8) {
+        status = "expanded";
+      } else if (tomanDeltaPct !== null && tomanDeltaPct >= 10) {
+        status = "price_inflation";
+      }
+
+      return {
+        name: g.name,
+        code: g.code,
+        totalToman: g.totalToman.toFixed(0),
+        totalUsd: g.totalUsd.toFixed(2),
+        share: totalExpDec.gt(0) ? Number(g.totalToman.div(totalExpDec).toFixed(4)) : 0,
+        tomanDeltaPct,
+        usdDeltaPct,
+        priceInflationPct,
+        status,
+      };
+    })
+    .sort((a, b) => D(b.totalToman).cmp(D(a.totalToman)));
+
+  const hasGroupComparison = groupItems.some((g) => g.tomanDeltaPct !== null || g.usdDeltaPct !== null);
+  const priceInflationGroups = groupItems.filter((g) => g.status === "price_inflation").slice(0, 5);
+  const reducedConsumptionGroups = groupItems.filter((g) => g.status === "reduced_consumption").slice(0, 5);
+  const expandedGroups = groupItems.filter((g) => g.status === "expanded").slice(0, 5);
 
   return {
     periodMonths,
@@ -921,6 +1141,7 @@ export function buildPeriodFinancialReport(
       fundingDependencyPct,
       weightedAvgUsdRate,
       fxOpportunityDeltaToman,
+      realizedPnlToman: context?.realizedStablecoinPnlToman ?? null,
       netCoinFlowLabel: totalSoldCoins.gt(totalBoughtCoinsAll)
         ? "liquidation"
         : totalBoughtCoinsAll.gt(totalSoldCoins)
@@ -956,8 +1177,24 @@ export function buildPeriodFinancialReport(
       incomePurchasingPowerDeltaToman,
       dsrPct,
       expenseCoveragePct,
+      incomeCoverageWithDebtPct,
+      hasActiveIncome,
       avgMonthlyBurnUsd,
+      avgMonthlyNeedToman,
+      liquidToman: liquidTomanVal ? liquidTomanVal.toFixed(0) : null,
+      runwayMonths,
+      stress20ExtraMonthlyToman,
+      stress20ExtraMonthlyUsd,
+      stress40ExtraMonthlyToman,
+      stress40ExtraMonthlyUsd,
       byMonth: fxByMonth,
+    },
+    groupPurchasingPower: {
+      hasComparison: hasGroupComparison,
+      items: groupItems,
+      priceInflationGroups,
+      reducedConsumptionGroups,
+      expandedGroups,
     },
   };
 }

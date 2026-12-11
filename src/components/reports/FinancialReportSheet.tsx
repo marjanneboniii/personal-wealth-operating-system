@@ -108,8 +108,8 @@ function Shares({
 }
 
 const ROLE_LABELS: Record<"accumulation" | "pass-through" | "spending", { text: string; tone: string }> = {
-  accumulation: { text: "انباشت خالص", tone: "pos" },
-  "pass-through": { text: "عبوری / واسط", tone: "info" },
+  accumulation: { text: "حساب پس‌انداز", tone: "pos" },
+  "pass-through": { text: "حساب واسط", tone: "info" },
   spending: { text: "حساب هزینه‌کرد", tone: "neg" },
 };
 
@@ -449,21 +449,21 @@ export default function FinancialReportSheet({
       )}
 
       {/* ── Macro Tether/FX Impact on Expenses & Real Income Purchasing Power ── */}
-      {(D(fxEng.totalExpenseUsd).gt(0) || D(fxEng.totalIncomeUsd).gt(0) || fxEng.endRate !== null) && (
+      {(D(fxEng.totalExpenseUsd).gt(0) || D(fxEng.totalIncomeUsd).gt(0) || fxEng.endRate !== null || fxEng.runwayMonths !== null) && (
         <section className="mrep-section mrep-keep">
           <SectionTitle
             icon="activity"
             tone="#7c3aed"
             title={
               isMultiMonth
-                ? "تحلیل مهندسی اثر رشد تتر بر هزینه‌ها و قدرت خرید درآمد"
-                : "تحلیل دلاری هزینه‌ها و قدرت خرید در نرخ تتر دوره"
+                ? "اثر رشد قیمت تتر بر هزینه‌ها، درآمد و دوام نقدینگی"
+                : "وضعیت نرخ تتر، ارزش دلاری مخارج و دوام نقدینگی"
             }
             count={isMultiMonth ? report.periodMonths : undefined}
           />
           <div className="mrep-eng-card">
             <div className="mrep-fx-grid">
-              {fxEng.endRate && (
+              {(fxEng.currentRate || fxEng.endRate) && (
                 <div
                   className="mrep-fx-box"
                   data-tone={
@@ -474,36 +474,40 @@ export default function FinancialReportSheet({
                         : undefined
                   }
                 >
-                  <span>{isMultiMonth ? "رشد نرخ تتر در دوره" : "نرخ تتر دوره"}</span>
-                  <b className="num">
-                    {isMultiMonth && fxEng.tetherGrowthPct !== null
-                      ? `${fxEng.tetherGrowthPct > 0 ? "+" : ""}${formatPct(fxEng.tetherGrowthPct, 1)}`
-                      : toman(fxEng.endRate)}
-                  </b>
-                  {isMultiMonth && fxEng.startRate && (
+                  <span>{fxEng.currentRate ? "نرخ زنده تتر در اپ" : "نرخ تتر دوره"}</span>
+                  <b className="num money-nowrap">{toman(fxEng.currentRate ?? fxEng.endRate!)}</b>
+                  {isMultiMonth && fxEng.tetherGrowthPct !== null && fxEng.startRate && fxEng.endRate ? (
                     <small className="num">
-                      از {toman(fxEng.startRate)} به {toman(fxEng.endRate)}
+                      تغییر دوره: {fxEng.tetherGrowthPct > 0 ? "+" : ""}
+                      {formatPct(fxEng.tetherGrowthPct, 1)} (از {toman(fxEng.startRate)} به {toman(fxEng.endRate)})
                     </small>
+                  ) : (
+                    fxEng.tetherGrowthPct !== null && (
+                      <small className="num">
+                        تغییر دوره: {fxEng.tetherGrowthPct > 0 ? "+" : ""}
+                        {formatPct(fxEng.tetherGrowthPct, 1)}
+                      </small>
+                    )
                   )}
                 </div>
               )}
 
               <div className="mrep-fx-box">
-                <span>هزینه واقعی (ارزش دفتری دلاری)</span>
+                <span>جمع هزینه‌های جاری به دلار</span>
                 <b className="num money-nowrap">{formatMoney(fxEng.totalExpenseUsd, "USD")}</b>
                 <small className="num">
-                  میانگین مصرف ماهانه: {formatMoney(fxEng.avgMonthlyBurnUsd, "USD")}
+                  میانگین ماهانه: {formatMoney(fxEng.avgMonthlyBurnUsd, "USD")}
                   {isMultiMonth && fxEng.realExpenseUsdHalfShiftPct !== null && (
                     <>
                       {" "}
-                      · تغییر واقعی: {fxEng.realExpenseUsdHalfShiftPct > 0 ? "+" : ""}
+                      · تغییر مصرف واقعی: {fxEng.realExpenseUsdHalfShiftPct > 0 ? "+" : ""}
                       {formatPct(fxEng.realExpenseUsdHalfShiftPct, 1)}
                     </>
                   )}
                 </small>
               </div>
 
-              {D(fxEng.totalIncomeUsd).gt(0) && (
+              {fxEng.hasActiveIncome ? (
                 <div
                   className="mrep-fx-box"
                   data-tone={
@@ -512,32 +516,77 @@ export default function FinancialReportSheet({
                       : "pos"
                   }
                 >
-                  <span>قدرت خرید درآمد در نرخ روز</span>
+                  <span>ارزش دلاری درآمدها</span>
                   <b className="num money-nowrap">{formatMoney(fxEng.totalIncomeUsd, "USD")}</b>
-                  {fxEng.incomePurchasingPowerDeltaToman && (
-                    <small className="num">
-                      تعدیل قدرت خرید: {signedToman(fxEng.incomePurchasingPowerDeltaToman)}
-                    </small>
-                  )}
+                  <small className="num">
+                    {fxEng.incomeCoverageWithDebtPct !== null
+                      ? `پوشش مخارج و اقساط با درآمد: ${formatPct(fxEng.incomeCoverageWithDebtPct, 0)}`
+                      : ""}
+                    {fxEng.incomePurchasingPowerDeltaToman
+                      ? ` · افت/رشد قدرت خرید: ${signedToman(fxEng.incomePurchasingPowerDeltaToman)}`
+                      : ""}
+                  </small>
+                </div>
+              ) : (
+                <div className="mrep-fx-box">
+                  <span>وضعیت درآمد دوره</span>
+                  <b>بدون درآمد جدید</b>
+                  <small>مخارج و اقساط از نقدینگی یا فروش دارایی تأمین شده است</small>
                 </div>
               )}
 
-              {fxEng.expenseCoveragePct !== null && (
-                <div className="mrep-fx-box" data-tone={fxEng.expenseCoveragePct >= 100 ? "pos" : "neg"}>
-                  <span>پوشش هزینه با درآمد / نسبت بدهی</span>
-                  <b className="num">{formatPct(fxEng.expenseCoveragePct, 0)}</b>
+              {fxEng.runwayMonths !== null ? (
+                <div
+                  className="mrep-fx-box"
+                  data-tone={fxEng.runwayMonths >= 6 ? "pos" : fxEng.runwayMonths < 2 ? "neg" : undefined}
+                >
+                  <span>دوام نقدینگی (بدون درآمد جدید)</span>
+                  <b className="num">{toFaDigits(String(fxEng.runwayMonths))} ماه</b>
                   <small className="num">
-                    نسبت سرویس بدهی (DSR): {fxEng.dsrPct !== null ? formatPct(fxEng.dsrPct, 1) : "—"}
+                    نقدینگی فعلی: {fxEng.liquidToman ? toman(fxEng.liquidToman) : "—"} · نیاز ماهانه:{" "}
+                    {toman(fxEng.avgMonthlyNeedToman)}
                   </small>
                 </div>
+              ) : (
+                fxEng.expenseCoveragePct !== null && (
+                  <div className="mrep-fx-box" data-tone={fxEng.expenseCoveragePct >= 100 ? "pos" : "neg"}>
+                    <span>پوشش مخارج با درآمد</span>
+                    <b className="num">{formatPct(fxEng.expenseCoveragePct, 0)}</b>
+                    <small className="num">
+                      سهم اقساط از درآمد: {fxEng.dsrPct !== null ? formatPct(fxEng.dsrPct, 1) : "—"}
+                    </small>
+                  </div>
+                )
               )}
             </div>
+
+            {/* Plain-language Income & Debt Situation Note */}
+            <p className="mrep-status-note">
+              {fxEng.hasActiveIncome ? (
+                <>
+                  {fxEng.incomeCoverageWithDebtPct !== null && fxEng.incomeCoverageWithDebtPct >= 100
+                    ? "درآمدهای ثبت‌شده در این دوره کل هزینه‌های جاری و اقساط را پوشش داده است."
+                    : "درآمد تومانی این دوره به تنهایی کل هزینه‌ها و اقساط را پوشش نداده و بخشی از مخارج از پس‌انداز یا فروش دارایی تأمین شده است."}
+                  {fxEng.dsrPct !== null && (
+                    <>
+                      {" "}
+                      حدود <b className="num">{formatPct(fxEng.dsrPct, 1)}</b> از درآمد صرف بازپرداخت اقساط و بدهی شده است.
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  در این دوره درآمد فعال یا حقوقی ثبت نشده است؛ تمام مخارج جاری، اقساط و خریدهای بودجه‌بندی‌شده به طور میانگین ماهی{" "}
+                  <b className="num money-nowrap">{toman(fxEng.avgMonthlyNeedToman)}</b> از موجودی نقد یا فروش استیبل‌کوین تأمین شده است.
+                </>
+              )}
+            </p>
 
             {isMultiMonth && (fxEng.fxPriceEffectToman !== null || fxEng.realVolumeEffectToman !== null) && (
               <div className="mrep-eng-summary">
                 {fxEng.fxPriceEffectToman !== null && (
                   <span>
-                    سهم تورم نرخ تتر در تغییر هزینه ماهانه:{" "}
+                    اثر گران‌شدن تتر روی هزینه ماهانه:{" "}
                     <b className={`num ${D(fxEng.fxPriceEffectToman).gt(0) ? "text-[#be123c]" : "text-[#0f8a7c]"}`}>
                       {signedToman(fxEng.fxPriceEffectToman)}
                     </b>
@@ -545,17 +594,43 @@ export default function FinancialReportSheet({
                 )}
                 {fxEng.realVolumeEffectToman !== null && (
                   <span>
-                    سهم تغییر حجم واقعی مصرف:{" "}
+                    اثر تغییر حجم واقعی خرید:{" "}
                     <b className={`num ${D(fxEng.realVolumeEffectToman).gt(0) ? "text-[#be123c]" : "text-[#0f8a7c]"}`}>
                       {signedToman(fxEng.realVolumeEffectToman)}
                     </b>
                   </span>
                 )}
-                {fxEng.fxPassThroughElasticity !== null && (
+                {fxEng.dsrPct !== null && (
                   <span>
-                    کشش انتقال نرخ ارز به هزینه: <b className="num">{toFaDigits(String(fxEng.fxPassThroughElasticity))}</b>
+                    سهم اقساط از درآمد: <b className="num">{formatPct(fxEng.dsrPct, 1)}</b>
                   </span>
                 )}
+              </div>
+            )}
+
+            {(fxEng.stress20ExtraMonthlyToman || fxEng.stress40ExtraMonthlyToman) && (
+              <div className="mrep-stress-wrap">
+                <b className="mrep-stress-title">پیش‌بینی فشار افزایش قیمت تتر بر مخارج ماهانه</b>
+                <div className="mrep-stress-grid">
+                  {fxEng.stress20ExtraMonthlyToman && (
+                    <div className="mrep-stress-pill">
+                      <span>اگر تتر ۲۰٪ گران‌تر شود</span>
+                      <b className="num money-nowrap">+{toman(fxEng.stress20ExtraMonthlyToman)} در ماه</b>
+                      {fxEng.stress20ExtraMonthlyUsd && (
+                        <small className="num">معادل {formatMoney(fxEng.stress20ExtraMonthlyUsd, "USD")} فشار بیشتر</small>
+                      )}
+                    </div>
+                  )}
+                  {fxEng.stress40ExtraMonthlyToman && (
+                    <div className="mrep-stress-pill" data-tone="high">
+                      <span>اگر تتر ۴۰٪ گران‌تر شود</span>
+                      <b className="num money-nowrap">+{toman(fxEng.stress40ExtraMonthlyToman)} در ماه</b>
+                      {fxEng.stress40ExtraMonthlyUsd && (
+                        <small className="num">معادل {formatMoney(fxEng.stress40ExtraMonthlyUsd, "USD")} فشار بیشتر</small>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -566,10 +641,10 @@ export default function FinancialReportSheet({
                     <tr>
                       <th>ماه</th>
                       <th>نرخ تتر</th>
-                      <th>درآمد واقعی</th>
-                      <th>هزینه اسمی</th>
-                      <th>هزینه واقعی</th>
-                      <th>نسبت بدهی</th>
+                      <th>درآمد به دلار</th>
+                      <th>هزینه به تومان</th>
+                      <th>هزینه به دلار</th>
+                      <th>سهم اقساط از درآمد</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -619,7 +694,7 @@ export default function FinancialReportSheet({
           <SectionTitle
             icon="bank"
             tone="#0f889e"
-            title="مهندسی مالی و گردش حساب‌های بانکی"
+            title="گردش و نقش حساب‌های بانکی"
             count={bankEng.accounts.length}
           />
           <div className="mrep-eng-summary">
@@ -630,7 +705,7 @@ export default function FinancialReportSheet({
               کل خروجی: <b className="num text-[#be123c]">{toman(bankEng.totalOutflow)}</b>
             </span>
             <span>
-              تمرکز خروجی (HHI): <b className="num">{formatPct(bankEng.concentrationPct, 0)}</b>
+              تمرکز خرج روی یک حساب: <b className="num">{formatPct(bankEng.concentrationPct, 0)}</b>
               {bankEng.topOutflowBank ? ` (${bankEng.topOutflowBank})` : ""}
             </span>
           </div>
@@ -696,8 +771,8 @@ export default function FinancialReportSheet({
             tone="#0f889e"
             title={
               isMultiMonth
-                ? "مهندسی فروش استیبل‌کوین‌ها و تفکیک مصارف (ماهانه و تجمیعی)"
-                : "تأمین نقدینگی، تبدیل استیبل‌کوین و تفکیک مصارف"
+                ? "فروش استیبل‌کوین‌ها و محل مصرف پول آن‌ها (ماهانه و تجمیعی)"
+                : "تبدیل استیبل‌کوین و محل مصرف نقدینگی"
             }
             count={stEng.items.length || stEng.paths.length}
           />
@@ -724,24 +799,32 @@ export default function FinancialReportSheet({
                 <span>
                   خرید مجدد: <b className="num text-[#0f8a7c]">{toFaDigits(stEng.totalBoughtCoins)} واحد</b>
                   {stEng.replacementRatioPct !== null && (
-                    <> (نسبت جایگزینی <b className="num">{formatPct(stEng.replacementRatioPct, 0)}</b>)</>
+                    <> (جبران با خرید جدید: <b className="num">{formatPct(stEng.replacementRatioPct, 0)}</b>)</>
                   )}
                 </span>
               )}
               {stEng.weightedAvgUsdRate && (
                 <span>
-                  نرخ میانگین موزون فروش: <b className="num">{toman(stEng.weightedAvgUsdRate)}</b>
+                  میانگین نرخ فروش: <b className="num">{toman(stEng.weightedAvgUsdRate)}</b>
                 </span>
               )}
               {stEng.fundingDependencyPct !== null && (
                 <span>
-                  وابستگی نقدینگی به استیبل‌کوین: <b className="num">{formatPct(stEng.fundingDependencyPct, 1)}</b>
+                  سهم استیبل‌کوین از کل مخارج و اقساط: <b className="num">{formatPct(stEng.fundingDependencyPct, 1)}</b>
                 </span>
               )}
               {stEng.feeRatioPct !== null && (
                 <span>
                   کارمزد انتقال ({toman(stEng.totalTransferFeeToman)}):{" "}
                   <b className="num">{formatPct(stEng.feeRatioPct, 2)}</b>
+                </span>
+              )}
+              {stEng.realizedPnlToman !== null && D(stEng.realizedPnlToman).abs().gt(0) && (
+                <span>
+                  سود و زیان واقعی فروش استیبل‌کوین:{" "}
+                  <b className={`num ${D(stEng.realizedPnlToman).lt(0) ? "text-[#be123c]" : "text-[#0f8a7c]"}`}>
+                    {signedToman(stEng.realizedPnlToman)}
+                  </b>
                 </span>
               )}
               {stEng.fxOpportunityDeltaToman !== null && D(stEng.fxOpportunityDeltaToman).abs().gt(0) && (
@@ -758,7 +841,7 @@ export default function FinancialReportSheet({
             {D(stEng.totalBankNetToman).gt(0) && (
               <div className="mrep-purpose-box">
                 <div className="mrep-purpose-head">
-                  <b>تخصیص و جهت مصرف نقدینگی حاصل از فروش استیبل‌کوین</b>
+                  <b>پول فروش استیبل‌کوین صرف چه مواردی شده است؟</b>
                 </div>
                 <div className="mrep-purpose-grid">
                   <div className="mrep-purpose-pill" data-kind="operating">
@@ -782,7 +865,7 @@ export default function FinancialReportSheet({
                     </small>
                   </div>
                   <div className="mrep-purpose-pill" data-kind="budget">
-                    <span>تأمین بودجه (خرید کلان)</span>
+                    <span>خریدهای بودجه‌بندی‌شده</span>
                     <b className="num money-nowrap">{toman(stEng.purposeTotals.budgetToman)}</b>
                     <small className="num">
                       {formatPct(stEng.purposeTotals.budgetPct, 1)}
@@ -793,7 +876,7 @@ export default function FinancialReportSheet({
                   </div>
                   {D(stEng.purposeTotals.reserveToman).gt(0) && (
                     <div className="mrep-purpose-pill" data-kind="reserve">
-                      <span>ذخیره در حساب بانکی</span>
+                      <span>باقی‌مانده در حساب بانکی</span>
                       <b className="num money-nowrap">{toman(stEng.purposeTotals.reserveToman)}</b>
                       <small className="num">{formatPct(stEng.purposeTotals.reservePct, 1)}</small>
                     </div>
@@ -1009,6 +1092,152 @@ export default function FinancialReportSheet({
                   </div>
                 </div>
               ))}
+          </div>
+        </section>
+      )}
+
+      {/* ── Group Purchasing Power, Real Consumption & Price Inflation (Separate from Transactions) ── */}
+      {report.groupPurchasingPower.items.length > 0 && (
+        <section className="mrep-section mrep-keep">
+          <SectionTitle
+            icon="pie"
+            tone="#be123c"
+            title="تغییر قدرت خرید، مصرف واقعی و گرانی در گروه‌های هزینه"
+            count={report.groupPurchasingPower.items.length}
+          />
+          <div className="mrep-eng-card">
+            {report.groupPurchasingPower.hasComparison ? (
+              <div className="mrep-gpp-grid">
+                <div className="mrep-gpp-card" data-tone="neg">
+                  <b>گروه‌هایی که گران‌تر شده‌اند</b>
+                  {report.groupPurchasingPower.priceInflationGroups.length > 0 ? (
+                    <ul>
+                      {report.groupPurchasingPower.priceInflationGroups.slice(0, 4).map((g) => (
+                        <li key={g.name}>
+                          <span>{g.name}</span>
+                          <em className="num">
+                            {g.priceInflationPct !== null
+                              ? `${g.priceInflationPct > 0 ? "+" : ""}${formatPct(g.priceInflationPct, 0)}`
+                              : g.tomanDeltaPct !== null
+                                ? `${g.tomanDeltaPct > 0 ? "+" : ""}${formatPct(g.tomanDeltaPct, 0)}`
+                                : "—"}
+                          </em>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <small>در این دوره جهش قیمتی محسوسی ثبت نشده است.</small>
+                  )}
+                </div>
+
+                <div className="mrep-gpp-card" data-tone="amber">
+                  <b>گروه‌هایی که قدرت خریدشان کم شده</b>
+                  {report.groupPurchasingPower.reducedConsumptionGroups.length > 0 ? (
+                    <ul>
+                      {report.groupPurchasingPower.reducedConsumptionGroups.slice(0, 4).map((g) => (
+                        <li key={g.name}>
+                          <span>{g.name}</span>
+                          <em className="num">
+                            {g.usdDeltaPct !== null ? `${formatPct(g.usdDeltaPct, 0)}` : "—"}
+                          </em>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <small>مصرف واقعی در گروه‌ها کاهش محسوسی نداشته است.</small>
+                  )}
+                </div>
+
+                <div className="mrep-gpp-card" data-tone="info">
+                  <b>گروه‌هایی که مصرفشان بیشتر شده</b>
+                  {report.groupPurchasingPower.expandedGroups.length > 0 ? (
+                    <ul>
+                      {report.groupPurchasingPower.expandedGroups.slice(0, 4).map((g) => (
+                        <li key={g.name}>
+                          <span>{g.name}</span>
+                          <em className="num">
+                            {g.usdDeltaPct !== null
+                              ? `${g.usdDeltaPct > 0 ? "+" : ""}${formatPct(g.usdDeltaPct, 0)}`
+                              : "—"}
+                          </em>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <small>رشد مصرف واقعی محسوسی ثبت نشده است.</small>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="mrep-status-note">
+                برای مقایسه تغییر قیمت و قدرت خرید در نیمه اول و دوم، لازم است در هر دو نیمه دوره تراکنش هزینه ثبت شده باشد.
+              </p>
+            )}
+
+            <div className="mrep-st-table-wrap">
+              <table className="mrep-st-table">
+                <thead>
+                  <tr>
+                    <th>گروه هزینه</th>
+                    <th>جمع تومانی</th>
+                    <th>معادل دلاری</th>
+                    <th>تغییر تومانی</th>
+                    <th>تغییر مصرف واقعی</th>
+                    <th>تغییر قیمت واحد</th>
+                    <th>وضعیت</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.groupPurchasingPower.items.slice(0, 8).map((g) => {
+                    const statusLabel =
+                      g.status === "price_inflation"
+                        ? "گران‌تر شده"
+                        : g.status === "reduced_consumption"
+                          ? "کاهش قدرت خرید"
+                          : g.status === "expanded"
+                            ? "رشد مصرف"
+                            : "پایدار";
+                    const statusTone =
+                      g.status === "price_inflation"
+                        ? "neg"
+                        : g.status === "reduced_consumption"
+                          ? "amber"
+                          : g.status === "expanded"
+                            ? "info"
+                            : "pos";
+                    return (
+                      <tr key={g.name}>
+                        <td>
+                          <span className="font-bold">{g.name}</span>
+                        </td>
+                        <td className="num money-nowrap">{toman(g.totalToman)}</td>
+                        <td className="num money-nowrap">{formatMoney(g.totalUsd, "USD")}</td>
+                        <td className="num">
+                          {g.tomanDeltaPct !== null
+                            ? `${g.tomanDeltaPct > 0 ? "+" : ""}${formatPct(g.tomanDeltaPct, 0)}`
+                            : "—"}
+                        </td>
+                        <td className="num">
+                          {g.usdDeltaPct !== null
+                            ? `${g.usdDeltaPct > 0 ? "+" : ""}${formatPct(g.usdDeltaPct, 0)}`
+                            : "—"}
+                        </td>
+                        <td className="num">
+                          {g.priceInflationPct !== null
+                            ? `${g.priceInflationPct > 0 ? "+" : ""}${formatPct(g.priceInflationPct, 0)}`
+                            : "—"}
+                        </td>
+                        <td>
+                          <span className="mrep-gpp-status" data-tone={statusTone}>
+                            {statusLabel}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
       )}

@@ -213,3 +213,111 @@ test("buildPeriodFinancialReport computes Tether FX price decomposition & stable
   assert.equal(report.stablecoinEngineering.purposeTotals.budgetToman, "5000000");
   assert.equal(report.stablecoinEngineering.purposeTotals.operatingToman, "1200000");
 });
+
+test("buildPeriodFinancialReport computes runway, tether stress tests, realized P&L, and group purchasing power", () => {
+  // 1405-08 (Aban): 2026-10-23..2026-11-21
+  // 1405-09 (Azar): 2026-11-22..2026-12-21
+  const txs: TxRow[] = [
+    // Mehr (first half): خوراک 50 USD = 3,000,000 IRT (unit rate 60k); تفریح 50 USD = 3,000,000 IRT
+    {
+      id: "exp-food-1",
+      entryDate: "2026-10-05",
+      type: "expense",
+      description: "خوراک مهر",
+      status: "posted",
+      source: "manual",
+      categoryName: "مرغ",
+      categoryParentName: "خوراک",
+      categoryCode: "5101",
+      categoryParentCode: "5100",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "3000000",
+      lines: [
+        { account: "خوراک", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "3000000", baseValue: "50", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-3000000", baseValue: "-50", memo: null },
+      ],
+    },
+    {
+      id: "exp-fun-1",
+      entryDate: "2026-10-08",
+      type: "expense",
+      description: "تفریح مهر",
+      status: "posted",
+      source: "manual",
+      categoryName: "کافه",
+      categoryParentName: "تفریح",
+      categoryCode: "5201",
+      categoryParentCode: "5200",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "3000000",
+      lines: [
+        { account: "تفریح", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "3000000", baseValue: "50", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-3000000", baseValue: "-50", memo: null },
+      ],
+    },
+    // Second half (2 months): خوراک 100 USD = 10,000,000 IRT (50 USD/mo avg, unit rate 100k -> price_inflation!)
+    // تفریح reduced to 10 USD = 1,000,000 IRT (5 USD/mo avg -> reduced_consumption!)
+    {
+      id: "exp-food-2",
+      entryDate: "2026-12-05",
+      type: "expense",
+      description: "خوراک آذر",
+      status: "posted",
+      source: "manual",
+      categoryName: "مرغ",
+      categoryParentName: "خوراک",
+      categoryCode: "5101",
+      categoryParentCode: "5100",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "10000000",
+      lines: [
+        { account: "خوراک", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "10000000", baseValue: "100", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-10000000", baseValue: "-100", memo: null },
+      ],
+    },
+    {
+      id: "exp-fun-2",
+      entryDate: "2026-12-08",
+      type: "expense",
+      description: "تفریح آذر",
+      status: "posted",
+      source: "manual",
+      categoryName: "کافه",
+      categoryParentName: "تفریح",
+      categoryCode: "5201",
+      categoryParentCode: "5200",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "1000000",
+      lines: [
+        { account: "تفریح", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "1000000", baseValue: "10", memo: null },
+        { account: "بانک سامان", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-1000000", baseValue: "-10", memo: null },
+      ],
+    },
+  ];
+
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 9 }, 3, "100000", {
+    liquidToman: "24000000",
+    realizedStablecoinPnlToman: "1500000",
+    fxHistory: [
+      { effectiveDate: "2026-11-01", rate: "60000" },
+      { effectiveDate: "2026-12-10", rate: "100000" },
+    ],
+  });
+
+  assert.equal(report.fxMacroEngineering.hasActiveIncome, false);
+  assert.ok(report.fxMacroEngineering.runwayMonths !== null && report.fxMacroEngineering.runwayMonths > 0);
+  assert.ok(report.fxMacroEngineering.stress20ExtraMonthlyToman !== null && Number(report.fxMacroEngineering.stress20ExtraMonthlyToman) > 0);
+  assert.ok(report.fxMacroEngineering.stress40ExtraMonthlyToman !== null && Number(report.fxMacroEngineering.stress40ExtraMonthlyToman) > 0);
+  assert.equal(report.stablecoinEngineering.realizedPnlToman, "1500000");
+  assert.equal(report.groupPurchasingPower.hasComparison, true);
+  assert.ok(report.groupPurchasingPower.priceInflationGroups.some((g) => g.name === "خوراک"));
+  assert.ok(report.groupPurchasingPower.reducedConsumptionGroups.some((g) => g.name === "تفریح"));
+});
