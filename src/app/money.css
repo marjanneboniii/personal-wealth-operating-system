@@ -7984,3 +7984,131 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   height: 1rem;
 }
 
+/* ── Report: Status Note, Tether Stress Scenarios & Group Purchasing Power ── */
+.mrep-status-note {
+  margin: 0;
+  padding: 0.55rem 0.78rem;
+  border-radius: 10px;
+  background: #f5f8fc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.71rem;
+  line-height: 1.65;
+  color: var(--p-ink-2);
+}
+.mrep-stress-wrap {
+  display: grid;
+  gap: 0.45rem;
+}
+.mrep-stress-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--p-ink);
+}
+.mrep-stress-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.5rem;
+}
+.mrep-stress-pill {
+  display: grid;
+  gap: 0.14rem;
+  padding: 0.55rem 0.72rem;
+  border-radius: 10px;
+  border: 1px solid #f3dfb8;
+  background: #fffcf5;
+}
+.mrep-stress-pill[data-tone="high"] {
+  border-color: #f6ccd6;
+  background: #fff6f8;
+}
+.mrep-stress-pill span {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--p-ink-2);
+}
+.mrep-stress-pill b {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #925e0e;
+}
+.mrep-stress-pill[data-tone="high"] b {
+  color: var(--p-neg);
+}
+.mrep-stress-pill small {
+  font-size: 0.63rem;
+  color: var(--p-ink-3);
+}
+
+.mrep-gpp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 0.55rem;
+}
+.mrep-gpp-card {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  padding: 0.62rem 0.75rem;
+  border-radius: 11px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+.mrep-gpp-card[data-tone="neg"] {
+  border-color: #f9d5de;
+  background: #fff9fa;
+}
+.mrep-gpp-card[data-tone="amber"] {
+  border-color: #f3dfb8;
+  background: #fffdf7;
+}
+.mrep-gpp-card[data-tone="info"] {
+  border-color: #cfe0fa;
+  background: #f8fbff;
+}
+.mrep-gpp-card > b {
+  font-size: 0.71rem;
+  font-weight: 800;
+  color: var(--p-ink);
+}
+.mrep-gpp-card > small {
+  font-size: 0.65rem;
+  color: var(--p-ink-3);
+}
+.mrep-gpp-card ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.24rem;
+}
+.mrep-gpp-card li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.69rem;
+  color: var(--p-ink-2);
+}
+.mrep-gpp-card li em {
+  font-style: normal;
+  font-weight: 800;
+}
+.mrep-gpp-card[data-tone="neg"] li em { color: var(--p-neg); }
+.mrep-gpp-card[data-tone="amber"] li em { color: #925e0e; }
+.mrep-gpp-card[data-tone="info"] li em { color: var(--p-info); }
+
+.mrep-gpp-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.63rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.mrep-gpp-status[data-tone="neg"] { background: var(--p-neg-soft); color: var(--p-neg); }
+.mrep-gpp-status[data-tone="amber"] { background: var(--p-amber-soft); color: #925e0e; }
+.mrep-gpp-status[data-tone="info"] { background: var(--p-info-soft); color: var(--p-info); }
+.mrep-gpp-status[data-tone="pos"] { background: var(--p-pos-soft); color: var(--p-pos); }
+
+

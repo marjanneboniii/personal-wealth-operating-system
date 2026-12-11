@@ -31,6 +31,7 @@ import Icon from "@/components/ui/Icon";
 import { D, Decimal } from "@/domain/decimal";
 import { currencyLabel, faCount, formatJalaliIso, formatMoney, formatNumber, formatPct, formatSignedMoney, formatSignedMoneyFromUsd, jalaliMonthKey, jalaliMonthLabel, jalaliMonthLength, jalaliToIso, toFaDigits, toIrtMoney, toJalali, todayIso, toneColor, trendTone, JALALI_MONTHS } from "@/lib/format";
 import { getLatestUsdIrtRate } from "@/lib/fx";
+import { getFxRateHistory } from "@/features/fx/rates";
 import { getCurrentNetWorth } from "@/features/portfolio/service";
 
 export const dynamic = "force-dynamic";
@@ -103,7 +104,7 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
     return [...seen.values()].sort((a, b) => a.entryDate.localeCompare(b.entryDate));
   };
 
-  const [nw, flow, pnl, totals, debts, projection, fx, monthCats, monthIncome, daily, periodTxs] = await Promise.all([
+  const [nw, flow, pnl, totals, debts, projection, fx, fxHistory, monthCats, monthIncome, daily, periodTxs] = await Promise.all([
     getCurrentNetWorth(),
     getCashflow(12),
     getRealizedPnl(),
@@ -111,6 +112,7 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
     listDebts(),
     projectCashflow(12),
     getLatestUsdIrtRate(),
+    getFxRateHistory("USD", "IRT", 400).catch(() => []),
     getFlowByCategory(0, undefined, "expense", { from: monthFrom, to: monthTo }, true),
     getFlowByCategory(0, undefined, "income", { from: monthFrom, to: monthTo }),
     getDailyOutflow(jalaliToIso(heatYear, 1, 1), jalaliToIso(heatYear + 1, 1, 1)),
@@ -118,7 +120,17 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
   ]);
 
   const rate = fx.rate;
-  const periodReport = buildPeriodFinancialReport(periodTxs, month, periodMonths, rate);
+  const STABLE_SYMBOLS = new Set(["USDT", "USDC", "USDS", "USDE", "USDG", "PYUSD"]);
+  const realizedStablecoinPnlToman = pnl.bySymbol
+    .filter((s) => STABLE_SYMBOLS.has(s.symbol.toUpperCase()))
+    .reduce((acc, s) => acc.add(s.pnlToman), Decimal.zero())
+    .toFixed(0);
+  const periodReport = buildPeriodFinancialReport(periodTxs, month, periodMonths, rate, {
+    fxHistory: fxHistory.map((h) => ({ effectiveDate: h.effectiveDate, rate: h.rate })),
+    liquidToman: nw.liquidToman,
+    totalLiabilitiesToman: nw.totalLiabilitiesToman,
+    realizedStablecoinPnlToman,
+  });
   const toIrt = (usd: string | number) => toIrtMoney(usd, rate);
 
   // «بدهی و بازپرداخت» is about what the user OWES. Receivables come back from
