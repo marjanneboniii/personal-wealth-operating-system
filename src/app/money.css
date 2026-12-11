@@ -5502,6 +5502,12 @@ a.month-picker-cell:hover { background: var(--hover); }
 .mrep[data-capture] .mrep-st-desktop-table,
 .mrep[data-capture] .mrep-fx-desktop-table { display: block !important; }
 .mrep[data-capture] .mrep-tx-desktop-table { display: table !important; }
+@media (min-width: 641px) {
+  .mrep-gpp-mobile-list,
+  .mrep-st-mobile-list,
+  .mrep-fx-mobile-list,
+  .mrep-tx-mobile-list { display: none; }
+}
 .mrep[data-capture] .mrep-gpp-mobile-list,
 .mrep[data-capture] .mrep-st-mobile-list,
 .mrep[data-capture] .mrep-fx-mobile-list,
@@ -8739,7 +8745,7 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 .mrep-gpp-status[data-tone="pos"] { background: var(--p-pos-soft); color: var(--p-pos); }
 
 .mrep-gpp-mobile-list {
-  display: none;
+  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -8800,7 +8806,7 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 .mrep-delta-pill[data-tone="info"] { background: var(--p-info-soft); color: var(--p-info); }
 
 .mrep-st-mobile-list {
-  display: none;
+  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -8847,7 +8853,7 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 }
 
 .mrep-tx-mobile-list {
-  display: none;
+  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -8918,7 +8924,7 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 }
 
 .mrep-fx-mobile-list {
-  display: none;
+  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
