@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { buildPeriodFinancialReport, parseReportPeriod } from "../src/features/ledger/periodReport";
+import type { TxRow } from "../src/features/ledger/queries";
+
+function makeExpense(id: string, entryDate: string, toman: string, bank: string, category: string, parent: string): TxRow {
+  return {
+    id,
+    entryDate,
+    type: "expense",
+    description: `${category}`,
+    status: "posted",
+    source: "manual",
+    categoryName: category,
+    categoryParentName: parent,
+    categoryCode: "5100",
+    categoryParentCode: "5000",
+    categoryNonCash: false,
+    reviewed: true,
+    tags: [],
+    fxIrtAmount: toman,
+    lines: [
+      { account: "هزینه متفرقه", accountType: "expense", symbol: "IRT", decimals: 0, quantity: toman, baseValue: "10", memo: null },
+      { account: bank, accountType: "asset", symbol: "IRT", decimals: 0, quantity: `-${toman}`, baseValue: "-10", memo: null },
+    ],
+  };
+}
+
+function makeIncome(id: string, entryDate: string, toman: string, bank: string): TxRow {
+  return {
+    id,
+    entryDate,
+    type: "income",
+    description: "درآمد ماهانه",
+    status: "posted",
+    source: "manual",
+    categoryName: "حقوق",
+    categoryParentName: "درآمد",
+    categoryCode: "4100",
+    categoryParentCode: "4000",
+    categoryNonCash: false,
+    reviewed: true,
+    tags: [],
+    fxIrtAmount: toman,
+    lines: [
+      { account: bank, accountType: "asset", symbol: "IRT", decimals: 0, quantity: toman, baseValue: "50", memo: null },
+      { account: "درآمد", accountType: "income", symbol: "IRT", decimals: 0, quantity: `-${toman}`, baseValue: "-50", memo: null },
+    ],
+  };
+}
+
+test("parseReportPeriod supports 1m, 3m, 6m, 9m and 12m", () => {
+  assert.equal(parseReportPeriod(undefined), 1);
+  assert.equal(parseReportPeriod("3"), 3);
+  assert.equal(parseReportPeriod("6m"), 6);
+  assert.equal(parseReportPeriod("9"), 9);
+  assert.equal(parseReportPeriod("12m"), 12);
+});
+
+test("buildPeriodFinancialReport detects decreasing expense trajectory and bank/stablecoin engineering", () => {
+  // 1405-07 (Mehr): 2026-09-23..2026-10-22
+  // 1405-08 (Aban): 2026-10-23..2026-11-21
+  // 1405-09 (Azar): 2026-11-22..2026-12-21
+  const txs: TxRow[] = [
+    makeIncome("inc-1", "2026-10-01", "20000000", "بانک سامان"),
+    makeExpense("exp-1", "2026-10-05", "10000000", "بانک شهر", "مرغ", "خوراک"),
+    makeExpense("exp-2", "2026-11-05", "6000000", "بانک شهر", "مرغ", "خوراک"),
+    makeExpense("exp-3", "2026-12-05", "3000000", "بانک سامان", "دارو", "سلامت"),
+    {
+      id: "fx-1",
+      entryDate: "2026-12-06",
+      type: "fx",
+      description: "فروش ۱۰۰ تتر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "10000000",
+      lines: [
+        { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: "-100", baseValue: "-100", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "10000000", baseValue: "100", memo: null },
+      ],
+    },
+    {
+      id: "tr-1",
+      entryDate: "2026-12-07",
+      type: "transfer",
+      description: "انتقال از تومان - بیت‌پین به بانک شهر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "9950000",
+      lines: [
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-10000000", baseValue: "-100", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "9950000", baseValue: "99.5", memo: null },
+        { account: "کارمزد بانکی", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "50000", baseValue: "0.5", memo: null },
+      ],
+    },
+  ];
+
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 9 }, 3, "100000");
+  assert.equal(report.periodMonths, 3);
+  assert.equal(report.monthlySeries.length, 3);
+  assert.equal(report.expenseTrajectory.direction, "decreasing");
+  assert.equal(report.expenseTrajectory.decreasingCategories[0]?.name, "خوراک");
+  assert.equal(report.bankEngineering.accounts.length, 2);
+  assert.equal(report.stablecoinEngineering.totalTomanOut, "10000000");
+  assert.equal(report.stablecoinEngineering.totalBankNetToman, "9950000");
+  assert.equal(report.stablecoinEngineering.totalTransferFeeToman, "50000");
+  assert.equal(report.stablecoinEngineering.byMonth.length, 3);
+});

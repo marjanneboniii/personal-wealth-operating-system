@@ -1,15 +1,25 @@
 import Link from "next/link";
 import { ensureAuth } from "@/lib/authGuard";
 import { seedIfEmpty } from "@/db/seed";
-import {
+import * as ledgerQueries from "@/features/ledger/queries";
+const {
   getCashflow,
   getDailyOutflow,
   getExpenseIncomeTotals,
   getRealizedPnl,
-} from "@/features/ledger/queries";
+} = ledgerQueries;
+import {
+  buildPeriodFinancialReport,
+  parseReportPeriod,
+  REPORT_PERIOD_OPTIONS,
+  reportPeriodWindow,
+} from "@/features/ledger/periodReport";
+import { reportMonthKey, shiftReportMonth } from "@/features/ledger/monthlyReport";
 import { getFlowByCategory, type CategoryFlowRow } from "@/features/categories/service";
 import MonthPicker from "@/components/reports/MonthPicker";
 import SpendHeatmap from "@/components/reports/SpendHeatmap";
+import FinancialReportSheet from "@/components/reports/FinancialReportSheet";
+import ReportPrint from "@/components/transactions/ReportPrint";
 import { listDebts, projectCashflow } from "@/features/planning/service";
 import { isReceivable } from "@/features/planning/obligations";
 import { PageHeader, Progress, Section, SectionLink } from "@/components/ui/Card";
@@ -39,20 +49,22 @@ function parseMonthKey(raw: string | string[] | undefined): { y: number; m: numb
 }
 
 export default async function ReportsPage(rawProps: { searchParams?: SearchParams }) {
-  await ensureAuth();
+  const authUser = (await ensureAuth()) as { id?: string } | undefined;
   await seedIfEmpty();
   const sp = (await rawProps?.searchParams) ?? {};
   const today = todayIso();
   const nowJ = toJalali(today);
-  // The month on show: ?ماه from the picker, never after this month.
+  // The month on show: ?month from the picker, never after this month.
   const picked = parseMonthKey(sp.month);
   const month = picked && (picked.y < nowJ.y || (picked.y === nowJ.y && picked.m <= nowJ.m)) ? picked : { y: nowJ.y, m: nowJ.m };
+  const periodMonths = parseReportPeriod(sp.period);
+  const periodWin = reportPeriodWindow(month, periodMonths);
   const monthFrom = jalaliToIso(month.y, month.m, 1);
   const monthTo = month.m === 12 ? jalaliToIso(month.y + 1, 1, 1) : jalaliToIso(month.y, month.m + 1, 1);
   const heatYearRaw = Number(typeof sp.hy === "string" ? sp.hy : NaN);
   const heatYear = Number.isInteger(heatYearRaw) && heatYearRaw >= 1390 && heatYearRaw <= nowJ.y ? heatYearRaw : nowJ.y;
 
-  const [nw, flow, pnl, totals, debts, projection, fx, monthCats, monthIncome, daily] = await Promise.all([
+  const [nw, flow, pnl, totals, debts, projection, fx, monthCats, monthIncome, daily, periodTxs] = await Promise.all([
     getCurrentNetWorth(),
     getCashflow(12),
     getRealizedPnl(),
@@ -63,9 +75,13 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
     getFlowByCategory(0, undefined, "expense", { from: monthFrom, to: monthTo }, true),
     getFlowByCategory(0, undefined, "income", { from: monthFrom, to: monthTo }),
     getDailyOutflow(jalaliToIso(heatYear, 1, 1), jalaliToIso(heatYear + 1, 1, 1)),
+    typeof ledgerQueries.getTransactions === "function"
+      ? ledgerQueries.getTransactions({ from: periodWin.from, to: periodWin.to, sort: "old", limit: 2500, userId: authUser?.id })
+      : Promise.resolve([]),
   ]);
 
   const rate = fx.rate;
+  const periodReport = buildPeriodFinancialReport(periodTxs, month, periodMonths, rate);
   const toIrt = (usd: string | number) => toIrtMoney(usd, rate);
 
   // «بدهی و بازپرداخت» is about what the user OWES. Receivables come back from
@@ -144,7 +160,11 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
   const monthExpense = flowRow ? flowRow.outT : monthGroups.reduce((sum, [, v]) => sum.add(v), D(0));
   const monthIncomeToman = flowRow ? flowRow.inT : monthIncome.reduce((sum, r) => sum.add(catToman(r)), D(0));
   const monthName = `${JALALI_MONTHS[month.m - 1]} ${toFaDigits(String(month.y))}`;
-  const monthHref = (y: number, m: number) => `/reports?month=${y}-${String(m).padStart(2, "0")}#month-report`;
+  const monthHref = (y: number, m: number) => `/reports?period=${periodMonths}&month=${y}-${String(m).padStart(2, "0")}#month-report`;
+  const prevMonth = shiftReportMonth(month, -1);
+  const nextMonth = shiftReportMonth(month, 1);
+  const isCurrentOrFuture = month.y > nowJ.y || (month.y === nowJ.y && month.m >= nowJ.m);
+  const pdfFileName = `${periodReport.periodLabel} ${monthName}`;
 
   const dailyToman = new Map(
     daily.map((d) => [d.date, Number(d.outflowToman ?? (rate ? D(d.outflow).mul(rate).toFixed(0) : d.outflow))]),
@@ -161,6 +181,49 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
           </>
         }
       />
+
+      {/* ── Official Multi-Period HQ PDF & Financial Engineering Report Hub ── */}
+      <section className="mrep-page" aria-label="گزارش‌های رسمی دوره‌ای و مهندسی مالی">
+        <div className="mrep-toolbar">
+          <div className="mrep-period-tabs" role="tablist" aria-label="بازه گزارش">
+            {REPORT_PERIOD_OPTIONS.map((opt) => (
+              <Link
+                key={opt.months}
+                href={`/reports?period=${opt.months}&month=${reportMonthKey(month)}`}
+                className="mrep-period-tab"
+                data-active={periodMonths === opt.months ? "true" : undefined}
+              >
+                {opt.shortLabel}
+              </Link>
+            ))}
+          </div>
+          <div className="mrep-months">
+            <Link
+              href={`/reports?period=${periodMonths}&month=${reportMonthKey(prevMonth)}`}
+              className="icon-btn"
+              aria-label={`ماه قبل، ${JALALI_MONTHS[prevMonth.m - 1]} ${toFaDigits(String(prevMonth.y))}`}
+            >
+              <Icon name="chevron-right" size={16} />
+            </Link>
+            <b>{monthName}</b>
+            {isCurrentOrFuture ? (
+              <span className="icon-btn" data-disabled aria-disabled="true">
+                <Icon name="chevron-left" size={16} />
+              </span>
+            ) : (
+              <Link
+                href={`/reports?period=${periodMonths}&month=${reportMonthKey(nextMonth)}`}
+                className="icon-btn"
+                aria-label={`ماه بعد، ${JALALI_MONTHS[nextMonth.m - 1]} ${toFaDigits(String(nextMonth.y))}`}
+              >
+                <Icon name="chevron-left" size={16} />
+              </Link>
+            )}
+          </div>
+          <ReportPrint targetId="financial-report-sheet" fileName={pdfFileName} />
+        </div>
+        <FinancialReportSheet report={periodReport} issuedDateIso={today} sheetId="financial-report-sheet" />
+      </section>
 
       {/* ── Dark Ink 12-Month Executive Summary Hero ── */}
       <section className="rpt-hero" aria-label="خلاصهٔ ۱۲ ماه">
