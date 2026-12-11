@@ -8,12 +8,12 @@ const SHEET_PX = 794;
 const PAGE_MM = { w: 210, h: 297, x: 11, y: 12 };
 const FOOTER_PX = 40;
 /** Per-page canvas pixel ceiling (keeps iOS Safari/PWA well within WebKit limits). */
-const MAX_CANVAS_PIXELS = 4_000_000;
+const MAX_CANVAS_PIXELS = 3_000_000;
 const TRANSPARENT_PIXEL =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 /** A page may end only where one of these begins — never through a line of text. */
 const BREAK_BEFORE =
-  ".mrep > *, .mrep-section > *, .mrep-cols > *, .mrep-shares > li, .mrep-top > li, .mrep-acct-grid > li, .mrep-stable-paths > li, .mrep-table tr, .mrep-foot > p";
+  ".mrep > *, .mrep-section > h2, .mrep-section > :not(h2):not(h2 + *), .mrep-cols > *, .mrep-shares > li, .mrep-top > li, .mrep-acct-grid > li, .mrep-stable-paths > li, .mrep-table tbody tr:not(:first-child), .mrep-foot > p";
 
 /** Greedy page cuts at the last allowed break that fits; a block taller than a page is cut where it must be. */
 function pageCuts(height: number, pageHeight: number, breaks: number[]): number[] {
@@ -42,30 +42,94 @@ function blobToDataUrl(blob: Blob): Promise<string> {
  * and gracefully hide any external CORS-blocked or non-image response so
  * canvas export never throws or falls back to the OS print dialog.
  */
+function localLogoFallbackFor(img: HTMLImageElement, src: string): string {
+  const hint = `${src} ${img.closest("[aria-label]")?.getAttribute("aria-label") ?? ""} ${img.closest("[title]")?.getAttribute("title") ?? ""}`.toLowerCase();
+  if (/tether|usdt|تتر/.test(hint)) return "/ir-icons/crypto/usdt.png";
+  if (/usd-coin|usdc|یو اس دی سی/.test(hint)) return "/ir-icons/crypto/usdc.svg";
+  if (/bitcoin|btc|بیت[‌\s]?کوین/.test(hint)) return "/ir-icons/crypto/btc.svg";
+  if (/ethereum|eth|اتریوم/.test(hint)) return "/ir-icons/crypto/eth.svg";
+  if (/binance|bnb|بایننس/.test(hint)) return "/ir-icons/crypto/bnb.svg";
+  return "/ir-icons/defaults/asset.svg";
+}
+
+async function fetchAsDataUrl(url: string, timeoutMs = 6000): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const isSameOrigin = url.startsWith("/") || url.startsWith(window.location.origin);
+    const res = await fetch(url, {
+      mode: isSameOrigin ? "same-origin" : "cors",
+      credentials: isSameOrigin ? "same-origin" : "omit",
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob.type.startsWith("image/")) return null;
+    const rawUrl = await blobToDataUrl(blob);
+    if (blob.size <= 40_000 || blob.type === "image/svg+xml") return rawUrl;
+    try {
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("img load failed"));
+        img.src = rawUrl;
+      });
+      const dim = 96;
+      const c = document.createElement("canvas");
+      c.width = dim;
+      c.height = dim;
+      const ctx = c.getContext("2d");
+      if (!ctx) return rawUrl;
+      ctx.drawImage(img, 0, 0, dim, dim);
+      return c.toDataURL("image/png");
+    } catch {
+      return rawUrl;
+    }
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Inline all <img> elements as data URLs before html-to-image renders,
+ * deduplicating requests by URL and falling back to local icons when an
+ * external CDN image is CORS-blocked or unreachable.
+ */
 async function prepareImagesForCapture(root: HTMLElement): Promise<void> {
   const imgs = [...root.querySelectorAll("img")];
+  const cache = new Map<string, Promise<string | null>>();
+
+  const loadCached = (url: string): Promise<string | null> => {
+    let p = cache.get(url);
+    if (!p) {
+      p = fetchAsDataUrl(url);
+      cache.set(url, p);
+    }
+    return p;
+  };
+
   await Promise.all(
     imgs.map(async (img) => {
+      img.loading = "eager";
+      img.decoding = "sync";
       const src = img.getAttribute("src") || img.src;
       if (!src || src.startsWith("data:")) return;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 2500);
-      try {
-        const res = await fetch(src, {
-          mode: "cors",
-          credentials: "same-origin",
-          signal: controller.signal,
-        });
-        if (!res.ok) throw new Error("fetch failed");
-        const blob = await res.blob();
-        if (!blob.type.startsWith("image/")) throw new Error("not an image");
-        const dataUrl = await blobToDataUrl(blob);
+
+      let dataUrl = await loadCached(src);
+      if (!dataUrl) {
+        const fallbackUrl = localLogoFallbackFor(img, src);
+        dataUrl = await loadCached(fallbackUrl);
+      }
+
+      if (dataUrl) {
         img.src = dataUrl;
         img.removeAttribute("srcset");
-      } catch {
+      } else {
+        img.src = TRANSPARENT_PIXEL;
+        img.removeAttribute("srcset");
         img.style.display = "none";
-      } finally {
-        clearTimeout(timer);
       }
     }),
   );
@@ -280,6 +344,11 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const copy = sheet.cloneNode(true) as HTMLElement;
       copy.removeAttribute("id");
       copy.dataset.capture = "";
+      copy
+        .querySelectorAll(
+          ".mrep-gpp-mobile-list, .mrep-st-mobile-list, .mrep-fx-mobile-list, .mrep-tx-mobile-list",
+        )
+        .forEach((el) => el.remove());
       await prepareImagesForCapture(copy);
       frame.appendChild(copy);
       (sheet.parentElement ?? document.body).appendChild(frame);
@@ -289,6 +358,19 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const breaks = [...copy.querySelectorAll<HTMLElement>(BREAK_BEFORE)].map((el) =>
         Math.floor(el.getBoundingClientRect().top - top),
       );
+      const windowedBodies = [...copy.querySelectorAll<HTMLTableSectionElement>(".mrep-table tbody")]
+        .filter((tbody) => tbody.children.length > 30)
+        .map((tbody) => {
+          const rows = [...tbody.children].filter(
+            (el): el is HTMLTableRowElement => el instanceof HTMLTableRowElement,
+          );
+          const measured = rows.map((el) => {
+            const r = el.getBoundingClientRect();
+            return { el, top: r.top - top, bottom: r.bottom - top };
+          });
+          return { tbody, rows: measured };
+        });
+
       const contentW = PAGE_MM.w - 2 * PAGE_MM.x;
       const maxPagePx = Math.floor(((PAGE_MM.h - 2 * PAGE_MM.y) / contentW) * SHEET_PX);
       const isMultiPage = height > maxPagePx;
@@ -297,7 +379,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const cuts = pageCuts(height, pagePx, breaks);
       const totalPages = cuts.length - 1;
       const ios = isIosDevice();
-      const maxRatio = ios ? 1.5 : 2;
+      const maxRatio = ios ? 1.35 : 2;
 
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
       const viewport = document.createElement("div");
@@ -317,11 +399,44 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       }
 
       for (let i = 0; i < totalPages; i++) {
-        const sliceH = Math.max(1, cuts[i + 1] - cuts[i]);
+        const sliceTop = cuts[i];
+        const sliceBottom = cuts[i + 1];
+        const sliceH = Math.max(1, sliceBottom - sliceTop);
         viewport.style.height = `${sliceH}px`;
-        copy.style.marginTop = `${-cuts[i]}px`;
+        copy.style.marginTop = `${-sliceTop}px`;
 
-        const ratio = Math.min(maxRatio, Math.sqrt(MAX_CANVAS_PIXELS / (SHEET_PX * sliceH)));
+        for (const wb of windowedBodies) {
+          const firstIdx = wb.rows.findIndex((r) => r.bottom > sliceTop - 8);
+          const frag = document.createDocumentFragment();
+          if (firstIdx === -1) {
+            const totalH = Math.max(0, wb.rows[wb.rows.length - 1].bottom - wb.rows[0].top);
+            if (totalH > 0) {
+              const spacer = document.createElement("tr");
+              spacer.setAttribute("aria-hidden", "true");
+              spacer.innerHTML = `<td colspan="99" style="height:${totalH}px;padding:0;border:0;background:transparent"></td>`;
+              frag.appendChild(spacer);
+            }
+          } else {
+            let lastIdx = firstIdx;
+            while (lastIdx + 1 < wb.rows.length && wb.rows[lastIdx + 1].top < sliceBottom + 8) {
+              lastIdx++;
+            }
+            const beforeH = Math.max(0, wb.rows[firstIdx].top - wb.rows[0].top);
+            if (beforeH > 0) {
+              const spacer = document.createElement("tr");
+              spacer.setAttribute("aria-hidden", "true");
+              spacer.innerHTML = `<td colspan="99" style="height:${beforeH}px;padding:0;border:0;background:transparent"></td>`;
+              frag.appendChild(spacer);
+            }
+            for (let k = firstIdx; k <= lastIdx; k++) {
+              frag.appendChild(wb.rows[k].el);
+            }
+          }
+          wb.tbody.replaceChildren(frag);
+        }
+
+        const maxPx = ios ? 2_200_000 : MAX_CANVAS_PIXELS;
+        const ratio = Math.min(maxRatio, Math.sqrt(maxPx / (SHEET_PX * sliceH)));
         const baseOptions = {
           width: SHEET_PX,
           height: sliceH,
@@ -332,19 +447,33 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
 
         let sliceCanvas: HTMLCanvasElement;
         try {
-          sliceCanvas = await toCanvas(viewport, {
-            ...baseOptions,
-            pixelRatio: ratio,
-            skipFonts: useSkipFonts,
-            ...(fontEmbedCSS && !useSkipFonts ? { fontEmbedCSS } : {}),
-          });
-        } catch {
-          useSkipFonts = true;
-          sliceCanvas = await toCanvas(viewport, {
-            ...baseOptions,
-            pixelRatio: ratio,
-            skipFonts: true,
-          });
+          try {
+            sliceCanvas = await toCanvas(viewport, {
+              ...baseOptions,
+              pixelRatio: ratio,
+              skipFonts: useSkipFonts,
+              ...(fontEmbedCSS && !useSkipFonts ? { fontEmbedCSS } : {}),
+            });
+          } catch {
+            useSkipFonts = true;
+            try {
+              sliceCanvas = await toCanvas(viewport, {
+                ...baseOptions,
+                pixelRatio: ratio,
+                skipFonts: true,
+              });
+            } catch {
+              sliceCanvas = await toCanvas(viewport, {
+                ...baseOptions,
+                pixelRatio: 1,
+                skipFonts: true,
+              });
+            }
+          }
+        } finally {
+          for (const wb of windowedBodies) {
+            wb.tbody.replaceChildren(...wb.rows.map((r) => r.el));
+          }
         }
 
         const scale = sliceCanvas.width / SHEET_PX;
@@ -361,11 +490,11 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           ctx.fillRect(0, 0, page.width, page.height);
           ctx.drawImage(sliceCanvas, 0, 0);
           drawCenteredPageFooter(ctx, page.width, sliceCanvas.height, scale, i + 1, totalPages);
-          pageDataUrl = page.toDataURL("image/jpeg", 0.92);
+          pageDataUrl = page.toDataURL("image/jpeg", 0.85);
           page.width = 0;
           page.height = 0;
         } else {
-          pageDataUrl = sliceCanvas.toDataURL("image/jpeg", 0.92);
+          pageDataUrl = sliceCanvas.toDataURL("image/jpeg", 0.85);
         }
 
         sliceCanvas.width = 0;
@@ -403,9 +532,9 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
         {busy ? "در حال ساخت PDF…" : "دانلود PDF"}
       </button>
       {pendingBlob && (
-        <button type="button" className="btn btn-secondary" onClick={savePendingBlob}>
+        <button type="button" className="btn btn-primary" onClick={savePendingBlob}>
           <Icon name="download" size={15} />
-          ذخیره فایل PDF آماده
+          فایل PDF آماده است — برای ذخیره بزنید
         </button>
       )}
       {error && <small className="mrep-print-err">{error}</small>}

@@ -324,13 +324,17 @@ export function buildPeriodFinancialReport(
   }
 
   // Build individual monthly reports + aggregate report
+  const consumedTransferGross = new Map<string, Decimal>();
   const perMonthReports: { month: ReportMonth; key: string; report: MonthlyReport }[] =
     window.months.map((m) => {
       const key = reportMonthKey(m);
       return {
         month: m,
         key,
-        report: buildMonthlyReport(byMonthTx.get(key) ?? [], m, rate),
+        report: buildMonthlyReport(byMonthTx.get(key) ?? [], m, rate, {
+          contextTxs: inWindowTxs,
+          consumedTransferGross,
+        }),
       };
     });
 
@@ -548,25 +552,14 @@ export function buildPeriodFinancialReport(
   const topOutflowAcct = [...bankAccounts].sort((a, b) => D(b.outflow).cmp(D(a.outflow)))[0];
 
   // ── 3. Deep Financial Engineering of Stablecoins (Monthly + Cumulative) ──
-  const stTotalOut = D(aggregate.stablecoinLiquidity.totalTomanOut);
-  const stBankNet = D(aggregate.stablecoinLiquidity.totalBankNetToman);
-  const stFee = D(aggregate.stablecoinLiquidity.totalTransferFeeToman);
-  const feeRatioPct = stTotalOut.gt(0) ? Number(stFee.div(stTotalOut).mul(100).toFixed(2)) : null;
-
   const totalCashNeeds = D(aggregate.expense)
     .add(aggregate.debtPaid)
     .add(aggregate.plannedPurchase);
-  const fundingDependencyPct =
-    totalCashNeeds.gt(0) && stBankNet.gt(0)
-      ? Number(stBankNet.div(totalCashNeeds).mul(100).toFixed(1))
-      : null;
 
   const totalSoldCoins = aggregate.stablecoinLiquidity.items.reduce(
     (s, item) => s.add(item.soldQty),
     Decimal.zero(),
   );
-  const weightedAvgUsdRate =
-    totalSoldCoins.gt(0) && stTotalOut.gt(0) ? stTotalOut.div(totalSoldCoins).toFixed(0) : null;
 
   const STABLE_SET = new Set(["USDT", "USDC", "USDS", "USDE", "USDG", "PYUSD"]);
   const classifyTrend = (
@@ -740,6 +733,17 @@ export function buildPeriodFinancialReport(
     budgetPct: sumPurposeTotal.gt(0) ? Number(sumBudget.div(sumPurposeTotal).mul(100).toFixed(1)) : 0,
     reservePct: sumPurposeTotal.gt(0) ? Number(sumReserve.div(sumPurposeTotal).mul(100).toFixed(1)) : 0,
   };
+
+  const stTotalOut = stablecoinByMonth.reduce((s, m) => s.add(m.soldToman), Decimal.zero());
+  const stBankNet = stablecoinByMonth.reduce((s, m) => s.add(m.bankNetToman), Decimal.zero());
+  const stFee = stablecoinByMonth.reduce((s, m) => s.add(m.transferFeeToman), Decimal.zero());
+  const feeRatioPct = stTotalOut.gt(0) ? Number(stFee.div(stTotalOut).mul(100).toFixed(2)) : null;
+  const fundingDependencyPct =
+    totalCashNeeds.gt(0) && stBankNet.gt(0)
+      ? Number(stBankNet.div(totalCashNeeds).mul(100).toFixed(1))
+      : null;
+  const weightedAvgUsdRate =
+    totalSoldCoins.gt(0) && stTotalOut.gt(0) ? stTotalOut.div(totalSoldCoins).toFixed(0) : null;
 
   const fxOpportunityDeltaToman =
     rate && D(rate).gt(0) && totalSoldCoins.gt(0)
@@ -1161,9 +1165,9 @@ export function buildPeriodFinancialReport(
       accounts: bankAccounts,
     },
     stablecoinEngineering: {
-      totalTomanOut: aggregate.stablecoinLiquidity.totalTomanOut,
-      totalBankNetToman: aggregate.stablecoinLiquidity.totalBankNetToman,
-      totalTransferFeeToman: aggregate.stablecoinLiquidity.totalTransferFeeToman,
+      totalTomanOut: stTotalOut.toFixed(0),
+      totalBankNetToman: stBankNet.toFixed(0),
+      totalTransferFeeToman: stFee.toFixed(0),
       totalSoldCoins: totalSoldCoins.toFixed(2).replace(/\.?0+$/, "") || "0",
       totalBoughtCoins: totalBoughtCoinsAll.toFixed(2).replace(/\.?0+$/, "") || "0",
       netCoins: netCoinsAll.toFixed(2).replace(/\.?0+$/, "") || "0",
