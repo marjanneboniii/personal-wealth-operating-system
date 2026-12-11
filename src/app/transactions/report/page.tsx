@@ -8,5 +8,5 @@ export default async function LegacyTransactionReportRedirect({ searchParams }: 
   if (typeof sp.month === "string" && sp.month) qs.set("month", sp.month);
   if (typeof sp.period === "string" && sp.period) qs.set("period", sp.period);
   const query = qs.toString();
-  redirect(query ? `/reports?${query}` : "/reports");
+  redirect(query ? `/periodic-reports?${query}` : "/periodic-reports");
 }

@@ -30,6 +30,21 @@ function signedToman(v: string) {
   return formatSignedMoney(v, "IRT");
 }
 
+function compactToman(v: string) {
+  const n = D(v);
+  if (n.lte(0)) return "۰";
+  if (n.gte(1_000_000_000)) {
+    return `${toFaDigits(n.div(1_000_000_000).toFixed(1).replace(/\.0$/, ""))} م.ت`;
+  }
+  if (n.gte(1_000_000)) {
+    return `${toFaDigits(n.div(1_000_000).toFixed(1).replace(/\.0$/, ""))} م`;
+  }
+  if (n.gte(1_000)) {
+    return `${toFaDigits(n.div(1_000).toFixed(0))} ه`;
+  }
+  return toFaDigits(n.toFixed(0));
+}
+
 function rowTone(row: ReportRow): "income" | "expense" | "planned" | "debt" | "transfer" | "noncash" | "asset" {
   if (row.nonCash) return "noncash";
   if (row.isPlannedPurchase) return "planned";
@@ -40,14 +55,24 @@ function rowTone(row: ReportRow): "income" | "expense" | "planned" | "debt" | "t
   return "asset";
 }
 
-function SectionTitle({ icon, tone, title, count }: { icon: IconName; tone: string; title: string; count?: number }) {
+function SectionTitle({
+  icon,
+  tone,
+  title,
+  countLabel,
+}: {
+  icon: IconName;
+  tone: string;
+  title: string;
+  countLabel?: string;
+}) {
   return (
     <h2 style={{ "--sec-tone": tone } as CSSProperties}>
       <span className="mrep-sec-icon" aria-hidden="true">
         <Icon name={icon} size={15} />
       </span>
       <span className="mrep-sec-text">{title}</span>
-      {count != null && <span className="mrep-sec-count num">{faCount(count)}</span>}
+      {countLabel && <span className="mrep-sec-count num">{countLabel}</span>}
     </h2>
   );
 }
@@ -69,28 +94,26 @@ function Shares({
         const color = palette[idx % palette.length];
         const pct = Math.round(g.share * 100);
         return (
-          <li key={g.name} style={{ "--c": color } as CSSProperties}>
-            <div className="mrep-share-row">
+          <li key={g.name} style={{ "--share-tone": color } as CSSProperties}>
+            <div className="mrep-share">
               <span className="mrep-share-name">
                 {kind === "expense" ? (
                   <TxReviewExpenseLogo groupCode={g.code} categoryName={g.name} size={24} />
                 ) : (
                   <TxReviewIncomeLogo categoryCode={g.code} categoryName={g.name} size={24} />
                 )}
-                <b>{g.name}</b>
+                <b className="mrep-share-label">{g.name}</b>
               </span>
-              <span className="mrep-share-right">
-                <span className="mrep-pct num">{formatPct(pct, 0)}</span>
-                <span className="money-nowrap">{toman(g.toman)}</span>
-              </span>
-            </div>
-            <div className="mrep-bar" aria-hidden="true">
-              <i style={{ width: `${Math.min(100, Math.max(2, g.share * 100))}%` }} />
+              <span className="mrep-share-pct num">{formatPct(pct, 0)}</span>
+              <span className="mrep-share-amount money-nowrap">{toman(g.toman)}</span>
+              <div className="mrep-bar" aria-hidden="true">
+                <span style={{ width: `${Math.min(100, Math.max(2, g.share * 100))}%` }} />
+              </div>
             </div>
             {leaves && g.leaves.length > 0 && (
               <div className="mrep-leaves">
                 {g.leaves.slice(0, 4).map((l) => (
-                  <span key={l.name} className="mrep-leaf">
+                  <span key={l.name} className="mrep-leaf-pill">
                     <span>{l.name}</span>
                     <b className="money-nowrap">{toman(l.toman)}</b>
                   </span>
@@ -129,7 +152,7 @@ const TRAJECTORY_META = {
   stable: {
     label: "مسیر پایدار هزینه‌ها",
     tone: "info",
-    icon: "activity" as IconName,
+    icon: "networth" as IconName,
     desc: "مخارج جاری در این بازه نوسان جهت‌دار محسوسی نداشته است.",
   },
   insufficient: {
@@ -197,8 +220,12 @@ export default function FinancialReportSheet({
   const stEng = report.stablecoinEngineering;
   const fxEng = report.fxMacroEngineering;
 
-  // For multi-month reports, list up to 35 most impactful transactions to keep PDF crisp & fast
   const displayRows = isMultiMonth ? r.rows.slice(0, 35) : r.rows;
+
+  const creditCount =
+    r.creditSummary.disbursedItems.length +
+    r.creditSummary.bnplItems.length +
+    r.creditSummary.repaymentItems.length;
 
   return (
     <article className="mrep" id={sheetId} aria-label={`${report.periodLabel} ${titleLabel}`}>
@@ -235,7 +262,7 @@ export default function FinancialReportSheet({
       {/* Primary KPIs */}
       <section className="mrep-kpis" aria-label="خلاصهٔ اعداد دوره">
         <div className="mrep-kpi" data-tone="pos">
-          <div className="mrep-kpi-top">
+          <div className="mrep-kpi-head">
             <span className="mrep-kpi-icon" aria-hidden="true">
               <Icon name="trend-up" size={14} />
             </span>
@@ -246,7 +273,7 @@ export default function FinancialReportSheet({
         </div>
 
         <div className="mrep-kpi" data-tone="neg">
-          <div className="mrep-kpi-top">
+          <div className="mrep-kpi-head">
             <span className="mrep-kpi-icon" aria-hidden="true">
               <Icon name="trend-down" size={14} />
             </span>
@@ -260,7 +287,7 @@ export default function FinancialReportSheet({
         </div>
 
         <div className="mrep-kpi" data-tone={isBalanced ? "pos" : "neg"}>
-          <div className="mrep-kpi-top">
+          <div className="mrep-kpi-head">
             <span className="mrep-kpi-icon" aria-hidden="true">
               <Icon name="scale" size={14} />
             </span>
@@ -271,7 +298,7 @@ export default function FinancialReportSheet({
         </div>
 
         <div className="mrep-kpi" data-tone="info">
-          <div className="mrep-kpi-top">
+          <div className="mrep-kpi-head">
             <span className="mrep-kpi-icon" aria-hidden="true">
               <Icon name="pie" size={14} />
             </span>
@@ -283,40 +310,48 @@ export default function FinancialReportSheet({
       </section>
 
       {totalInOut.gt(0) && (
-        <section className="mrep-ratio mrep-keep" aria-label="نسبت درآمد و هزینه">
+        <section className="mrep-ratio-card mrep-keep" aria-label="نسبت درآمد و هزینه">
           <div className="mrep-ratio-head">
-            <span>تناسب جریان نقدی</span>
+            <b>تناسب جریان نقدی</b>
             <div className="mrep-ratio-legend">
-              <span data-tone="pos">
-                <i /> پوشش با درآمد ({formatPct(incomePct, 0)})
+              <span className="mrep-ratio-key" data-kind="save">
+                <i aria-hidden="true" /> پوشش با درآمد ({formatPct(incomePct, 0)})
               </span>
-              <span data-tone="neg">
-                <i /> کسری دوره ({formatPct(expensePct, 0)})
+              <span className="mrep-ratio-key" data-kind="deficit">
+                <i aria-hidden="true" /> کسری دوره ({formatPct(expensePct, 0)})
               </span>
             </div>
           </div>
-          <div className="mrep-ratio-track" aria-hidden="true">
-            <i style={{ width: `${incomePct}%` }} data-tone="pos" />
-            <i style={{ width: `${expensePct}%` }} data-tone="neg" />
+          <div className="mrep-ratio-bar" aria-hidden="true">
+            <span className="mrep-ratio-seg" style={{ width: `${incomePct}%` }} data-kind="save" />
+            <span className="mrep-ratio-seg" style={{ width: `${expensePct}%` }} data-kind="deficit" />
           </div>
         </section>
       )}
 
       {(D(r.plannedPurchase).gt(0) || D(r.debtPaid).gt(0) || D(r.nonCash).gt(0)) && (
-        <div className="mrep-context mrep-keep">
+        <div className="mrep-aside mrep-keep">
           {D(r.plannedPurchase).gt(0) && (
-            <span className="mrep-context-pill" data-tone="planned">
-              <i /> خریدهای کلان و بودجه‌بندی‌شده: <b className="money-nowrap">{toman(r.plannedPurchase)}</b> (جدا از هزینه جاری)
+            <span className="mrep-aside-chip" data-kind="planned">
+              <i className="mrep-aside-dot" aria-hidden="true" />
+              خریدهای کلان و بودجه‌بندی‌شده:{" "}
+              <strong className="money-nowrap">{toman(r.plannedPurchase)}</strong>{" "}
+              <em>(جدا از هزینه جاری)</em>
             </span>
           )}
           {D(r.debtPaid).gt(0) && (
-            <span className="mrep-context-pill" data-tone="debt">
-              <i /> بازپرداخت بدهی و اقساط: <b className="money-nowrap">{toman(r.debtPaid)}</b> (خروج پول، جزو هزینه نیست)
+            <span className="mrep-aside-chip" data-kind="debt">
+              <i className="mrep-aside-dot" aria-hidden="true" />
+              بازپرداخت بدهی و اقساط:{" "}
+              <strong className="money-nowrap">{toman(r.debtPaid)}</strong>{" "}
+              <em>(خروج پول، جزو هزینه نیست)</em>
             </span>
           )}
           {D(r.nonCash).gt(0) && (
-            <span className="mrep-context-pill" data-tone="noncash">
-              <i /> استهلاک و غیرنقدی: <b className="money-nowrap">{toman(r.nonCash)}</b>
+            <span className="mrep-aside-chip" data-kind="noncash">
+              <i className="mrep-aside-dot" aria-hidden="true" />
+              استهلاک و غیرنقدی:{" "}
+              <strong className="money-nowrap">{toman(r.nonCash)}</strong>
             </span>
           )}
         </div>
@@ -329,7 +364,7 @@ export default function FinancialReportSheet({
             icon={trajMeta.icon}
             tone={trajMeta.tone === "pos" ? "#0f8a7c" : trajMeta.tone === "neg" ? "#be123c" : "#2d64b3"}
             title="تحلیل مسیر کاهشی یا افزایشی هزینه‌ها"
-            count={report.periodMonths}
+            countLabel={`${faCount(report.periodMonths)} ماه`}
           />
           <div className="mrep-eng-card" data-tone={trajMeta.tone}>
             <div className="mrep-eng-head">
@@ -365,7 +400,6 @@ export default function FinancialReportSheet({
               </div>
             </div>
 
-            {/* Monthly Expense Trajectory Bars */}
             {report.monthlySeries.length > 0 && (
               <div className="mrep-traj-bars" role="img" aria-label="روند ماهانه هزینه‌ها">
                 {report.monthlySeries.map((pt) => {
@@ -376,9 +410,7 @@ export default function FinancialReportSheet({
                   const deltaDown = pt.expenseDeltaPct !== null && pt.expenseDeltaPct < 0;
                   return (
                     <div key={pt.key} className="mrep-traj-col">
-                      <span className="mrep-traj-amt num">
-                        {D(pt.expense).gt(0) ? toman(pt.expense).replace(" تومان", "") : "۰"}
-                      </span>
+                      <span className="mrep-traj-amt num">{compactToman(pt.expense)}</span>
                       <div className="mrep-traj-track">
                         <i
                           style={{ height: `${Math.round(ratio * 100)}%` }}
@@ -452,14 +484,14 @@ export default function FinancialReportSheet({
       {(D(fxEng.totalExpenseUsd).gt(0) || D(fxEng.totalIncomeUsd).gt(0) || fxEng.endRate !== null || fxEng.runwayMonths !== null) && (
         <section className="mrep-section mrep-keep">
           <SectionTitle
-            icon="activity"
+            icon="networth"
             tone="#7c3aed"
             title={
               isMultiMonth
                 ? "اثر رشد قیمت تتر بر هزینه‌ها، درآمد و دوام نقدینگی"
                 : "وضعیت نرخ تتر، ارزش دلاری مخارج و دوام نقدینگی"
             }
-            count={isMultiMonth ? report.periodMonths : undefined}
+            countLabel={isMultiMonth ? `${faCount(report.periodMonths)} ماه` : undefined}
           />
           <div className="mrep-eng-card">
             <div className="mrep-fx-grid">
@@ -560,7 +592,6 @@ export default function FinancialReportSheet({
               )}
             </div>
 
-            {/* Plain-language Income & Debt Situation Note */}
             <p className="mrep-status-note">
               {fxEng.hasActiveIncome ? (
                 <>
@@ -587,7 +618,7 @@ export default function FinancialReportSheet({
                 {fxEng.fxPriceEffectToman !== null && (
                   <span>
                     اثر گران‌شدن تتر روی هزینه ماهانه:{" "}
-                    <b className={`num ${D(fxEng.fxPriceEffectToman).gt(0) ? "text-[#be123c]" : "text-[#0f8a7c]"}`}>
+                    <b className="num" data-tone={D(fxEng.fxPriceEffectToman).gt(0) ? "neg" : "pos"}>
                       {signedToman(fxEng.fxPriceEffectToman)}
                     </b>
                   </span>
@@ -595,7 +626,7 @@ export default function FinancialReportSheet({
                 {fxEng.realVolumeEffectToman !== null && (
                   <span>
                     اثر تغییر حجم واقعی خرید:{" "}
-                    <b className={`num ${D(fxEng.realVolumeEffectToman).gt(0) ? "text-[#be123c]" : "text-[#0f8a7c]"}`}>
+                    <b className="num" data-tone={D(fxEng.realVolumeEffectToman).gt(0) ? "neg" : "pos"}>
                       {signedToman(fxEng.realVolumeEffectToman)}
                     </b>
                   </span>
@@ -692,17 +723,17 @@ export default function FinancialReportSheet({
       {bankEng.accounts.length > 0 && (
         <section className="mrep-section mrep-keep">
           <SectionTitle
-            icon="bank"
+            icon="accounts"
             tone="#0f889e"
             title="گردش و نقش حساب‌های بانکی"
-            count={bankEng.accounts.length}
+            countLabel={`${faCount(bankEng.accounts.length)} حساب`}
           />
           <div className="mrep-eng-summary">
             <span>
-              کل ورودی: <b className="num text-[#0f8a7c]">{toman(bankEng.totalInflow)}</b>
+              کل ورودی: <b className="num" data-tone="pos">{toman(bankEng.totalInflow)}</b>
             </span>
             <span>
-              کل خروجی: <b className="num text-[#be123c]">{toman(bankEng.totalOutflow)}</b>
+              کل خروجی: <b className="num" data-tone="neg">{toman(bankEng.totalOutflow)}</b>
             </span>
             <span>
               تمرکز خرج روی یک حساب: <b className="num">{formatPct(bankEng.concentrationPct, 0)}</b>
@@ -714,6 +745,7 @@ export default function FinancialReportSheet({
             {bankEng.accounts.map((acct) => {
               const name = plainAccountName(acct.name);
               const roleMeta = ROLE_LABELS[acct.role];
+              const netPos = D(acct.net).gte(0);
               return (
                 <li key={acct.name} className="mrep-acct-card">
                   <div className="mrep-acct-head">
@@ -730,17 +762,20 @@ export default function FinancialReportSheet({
                   </div>
                   <div className="mrep-acct-flows">
                     {D(acct.inflow).gt(0) && (
-                      <span data-tone="pos">
-                        ورودی <b className="money-nowrap">{toman(acct.inflow)}</b>
+                      <span className="mrep-acct-in">
+                        <small>ورودی</small>
+                        <b className="num money-nowrap">{toman(acct.inflow)}</b>
                       </span>
                     )}
                     {D(acct.outflow).gt(0) && (
-                      <span data-tone="neg">
-                        خروجی <b className="money-nowrap">{toman(acct.outflow)}</b>
+                      <span className="mrep-acct-out">
+                        <small>خروجی</small>
+                        <b className="num money-nowrap">{toman(acct.outflow)}</b>
                       </span>
                     )}
-                    <span data-tone={D(acct.net).gte(0) ? "pos" : "neg"}>
-                      خالص <b className="money-nowrap">{signedToman(acct.net)}</b>
+                    <span className="mrep-acct-net" data-tone={netPos ? "pos" : "neg"}>
+                      <small>خالص</small>
+                      <b className="num money-nowrap">{signedToman(acct.net)}</b>
                     </span>
                   </div>
                   {isMultiMonth && acct.monthly.some((m) => D(m.inflow).gt(0) || D(m.outflow).gt(0)) && (
@@ -749,7 +784,7 @@ export default function FinancialReportSheet({
                         .filter((m) => D(m.inflow).gt(0) || D(m.outflow).gt(0))
                         .slice(-4)
                         .map((m) => (
-                          <span key={m.monthKey} className="mrep-acct-mchip">
+                          <span key={m.monthKey} className="mrep-acct-mchip" data-tone={D(m.net).gte(0) ? "pos" : "neg"}>
                             <small>{m.monthLabel}</small>
                             <b className="num">{signedToman(m.net)}</b>
                           </span>
@@ -774,11 +809,11 @@ export default function FinancialReportSheet({
                 ? "فروش استیبل‌کوین‌ها و محل مصرف پول آن‌ها (ماهانه و تجمیعی)"
                 : "تبدیل استیبل‌کوین و محل مصرف نقدینگی"
             }
-            count={stEng.items.length || stEng.paths.length}
+            countLabel={`${faCount(stEng.items.length || stEng.paths.length)} مورد`}
           />
           <div className="mrep-stable-card">
             <div className="mrep-stable-head">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="mrep-stable-title-wrap">
                 <b>خلاصه تبدیل استیبل‌کوین و دارایی‌های ارزی</b>
                 {isMultiMonth && stEng.liquidationTrend !== "insufficient" && (
                   <span className="mrep-traj-badge" data-tone={trendBadgeTone(stEng.liquidationTrend)}>
@@ -797,7 +832,7 @@ export default function FinancialReportSheet({
               </span>
               {D(stEng.totalBoughtCoins).gt(0) && (
                 <span>
-                  خرید مجدد: <b className="num text-[#0f8a7c]">{toFaDigits(stEng.totalBoughtCoins)} واحد</b>
+                  خرید مجدد: <b className="num" data-tone="pos">{toFaDigits(stEng.totalBoughtCoins)} واحد</b>
                   {stEng.replacementRatioPct !== null && (
                     <> (جبران با خرید جدید: <b className="num">{formatPct(stEng.replacementRatioPct, 0)}</b>)</>
                   )}
@@ -822,7 +857,7 @@ export default function FinancialReportSheet({
               {stEng.realizedPnlToman !== null && D(stEng.realizedPnlToman).abs().gt(0) && (
                 <span>
                   سود و زیان واقعی فروش استیبل‌کوین:{" "}
-                  <b className={`num ${D(stEng.realizedPnlToman).lt(0) ? "text-[#be123c]" : "text-[#0f8a7c]"}`}>
+                  <b className="num" data-tone={D(stEng.realizedPnlToman).lt(0) ? "neg" : "pos"}>
                     {signedToman(stEng.realizedPnlToman)}
                   </b>
                 </span>
@@ -830,14 +865,13 @@ export default function FinancialReportSheet({
               {stEng.fxOpportunityDeltaToman !== null && D(stEng.fxOpportunityDeltaToman).abs().gt(0) && (
                 <span>
                   اختلاف با نرخ روز:{" "}
-                  <b className={`num ${D(stEng.fxOpportunityDeltaToman).lt(0) ? "text-[#be123c]" : "text-[#0f8a7c]"}`}>
+                  <b className="num" data-tone={D(stEng.fxOpportunityDeltaToman).lt(0) ? "neg" : "pos"}>
                     {signedToman(stEng.fxOpportunityDeltaToman)}
                   </b>
                 </span>
               )}
             </div>
 
-            {/* ── Stablecoin Liquidation Purpose Attribution ── */}
             {D(stEng.totalBankNetToman).gt(0) && (
               <div className="mrep-purpose-box">
                 <div className="mrep-purpose-head">
@@ -945,7 +979,7 @@ export default function FinancialReportSheet({
                             )}
                           </td>
                           <td className="num">{m.impliedRate ? toman(m.impliedRate) : "—"}</td>
-                          <td className="num text-[#0f8a7c] font-bold">{toman(m.bankNetToman)}</td>
+                          <td className="num mrep-cell-pos">{toman(m.bankNetToman)}</td>
                           <td className="num">{toman(m.purpose.operatingToman)}</td>
                           <td className="num">{toman(m.purpose.debtToman)}</td>
                           <td className="num">{toman(m.purpose.budgetToman)}</td>
@@ -955,7 +989,7 @@ export default function FinancialReportSheet({
                       <td>تجمیع {report.periodLabel}</td>
                       <td className="num">{toFaDigits(stEng.totalSoldCoins)}</td>
                       <td className="num">{stEng.weightedAvgUsdRate ? toman(stEng.weightedAvgUsdRate) : "—"}</td>
-                      <td className="num text-[#0f8a7c]">{toman(stEng.totalBankNetToman)}</td>
+                      <td className="num mrep-cell-pos">{toman(stEng.totalBankNetToman)}</td>
                       <td className="num">{toman(stEng.purposeTotals.operatingToman)}</td>
                       <td className="num">{toman(stEng.purposeTotals.debtToman)}</td>
                       <td className="num">{toman(stEng.purposeTotals.budgetToman)}</td>
@@ -982,14 +1016,14 @@ export default function FinancialReportSheet({
                           <span className="num">{toFaDigits(p.qty)}</span> {p.persianName}
                         </span>
                       </span>
-                      <Icon name="chevron-left" size={12} className="mrep-stable-arrow" />
+                      <Icon name="chevronLeft" size={12} className="mrep-stable-arrow" />
                       <span className="mrep-stable-node">
                         <ReceiptAccountLogo accountName={p.intermediateAccount} symbol="IRT" size={18} />
                         <span>{p.intermediateAccount}</span>
                       </span>
                       {p.destinationBank && (
                         <>
-                          <Icon name="chevron-left" size={12} className="mrep-stable-arrow" />
+                          <Icon name="chevronLeft" size={12} className="mrep-stable-arrow" />
                           <span className="mrep-stable-node">
                             <ReceiptAccountLogo accountName={p.destinationBank} size={18} />
                             <span>{p.destinationBank}</span>
@@ -1022,11 +1056,7 @@ export default function FinancialReportSheet({
             icon="scale"
             tone="#b87a1a"
             title="اقساط، اعتبارها و بازپرداخت بدهی"
-            count={
-              r.creditSummary.disbursedItems.length +
-              r.creditSummary.bnplItems.length +
-              r.creditSummary.repaymentItems.length
-            }
+            countLabel={`${faCount(creditCount)} مورد`}
           />
           <div className="mrep-credit-grid">
             {[
@@ -1103,7 +1133,7 @@ export default function FinancialReportSheet({
             icon="pie"
             tone="#be123c"
             title="تغییر قدرت خرید، مصرف واقعی و گرانی در گروه‌های هزینه"
-            count={report.groupPurchasingPower.items.length}
+            countLabel={`${faCount(report.groupPurchasingPower.items.length)} گروه`}
           />
           <div className="mrep-eng-card">
             {report.groupPurchasingPower.hasComparison ? (
@@ -1208,24 +1238,42 @@ export default function FinancialReportSheet({
                     return (
                       <tr key={g.name}>
                         <td>
-                          <span className="font-bold">{g.name}</span>
+                          <span className="mrep-gpp-name-cell">
+                            <TxReviewExpenseLogo categoryName={g.name} size={20} />
+                            <b>{g.name}</b>
+                          </span>
                         </td>
                         <td className="num money-nowrap">{toman(g.totalToman)}</td>
                         <td className="num money-nowrap">{formatMoney(g.totalUsd, "USD")}</td>
                         <td className="num">
-                          {g.tomanDeltaPct !== null
-                            ? `${g.tomanDeltaPct > 0 ? "+" : ""}${formatPct(g.tomanDeltaPct, 0)}`
-                            : "—"}
+                          {g.tomanDeltaPct !== null ? (
+                            <span className="mrep-delta-cell" data-tone={g.tomanDeltaPct > 0 ? "neg" : "pos"}>
+                              {g.tomanDeltaPct > 0 ? "+" : ""}
+                              {formatPct(g.tomanDeltaPct, 0)}
+                            </span>
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         <td className="num">
-                          {g.usdDeltaPct !== null
-                            ? `${g.usdDeltaPct > 0 ? "+" : ""}${formatPct(g.usdDeltaPct, 0)}`
-                            : "—"}
+                          {g.usdDeltaPct !== null ? (
+                            <span className="mrep-delta-cell" data-tone={g.usdDeltaPct < 0 ? "amber" : "info"}>
+                              {g.usdDeltaPct > 0 ? "+" : ""}
+                              {formatPct(g.usdDeltaPct, 0)}
+                            </span>
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         <td className="num">
-                          {g.priceInflationPct !== null
-                            ? `${g.priceInflationPct > 0 ? "+" : ""}${formatPct(g.priceInflationPct, 0)}`
-                            : "—"}
+                          {g.priceInflationPct !== null ? (
+                            <span className="mrep-delta-cell" data-tone={g.priceInflationPct > 0 ? "neg" : "pos"}>
+                              {g.priceInflationPct > 0 ? "+" : ""}
+                              {formatPct(g.priceInflationPct, 0)}
+                            </span>
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         <td>
                           <span className="mrep-gpp-status" data-tone={statusTone}>
@@ -1245,8 +1293,13 @@ export default function FinancialReportSheet({
       {/* Planned Purchases */}
       {r.plannedPurchases.length > 0 && (
         <section className="mrep-section mrep-keep">
-          <SectionTitle icon="target" tone="#b87a1a" title="خریدهای کلان و بودجه‌بندی‌شده" count={r.plannedPurchases.length} />
-          <ol className="mrep-top">
+          <SectionTitle
+            icon="goals"
+            tone="#b87a1a"
+            title="خریدهای کلان و بودجه‌بندی‌شده"
+            countLabel={`${faCount(r.plannedPurchases.length)} خرید`}
+          />
+          <ol className="mrep-top mrep-top-planned">
             {r.plannedPurchases.map((row, idx) => (
               <li key={row.id}>
                 <span className="mrep-rank num" aria-hidden="true">
@@ -1262,7 +1315,7 @@ export default function FinancialReportSheet({
                   <b>{row.description}</b>
                   <small>
                     <bdi className="num">{formatJalaliIso(row.entryDate)}</bdi>
-                    {row.fundingLabel && <span className="mrep-planned-badge">{row.fundingLabel}</span>}
+                    {row.fundingLabel && <span className="mrep-pill-inline">{row.fundingLabel}</span>}
                   </small>
                 </span>
                 <span className="money-nowrap mrep-top-amt">{toman(row.toman!)}</span>
@@ -1275,7 +1328,12 @@ export default function FinancialReportSheet({
       {/* Expense Breakdown by Group */}
       {r.expenseByGroup.length > 0 && (
         <section className="mrep-section">
-          <SectionTitle icon="pie" tone="#2d64b3" title="هزینه‌های جاری به تفکیک گروه" count={r.expenseByGroup.length} />
+          <SectionTitle
+            icon="pie"
+            tone="#2d64b3"
+            title="هزینه‌های جاری به تفکیک گروه"
+            countLabel={`${faCount(r.expenseByGroup.length)} گروه`}
+          />
           <Shares items={r.expenseByGroup} leaves palette={EXPENSE_PALETTE} kind="expense" />
         </section>
       )}
@@ -1285,13 +1343,13 @@ export default function FinancialReportSheet({
         <section className="mrep-section mrep-keep">
           <SectionTitle icon="trend-up" tone="#0f889e" title="روند هزینهٔ روزانه" />
           <div className="mrep-days-card">
-            <div className="mrep-days-summary">
-              <span>
+            <div className="mrep-days-meta">
+              <p className="mrep-days-sub">
                 در <b className="num">{faCount(activeDays)}</b> روز از <b className="num">{faCount(r.dailyExpense.length)}</b> روز خرج داشته‌اید · اوج هزینه روزانه:{" "}
-                <b className="money-nowrap text-[#be123c]">{toman(peak.toFixed(0))}</b>
-              </span>
-              <span className="mrep-avg-pill">
-                <i /> میانگین روزانه: <b className="money-nowrap">{toman(avgDaily.toFixed(0))}</b>
+                <b className="mrep-peak-amt money-nowrap">{toman(peak.toFixed(0))}</b>
+              </p>
+              <span className="mrep-avg-badge">
+                <i aria-hidden="true" /> میانگین روزانه: <b className="money-nowrap">{toman(avgDaily.toFixed(0))}</b>
               </span>
             </div>
             <div className="mrep-days-plot">
@@ -1325,13 +1383,23 @@ export default function FinancialReportSheet({
       <div className="mrep-cols">
         {r.incomeByCategory.length > 0 && (
           <section className="mrep-section mrep-keep">
-            <SectionTitle icon="trend-up" tone="#0f8a7c" title="منابع درآمد" count={r.incomeByCategory.length} />
+            <SectionTitle
+              icon="trend-up"
+              tone="#0f8a7c"
+              title="منابع درآمد"
+              countLabel={`${faCount(r.incomeByCategory.length)} منبع`}
+            />
             <Shares items={r.incomeByCategory} leaves={false} palette={INCOME_PALETTE} kind="income" />
           </section>
         )}
         {r.topExpenses.length > 0 && (
           <section className="mrep-section mrep-keep">
-            <SectionTitle icon="receipt" tone="#be123c" title="بزرگ‌ترین هزینه‌های جاری" count={r.topExpenses.length} />
+            <SectionTitle
+              icon="receipt"
+              tone="#be123c"
+              title="بزرگ‌ترین هزینه‌های جاری"
+              countLabel={`${faCount(r.topExpenses.length)} مورد`}
+            />
             <ol className="mrep-top">
               {r.topExpenses.map((row, idx) => (
                 <li key={row.id}>
@@ -1365,7 +1433,7 @@ export default function FinancialReportSheet({
           icon="ledger"
           tone="#3b5998"
           title={isMultiMonth ? `تراکنش‌های اخیر دوره (${faCount(displayRows.length)} از ${faCount(r.rows.length)})` : "همهٔ تراکنش‌ها"}
-          count={r.rows.length}
+          countLabel={`${faCount(r.rows.length)} تراکنش`}
         />
         <table className="mrep-table">
           <thead>

@@ -989,8 +989,41 @@ export function buildPeriodFinancialReport(
     return refRate ? usd.mul(refRate) : usd;
   };
 
-  const firstHalfKeys = new Set(firstHalf.map((m) => m.key));
-  const secondHalfKeys = new Set(secondHalf.map((m) => m.key));
+  // Split into half1 and half2 for group purchasing power: if the calendar first half
+  // has zero expenses (e.g. 6m window where only the last 3 months have data),
+  // split the active months with expenses into first half vs second half.
+  let grpFirstKeys: Set<string>;
+  let grpSecondKeys: Set<string>;
+  let grpFDiv: number;
+  let grpSDiv: number;
+  if (periodMonths > 1) {
+    const firstHalfHasExp = firstHalf.some((m) => D(m.report.expense).gt(0));
+    if (firstHalfHasExp) {
+      grpFirstKeys = new Set(firstHalf.map((m) => m.key));
+      grpSecondKeys = new Set(secondHalf.map((m) => m.key));
+      grpFDiv = Math.max(1, firstHalf.length);
+      grpSDiv = Math.max(1, secondHalf.length);
+    } else if (activeMonthly.length >= 2) {
+      const aSplit = Math.max(1, Math.floor(activeMonthly.length / 2));
+      const aFirst = activeMonthly.slice(0, aSplit);
+      const aSecond = activeMonthly.slice(aSplit);
+      grpFirstKeys = new Set(aFirst.map((m) => m.key));
+      grpSecondKeys = new Set(aSecond.map((m) => m.key));
+      grpFDiv = Math.max(1, aFirst.length);
+      grpSDiv = Math.max(1, aSecond.length);
+    } else {
+      grpFirstKeys = new Set();
+      grpSecondKeys = new Set();
+      grpFDiv = 1;
+      grpSDiv = 1;
+    }
+  } else {
+    grpFirstKeys = new Set();
+    grpSecondKeys = new Set();
+    grpFDiv = 1;
+    grpSDiv = 1;
+  }
+
   const groupStats = new Map<
     string,
     {
@@ -1027,10 +1060,10 @@ export function buildPeriodFinancialReport(
     cur.totalToman = cur.totalToman.add(tomanVal);
     cur.totalUsd = cur.totalUsd.add(usdVal);
     if (periodMonths > 1) {
-      if (firstHalfKeys.has(mKey)) {
+      if (grpFirstKeys.has(mKey)) {
         cur.firstToman = cur.firstToman.add(tomanVal);
         cur.firstUsd = cur.firstUsd.add(usdVal);
-      } else if (secondHalfKeys.has(mKey)) {
+      } else if (grpSecondKeys.has(mKey)) {
         cur.secondToman = cur.secondToman.add(tomanVal);
         cur.secondUsd = cur.secondUsd.add(usdVal);
       }
@@ -1046,8 +1079,8 @@ export function buildPeriodFinancialReport(
     groupStats.set(grpName, cur);
   }
 
-  const fDiv = periodMonths > 1 ? Math.max(1, firstHalf.length) : 1;
-  const sDiv = periodMonths > 1 ? Math.max(1, secondHalf.length) : 1;
+  const fDiv = grpFDiv;
+  const sDiv = grpSDiv;
   const groupItems: GroupPurchasingPowerItem[] = [...groupStats.values()]
     .map((g) => {
       const fT = g.firstToman.div(fDiv);

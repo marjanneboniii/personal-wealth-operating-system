@@ -388,8 +388,8 @@ export default async function CashFlowPage() {
               <p className="cf-planned-title">خریدهای کلان و بودجه‌بندی‌شده</p>
               <span className="cf-planned-badge">جدا از هزینه جاری</span>
             </div>
-            <Link href="/reports" className="cf-planned-link">
-              گزارش‌های مالی <span aria-hidden="true">←</span>
+            <Link href="/periodic-reports" className="cf-planned-link">
+              گزارش ماهانه <span aria-hidden="true">←</span>
             </Link>
           </div>
           <div className="cf-planned-metrics">
