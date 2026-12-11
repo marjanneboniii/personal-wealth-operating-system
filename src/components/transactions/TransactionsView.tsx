@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Icon from "@/components/ui/Icon";
 import RowAction from "@/components/RowAction";
 import AdvancedFilter from "@/components/ui/AdvancedFilter";
-import FlowIcon from "@/components/transactions/FlowIcon";
+import ReceiptAccountLogo from "@/components/transactions/ReceiptAccountLogo";
+import { TxReviewExpenseLogo, TxReviewIncomeLogo } from "@/components/forms/TransactionReviewLogos";
 import SwipeRow from "@/components/money/SwipeRow";
 import { markManyReviewedAction, markReviewedAction, setEntryTagsAction, tagEntriesAction } from "@/app/actions";
 import { saveTemplateAction } from "@/app/actions/templates";
@@ -37,7 +38,7 @@ export type ClientTxRow = TxRow & {
   linkedInstallment: { title: string; seq: number } | null;
 };
 
-type Filters = { q: string; type: string; accountId: string; categoryId: string; tag: string; review: string; range: string; sort: string };
+type Filters = { q: string; type: string; accountId: string; categoryId: string; tag: string; review: string; range: string; from?: string; to?: string; sort: string };
 
 const TYPE_OPTIONS = [
   { key: "expense", label: "هزینه" },
@@ -86,6 +87,53 @@ function compactRowTitle(description: string, type: string, from: string | null,
   if (type === "expense") return concise.replace(/^هزینه\s*[—–-]\s*/, "").trim() || concise;
   if (type === "income") return concise.replace(/^درآمد\s*[—–-]\s*/, "").trim() || concise;
   return concise;
+}
+
+function TxListLogo({ entry }: { entry: ClientTxRow }) {
+  if (entry.type === "expense" || entry.isPlannedPurchase) {
+    const label = entry.categoryName && entry.description
+      ? `${entry.categoryName} ${entry.description}`
+      : (entry.categoryName ?? entry.description);
+    return (
+      <span className="mny-tx-logo">
+        <TxReviewExpenseLogo
+          categoryCode={entry.categoryCode}
+          groupCode={entry.categoryParentCode ?? entry.categoryCode}
+          categoryName={label}
+          size={34}
+        />
+      </span>
+    );
+  }
+  if (entry.type === "income") {
+    return (
+      <span className="mny-tx-logo">
+        <TxReviewIncomeLogo
+          groupCode={entry.categoryParentCode}
+          categoryCode={entry.categoryCode}
+          categoryName={entry.categoryName ?? entry.description}
+          size={34}
+        />
+      </span>
+    );
+  }
+  const iconName =
+    entry.type === "debt_repayment" || entry.type === "installment"
+      ? "scale"
+      : entry.type === "transfer" || entry.type === "fx"
+        ? "refresh"
+        : entry.type === "buy" || entry.type === "sell"
+          ? "coins"
+          : entry.type === "adjustment"
+            ? "sliders"
+            : "arrowRight";
+  return (
+    <span className="mny-tx-logo">
+      <span className="mny-tx-type-logo" data-type={entry.type} aria-hidden="true">
+        <Icon name={iconName} size={17} />
+      </span>
+    </span>
+  );
 }
 
 
@@ -191,6 +239,10 @@ export default function TransactionsView({
   const apply = (patch: Partial<Filters>) => {
     const next = new URLSearchParams(sp.toString());
     const merged = { ...filters, ...patch };
+    if (patch.range !== undefined && patch.range !== "custom") {
+      merged.from = "";
+      merged.to = "";
+    }
     const urlKey: Record<keyof Filters, string> = {
       q: "q",
       type: "type",
@@ -199,6 +251,8 @@ export default function TransactionsView({
       tag: "tag",
       review: "review",
       range: "range",
+      from: "from",
+      to: "to",
       sort: "sort",
     };
     for (const [k, v] of Object.entries(merged) as [keyof Filters, string][]) {
@@ -302,7 +356,7 @@ export default function TransactionsView({
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const isFiltered = filters.q || filters.type || filters.accountId || filters.categoryId || filters.tag || filters.review || filters.range !== "m3" || filterByAmount;
+  const isFiltered = filters.q || filters.type || filters.accountId || filters.categoryId || filters.tag || filters.review || (filters.range && filters.range !== "all") || filters.from || filters.to || filterByAmount;
 
   const renderRow = (e: ClientTxRow) => {
     const h = humanizeEntry(e);
@@ -310,8 +364,9 @@ export default function TransactionsView({
     const isVoid = e.status === "void";
     const flow = moneyFlowLabel(h.from, h.to);
     const category = e.categoryName ?? null;
-    const compactCategory = e.categoryName ?? null;
     const rowTitle = compactRowTitle(e.description, e.type, h.from, h.to);
+    const bankAccount = e.type === "income" ? (h.to ?? h.from ?? null) : (h.from ?? h.to ?? null);
+    const bankName = bankAccount ? plainAccountName(bankAccount) : null;
     // A buy / sell / swap is recorded with its frozen quantity and unit prices.
     const trade = e.fx?.trade ?? null;
     // A property or vehicle sale is one whole asset: its label («ملک ۱») is the quantity.
@@ -365,7 +420,7 @@ export default function TransactionsView({
               aria-expanded={open}
               className="tx-item-main mny-tx-main"
             >
-              <FlowIcon sign={h.sign} type={e.type} />
+              <TxListLogo entry={e} />
               <span className="mny-tx-title">
                 <span className={`mny-tx-text${isVoid ? " line-through" : ""}`}>{rowTitle}</span>
                 {!e.reviewed && (
@@ -378,11 +433,17 @@ export default function TransactionsView({
               <span className="mny-tx-meta">
                 <span className="mny-tx-kind">{h.typeLabel}</span>
                 {!byDay && <span className="mny-tx-chip">{formatShortDate(e.entryDate)}</span>}
-                {compactCategory && <span className="mny-tx-chip">{compactCategory}</span>}
                 {tradeQty && <span className="mny-tx-chip num">{tradeQty}</span>}
               </span>
-              <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={h.sign}>
-                {amount}
+              <span className="mny-tx-amt-wrap">
+                {bankName && (
+                  <span className="mny-tx-bank" title={bankName}>
+                    <ReceiptAccountLogo accountName={bankName} size={20} entryType={e.type} />
+                  </span>
+                )}
+                <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={h.sign}>
+                  {amount}
+                </span>
               </span>
             </button>
           </div>
@@ -660,7 +721,10 @@ export default function TransactionsView({
 
   const renderRun = (run: Run) => {
     const open = openRuns.has(run.key);
-    const first = humanizeEntry(run.rows[0]);
+    const firstRow = run.rows[0];
+    const first = humanizeEntry(firstRow);
+    const bankAccount = firstRow.type === "income" ? (first.to ?? first.from ?? null) : (first.from ?? first.to ?? null);
+    const bankName = bankAccount ? plainAccountName(bankAccount) : null;
     // The run total is shown only when every payment carries its own frozen
     // Toman — a partial sum would understate what left the account.
     const tomans = run.rows.map((r) => humanizeEntry(r).nativeIrt ?? r.fx?.irtAmount ?? null);
@@ -671,7 +735,7 @@ export default function TransactionsView({
     const unreviewed = run.rows.some((r) => !r.reviewed);
     return (
       <li key={run.key} className="mny-run" data-open={open || undefined}>
-        <div className="tx-item mny-tx" data-type={run.rows[0].type}>
+        <div className="tx-item mny-tx" data-type={firstRow.type}>
           <span className="mny-tx-check" aria-hidden="true" />
           <button
             type="button"
@@ -686,7 +750,7 @@ export default function TransactionsView({
               })
             }
           >
-            <FlowIcon sign={first.sign} type={run.rows[0].type} />
+            <TxListLogo entry={firstRow} />
             <span className="mny-tx-title">
               <span className="mny-tx-text">{run.title}</span>
               {unreviewed && (
@@ -703,8 +767,15 @@ export default function TransactionsView({
                 </span>
               )}
             </span>
-            <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={first.sign}>
-              {total}
+            <span className="mny-tx-amt-wrap">
+              {bankName && (
+                <span className="mny-tx-bank" title={bankName}>
+                  <ReceiptAccountLogo accountName={bankName} size={20} entryType={firstRow.type} />
+                </span>
+              )}
+              <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={first.sign}>
+                {total}
+              </span>
             </span>
             <span className="mny-run-chev" aria-hidden="true">
               <Icon name="chevronDown" size={15} />
@@ -727,12 +798,22 @@ export default function TransactionsView({
           ariaLabel: "جستجوی تراکنش‌ها",
           onChange: (v) => apply({ q: v }),
         }}
+        dateRange={{
+          label: "بازه تاریخ دلخواه (شمسی)",
+          from: filters.from ?? "",
+          to: filters.to ?? "",
+
+          onFromChange: (iso) => apply({ from: iso, range: "custom" }),
+          onToChange: (iso) => apply({ to: iso, range: "custom" }),
+          onClear: () => apply({ from: "", to: "", range: "" }),
+        }}
         amountRange={{
           min: 0,
           max: maxRowAmount,
           value: filterByAmount ? amountRange : [0, maxRowAmount],
           step: maxRowAmount > 100_000_000 ? 500_000 : maxRowAmount > 10_000_000 ? 50_000 : 10_000,
           unit: "تومان",
+          isActive: filterByAmount,
           onChange: (val) => {
             setAmountRange(val);
             setFilterByAmount(true);
@@ -750,9 +831,9 @@ export default function TransactionsView({
           {
             key: "range",
             label: "بازه",
-            value: filters.range,
-            placeholder: "۳ ماه",
-            options: RANGE_OPTIONS.map((r) => ({ value: r.key, label: r.label })),
+            value: filters.range === "all" || filters.range === "custom" ? "" : filters.range,
+            placeholder: "همهٔ زمان‌ها (از ابتدا)",
+            options: RANGE_OPTIONS.filter((r) => r.key !== "all").map((r) => ({ value: r.key, label: r.label })),
             onChange: (v: string) => apply({ range: v }),
           },
           {
