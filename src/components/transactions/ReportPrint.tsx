@@ -43,7 +43,10 @@ function blobToDataUrl(blob: Blob): Promise<string> {
  * canvas export never throws or falls back to the OS print dialog.
  */
 function localLogoFallbackFor(img: HTMLImageElement, src: string): string {
-  const hint = `${src} ${img.closest("[aria-label]")?.getAttribute("aria-label") ?? ""} ${img.closest("[title]")?.getAttribute("title") ?? ""}`.toLowerCase();
+  const ownLabel = img.closest("[aria-label]")?.getAttribute("aria-label") ?? img.closest("[title]")?.getAttribute("title") ?? "";
+  const hint = `${src} ${ownLabel}`.toLowerCase();
+  if (/rabby|ربی/.test(hint)) return "/icons/wallets/rabby.png";
+  if (/tejarat|تجارت/.test(hint)) return "/ir-icons/banks/tejarat.svg";
   if (/tether|usdt|تتر/.test(hint)) return "/ir-icons/crypto/usdt.png";
   if (/usd-coin|usdc|یو اس دی سی/.test(hint)) return "/ir-icons/crypto/usdc.svg";
   if (/bitcoin|btc|بیت[‌\s]?کوین/.test(hint)) return "/ir-icons/crypto/btc.svg";
@@ -52,95 +55,129 @@ function localLogoFallbackFor(img: HTMLImageElement, src: string): string {
   return "/ir-icons/defaults/asset.svg";
 }
 
-async function fetchAsDataUrl(url: string, timeoutMs = 6000): Promise<string | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+function rasterizeImageElement(img: HTMLImageElement, dim = 128): string | null {
   try {
-    const isSameOrigin = url.startsWith("/") || url.startsWith(window.location.origin);
-    const fetchUrl =
-      !isSameOrigin && /^https?:\/\//i.test(url)
-        ? `/api/logo-proxy?url=${encodeURIComponent(url)}`
-        : url;
-    const res = await fetch(fetchUrl, {
-      mode: "same-origin",
-      credentials: "same-origin",
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    if (!blob.type.startsWith("image/")) return null;
-    const rawUrl = await blobToDataUrl(blob);
-    try {
-      const dim = 128;
-      const img = new Image();
-      img.width = dim;
-      img.height = dim;
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error("img load failed"));
-        img.src = rawUrl;
-      });
-      await img.decode?.().catch(() => {});
-      const c = document.createElement("canvas");
-      c.width = dim;
-      c.height = dim;
-      const ctx = c.getContext("2d");
-      if (!ctx) return rawUrl;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(img, 0, 0, dim, dim);
-      return c.toDataURL("image/png");
-    } catch {
-      return rawUrl;
-    }
+    const c = document.createElement("canvas");
+    c.width = dim;
+    c.height = dim;
+    const ctx = c.getContext("2d");
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, dim, dim);
+    return c.toDataURL("image/png");
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
+}
+
+async function fetchAsDataUrl(url: string, timeoutMs = 12000): Promise<string | null> {
+  const isSameOrigin = url.startsWith("/") || url.startsWith(window.location.origin);
+  const fetchUrl =
+    !isSameOrigin && /^https?:\/\//i.test(url)
+      ? `/api/logo-proxy?url=${encodeURIComponent(url)}`
+      : url;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(fetchUrl, {
+        mode: "same-origin",
+        credentials: "same-origin",
+        signal: controller.signal,
+      });
+      if (!res.ok) continue;
+      const blob = await res.blob();
+      const hasImageExt = /\.(png|svg|jpe?g|webp)(\?|$)/i.test(url);
+      if (!blob.type.startsWith("image/") && !(hasImageExt && (!blob.type || blob.type === "application/octet-stream"))) {
+        continue;
+      }
+      const rawUrl = await blobToDataUrl(blob);
+      try {
+        const dim = 128;
+        const img = new Image();
+        img.width = dim;
+        img.height = dim;
+        await new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error("img load failed"));
+          img.src = rawUrl;
+        });
+        await img.decode?.().catch(() => {});
+        return rasterizeImageElement(img, dim) ?? rawUrl;
+      } catch {
+        return rawUrl;
+      }
+    } catch {
+      // retry once on transient abort/network error
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
 }
 
 /**
  * Inline all <img> elements as data URLs before html-to-image renders,
- * deduplicating requests by URL and falling back to local icons when an
- * external CDN image is CORS-blocked or unreachable.
+ * reusing already-loaded live DOM images when possible, deduplicating
+ * network requests by URL, and falling back to local icons when needed.
  */
-async function prepareImagesForCapture(root: HTMLElement): Promise<void> {
+async function prepareImagesForCapture(root: HTMLElement, liveRoot?: HTMLElement): Promise<void> {
+  const liveLoaded = new Map<string, HTMLImageElement>();
+  if (liveRoot) {
+    for (const liveImg of liveRoot.querySelectorAll("img")) {
+      const src = liveImg.getAttribute("src") || liveImg.src;
+      if (!src || src.startsWith("data:")) continue;
+      const isSameOrigin = src.startsWith("/") || src.startsWith(window.location.origin);
+      if (isSameOrigin && liveImg.complete && liveImg.naturalWidth > 0 && !liveLoaded.has(src)) {
+        liveLoaded.set(src, liveImg);
+      }
+    }
+  }
+
   const imgs = [...root.querySelectorAll("img")];
   const cache = new Map<string, Promise<string | null>>();
 
   const loadCached = (url: string): Promise<string | null> => {
     let p = cache.get(url);
     if (!p) {
-      p = fetchAsDataUrl(url);
+      const liveImg = liveLoaded.get(url);
+      const inlined = liveImg ? rasterizeImageElement(liveImg, 128) : null;
+      p = inlined ? Promise.resolve(inlined) : fetchAsDataUrl(url);
       cache.set(url, p);
     }
     return p;
   };
 
-  await Promise.all(
-    imgs.map(async (img) => {
-      img.loading = "eager";
-      img.decoding = "sync";
-      const src = img.getAttribute("src") || img.src;
-      if (!src || src.startsWith("data:")) return;
+  // Process in small batches so mobile/PWA WebKit never saturates concurrent fetches
+  const BATCH_SIZE = 6;
+  for (let i = 0; i < imgs.length; i += BATCH_SIZE) {
+    const batch = imgs.slice(i, i + BATCH_SIZE);
+    await Promise.all(
+      batch.map(async (img) => {
+        img.loading = "eager";
+        img.decoding = "sync";
+        const src = img.getAttribute("src") || img.src;
+        if (!src || src.startsWith("data:")) return;
 
-      let dataUrl = await loadCached(src);
-      if (!dataUrl) {
-        const fallbackUrl = localLogoFallbackFor(img, src);
-        dataUrl = await loadCached(fallbackUrl);
-      }
+        let dataUrl = await loadCached(src);
+        if (!dataUrl) {
+          const fallbackUrl = localLogoFallbackFor(img, src);
+          dataUrl = await loadCached(fallbackUrl);
+        }
 
-      if (dataUrl) {
-        img.src = dataUrl;
-        img.removeAttribute("srcset");
-      } else {
-        img.src = TRANSPARENT_PIXEL;
-        img.removeAttribute("srcset");
-        img.style.display = "none";
-      }
-    }),
-  );
+        if (dataUrl) {
+          img.src = dataUrl;
+          img.removeAttribute("srcset");
+        } else {
+          img.src = TRANSPARENT_PIXEL;
+          img.removeAttribute("srcset");
+          img.style.display = "none";
+        }
+      }),
+    );
+  }
 }
 
 function drawRoundRectPath(
@@ -357,7 +394,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           ".mrep-gpp-mobile-list, .mrep-st-mobile-list, .mrep-fx-mobile-list, .mrep-tx-mobile-list",
         )
         .forEach((el) => el.remove());
-      await prepareImagesForCapture(copy);
+      await prepareImagesForCapture(copy, sheet);
       frame.appendChild(copy);
       (sheet.parentElement ?? document.body).appendChild(frame);
 
