@@ -1706,9 +1706,12 @@ export default function FinancialReportSheet({
                       <ReceiptAccountLogo accountName={bankName} size={19} />
                     </span>
                   )}
-                  <span className="mrep-tx-mamt num money-nowrap" data-sign={row.sign}>
-                    {row.toman ? signedTomanWithSign(row.sign, row.toman, row.approx) : <span className="mrep-muted">—</span>}
-                  </span>
+                  <div className="mrep-tx-mamt-wrap">
+                    <span className="mrep-tx-mamt num money-nowrap" data-sign={row.sign}>
+                      {row.toman ? signedTomanWithSign(row.sign, row.toman, row.approx) : (row.qtyLabel ?? <span className="mrep-muted">—</span>)}
+                    </span>
+                    {row.toman && row.qtyLabel && <small className="mrep-tx-mqty num">{row.qtyLabel}</small>}
+                  </div>
                 </div>
               </li>
             );
@@ -1763,8 +1766,13 @@ export default function FinancialReportSheet({
                       <span data-sign={row.sign}>
                         {signedTomanWithSign(row.sign, row.toman, row.approx)}
                       </span>
+                    ) : row.qtyLabel ? (
+                      <span>{row.qtyLabel}</span>
                     ) : (
                       <span className="mrep-muted">—</span>
+                    )}
+                    {row.toman && row.qtyLabel && (
+                      <small className="mrep-tbl-sub num">{row.qtyLabel}</small>
                     )}
                   </td>
                 </tr>
