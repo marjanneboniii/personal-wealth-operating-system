@@ -24,9 +24,8 @@ import {
 } from "@/features/branding/persianIcons";
 import type { TxRow } from "@/features/ledger/queries";
 import { getSupportedCryptoBySymbol } from "@/features/pricing/supportedAssets";
-import { jalaliMonthLength, jalaliToIso, toJalali } from "@/lib/format";
+import { currencyLabel, formatQty, jalaliMonthLength, jalaliToIso, toJalali } from "@/lib/format";
 import { formatConciseTxDescription, humanizeEntry, moneyFlowLabel, plainAccountName, type HumanTx } from "@/lib/tx";
-import { currencyLabel } from "@/lib/format";
 
 export type ReportMonth = { y: number; m: number };
 
@@ -67,6 +66,7 @@ export type ReportRow = {
   categoryParentCode: string | null;
   flow: string | null;
   accountName?: string | null;
+  qtyLabel?: string | null;
   sign: HumanTx["sign"];
   /** Toman, whole; null when neither a frozen figure nor a rate exists */
   toman: string | null;
@@ -661,6 +661,16 @@ export function buildMonthlyReport(
     const localizedDescription = formatConciseTxDescription(tx.description, h.from, h.to);
     const conciseFlow = tx.type === "expense" ? null : moneyFlowLabel(h.from, h.to);
     const accountName = tx.type === "income" ? (h.to ?? h.from ?? null) : (h.from ?? h.to ?? null);
+    let qtyLabel = h.qtyLabel;
+    if (!qtyLabel && (tx.type === "sell" || tx.type === "fx" || tx.type === "fx_convert" || tx.type === "expense")) {
+      const outAssetLeg = tx.lines.find((l) => {
+        const sym = (l.symbol || "").toUpperCase();
+        return l.accountType === "asset" && D(l.quantity).lt(0) && sym !== "" && sym !== "IRT" && sym !== "IRR" && sym !== "USD";
+      });
+      if (outAssetLeg) {
+        qtyLabel = `${formatQty(D(outAssetLeg.quantity).abs().toString(), outAssetLeg.decimals ?? 8)} ${currencyLabel(outAssetLeg.symbol)}`;
+      }
+    }
 
     return {
       id: tx.id,
@@ -674,6 +684,7 @@ export function buildMonthlyReport(
       categoryParentCode,
       flow: conciseFlow,
       accountName,
+      qtyLabel,
       sign: h.sign,
       toman: toman ? toman.toFixed(0) : null,
       approx,

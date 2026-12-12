@@ -8920,6 +8920,22 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   gap: 0.4rem;
   flex-shrink: 0;
 }
+.mrep-tx-mamt-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.08rem;
+}
+.mrep-tx-mqty {
+  font-size: 0.61rem;
+  font-weight: 600;
+  color: var(--p-ink-3);
+  white-space: nowrap;
+}
+.mrep-amount .mrep-tbl-sub {
+  margin-top: 0.12rem;
+  white-space: nowrap;
+}
 .mrep-tx-mamt {
   font-size: 0.77rem;
   font-weight: 800;
