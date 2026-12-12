@@ -4391,7 +4391,7 @@ a.month-picker-cell:hover { background: var(--hover); }
 .mrep .acct-composed-sub {
   border: 1px solid #cbd5e1;
   background: #ffffff;
-  box-shadow: 0 0 0 1.5px #ffffff, 0 1px 3px rgba(13, 23, 38, 0.14);
+  box-shadow: 0 0 0 1px #ffffff, 0 1px 2px rgba(13, 23, 38, 0.14);
 }
 
 /* Stablecoin Liquidity & Conversion Path Card */

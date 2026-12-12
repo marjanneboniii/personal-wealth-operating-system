@@ -57,29 +57,37 @@ async function fetchAsDataUrl(url: string, timeoutMs = 6000): Promise<string | n
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const isSameOrigin = url.startsWith("/") || url.startsWith(window.location.origin);
-    const res = await fetch(url, {
-      mode: isSameOrigin ? "same-origin" : "cors",
-      credentials: isSameOrigin ? "same-origin" : "omit",
+    const fetchUrl =
+      !isSameOrigin && /^https?:\/\//i.test(url)
+        ? `/api/logo-proxy?url=${encodeURIComponent(url)}`
+        : url;
+    const res = await fetch(fetchUrl, {
+      mode: "same-origin",
+      credentials: "same-origin",
       signal: controller.signal,
     });
     if (!res.ok) return null;
     const blob = await res.blob();
     if (!blob.type.startsWith("image/")) return null;
     const rawUrl = await blobToDataUrl(blob);
-    if (blob.size <= 40_000 || blob.type === "image/svg+xml") return rawUrl;
     try {
+      const dim = 128;
       const img = new Image();
+      img.width = dim;
+      img.height = dim;
       await new Promise<void>((resolve, reject) => {
         img.onload = () => resolve();
         img.onerror = () => reject(new Error("img load failed"));
         img.src = rawUrl;
       });
-      const dim = 96;
+      await img.decode?.().catch(() => {});
       const c = document.createElement("canvas");
       c.width = dim;
       c.height = dim;
       const ctx = c.getContext("2d");
       if (!ctx) return rawUrl;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, 0, 0, dim, dim);
       return c.toDataURL("image/png");
     } catch {
@@ -358,6 +366,25 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const breaks = [...copy.querySelectorAll<HTMLElement>(BREAK_BEFORE)].map((el) =>
         Math.floor(el.getBoundingClientRect().top - top),
       );
+      const topSections = [...copy.children].map((el) => {
+        const r = el.getBoundingClientRect();
+        const h = Math.max(0, r.height);
+        const spacer = document.createElement("div");
+        spacer.setAttribute("aria-hidden", "true");
+        spacer.style.height = `${h}px`;
+        spacer.style.minHeight = `${h}px`;
+        spacer.style.margin = "0";
+        spacer.style.padding = "0";
+        spacer.style.border = "0";
+        spacer.style.background = "transparent";
+        spacer.style.pointerEvents = "none";
+        return {
+          el,
+          spacer,
+          top: r.top - top,
+          bottom: r.bottom - top,
+        };
+      });
       const windowedBodies = [...copy.querySelectorAll<HTMLTableSectionElement>(".mrep-table tbody")]
         .filter((tbody) => tbody.children.length > 30)
         .map((tbody) => {
@@ -379,7 +406,8 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const cuts = pageCuts(height, pagePx, breaks);
       const totalPages = cuts.length - 1;
       const ios = isIosDevice();
-      const maxRatio = ios ? 1.35 : 2;
+      const maxRatio = ios ? 1.25 : 2;
+      const jpegQuality = totalPages > 4 ? 0.82 : 0.85;
 
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
       const viewport = document.createElement("div");
@@ -405,6 +433,11 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
         viewport.style.height = `${sliceH}px`;
         copy.style.marginTop = `${-sliceTop}px`;
 
+        copy.replaceChildren(
+          ...topSections.map((s) =>
+            s.bottom < sliceTop - 16 || s.top > sliceBottom + 16 ? s.spacer : s.el,
+          ),
+        );
 
         for (const wb of windowedBodies) {
           const firstIdx = wb.rows.findIndex((r) => r.bottom > sliceTop - 8);
@@ -436,7 +469,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           wb.tbody.replaceChildren(frag);
         }
 
-        const maxPx = ios ? 2_200_000 : MAX_CANVAS_PIXELS;
+        const maxPx = ios ? 1_800_000 : MAX_CANVAS_PIXELS;
         const ratio = Math.min(maxRatio, Math.sqrt(maxPx / (SHEET_PX * sliceH)));
         const baseOptions = {
           width: SHEET_PX,
@@ -475,6 +508,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           for (const wb of windowedBodies) {
             wb.tbody.replaceChildren(...wb.rows.map((r) => r.el));
           }
+          copy.replaceChildren(...topSections.map((s) => s.el));
         }
 
         const scale = sliceCanvas.width / SHEET_PX;
@@ -491,11 +525,11 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           ctx.fillRect(0, 0, page.width, page.height);
           ctx.drawImage(sliceCanvas, 0, 0);
           drawCenteredPageFooter(ctx, page.width, sliceCanvas.height, scale, i + 1, totalPages);
-          pageDataUrl = page.toDataURL("image/jpeg", 0.85);
+          pageDataUrl = page.toDataURL("image/jpeg", jpegQuality);
           page.width = 0;
           page.height = 0;
         } else {
-          pageDataUrl = sliceCanvas.toDataURL("image/jpeg", 0.85);
+          pageDataUrl = sliceCanvas.toDataURL("image/jpeg", jpegQuality);
         }
 
         sliceCanvas.width = 0;
@@ -510,6 +544,9 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           contentW,
           ((sliceH + footerPx) / SHEET_PX) * contentW,
         );
+        if (i + 1 < totalPages) {
+          await new Promise((r) => setTimeout(r, 0));
+        }
       }
 
       const pdfBlob = pdf.output("blob");

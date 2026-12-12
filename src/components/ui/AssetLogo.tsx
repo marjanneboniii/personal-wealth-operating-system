@@ -206,7 +206,7 @@ export default function AssetLogo({
    * margin the drawn marks keep from its edge — so a round coin reads as a
    * glyph ON the white square, never as a circle beside a square.
    */
-  const inset = Math.max(2, Math.round(size * 0.14));
+  const inset = size <= 14 ? 0 : size <= 18 ? 1 : Math.max(2, Math.round(size * 0.14));
   return plate(
     /* eslint-disable-next-line @next/next/no-img-element */
     <img
