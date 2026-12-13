@@ -432,3 +432,103 @@ test("buildPeriodFinancialReport keeps byMonth bankNetToman, totalBankNetToman, 
   assert.equal(Number(st.totalBankNetToman), sumMonthlyBankNet);
   assert.equal(sumPurposes, Number(st.totalBankNetToman));
 });
+
+test("buildPeriodFinancialReport carries unspent stablecoin bank reserve into subsequent months to fund installments", () => {
+  // 1405-06 (Shahrivar): 2026-08-23..2026-09-22
+  // 1405-07 (Mehr):      2026-09-23..2026-10-22
+  // 1405-08 (Aban):      2026-10-23..2026-11-21
+  const makeDebt = (id: string, entryDate: string, toman: string, bank: string): TxRow => ({
+    id,
+    entryDate,
+    type: "debt_repayment",
+    description: "پرداخت قسط",
+    status: "posted",
+    source: "manual",
+    categoryName: "اقساط",
+    categoryParentName: "بدهی",
+    categoryCode: "2100",
+    categoryParentCode: "2000",
+    categoryNonCash: false,
+    reviewed: true,
+    tags: [],
+    fxIrtAmount: toman,
+    lines: [
+      { account: "بدهی قسطی", accountType: "liability", symbol: "IRT", decimals: 0, quantity: toman, baseValue: "10", memo: null },
+      { account: bank, accountType: "asset", symbol: "IRT", decimals: 0, quantity: `-${toman}`, baseValue: "-10", memo: null },
+    ],
+  });
+
+  const makeSaleAndTransfer = (suffix: string, entryDate: string, usdt: string, irt: string): TxRow[] => [
+    {
+      id: `fx-${suffix}`,
+      entryDate,
+      type: "fx",
+      description: `فروش ${usdt} تتر`,
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: irt,
+      lines: [
+        { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: `-${usdt}`, baseValue: `-${usdt}`, memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: irt, baseValue: usdt, memo: null },
+      ],
+    },
+    {
+      id: `tr-${suffix}`,
+      entryDate,
+      type: "transfer",
+      description: "انتقال به بانک شهر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: irt,
+      lines: [
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: `-${irt}`, baseValue: `-${usdt}`, memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: irt, baseValue: usdt, memo: null },
+      ],
+    },
+  ];
+
+  const txs: TxRow[] = [
+    // Shahrivar: 24,938,110 bankNet, 909,090 debt -> 24,029,020 reserve
+    ...makeSaleAndTransfer("shahrivar", "2026-09-10", "109", "24938110"),
+    makeDebt("debt-shahrivar", "2026-09-15", "909090", "بانک شهر"),
+    // Mehr: 39,759,774 bankNet, 12,209,090 debt, 18,476,481 expense -> +9,074,203 => 33,103,223 cumulative reserve
+    ...makeSaleAndTransfer("mehr", "2026-10-05", "150", "39759774"),
+    makeDebt("debt-mehr", "2026-10-10", "12209090", "بانک شهر"),
+    makeExpense("exp-mehr", "2026-10-12", "18476481", "بانک شهر", "خوراک", "خوراک"),
+    // Aban: 20,153,196 bankNet + 33,103,223 carryover = 53,256,419 pool -> covers full 41,300,000 debt + 11,000,000 expense, leaving 956,419 reserve
+    ...makeSaleAndTransfer("aban", "2026-11-05", "75", "20153196"),
+    makeDebt("debt-aban", "2026-11-10", "41300000", "بانک شهر"),
+    makeExpense("exp-aban", "2026-11-12", "11000000", "بانک شهر", "خوراک", "خوراک"),
+  ];
+
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 8 }, 3, "268000");
+  const st = report.stablecoinEngineering;
+
+  assert.equal(st.byMonth[0].purpose.debtToman, "909090");
+  assert.equal(st.byMonth[0].purpose.reserveToman, "24029020");
+
+  assert.equal(st.byMonth[1].purpose.debtToman, "12209090");
+  assert.equal(st.byMonth[1].purpose.operatingToman, "18476481");
+  assert.equal(st.byMonth[1].purpose.reserveToman, "33103223");
+
+  assert.equal(st.byMonth[2].purpose.debtToman, "41300000");
+  assert.equal(st.byMonth[2].purpose.operatingToman, "11000000");
+  assert.equal(st.byMonth[2].purpose.reserveToman, "956419");
+
+  assert.equal(st.purposeTotals.reserveToman, "956419");
+  const sumPurposes =
+    Number(st.purposeTotals.operatingToman) +
+    Number(st.purposeTotals.debtToman) +
+    Number(st.purposeTotals.budgetToman) +
+    Number(st.purposeTotals.reserveToman);
+  assert.equal(sumPurposes, Number(st.totalBankNetToman));
+});
+
