@@ -637,16 +637,23 @@ export function buildPeriodFinancialReport(
     const bankNet = D(m.report.stablecoinLiquidity.totalBankNetToman);
     const impliedRate = soldCoins.gt(0) && soldToman.gt(0) ? soldToman.div(soldCoins).toFixed(0) : null;
 
-    // Scale direct attributions to bankNet ratio, then add carry-over reserve from prior months
+    // Scale direct attributions to bankNet ratio, then cap at actual settled spend when present
+    // so excess liquidity sold for a budget/debt stays in generalPool / reserveToman.
     const rawSum = directBudget.add(directDebt).add(directGeneral);
     const scale = rawSum.gt(0) && bankNet.gt(0) ? bankNet.div(rawSum) : Decimal.zero();
-    const scaledDirectBudget = D(directBudget.mul(scale).toFixed(0));
-    const scaledDirectDebt = D(directDebt.mul(scale).toFixed(0));
+    const rawScaledBudget = D(directBudget.mul(scale).toFixed(0));
+    const rawScaledDebt = D(directDebt.mul(scale).toFixed(0));
+    const plannedPurchaseDec = D(m.report.plannedPurchase);
+    const debtPaidDec = D(m.report.debtPaid);
+    const scaledDirectBudget =
+      plannedPurchaseDec.gt(0) && rawScaledBudget.gt(plannedPurchaseDec) ? plannedPurchaseDec : rawScaledBudget;
+    const scaledDirectDebt =
+      debtPaidDec.gt(0) && rawScaledDebt.gt(debtPaidDec) ? debtPaidDec : rawScaledDebt;
     const generalPool = bankNet.sub(scaledDirectBudget).sub(scaledDirectDebt).add(carryoverReserve);
 
-    const remBudgetRaw = D(m.report.plannedPurchase).sub(scaledDirectBudget);
+    const remBudgetRaw = plannedPurchaseDec.sub(scaledDirectBudget);
     const remBudget = remBudgetRaw.gt(0) ? remBudgetRaw : Decimal.zero();
-    const remDebtRaw = D(m.report.debtPaid).sub(scaledDirectDebt);
+    const remDebtRaw = debtPaidDec.sub(scaledDirectDebt);
     const remDebt = remDebtRaw.gt(0) ? remDebtRaw : Decimal.zero();
     const remOp = D(m.report.expense);
     const totalRem = remBudget.add(remDebt).add(remOp);

@@ -705,5 +705,75 @@ test("buildPeriodFinancialReport prioritizes full debt/installment coverage over
   assert.equal(p.reserveToman, "0");
 });
 
+test("buildPeriodFinancialReport caps direct budgetToman at actual plannedPurchase and keeps remainder in reserve", () => {
+  // 1405-09 (Azar): 2026-11-22..2026-12-21
+  // FX sale for budget yields 59,257,679 in bank, actual planned purchase is 55,000,000 -> 4,257,679 remains in reserve
+  const txs: TxRow[] = [
+    {
+      id: "fx-vac",
+      entryDate: "2026-12-02",
+      type: "fx",
+      description: "فروش 199.80 USDC برای تأمین بودجه «خرید جاروبرقی»",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "59262179",
+      lines: [
+        { account: "یو اس دی سی - بیت‌پین", accountType: "asset", symbol: "USDC", decimals: 2, quantity: "-199.8", baseValue: "-199.8", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "59262179", baseValue: "199.8", memo: null },
+      ],
+    },
+    {
+      id: "tr-vac",
+      entryDate: "2026-12-02",
+      type: "transfer",
+      description: "برداشت از صرافی به بانک برای بودجه «خرید جاروبرقی»",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "59257679",
+      lines: [
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-59262179", baseValue: "-199.8", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "59257679", baseValue: "199.78", memo: null },
+      ],
+    },
+    {
+      id: "exp-vac",
+      entryDate: "2026-12-03",
+      type: "expense",
+      description: "خرید جاروبرقی",
+      status: "posted",
+      source: "manual",
+      categoryName: "لوازم خانگی",
+      categoryParentName: "خانه",
+      categoryCode: "5301",
+      categoryParentCode: "5300",
+      categoryNonCash: false,
+      isPlannedPurchase: true,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "55000000",
+      lines: [
+        { account: "لوازم خانگی", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "55000000", baseValue: "185", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-55000000", baseValue: "-185", memo: null },
+      ],
+    },
+  ];
+
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 9 }, 1, "296000");
+  const p = report.stablecoinEngineering.byMonth[0].purpose;
+  assert.equal(p.budgetToman, "55000000");
+  assert.equal(p.reserveToman, "4257679");
+  assert.equal(report.stablecoinEngineering.purposeTotals.budgetToman, "55000000");
+  assert.equal(report.stablecoinEngineering.purposeTotals.reserveToman, "4257679");
+});
+
+
 
 
