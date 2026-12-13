@@ -13,7 +13,7 @@ const TRANSPARENT_PIXEL =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 /** A page may end only where one of these begins — never through a line of text. */
 const BREAK_BEFORE =
-  ".mrep > *, .mrep-section > h2, .mrep-section > :not(h2):not(h2 + *), .mrep-cols > *, .mrep-shares > li, .mrep-top > li, .mrep-acct-grid > li, .mrep-stable-paths > li, .mrep-table tbody tr:not(:first-child), .mrep-foot > p";
+  ".mrep > *, .mrep-section > h2, .mrep-section > :not(h2):not(h2 + *), .mrep-cols > *, .mrep-shares > li:not(:first-child), .mrep-top > li:not(:first-child), .mrep-acct-grid > li:not(:first-child), .mrep-stable-paths > li:not(:first-child), .mrep-table tbody tr:not(:first-child), .mrep-foot > p";
 
 /** Greedy page cuts at the last allowed break that fits; a block taller than a page is cut where it must be. */
 function pageCuts(height: number, pageHeight: number, breaks: number[]): number[] {

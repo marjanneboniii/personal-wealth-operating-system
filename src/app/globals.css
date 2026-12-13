@@ -6929,13 +6929,27 @@ fieldset.policy-step > .policy-step-title + * {
   background: #2d64b3;
   box-shadow: 0 0 0 3px color-mix(in srgb, #2d64b3 20%, transparent);
 }
+.bnpl-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .bnpl-summary-metrics {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   font-size: var(--fs-xs);
   color: var(--text-2);
+}
+.bnpl-summary-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.bnpl-summary-metric span {
+  color: var(--text-3);
 }
 .bnpl-grid {
   display: grid;
@@ -7048,6 +7062,89 @@ fieldset.policy-step > .policy-step-title + * {
 }
 .bnpl-card-foot {
   margin-top: auto;
+}
+@media (max-width: 640px) {
+  .bnpl-head-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+  .bnpl-head-actions .btn {
+    width: 100%;
+    justify-content: center;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .bnpl-empty-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 14px;
+    gap: 12px;
+  }
+  .bnpl-empty-cta {
+    width: 100%;
+    justify-content: center;
+  }
+  .bnpl-summary-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 13px;
+  }
+  .bnpl-summary-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding-top: 9px;
+    border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  }
+  .bnpl-summary-metric {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+  }
+  .bnpl-summary-metric span {
+    font-size: 10px;
+  }
+  .bnpl-summary-metric b {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .bnpl-card {
+    padding: 13px;
+    gap: 10px;
+  }
+  .bnpl-icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .bnpl-kpis {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding: 3px 12px;
+  }
+  .bnpl-kpi {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 0;
+  }
+  .bnpl-kpi + .bnpl-kpi {
+    border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  }
+  .bnpl-kpi span {
+    font-size: 11.5px;
+    color: var(--text-2);
+  }
+  .bnpl-kpi b {
+    font-size: 12.5px;
+    overflow: visible;
+    text-overflow: unset;
+  }
 }
 
 /* BNPL Purchase Sheet Hero & Split Bar */

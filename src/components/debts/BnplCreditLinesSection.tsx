@@ -116,7 +116,7 @@ export default function BnplCreditLinesSection({
     <Section
       title="اعتبارهای خرید (اسنپ‌پی، دیجی‌پی، ترب‌پی و…)"
       action={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="bnpl-head-actions">
           <button
             type="button"
             className="btn btn-soft !min-h-9 !px-3 text-[length:var(--fs-xs)]"
@@ -153,7 +153,7 @@ export default function BnplCreditLinesSection({
               اعتبارهای خرید به حساب بانکی واریز نمی‌شوند، اما می‌توانید سقف فعال هر پلتفرم و خریدهای ۴ قسطه (یا ترکیبی با پیش‌پرداخت نقدی) را اینجا مدیریت کنید.
             </p>
           </div>
-          <button type="button" className="btn btn-soft shrink-0" onClick={openNewLine}>
+          <button type="button" className="btn btn-soft bnpl-empty-cta shrink-0" onClick={openNewLine}>
             <Icon name="plus" size={15} />
             ثبت سقف اعتبار
           </button>
@@ -167,9 +167,18 @@ export default function BnplCreditLinesSection({
               <span className="undated-summary-tag">خارج از دارایی خالص</span>
             </div>
             <div className="bnpl-summary-metrics num" dir="rtl">
-              <span>سقف کل: <b>{toman(totalLimit)}</b></span>
-              <span>در اقساط: <b style={{ color: "var(--warning)" }}>{toman(totalUsed)}</b></span>
-              <span>اعتبار آزاد: <b style={{ color: "var(--positive)" }}>{toman(totalAvail)}</b></span>
+              <div className="bnpl-summary-metric">
+                <span>سقف کل</span>
+                <b>{toman(totalLimit)}</b>
+              </div>
+              <div className="bnpl-summary-metric">
+                <span>در اقساط</span>
+                <b style={{ color: "var(--warning)" }}>{toman(totalUsed)}</b>
+              </div>
+              <div className="bnpl-summary-metric">
+                <span>اعتبار آزاد</span>
+                <b style={{ color: "var(--positive)" }}>{toman(totalAvail)}</b>
+              </div>
             </div>
           </div>
 
@@ -258,11 +267,11 @@ export default function BnplCreditLinesSection({
                   <div className="bnpl-card-foot">
                     <button
                       type="button"
-                      className="btn btn-soft w-full !min-h-9 text-[length:var(--fs-xs)]"
+                      className="btn btn-soft w-full !min-h-10 text-[length:var(--fs-xs)]"
                       onClick={() => openPurchaseForLine(line.id)}
                     >
                       <Icon name="bag" size={14} />
-                      ثبت خرید ۴ قسطه / ترکیبی با این اعتبار
+                      ثبت خرید با این اعتبار
                     </button>
                   </div>
                 </article>
