@@ -637,4 +637,143 @@ test("buildPeriodFinancialReport attributes early-paid installments to their due
   assert.equal(st.byMonth[2].purpose.reserveToman, String(24938110 - 909090 - 909090));
 });
 
+test("buildPeriodFinancialReport prioritizes full debt/installment coverage over operating when pool < total outflows", () => {
+  // 1405-08 (Aban): 2026-10-23..2026-11-21
+  // Stablecoin bankNet = 54,165,509; debt = 42,209,090; operating = 16,381,871 (total outflows = 58,590,961 > pool)
+  const txs: TxRow[] = [
+    {
+      id: "fx-ab",
+      entryDate: "2026-10-28",
+      type: "fx",
+      description: "فروش تتر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "54165509",
+      lines: [
+        { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: "-200", baseValue: "-200", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "54165509", baseValue: "200", memo: null },
+      ],
+    },
+    {
+      id: "tr-ab",
+      entryDate: "2026-10-28",
+      type: "transfer",
+      description: "انتقال به بانک شهر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "54165509",
+      lines: [
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-54165509", baseValue: "-200", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "54165509", baseValue: "200", memo: null },
+      ],
+    },
+    {
+      id: "debt-ab",
+      entryDate: "2026-10-30",
+      type: "debt_repayment",
+      description: "اقساط آبان",
+      status: "posted",
+      source: "manual",
+      categoryName: "اقساط",
+      categoryParentName: "بدهی",
+      categoryCode: "2100",
+      categoryParentCode: "2000",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "42209090",
+      lines: [
+        { account: "بدهی قسطی", accountType: "liability", symbol: "IRT", decimals: 0, quantity: "42209090", baseValue: "155", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-42209090", baseValue: "-155", memo: null },
+      ],
+    },
+    makeExpense("exp-ab", "2026-11-05", "16381871", "بانک شهر", "خوراک", "خوراک"),
+  ];
+
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 8 }, 1, "270000");
+  const p = report.stablecoinEngineering.byMonth[0].purpose;
+  assert.equal(p.debtToman, "42209090");
+  assert.equal(p.operatingToman, String(54165509 - 42209090));
+  assert.equal(p.reserveToman, "0");
+});
+
+test("buildPeriodFinancialReport caps direct budgetToman at actual plannedPurchase and keeps remainder in reserve", () => {
+  // 1405-09 (Azar): 2026-11-22..2026-12-21
+  // FX sale for budget yields 59,257,679 in bank, actual planned purchase is 55,000,000 -> 4,257,679 remains in reserve
+  const txs: TxRow[] = [
+    {
+      id: "fx-vac",
+      entryDate: "2026-12-02",
+      type: "fx",
+      description: "فروش 199.80 USDC برای تأمین بودجه «خرید جاروبرقی»",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "59262179",
+      lines: [
+        { account: "یو اس دی سی - بیت‌پین", accountType: "asset", symbol: "USDC", decimals: 2, quantity: "-199.8", baseValue: "-199.8", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "59262179", baseValue: "199.8", memo: null },
+      ],
+    },
+    {
+      id: "tr-vac",
+      entryDate: "2026-12-02",
+      type: "transfer",
+      description: "برداشت از صرافی به بانک برای بودجه «خرید جاروبرقی»",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "59257679",
+      lines: [
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-59262179", baseValue: "-199.8", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "59257679", baseValue: "199.78", memo: null },
+      ],
+    },
+    {
+      id: "exp-vac",
+      entryDate: "2026-12-03",
+      type: "expense",
+      description: "خرید جاروبرقی",
+      status: "posted",
+      source: "manual",
+      categoryName: "لوازم خانگی",
+      categoryParentName: "خانه",
+      categoryCode: "5301",
+      categoryParentCode: "5300",
+      categoryNonCash: false,
+      isPlannedPurchase: true,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "55000000",
+      lines: [
+        { account: "لوازم خانگی", accountType: "expense", symbol: "IRT", decimals: 0, quantity: "55000000", baseValue: "185", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-55000000", baseValue: "-185", memo: null },
+      ],
+    },
+  ];
+
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 9 }, 1, "296000");
+  const p = report.stablecoinEngineering.byMonth[0].purpose;
+  assert.equal(p.budgetToman, "55000000");
+  assert.equal(p.reserveToman, "4257679");
+  assert.equal(report.stablecoinEngineering.purposeTotals.budgetToman, "55000000");
+  assert.equal(report.stablecoinEngineering.purposeTotals.reserveToman, "4257679");
+});
+
+
+
 
