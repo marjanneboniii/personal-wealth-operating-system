@@ -308,7 +308,10 @@ export function buildPeriodFinancialReport(
   const periodMeta =
     REPORT_PERIOD_OPTIONS.find((p) => p.months === periodMonths) ?? REPORT_PERIOD_OPTIONS[0];
 
-  // Bucket transactions by Jalali month key
+  // Bucket transactions by Jalali month key.
+  // If an installment repayment was paid early (e.g. late Shahrivar for a 1 Mehr due date),
+  // attribute it to its `installmentDueDate` month when that due date also falls inside
+  // the report window so early payments don't show up as debt for the prior month.
   const byMonthTx = new Map<string, TxRow[]>();
   for (const m of window.months) {
     byMonthTx.set(reportMonthKey(m), []);
@@ -317,7 +320,12 @@ export function buildPeriodFinancialReport(
   for (const tx of txs) {
     if (tx.entryDate < window.from || tx.entryDate > window.to) continue;
     inWindowTxs.push(tx);
-    const j = toJalali(tx.entryDate);
+    const useDueDate =
+      (tx.type === "debt_repayment" || tx.type === "installment") &&
+      Boolean(tx.installmentDueDate) &&
+      tx.installmentDueDate! >= window.from &&
+      tx.installmentDueDate! <= window.to;
+    const j = toJalali(useDueDate ? tx.installmentDueDate! : tx.entryDate);
     const key = reportMonthKey({ y: j.y, m: j.m });
     const bucket = byMonthTx.get(key);
     if (bucket) bucket.push(tx);

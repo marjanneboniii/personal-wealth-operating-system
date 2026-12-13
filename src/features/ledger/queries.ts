@@ -912,6 +912,8 @@ export type TxRow = LedgerRow & {
   isPlannedPurchase?: boolean;
   /** Human-readable funding source label for planned purchases (e.g. «تأمین از فروش دارایی») */
   plannedPurchaseFundingLabel?: string | null;
+  /** Due date (YYYY-MM-DD) of the linked installment when this entry settles an installment */
+  installmentDueDate?: string | null;
 };
 
 /** Recent activity — same repository as the Transactions module (SSOT). */
@@ -986,7 +988,14 @@ export async function getTransactions(filter: TxFilter = {}): Promise<TxRow[]> {
                  and lff.status <> 'cancelled'
                limit 1
              )
-           ) as "plannedPurchaseFundingLabel"
+           ) as "plannedPurchaseFundingLabel",
+           (
+             select i.due_date::text
+             from installments i
+             where i.paid_entry_id = je.id
+             order by i.due_date asc
+             limit 1
+           ) as "installmentDueDate"
     from journal_entries je
       left join postings p on p.entry_id = je.id
       left join accounts a on a.id = p.account_id
