@@ -659,9 +659,12 @@ export function buildPeriodFinancialReport(
     if (generalPool.gt(0)) {
       if (totalRem.gt(0)) {
         if (generalPool.lte(totalRem)) {
-          allocBudget = D(generalPool.mul(remBudget.div(totalRem)).toFixed(0));
-          allocDebt = D(generalPool.mul(remDebt.div(totalRem)).toFixed(0));
-          allocOp = generalPool.sub(allocBudget).sub(allocDebt);
+          // Priority waterfall: contractual budget & debt/installment obligations are funded first
+          // from the stablecoin bank pool, with any remainder covering operating expenses.
+          allocBudget = generalPool.gte(remBudget) ? D(remBudget.toFixed(0)) : D(generalPool.toFixed(0));
+          const afterBudget = generalPool.sub(allocBudget);
+          allocDebt = afterBudget.gte(remDebt) ? D(remDebt.toFixed(0)) : afterBudget;
+          allocOp = afterBudget.sub(allocDebt);
         } else {
           allocBudget = D(remBudget.toFixed(0));
           allocDebt = D(remDebt.toFixed(0));

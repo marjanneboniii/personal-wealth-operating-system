@@ -637,4 +637,73 @@ test("buildPeriodFinancialReport attributes early-paid installments to their due
   assert.equal(st.byMonth[2].purpose.reserveToman, String(24938110 - 909090 - 909090));
 });
 
+test("buildPeriodFinancialReport prioritizes full debt/installment coverage over operating when pool < total outflows", () => {
+  // 1405-08 (Aban): 2026-10-23..2026-11-21
+  // Stablecoin bankNet = 54,165,509; debt = 42,209,090; operating = 16,381,871 (total outflows = 58,590,961 > pool)
+  const txs: TxRow[] = [
+    {
+      id: "fx-ab",
+      entryDate: "2026-10-28",
+      type: "fx",
+      description: "فروش تتر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "54165509",
+      lines: [
+        { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: "-200", baseValue: "-200", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "54165509", baseValue: "200", memo: null },
+      ],
+    },
+    {
+      id: "tr-ab",
+      entryDate: "2026-10-28",
+      type: "transfer",
+      description: "انتقال به بانک شهر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "54165509",
+      lines: [
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-54165509", baseValue: "-200", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "54165509", baseValue: "200", memo: null },
+      ],
+    },
+    {
+      id: "debt-ab",
+      entryDate: "2026-10-30",
+      type: "debt_repayment",
+      description: "اقساط آبان",
+      status: "posted",
+      source: "manual",
+      categoryName: "اقساط",
+      categoryParentName: "بدهی",
+      categoryCode: "2100",
+      categoryParentCode: "2000",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "42209090",
+      lines: [
+        { account: "بدهی قسطی", accountType: "liability", symbol: "IRT", decimals: 0, quantity: "42209090", baseValue: "155", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-42209090", baseValue: "-155", memo: null },
+      ],
+    },
+    makeExpense("exp-ab", "2026-11-05", "16381871", "بانک شهر", "خوراک", "خوراک"),
+  ];
+
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 8 }, 1, "270000");
+  const p = report.stablecoinEngineering.byMonth[0].purpose;
+  assert.equal(p.debtToman, "42209090");
+  assert.equal(p.operatingToman, String(54165509 - 42209090));
+  assert.equal(p.reserveToman, "0");
+});
+
+
 
