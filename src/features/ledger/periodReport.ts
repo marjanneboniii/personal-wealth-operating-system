@@ -580,6 +580,9 @@ export function buildPeriodFinancialReport(
   };
 
   // Monthly stablecoin quantities, implied rates, and purpose attribution
+  // Carry forward unspent stablecoin bank reserve (`reserveToman`) from each month into the next month
+  // so expenses/installments paid in later months from earlier stablecoin sales are properly attributed.
+  let carryoverReserve = Decimal.zero();
   const stablecoinByMonthRaw = perMonthReports.map((m) => {
     const mTxs = byMonthTx.get(m.key) ?? [];
     let boughtCoins = Decimal.zero();
@@ -626,12 +629,12 @@ export function buildPeriodFinancialReport(
     const bankNet = D(m.report.stablecoinLiquidity.totalBankNetToman);
     const impliedRate = soldCoins.gt(0) && soldToman.gt(0) ? soldToman.div(soldCoins).toFixed(0) : null;
 
-    // Scale direct attributions to bankNet ratio so purpose split sums exactly to bankNet
+    // Scale direct attributions to bankNet ratio, then add carry-over reserve from prior months
     const rawSum = directBudget.add(directDebt).add(directGeneral);
     const scale = rawSum.gt(0) && bankNet.gt(0) ? bankNet.div(rawSum) : Decimal.zero();
-    const scaledDirectBudget = directBudget.mul(scale);
-    const scaledDirectDebt = directDebt.mul(scale);
-    const generalPool = directGeneral.mul(scale);
+    const scaledDirectBudget = D(directBudget.mul(scale).toFixed(0));
+    const scaledDirectDebt = D(directDebt.mul(scale).toFixed(0));
+    const generalPool = bankNet.sub(scaledDirectBudget).sub(scaledDirectDebt).add(carryoverReserve);
 
     const remBudgetRaw = D(m.report.plannedPurchase).sub(scaledDirectBudget);
     const remBudget = remBudgetRaw.gt(0) ? remBudgetRaw : Decimal.zero();
@@ -648,14 +651,14 @@ export function buildPeriodFinancialReport(
     if (generalPool.gt(0)) {
       if (totalRem.gt(0)) {
         if (generalPool.lte(totalRem)) {
-          allocBudget = generalPool.mul(remBudget.div(totalRem));
-          allocDebt = generalPool.mul(remDebt.div(totalRem));
+          allocBudget = D(generalPool.mul(remBudget.div(totalRem)).toFixed(0));
+          allocDebt = D(generalPool.mul(remDebt.div(totalRem)).toFixed(0));
           allocOp = generalPool.sub(allocBudget).sub(allocDebt);
         } else {
-          allocBudget = remBudget;
-          allocDebt = remDebt;
-          allocOp = remOp;
-          allocReserve = generalPool.sub(totalRem);
+          allocBudget = D(remBudget.toFixed(0));
+          allocDebt = D(remDebt.toFixed(0));
+          allocOp = D(remOp.toFixed(0));
+          allocReserve = generalPool.sub(allocBudget).sub(allocDebt).sub(allocOp);
         }
       } else {
         allocReserve = generalPool;
@@ -666,6 +669,7 @@ export function buildPeriodFinancialReport(
     const debtToman = scaledDirectDebt.add(allocDebt);
     const budgetToman = scaledDirectBudget.add(allocBudget);
     const resToman = allocReserve;
+    carryoverReserve = resToman;
     const pTotal = opToman.add(debtToman).add(budgetToman).add(resToman);
 
     const purpose: StablecoinPurposeSplit = {
@@ -720,7 +724,7 @@ export function buildPeriodFinancialReport(
   const sumOp = stablecoinByMonth.reduce((s, m) => s.add(m.purpose.operatingToman), Decimal.zero());
   const sumDebt = stablecoinByMonth.reduce((s, m) => s.add(m.purpose.debtToman), Decimal.zero());
   const sumBudget = stablecoinByMonth.reduce((s, m) => s.add(m.purpose.budgetToman), Decimal.zero());
-  const sumReserve = stablecoinByMonth.reduce((s, m) => s.add(m.purpose.reserveToman), Decimal.zero());
+  const sumReserve = carryoverReserve;
   const sumPurposeTotal = sumOp.add(sumDebt).add(sumBudget).add(sumReserve);
 
   const purposeTotals: StablecoinPurposeSplit = {

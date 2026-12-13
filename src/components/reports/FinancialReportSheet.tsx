@@ -1043,7 +1043,7 @@ export default function FinancialReportSheet({
             {isMultiMonth && stEng.byMonth.some((m) => D(m.soldToman).gt(0) || D(m.boughtCoins).gt(0)) && (
               <>
                 <p className="mrep-st-note">
-                  تفکیک محل مصرف خالص بانکی حاصل از فروش استیبل‌کوین در هر ماه (جمع ۴ ستون مصرف = خالص بانکی)
+                  تفکیک محل مصرف نقدینگی استیبل‌کوین در هر ماه (مانده در حساب هر ماه به ماه بعد منتقل می‌شود؛ در جمع دوره، جمع ۴ ستون مصرف = کل خالص بانکی)
                 </p>
                 <ul className="mrep-st-mobile-list">
                   {stEng.byMonth
