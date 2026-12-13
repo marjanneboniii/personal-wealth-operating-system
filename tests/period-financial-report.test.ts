@@ -532,3 +532,109 @@ test("buildPeriodFinancialReport carries unspent stablecoin bank reserve into su
   assert.equal(sumPurposes, Number(st.totalBankNetToman));
 });
 
+test("buildPeriodFinancialReport attributes early-paid installments to their dueDate month within the window", () => {
+  // 1405-06 (Shahrivar): 2026-08-23..2026-09-22
+  // 1405-07 (Mehr):      2026-09-23..2026-10-22
+  // 1405-08 (Aban):      2026-10-23..2026-11-21
+  const txs: TxRow[] = [
+    // Shahrivar stablecoin sale -> 24,938,110 bankNet
+    {
+      id: "fx-sh",
+      entryDate: "2026-09-19",
+      type: "fx",
+      description: "فروش ۱۰۹ تتر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "24938110",
+      lines: [
+        { account: "تتر - بیت‌پین", accountType: "asset", symbol: "USDT", decimals: 2, quantity: "-109", baseValue: "-109", memo: null },
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "24938110", baseValue: "109", memo: null },
+      ],
+    },
+    {
+      id: "tr-sh",
+      entryDate: "2026-09-19",
+      type: "transfer",
+      description: "انتقال به بانک شهر",
+      status: "posted",
+      source: "manual",
+      categoryName: null,
+      categoryParentName: null,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "24938110",
+      lines: [
+        { account: "تومان - بیت‌پین", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-24938110", baseValue: "-109", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "24938110", baseValue: "109", memo: null },
+      ],
+    },
+    // Insurance #1 paid on 28 Shahrivar (2026-09-19) for 1 Mehr (2026-09-23)
+    {
+      id: "debt-ins-1",
+      entryDate: "2026-09-19",
+      installmentDueDate: "2026-09-23",
+      type: "debt_repayment",
+      description: "بیمه شخص ثالث ۱",
+      status: "posted",
+      source: "manual",
+      categoryName: "اقساط",
+      categoryParentName: "بدهی",
+      categoryCode: "2100",
+      categoryParentCode: "2000",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "909090",
+      lines: [
+        { account: "بدهی قسطی", accountType: "liability", symbol: "IRT", decimals: 0, quantity: "909090", baseValue: "4", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-909090", baseValue: "-4", memo: null },
+      ],
+    },
+    // Insurance #2 paid on 30 Mehr (2026-10-22) for 1 Aban (2026-10-23)
+    {
+      id: "debt-ins-2",
+      entryDate: "2026-10-22",
+      installmentDueDate: "2026-10-23",
+      type: "debt_repayment",
+      description: "بیمه شخص ثالث ۲",
+      status: "posted",
+      source: "manual",
+      categoryName: "اقساط",
+      categoryParentName: "بدهی",
+      categoryCode: "2100",
+      categoryParentCode: "2000",
+      categoryNonCash: false,
+      reviewed: true,
+      tags: [],
+      fxIrtAmount: "909090",
+      lines: [
+        { account: "بدهی قسطی", accountType: "liability", symbol: "IRT", decimals: 0, quantity: "909090", baseValue: "4", memo: null },
+        { account: "بانک شهر", accountType: "asset", symbol: "IRT", decimals: 0, quantity: "-909090", baseValue: "-4", memo: null },
+      ],
+    },
+  ];
+
+  const report = buildPeriodFinancialReport(txs, { y: 1405, m: 8 }, 3, "268000");
+  const st = report.stablecoinEngineering;
+
+  // Shahrivar has 0 debt (early payment belongs to Mehr)
+  assert.equal(report.monthlySeries[0].debtPaid, "0");
+  assert.equal(st.byMonth[0].purpose.debtToman, "0");
+  assert.equal(st.byMonth[0].purpose.reserveToman, "24938110");
+
+  // Mehr gets Insurance #1 (due 1 Mehr)
+  assert.equal(report.monthlySeries[1].debtPaid, "909090");
+  assert.equal(st.byMonth[1].purpose.debtToman, "909090");
+  assert.equal(st.byMonth[1].purpose.reserveToman, String(24938110 - 909090));
+
+  // Aban gets Insurance #2 (due 1 Aban)
+  assert.equal(report.monthlySeries[2].debtPaid, "909090");
+  assert.equal(st.byMonth[2].purpose.debtToman, "909090");
+  assert.equal(st.byMonth[2].purpose.reserveToman, String(24938110 - 909090 - 909090));
+});
+
+
