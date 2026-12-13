@@ -114,6 +114,7 @@ export default function BnplCreditLinesSection({
 
   return (
     <Section
+      className="bnpl-section"
       title="اعتبارهای خرید (اسنپ‌پی، دیجی‌پی، ترب‌پی و…)"
       action={
         <div className="bnpl-head-actions">
