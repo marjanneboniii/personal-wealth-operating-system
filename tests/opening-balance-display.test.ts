@@ -246,3 +246,43 @@ test("setup with «ETH 3.33 + USDT 1456 + IRT 6,000,000» records everything and
   // 9,990 (ETH) + 1,456 (USDT) + 60 (cash) = 11,506 USD — every asset counted.
   assert.equal(D(h.amountExact).toFixed(2), "11506.00", "Ethereum and Tether are part of the headline");
 });
+
+test("crypto-to-crypto sell FX with fee surfaces sold asset qtyLabel and gross USD amount", () => {
+  const h = humanizeEntry({
+    id: "fx-sell-usdc-usdg",
+    entryDate: "2026-11-03",
+    description: "فروش ۱۲۰ یو اس دی کوین",
+    type: "fx",
+    status: "posted",
+    source: "manual",
+    fxIrtAmount: "32557440",
+    lines: [
+      { account: "یو اس دی سی - ربی والت", accountType: "asset", symbol: "USDC", decimals: 6, quantity: "-120", baseValue: "-120", memo: null },
+      { account: "یو اس دی جی - ربی والت", accountType: "asset", symbol: "USDG", decimals: 6, quantity: "116", baseValue: "116", memo: null },
+      { account: "کارمزد و بانک", accountType: "expense", symbol: "USDG", decimals: 6, quantity: "4", baseValue: "4", memo: null },
+    ],
+  });
+  assert.equal(h.nativeIrt, "32557440");
+  assert.equal(h.amount, "120.00");
+  assert.ok(h.qtyLabel?.includes("۱۲۰"), `expected sold qty ۱۲۰, got ${h.qtyLabel}`);
+  assert.ok(h.qtyLabel?.includes("یو اس دی سی"), `expected sold coin یو اس دی سی, got ${h.qtyLabel}`);
+  assert.equal(h.feeBase, "4");
+});
+
+test("crypto-to-crypto buy FX with fee keeps bought asset qtyLabel", () => {
+  const h = humanizeEntry({
+    id: "fx-buy-usdg",
+    entryDate: "2026-10-01",
+    description: "خرید ۱۴۳.۹۱ گلوبال دلار",
+    type: "fx",
+    status: "posted",
+    source: "manual",
+    lines: [
+      { account: "تتر - صرافی", accountType: "asset", symbol: "USDT", decimals: 6, quantity: "-149.5", baseValue: "-149.5", memo: null },
+      { account: "یو اس دی جی - ربی والت", accountType: "asset", symbol: "USDG", decimals: 6, quantity: "143.91", baseValue: "143.91", memo: null },
+      { account: "کارمزد و بانک", accountType: "expense", symbol: "USDT", decimals: 6, quantity: "5.59", baseValue: "5.59", memo: null },
+    ],
+  });
+  assert.ok(h.qtyLabel?.includes("۱۴۳.۹۱"), `expected bought qty ۱۴۳.۹۱, got ${h.qtyLabel}`);
+  assert.ok(h.qtyLabel?.includes("یو اس دی جی"), `expected bought coin یو اس دی جی, got ${h.qtyLabel}`);
+});

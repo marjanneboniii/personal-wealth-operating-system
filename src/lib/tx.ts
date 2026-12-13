@@ -69,16 +69,35 @@ export function humanizeEntry(e: LedgerRow): HumanTx {
   const hasFeeSplit = primaryCandidate.length > 0 && feePositives.length > 0;
   const primaryPositives = hasFeeSplit ? primaryCandidate : positives;
 
-  const amountDec = primaryPositives.reduce((s, l) => s.add(l.baseValue), Decimal.zero());
-  const amount = amountDec.gt(0) ? amountDec : D(e.lines[0]?.baseValue ?? 0).abs();
-  const amountExact = amount.toString();
-
   const legToman = (l: (typeof e.lines)[number]) =>
     l.symbol === "IRR" ? D(l.quantity).abs().div(10) : D(l.quantity).abs();
   const sideToman = (legs: typeof e.lines) =>
     legs.length > 0 && legs.every((l) => l.symbol === "IRT" || l.symbol === "IRR")
       ? legs.reduce((s, l) => s.add(legToman(l)), Decimal.zero())
       : null;
+
+  const isSellAction =
+    e.type === "sell" ||
+    (e.type === "fx" &&
+      (e.description.trim().startsWith("فروش") ||
+        (primaryPositives.length > 0 && primaryPositives.every((l) => l.symbol === "IRT" || l.symbol === "IRR"))));
+  const outAssetLeg =
+    negatives.find((l) => {
+      const sym = (l.symbol || "").toUpperCase();
+      return l.accountType === "asset" && sym !== "" && sym !== "USD" && sym !== "IRT" && sym !== "IRR";
+    }) ?? null;
+
+  const useGrossSellAmount =
+    isSellAction &&
+    hasFeeSplit &&
+    !!outAssetLeg &&
+    !sideToman(primaryPositives);
+  const amountDec = useGrossSellAmount
+    ? negatives.reduce((s, l) => s.add(D(l.baseValue).abs()), Decimal.zero())
+    : primaryPositives.reduce((s, l) => s.add(l.baseValue), Decimal.zero());
+  const amount = amountDec.gt(0) ? amountDec : D(e.lines[0]?.baseValue ?? 0).abs();
+  const amountExact = amount.toString();
+
   const frozenToman = e.realEstatePurchaseToman ?? e.fxIrtAmount;
   const nativeSideToman = sideToman(primaryPositives) ?? sideToman(negatives);
   const nativeIrt = nativeSideToman?.gt(0)
@@ -128,14 +147,14 @@ export function humanizeEntry(e: LedgerRow): HumanTx {
     ? (sign > 0 ? tradingMarginLeg.account : null)
     : (e.type === "expense" ? e.categoryName?.trim() || "هزینه" : (primaryPositives[0] ?? positives[0])?.account ?? null);
 
-  const qtyLeg = tradingMarginLeg ?? (primaryPositives[0] ?? e.lines[0]);
+  const qtyLeg = tradingMarginLeg ?? (isSellAction && outAssetLeg ? outAssetLeg : (primaryPositives[0] ?? e.lines[0]));
   let qtyLabel: string | null = null;
   if (tradingMarginLeg && tradingMarginLeg.symbol && tradingMarginLeg.symbol !== "IRT") {
     const absQty = D(tradingMarginLeg.quantity).abs().toString();
     const coin = currencyLabel(tradingMarginLeg.symbol);
     qtyLabel = formatQtyWithSign(sign > 0 ? "+" : "−", absQty, coin, tradingMarginLeg.decimals ?? 4);
-  } else if (qtyLeg && qtyLeg.symbol && qtyLeg.symbol !== "USD" && qtyLeg.symbol !== "IRT") {
-    qtyLabel = `${formatQty(qtyLeg.quantity, qtyLeg.decimals ?? 8)} ${currencyLabel(qtyLeg.symbol)}`;
+  } else if (qtyLeg && qtyLeg.symbol && qtyLeg.symbol !== "USD" && qtyLeg.symbol !== "IRT" && qtyLeg.symbol !== "IRR") {
+    qtyLabel = `${formatQty(D(qtyLeg.quantity).abs().toString(), qtyLeg.decimals ?? 8)} ${currencyLabel(qtyLeg.symbol)}`;
   }
 
   const typeLabel = tradingMarginLeg
