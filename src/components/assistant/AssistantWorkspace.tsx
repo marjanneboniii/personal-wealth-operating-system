@@ -97,7 +97,7 @@ export default function AssistantWorkspace({
             </span>
             <span className="ai-tab-copy">
               <span className="ai-tab-title">{cashLoopTabTitle ?? "برنامه‌ریزی جریان نقدینگی"}</span>
-              <span className="ai-tab-sub">پوشش اقساط، خریدها و سناریوها</span>
+              <span className="ai-tab-sub">تبدیل ارز، پرداخت قسط و پوشش همین ماه</span>
             </span>
           </button>
         )}
@@ -114,7 +114,7 @@ export default function AssistantWorkspace({
             </span>
             <span className="ai-tab-copy">
               <span className="ai-tab-title">{wealthHubTabTitle ?? "میز کار ثروت"}</span>
-              <span className="ai-tab-sub">استراتژی، بدهی، سناریو و تصمیم‌ها</span>
+              <span className="ai-tab-sub">تحلیل کلان، شبیه‌ساز، گزارش دوره‌ای و تصمیم‌ها</span>
             </span>
           </button>
         )}

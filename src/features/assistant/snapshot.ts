@@ -7,6 +7,7 @@ import { countUnreviewed, getAccountBalances, getCashflow, getSnapshotSeries, ge
 import { getFlowByCategory, getMiscCategory, type CategoryFlowRow } from "@/features/categories/service";
 import { getCurrentNetWorth } from "@/features/portfolio/service";
 import { listBudgets, listDebts, listEvents, listFunds, listGoals, listPlanned, projectCashflow, upcomingInstallments } from "@/features/planning/service";
+import { listBnplCreditLines } from "@/features/planning/bnplCreditService";
 import { earmarkedToman } from "@/features/planning/planItems";
 import { isReceivable } from "@/features/planning/obligations";
 import { resolveInstallmentToman } from "@/features/planning/installmentFx";
@@ -84,6 +85,20 @@ export type SavedPurchaseDecisionSnapshot = {
   plannedDate: string | null;
 };
 
+export type BnplCreditLineSnapshot = {
+  id: string;
+  providerCode: string;
+  providerName: string;
+  title: string;
+  creditLimitToman: number;
+  usedToman: number;
+  availableToman: number;
+  utilizationPct: number;
+  activePurchasesCount: number;
+  nextDueDate: string | null;
+  nextInstallmentToman: number | null;
+};
+
 export type FinancialSnapshot = {
   asOf: string;
   asOfJalali: string;
@@ -149,6 +164,15 @@ export type FinancialSnapshot = {
     overdueCount: number;
     state: string;
   }[];
+  bnplCreditLines?: BnplCreditLineSnapshot[];
+  bnplSummary?: {
+    totalLimitToman: number;
+    totalUsedToman: number;
+    totalAvailableToman: number;
+    utilizationPct: number;
+    activeLinesCount: number;
+    activePurchasesCount: number;
+  };
   receivables: { title: string; outstandingToman: number; nextDueDate: string | null }[];
   insurance?: {
     id: string;
@@ -261,6 +285,7 @@ async function build(userId: string): Promise<FinancialSnapshot> {
     tradingLinkRows,
     restrictedDepositRows,
     savedDecisions,
+    bnplLines,
   ] = await Promise.all([
     getCurrentNetWorth(userId),
     getAccountBalances(userId),
@@ -337,6 +362,7 @@ async function build(userId: string): Promise<FinancialSnapshot> {
         .limit(50),
       [],
     ),
+    safe(listBnplCreditLines(userId), []),
   ]);
 
   const rate = Number(nw.valuation?.currentFxRate ?? 0) || 0;
@@ -749,6 +775,32 @@ async function build(userId: string): Promise<FinancialSnapshot> {
       plannedDate: d.plannedDate,
     })),
     debts: debtRows,
+    bnplCreditLines: bnplLines.map((line) => ({
+      id: line.id,
+      providerCode: line.providerCode,
+      providerName: line.providerName,
+      title: line.title,
+      creditLimitToman: n(line.creditLimitToman),
+      usedToman: n(line.usedToman),
+      availableToman: n(line.availableToman),
+      utilizationPct: Math.round(Number(line.utilizationPct ?? 0) * 10) / 10,
+      activePurchasesCount: Number(line.activePurchasesCount ?? 0),
+      nextDueDate: line.nextDueDate,
+      nextInstallmentToman: line.nextInstallmentToman ? n(line.nextInstallmentToman) : null,
+    })),
+    bnplSummary: (() => {
+      const totalLimitToman = bnplLines.reduce((s, l) => s + n(l.creditLimitToman), 0);
+      const totalUsedToman = bnplLines.reduce((s, l) => s + n(l.usedToman), 0);
+      const totalAvailableToman = bnplLines.reduce((s, l) => s + n(l.availableToman), 0);
+      return {
+        totalLimitToman,
+        totalUsedToman,
+        totalAvailableToman,
+        utilizationPct: totalLimitToman > 0 ? Math.round((totalUsedToman / totalLimitToman) * 1000) / 10 : 0,
+        activeLinesCount: bnplLines.length,
+        activePurchasesCount: bnplLines.reduce((s, l) => s + Number(l.activePurchasesCount ?? 0), 0),
+      };
+    })(),
     receivables,
     insurance: ((policies ?? []) as Array<Record<string, any>>).map((p) => ({
       id: String(p.id),

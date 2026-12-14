@@ -3155,9 +3155,10 @@
   color: rgba(224, 242, 254, 0.85);
 }
 
-/* Sub-tabs: 5-column Kashi 2.0 grid on Web, 2-column non-clipping grid on PWA */
+/* Sub-tabs: wrapping flex on Web, 3-col on tablet, 2-col non-clipping grid on PWA */
 .tw-subtabs {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 0.45rem;
   padding: 0.45rem;
@@ -3491,6 +3492,7 @@
 
 @media (max-width: 1080px) {
   .tw-subtabs {
+    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

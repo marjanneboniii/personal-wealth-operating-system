@@ -479,6 +479,16 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
               decisions={decisions}
               dueReviews={dueReviewsData.dueReviews}
               learnedPreferences={dueReviewsData.learnedPreferences}
+              initialSection={
+                sp.section === "periodic_reports" ||
+                sp.section === "debt_financing" ||
+                sp.section === "scenarios" ||
+                sp.section === "goals_review" ||
+                sp.section === "decisions" ||
+                sp.section === "strategy"
+                  ? sp.section
+                  : undefined
+              }
             />
           ) : null
         }
