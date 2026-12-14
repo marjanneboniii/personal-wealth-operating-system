@@ -80,29 +80,31 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
      and deflated «نرخ پس‌انداز». `getExpenseIncomeTotals` applies the same
      `debt_repayment` exclusion the cash-flow page already uses, so the two
      reports finally share ONE definition of "expense". */
-  const totalIncome = D(totals.income);
-  const totalExpense = D(totals.expense);
+  const allTimeIncome = D(totals.income);
+  const allTimeExpense = D(totals.expense);
   // SSOT: portfolio valuation already excludes orphaned/deleted RWA assets
   // and never treats a missing price as zero (which would fake a full write-off).
   const unrealized = D(nw.valuation.totalUnrealizedPnl);
   const unrealizedToman = nw.valuation.totalUnrealizedPnlToman;
-  const savingsRate = totalIncome.isZero() ? "0" : totalIncome.sub(totalExpense).div(totalIncome).mul(100).toFixed(1);
 
-  // Expense Toman is authoritative from the immutable entry FX snapshot.
-  // Never convert the historical USD book total with today's rate: doing so
-  // changes a recorded expense when the dollar rate rises. The frozen sum is
-  // valid only when EVERY outflow entry of the window carries its commit-time
-  // snapshot (full coverage); a partial cover would understate the total, so
-  // legacy rows without a snapshot retain the dynamic current-rate fallback.
+  // Expense & Income Toman are authoritative from the immutable entry FX snapshot.
+  // Never convert the historical USD book total with today's rate when full
+  // snapshot coverage exists: doing so moves past figures whenever the dollar rises.
   const outflowCovered = flow.length > 0 && flow.every((f) => f.outflowEntries === f.outflowEntriesSnap);
+  const inflowCovered = flow.length > 0 && flow.every((f) => f.inflowEntries === f.inflowEntriesSnap);
   const frozenExpenseToman = outflowCovered
     ? Decimal.sum(flow.map((f) => f.outflowToman ?? "0"))
     : null;
+  const frozenIncomeToman = inflowCovered
+    ? Decimal.sum(flow.map((f) => f.inflowToman ?? "0"))
+    : null;
+  const totalExpense = outflowCovered ? Decimal.sum(flow.map((f) => f.outflow)) : allTimeExpense;
+  const totalIncome = inflowCovered ? Decimal.sum(flow.map((f) => f.inflow)) : allTimeIncome;
   const expenseToman = frozenExpenseToman
     ? frozenExpenseToman.toString()
     : rate
-      ? D(totalExpense).mul(rate).toString()
-      : totalExpense.toString();
+      ? D(allTimeExpense).mul(rate).toString()
+      : allTimeExpense.toString();
 
   // Toman per month: the frozen entry figure when every entry of the month has
   // its snapshot, else the dollar book at today's rate (legacy rows only).
@@ -119,8 +121,9 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
       netT: inT.sub(outT),
     };
   });
-  const incomeToman = rate ? totalIncome.mul(rate) : totalIncome;
+  const incomeToman = frozenIncomeToman ?? (rate ? totalIncome.mul(rate) : totalIncome);
   const savedToman = incomeToman.sub(expenseToman);
+  const savingsRate = incomeToman.isZero() ? "0" : savedToman.div(incomeToman).mul(100).toFixed(1);
   const avgExpenseToman = monthly.length ? D(expenseToman).div(monthly.length) : D("0");
   const toman = (v: Decimal | string | number) => formatMoney(D(v).toFixed(0), "IRT");
   // A small dollar line under the headline totals only — never in the month

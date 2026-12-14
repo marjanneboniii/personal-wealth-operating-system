@@ -6,11 +6,13 @@ import { getFlowByCategory } from "@/features/categories/service";
 import { getCurrentNetWorth } from "@/features/portfolio/service";
 import { listDebts, projectCashflow } from "@/features/planning/service";
 import { computeDebtService, WINDOW_DAYS } from "@/features/planning/debtService";
+import { isInstallmentOutstanding, isReceivable, remainingToman } from "@/features/planning/obligations";
+import { resolveInstallmentToman } from "@/features/planning/installmentFx";
 import { Alert, EmptyState, PageHeader, Progress, Section } from "@/components/ui/Card";
 import FormattedMoney from "@/components/ui/FormattedMoney";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import { D, Decimal } from "@/domain/decimal";
-import { formatDaysUntil, formatMoney, formatNumber, formatPct, formatShortDate, todayIso, faCount, toIrtMoney } from "@/lib/format";
+import { formatDaysUntil, formatMoney, formatNumber, formatPct, formatShortDate, jalaliMonthStartIso, todayIso, toJalali, faCount, toIrtMoney } from "@/lib/format";
 import { getLatestUsdIrtRate } from "@/lib/fx";
 import { coverageGaps, gapHref, insuranceReminders } from "@/features/insurance/service";
 import { reconcileMismatches } from "@/features/reconcile/service";
@@ -96,31 +98,50 @@ export default async function InsightsPage() {
   // Debt-to-asset ratio
   const debtRatio = totalAssets.isZero() ? Decimal.zero() : totalLiabilities.div(totalAssets).mul(100);
 
-  // Monthly average outflow across the observed window → liquidity runway
-  const monthsWithFlow = flow.filter((f) => Number(f.outflow) > 0);
+  // Exclude the incomplete current Jalali month from averages & MoM deltas
+  // (falling back to all months only when no completed month exists yet).
+  const currentMonthStart = jalaliMonthStartIso(today);
+  const completedOutflowMonths = flow.filter((f) => f.month < currentMonthStart && Number(f.outflow) > 0);
+  const monthsWithFlow = completedOutflowMonths.length > 0 ? completedOutflowMonths : flow.filter((f) => Number(f.outflow) > 0);
   const avgOutflow = monthsWithFlow.length
     ? Decimal.sum(monthsWithFlow.map((f) => f.outflow)).div(String(monthsWithFlow.length))
     : Decimal.zero();
   // FROZEN Toman average of the same past outflows — valid only when every
-  // outflow entry of the window carries its commit-time FX snapshot. A dollar
-  // rate change can never move this figure; with partial coverage the UI falls
-  // back to the dynamic current-rate equivalent.
+  // outflow entry of the window carries its commit-time FX snapshot.
   const outflowCovered = monthsWithFlow.length > 0 && monthsWithFlow.every((f) => f.outflowEntries === f.outflowEntriesSnap);
   const avgOutflowToman = outflowCovered
     ? monthsWithFlow.reduce((sum, f) => sum.add(D(f.outflowToman ?? "0")), Decimal.zero()).div(String(monthsWithFlow.length)).toFixed(0)
     : null;
-  const runwayMonths = avgOutflow.isZero() ? null : liquid.div(avgOutflow);
-
-  // Savings rate over the window
-  const totalIn = Decimal.sum(flow.map((f) => f.inflow));
-  const totalOut = Decimal.sum(flow.map((f) => f.outflow));
-  const savingsRate = totalIn.isZero() ? Decimal.zero() : totalIn.sub(totalOut).div(totalIn).mul(100);
-
-  const liquidShare = totalAssets.isZero() ? Decimal.zero() : liquid.div(totalAssets).mul(100);
 
   // Installments vs income — what share of a month's income is already promised.
   const service = computeDebtService({ today, rate: fx.rate, debts, cashflow: flow });
   const serviceRatio = service.ratioPct != null ? D(service.ratioPct) : null;
+
+  // Liquidity runway: include mandatory monthly installments alongside average
+  // living expenses, and compute in Toman when covered.
+  const monthlyBurnToman = avgOutflowToman
+    ? D(avgOutflowToman).add(service.monthlyInstallmentsToman)
+    : fx.rate && D(fx.rate).gt(0) && !avgOutflow.isZero()
+      ? avgOutflow.mul(fx.rate).add(service.monthlyInstallmentsToman)
+      : null;
+  const runwayMonths = monthlyBurnToman && monthlyBurnToman.gt(0)
+    ? D(nw.liquidToman).div(monthlyBurnToman)
+    : avgOutflow.isZero()
+      ? null
+      : liquid.div(avgOutflow);
+
+  // Savings rate over the window (use frozen Toman when fully covered)
+  const totalIn = Decimal.sum(flow.map((f) => f.inflow));
+  const totalOut = Decimal.sum(flow.map((f) => f.outflow));
+  const windowInCovered = flow.length > 0 && flow.every((f) => f.inflowEntries === f.inflowEntriesSnap);
+  const windowOutCovered = flow.length > 0 && flow.every((f) => f.outflowEntries === f.outflowEntriesSnap);
+  const totalInToman = windowInCovered ? Decimal.sum(flow.map((f) => f.inflowToman ?? "0")) : null;
+  const totalOutToman = windowOutCovered ? Decimal.sum(flow.map((f) => f.outflowToman ?? "0")) : null;
+  const savingsRate = totalInToman && totalOutToman
+    ? (totalInToman.isZero() ? Decimal.zero() : totalInToman.sub(totalOutToman).div(totalInToman).mul(100))
+    : (totalIn.isZero() ? Decimal.zero() : totalIn.sub(totalOut).div(totalIn).mul(100));
+
+  const liquidShare = totalAssets.isZero() ? Decimal.zero() : liquid.div(totalAssets).mul(100);
 
   /* ── Spending analysis ────────────────────────────────────────── */
 
@@ -132,11 +153,26 @@ export default async function InsightsPage() {
     : null;
   const topCategories = [...categories].sort((a, b) => Number(b.total) - Number(a.total)).slice(0, 6);
 
-  // Month-over-month expense movement
-  const lastTwo = flow.slice(-2);
+  // Month-over-month expense movement: compare the last two CONSECUTIVE completed Jalali months.
+  const completedFlow = flow.filter((f) => f.month < currentMonthStart);
+  const lastTwo = completedFlow.slice(-2);
+  const isConsecutiveJalali =
+    lastTwo.length === 2 &&
+    (() => {
+      const a = toJalali(lastTwo[0].month);
+      const b = toJalali(lastTwo[1].month);
+      return (b.y - a.y) * 12 + (b.m - a.m) === 1;
+    })();
   const spendDelta =
-    lastTwo.length === 2 && Number(lastTwo[0].outflow) > 0
-      ? D(lastTwo[1].outflow).sub(lastTwo[0].outflow).div(lastTwo[0].outflow).mul(100)
+    isConsecutiveJalali && Number(lastTwo[0].outflow) > 0
+      ? (() => {
+          const prevFrozen = lastTwo[0].outflowEntries === lastTwo[0].outflowEntriesSnap && lastTwo[0].outflowToman;
+          const currFrozen = lastTwo[1].outflowEntries === lastTwo[1].outflowEntriesSnap && lastTwo[1].outflowToman;
+          if (prevFrozen && currFrozen && D(lastTwo[0].outflowToman!).gt(0)) {
+            return D(lastTwo[1].outflowToman!).sub(lastTwo[0].outflowToman!).div(lastTwo[0].outflowToman!).mul(100);
+          }
+          return D(lastTwo[1].outflow).sub(lastTwo[0].outflow).div(lastTwo[0].outflow).mul(100);
+        })()
       : null;
 
   /* ── Asset concentration ──────────────────────────────────────── */
@@ -160,13 +196,23 @@ export default async function InsightsPage() {
     });
   }
 
-  const overdue = debts.flatMap((d) => d.installments.filter((i) => i.status === "pending" && i.dueDate < today));
+  const overdue = debts
+    .filter((d) => !isReceivable(d.direction))
+    .flatMap((d) => d.installments.filter((i) => isInstallmentOutstanding(i.status) && i.dueDate < today));
   if (overdue.length > 0) {
+    const overdueToman = overdue.reduce((sum, i) => {
+      const toman = resolveInstallmentToman(i, fx.rate);
+      if (toman == null) return sum;
+      return sum.add(remainingToman({ status: i.status, amountToman: toman, paidToman: i.paidToman }));
+    }, Decimal.zero());
+    const overdueLabel = overdueToman.gt(0)
+      ? formatMoney(overdueToman.toFixed(0), "IRT")
+      : toIrt(Decimal.sum(overdue.map((i) => i.amountBase)).toString()) ?? formatMoney(Decimal.sum(overdue.map((i) => i.amountBase)).toString());
     insights.push({
       tone: "neg",
       icon: "clock",
       title: `${faCount(overdue.length)} قسط سررسید گذشته دارید`,
-      body: `مجموع ${toIrt(Decimal.sum(overdue.map((i) => i.amountBase)).toString()) ?? formatMoney(Decimal.sum(overdue.map((i) => i.amountBase)).toString())} در انتظار پرداخت است.`,
+      body: `مجموع ${overdueLabel} در انتظار پرداخت است.`,
       href: "/debts/installments",
       action: "مشاهده اقساط",
     });
@@ -444,7 +490,7 @@ export default async function InsightsPage() {
           <div className="ins-hero-kpi" data-tone="mint">
             <dt className="ins-hero-kpi-label">ارزش خالص فعلی</dt>
             <dd className="ins-hero-kpi-val num money-nowrap" dir="rtl">
-              <FormattedMoney value={toIrt(nw.netWorth) ?? formatMoney(nw.netWorth)} />
+              <FormattedMoney value={nw.netWorthToman ? formatMoney(nw.netWorthToman, "IRT") : toIrt(nw.netWorth) ?? formatMoney(nw.netWorth)} />
             </dd>
             {fx.rate && (
               <dd className="ins-hero-kpi-sub num money-nowrap" dir="rtl">
