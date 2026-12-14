@@ -103,10 +103,19 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
       <PageHeader
         title="گزارش‌های دوره‌ای"
         action={
-          <Link href="/reports" className="btn btn-ghost mny-hide-phone">
-            <Icon name="reports" size={16} />
-            <span>گزارش‌های مالی</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/assistant?tab=wealth_hub&section=periodic_reports"
+              className="btn btn-soft !min-h-9 !px-3 text-xs"
+            >
+              <Icon name="sparkle" size={14} />
+              <span>تحلیل هوشمند و راهکارها</span>
+            </Link>
+            <Link href="/reports" className="btn btn-ghost mny-hide-phone">
+              <Icon name="reports" size={16} />
+              <span>گزارش‌های مالی</span>
+            </Link>
+          </div>
         }
       />
 

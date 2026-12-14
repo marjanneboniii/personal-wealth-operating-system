@@ -908,6 +908,24 @@ export default function TavazonWealthHub(props: {
         ))}
       </div>
 
+      <details className="rounded-2xl border border-[var(--border)] bg-[var(--sunken)] px-3.5 py-2.5 text-xs">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-bold text-[var(--text)]">
+          <span className="flex items-center gap-1.5">
+            <Icon name="sparkle" size={14} />
+            <span>راهنمای سریع: کدام بخش برای چه کاری است؟</span>
+          </span>
+          <span className="text-[11px] font-normal text-[var(--text-2)]">برای مشاهده کلیک کنید</span>
+        </summary>
+        <div className="mt-2.5 grid grid-cols-1 gap-2 border-t border-[var(--border)] pt-2.5 text-[11.5px] leading-6 text-[var(--text-2)] sm:grid-cols-2 lg:grid-cols-3">
+          <div><strong className="text-[var(--text)]">استراتژی و پرتفوی:</strong> ترکیب دارایی، بازدهی دلاری/تومانی و هشدار تمرکز.</div>
+          <div><strong className="text-[var(--text)]">بدهی و تأمین مالی:</strong> روش تسویه وام‌ها (بهمن/گلوله برفی) و مقایسه خرید نقدی/قسطی.</div>
+          <div><strong className="text-[var(--text)]">استودیوی سناریو:</strong> آزمایش شوک دلار، کریپتو، طلا یا تغییر درآمد.</div>
+          <div><strong className="text-[var(--text)]">اهداف و گزارش ماهانه:</strong> پیشرفت اهداف پس‌انداز و تراز ثروت یک ماه.</div>
+          <div><strong className="text-[var(--text)]">گزارش دوره‌ای (۱ تا ۱۲ ماه):</strong> روند چندماهه هزینه، فرسایش تتر، تورم سبد و راهکارها.</div>
+          <div><strong className="text-[var(--text)]">هوش تصمیم‌گیری:</strong> ثبت تصمیم‌های مالی و بازبینی نتیجه واقعی آن‌ها.</div>
+        </div>
+      </details>
+
       {/* SECTION 1: Wealth Strategy + Proactive Alerts + Full Dual-Currency Portfolio */}
       {section === "strategy" && (
         <div className="space-y-4">
