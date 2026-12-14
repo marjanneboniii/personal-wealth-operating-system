@@ -27,7 +27,8 @@ import { getAccountBalances, hasMultipleUsers } from "@/features/ledger/queries"
 import { getCurrentNetWorth } from "@/features/portfolio/service";
 import { readTenantState } from "@/lib/tenantState";
 import { assertRealUsdIrtRate, getLatestUsdIrtRateForUser } from "@/lib/fx";
-import { addMonthsIso, jalaliToIso, toJalali, todayIso } from "@/lib/format";
+import { jalaliToIso, toJalali, todayIso } from "@/lib/format";
+import { addJalaliMonths } from "@/features/income/recurring";
 import {
   buildInstallmentFxView,
   calculateInstallmentPayment,
@@ -1220,7 +1221,7 @@ export async function executePlanned(id: string) {
   if (plan.recurrence !== "none") {
     await db.insert(plannedTransactions).values({
       title: plan.title,
-      plannedDate: addMonthsIso(plan.plannedDate, plan.recurrence === "monthly" ? 1 : 12),
+      plannedDate: addJalaliMonths(plan.plannedDate, plan.recurrence === "monthly" ? 1 : 12),
       direction: plan.direction,
       amountBase: plan.amountBase,
       fromAccountId: plan.fromAccountId,
@@ -1353,12 +1354,15 @@ export async function projectCashflow(months = 12, scenario: "base" | "optimisti
    * point is the ISO first day of that Jalali month, so every label derives
    * the correct month (۱۴۰۵/۰۸/۰۱ → آبان, never مهر).
    */
+  const monthDefs = jalaliMonthStarts(months);
+  const firstBucket = monthDefs[0];
   const buckets = new Map<string, { iso: string; inflow: Decimal; outflow: Decimal }>();
-  for (const def of jalaliMonthStarts(months)) {
+  for (const def of monthDefs) {
     buckets.set(def.key, { iso: def.iso, inflow: Decimal.zero(), outflow: Decimal.zero() });
   }
-  const push = (iso: string, amountToman: Decimal, dir: "inflow" | "outflow") => {
-    const b = buckets.get(jalaliMonthBucketKey(iso));
+  const push = (iso: string, amountToman: Decimal, dir: "inflow" | "outflow", clampOverdueToCurrent = false) => {
+    const key = jalaliMonthBucketKey(iso);
+    const b = buckets.get(key) ?? (clampOverdueToCurrent && firstBucket && iso < firstBucket.iso ? buckets.get(firstBucket.key) : undefined);
     if (!b) return;
     if (dir === "inflow") b.inflow = b.inflow.add(amountToman.mul(String(factorIn)));
     else b.outflow = b.outflow.add(amountToman.mul(String(factorOut)));
@@ -1367,12 +1371,12 @@ export async function projectCashflow(months = 12, scenario: "base" | "optimisti
   for (const p of planned) {
     if (p.status !== "pending") continue;
     // amountBase on planned transactions stores the user-entered Toman amount.
-    // A plain monthly payment (rent, tuition — what «تعهدات» used to hold)
-    // recurs in every Jalali month from its date. Income, premiums and deposit
+    // Monthly outflows (rent, tuition — categorized or uncategorized)
+    // recur in every Jalali month from their date. Income, premiums and deposit
     // interest carry their own next occurrence and are counted once.
-    const plainMonthly =
-      p.direction === "outflow" && p.recurrence === "monthly" && !p.categoryId && !p.insurancePolicyId && !p.depositId;
-    if (plainMonthly) {
+    const monthlyOutflow =
+      p.direction === "outflow" && p.recurrence === "monthly" && !p.insurancePolicyId && !p.depositId;
+    if (monthlyOutflow) {
       for (const { iso } of jalaliMonthStarts(months, p.plannedDate)) push(iso, D(p.amountBase), "outflow");
     } else {
       push(p.plannedDate, D(p.amountBase), p.direction === "inflow" ? "inflow" : "outflow");
@@ -1394,7 +1398,8 @@ export async function projectCashflow(months = 12, scenario: "base" | "optimisti
       paidToman: i.paidToman,
     });
     if (!toman.gt(0)) continue;
-    push(i.dueDate, toman, isReceivable(i.direction) ? "inflow" : "outflow");
+    // Unpaid overdue installments from earlier months still strain current liquidity.
+    push(i.dueDate, toman, isReceivable(i.direction) ? "inflow" : "outflow", true);
   }
   // An event with its own budget: what is already spent left the cash above,
   // so only the rest is still to come.
