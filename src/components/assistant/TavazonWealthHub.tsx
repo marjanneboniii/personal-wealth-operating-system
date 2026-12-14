@@ -1999,17 +1999,17 @@ export default function TavazonWealthHub(props: {
                 <WealthHubLogo glyph="monthly_review" size={38} />
                 <span>تحلیل عمیق گزارش‌های دوره‌ای ({periodicInsight?.periodLabel ?? `${periodicPeriod.toLocaleString("fa-IR")} ماهه`})</span>
               </h3>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="انتخاب بازه گزارش دوره‌ای">
                   {([1, 3, 6, 9, 12] as const).map((p) => (
                     <button
                       key={p}
                       type="button"
                       onClick={() => setPeriodicPeriod(p)}
-                      className={`min-h-8 rounded-xl px-3 text-xs font-bold transition ${
+                      className={`min-h-9 rounded-xl px-3 text-xs font-bold transition ${
                         periodicPeriod === p
                           ? "bg-[var(--tw-indigo)] text-white shadow-sm"
-                          : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                          : "border border-[var(--border)] bg-[var(--sunken)] text-[var(--text-2)] hover:text-[var(--text)]"
                       }`}
                     >
                       {p.toLocaleString("fa-IR")} ماهه
@@ -2018,7 +2018,7 @@ export default function TavazonWealthHub(props: {
                 </div>
                 <button
                   type="button"
-                  className="btn btn-soft !min-h-8 !px-3 text-xs"
+                  className="btn btn-soft !min-h-9 !px-3 text-xs"
                   onClick={() =>
                     askInChat(
                       `گزارش دوره‌ای ${periodicPeriod} ماهه من را با ابزار get_periodic_financial_report تحلیل عمیق کن؛ روند هزینه‌ها، مصرف استیبل‌کوین، قدرت خرید دلاری و ۳ اقدام فوری این دوره را بگو.`,
@@ -2029,7 +2029,7 @@ export default function TavazonWealthHub(props: {
                 </button>
                 <Link
                   href={`/periodic-reports?period=${periodicPeriod}`}
-                  className="btn btn-soft !min-h-8 !px-3 text-xs"
+                  className="btn btn-soft !min-h-9 !px-3 text-xs"
                 >
                   نمای کامل گزارش
                 </Link>
@@ -2037,7 +2037,7 @@ export default function TavazonWealthHub(props: {
             </div>
 
             {periodicLoading && !periodicInsight && (
-              <div className="rounded-2xl border border-dashed border-[var(--border)] p-6 text-center text-xs text-[var(--text-muted)]">
+              <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--sunken)] p-6 text-center text-xs text-[var(--text-2)]">
                 در حال محاسبه مهندسی جریان نقدینگی، استیبل‌کوین و تورم سبد برای بازه {periodicPeriod.toLocaleString("fa-IR")} ماهه...
               </div>
             )}
@@ -2045,7 +2045,7 @@ export default function TavazonWealthHub(props: {
             {periodicError && !periodicInsight && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-600 dark:text-rose-300">
                 <span>{periodicError}</span>
-                <button type="button" className="btn btn-soft !min-h-8 !px-3 text-xs" onClick={() => void fetchPeriodicReport(periodicPeriod, true)}>
+                <button type="button" className="btn btn-soft !min-h-9 !px-3 text-xs" onClick={() => void fetchPeriodicReport(periodicPeriod, true)}>
                   تلاش مجدد
                 </button>
               </div>
@@ -2054,32 +2054,32 @@ export default function TavazonWealthHub(props: {
             {periodicInsight && (
               <div className="space-y-4">
                 {/* KPI Summary Row */}
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
-                    <p className="text-[11px] text-[var(--text-muted)]">درآمد دوره</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--sunken)] p-3">
+                    <p className="text-[11px] text-[var(--text-2)]">درآمد دوره</p>
                     <p className="mt-1 text-sm font-extrabold tabular-nums text-[var(--text)]">{fmtToman(periodicInsight.kpis.incomeToman)}</p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">میانگین ماهانه: {fmtToman(periodicInsight.kpis.avgMonthlyIncomeToman)}</p>
+                    <p className="mt-0.5 text-[11px] text-[var(--text-2)]">میانگین ماهانه: {fmtToman(periodicInsight.kpis.avgMonthlyIncomeToman)}</p>
                   </div>
-                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
-                    <p className="text-[11px] text-[var(--text-muted)]">هزینه عملیاتی دوره</p>
+                  <div className="min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--sunken)] p-3">
+                    <p className="text-[11px] text-[var(--text-2)]">هزینه عملیاتی دوره</p>
                     <p className="mt-1 text-sm font-extrabold tabular-nums text-[var(--text)]">{fmtToman(periodicInsight.kpis.expenseToman)}</p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">معادل دلاری: ${fmt(periodicInsight.kpis.totalExpenseUsd)}</p>
+                    <p className="mt-0.5 text-[11px] text-[var(--text-2)]">معادل دلاری: ${fmt(periodicInsight.kpis.totalExpenseUsd)}</p>
                   </div>
-                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
-                    <p className="text-[11px] text-[var(--text-muted)]">پس‌انداز خالص دوره</p>
+                  <div className="min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--sunken)] p-3">
+                    <p className="text-[11px] text-[var(--text-2)]">پس‌انداز خالص دوره</p>
                     <p className={`mt-1 text-sm font-extrabold tabular-nums ${periodicInsight.kpis.netSavingsToman >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                       {fmtToman(periodicInsight.kpis.netSavingsToman)}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                    <p className="mt-0.5 text-[11px] text-[var(--text-2)]">
                       نرخ پس‌انداز: {periodicInsight.kpis.savingsRatePct != null ? `${periodicInsight.kpis.savingsRatePct.toLocaleString("fa-IR")}٪` : "—"}
                     </p>
                   </div>
-                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
-                    <p className="text-[11px] text-[var(--text-muted)]">تاب‌آوری نقدینگی و بدهی</p>
+                  <div className="min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--sunken)] p-3">
+                    <p className="text-[11px] text-[var(--text-2)]">تاب‌آوری نقدینگی و بدهی</p>
                     <p className="mt-1 text-sm font-extrabold tabular-nums text-[var(--text)]">
                       {periodicInsight.kpis.runwayMonths != null ? `${periodicInsight.kpis.runwayMonths.toLocaleString("fa-IR")} ماه` : "—"}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">پرداخت اقساط دوره: {fmtToman(periodicInsight.kpis.debtPaidToman)}</p>
+                    <p className="mt-0.5 text-[11px] text-[var(--text-2)]">پرداخت اقساط دوره: {fmtToman(periodicInsight.kpis.debtPaidToman)}</p>
                   </div>
                 </div>
 
@@ -2087,7 +2087,7 @@ export default function TavazonWealthHub(props: {
                 {periodicInsight.prescriptions.length > 0 && (
                   <div className="space-y-2.5">
                     <p className="text-xs font-extrabold text-[var(--text)]">راهکارهای عملیاتی پیشنهادی برای این بازه</p>
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       {periodicInsight.prescriptions.map((rx) => {
                         const badgeCls =
                           rx.severity === "critical"
@@ -2098,18 +2098,18 @@ export default function TavazonWealthHub(props: {
                                 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                                 : "border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300";
                         return (
-                          <div key={rx.id} className="flex flex-col justify-between gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
+                          <div key={rx.id} className="flex min-w-0 flex-col justify-between gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--sunken)] p-3.5">
                             <div className="space-y-1.5">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-xs font-extrabold text-[var(--text)]">{rx.title}</span>
                                 <span className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${badgeCls}`}>{rx.metricBadge}</span>
                               </div>
-                              <p className="text-xs leading-6 text-[var(--text-muted)]">{rx.detail}</p>
+                              <p className="text-xs leading-6 text-[var(--text-2)]">{rx.detail}</p>
                             </div>
                             <div className="flex justify-end">
                               <button
                                 type="button"
-                                className="btn btn-soft !min-h-8 !px-3 text-xs"
+                                className="btn btn-soft !min-h-9 !px-3 text-xs"
                                 onClick={() => {
                                   if (rx.actionType === "ask_chat" && rx.chatPrompt) {
                                     askInChat(rx.chatPrompt);
@@ -2131,11 +2131,11 @@ export default function TavazonWealthHub(props: {
                 )}
 
                 {/* Trajectory + Liquidity/FX Engineering */}
-                <div className="grid gap-4 lg:grid-cols-2">
-                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5 space-y-2.5">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div className="min-w-0 space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--sunken)] p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-extrabold text-[var(--text)]">مسیر هزینه و پیشران‌های دوره</span>
-                      <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                      <span className="text-[11px] font-bold text-[var(--text-2)]">
                         {periodicInsight.trajectory.direction === "increasing"
                           ? "روند صعودی"
                           : periodicInsight.trajectory.direction === "decreasing"
@@ -2152,9 +2152,9 @@ export default function TavazonWealthHub(props: {
                       <div className="space-y-1">
                         <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">بیشترین رشد هزینه:</p>
                         {periodicInsight.trajectory.increasingDrivers.slice(0, 3).map((d) => (
-                          <div key={d.name} className="flex items-center justify-between text-xs">
+                          <div key={d.name} className="flex flex-wrap items-center justify-between gap-1 text-xs">
                             <span className="text-[var(--text)]">{d.name} ({d.share.toLocaleString("fa-IR")}٪)</span>
-                            <span className="tabular-nums text-[var(--text-muted)]">
+                            <span className="tabular-nums text-[var(--text-2)]">
                               {fmtToman(d.totalToman)}{d.deltaPct != null ? ` · +${d.deltaPct.toLocaleString("fa-IR")}٪` : ""}
                             </span>
                           </div>
@@ -2165,9 +2165,9 @@ export default function TavazonWealthHub(props: {
                       <div className="space-y-1 pt-1">
                         <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">بیشترین کاهش هزینه:</p>
                         {periodicInsight.trajectory.decreasingDrivers.slice(0, 3).map((d) => (
-                          <div key={d.name} className="flex items-center justify-between text-xs">
+                          <div key={d.name} className="flex flex-wrap items-center justify-between gap-1 text-xs">
                             <span className="text-[var(--text)]">{d.name} ({d.share.toLocaleString("fa-IR")}٪)</span>
-                            <span className="tabular-nums text-[var(--text-muted)]">
+                            <span className="tabular-nums text-[var(--text-2)]">
                               {fmtToman(d.totalToman)}{d.deltaPct != null ? ` · ${d.deltaPct.toLocaleString("fa-IR")}٪` : ""}
                             </span>
                           </div>
@@ -2176,25 +2176,25 @@ export default function TavazonWealthHub(props: {
                     )}
                   </div>
 
-                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5 space-y-2.5">
+                  <div className="min-w-0 space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--sunken)] p-3.5">
                     <span className="text-xs font-extrabold text-[var(--text)]">مهندسی بانک، استیبل‌کوین و تورم سبد</span>
-                    <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                       <div>
-                        <span className="text-[11px] text-[var(--text-muted)]">خالص جریان بانکی:</span>
+                        <span className="text-[11px] text-[var(--text-2)]">خالص جریان بانکی:</span>
                         <p className="font-bold tabular-nums text-[var(--text)]">{fmtToman(periodicInsight.liquidityEngineering.bankNetFlowToman)}</p>
                       </div>
                       <div>
-                        <span className="text-[11px] text-[var(--text-muted)]">نقدشدگی استیبل‌کوین:</span>
+                        <span className="text-[11px] text-[var(--text-2)]">نقدشدگی استیبل‌کوین:</span>
                         <p className="font-bold tabular-nums text-[var(--text)]">{fmtToman(periodicInsight.liquidityEngineering.stablecoinSoldToman)}</p>
                       </div>
                       <div>
-                        <span className="text-[11px] text-[var(--text-muted)]">مصرف جاری / بدهی / ذخیره:</span>
+                        <span className="text-[11px] text-[var(--text-2)]">مصرف جاری / بدهی / ذخیره:</span>
                         <p className="font-bold tabular-nums text-[var(--text)]">
                           {periodicInsight.liquidityEngineering.operatingPct.toLocaleString("fa-IR")}٪ / {periodicInsight.liquidityEngineering.debtPct.toLocaleString("fa-IR")}٪ / {periodicInsight.liquidityEngineering.reservePct.toLocaleString("fa-IR")}٪
                         </p>
                       </div>
                       <div>
-                        <span className="text-[11px] text-[var(--text-muted)]">رشد نرخ تتر در دوره:</span>
+                        <span className="text-[11px] text-[var(--text-2)]">رشد نرخ تتر در دوره:</span>
                         <p className="font-bold tabular-nums text-[var(--text)]">
                           {periodicInsight.fxMacro.tetherGrowthPct != null ? `${periodicInsight.fxMacro.tetherGrowthPct.toLocaleString("fa-IR")}٪` : "—"}
                         </p>
@@ -2204,9 +2204,9 @@ export default function TavazonWealthHub(props: {
                       <div className="space-y-1 pt-1">
                         <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">گروه‌های با فشار تورم قیمتی:</p>
                         {periodicInsight.fxMacro.priceInflationGroups.slice(0, 3).map((g) => (
-                          <div key={g.name} className="flex items-center justify-between text-xs">
+                          <div key={g.name} className="flex flex-wrap items-center justify-between gap-1 text-xs">
                             <span className="text-[var(--text)]">{g.name}</span>
-                            <span className="tabular-nums text-[var(--text-muted)]">
+                            <span className="tabular-nums text-[var(--text-2)]">
                               {g.priceInflationPct != null ? `تورم ${g.priceInflationPct.toLocaleString("fa-IR")}٪` : fmtToman(g.totalToman)}
                             </span>
                           </div>
@@ -2218,13 +2218,13 @@ export default function TavazonWealthHub(props: {
 
                 {/* Monthly Series Compact Breakdown */}
                 {periodicInsight.monthlySeries.length > 0 && (
-                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--sunken)] p-3.5">
                     <p className="mb-2 text-xs font-extrabold text-[var(--text)]">خلاصه ماه‌به‌ماه دوره</p>
                     <div className="space-y-1.5">
                       {periodicInsight.monthlySeries.map((m) => (
                         <div key={m.key} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)]/60 pb-1.5 text-xs last:border-b-0 last:pb-0">
                           <span className="font-bold text-[var(--text)]">{m.label}</span>
-                          <div className="flex flex-wrap items-center gap-3 tabular-nums text-[var(--text-muted)]">
+                          <div className="flex flex-wrap items-center gap-3 tabular-nums text-[var(--text-2)]">
                             <span>درآمد: {fmt(m.incomeToman)}</span>
                             <span>هزینه: {fmt(m.expenseToman)}</span>
                             <span className={m.netToman >= 0 ? "font-bold text-emerald-600 dark:text-emerald-400" : "font-bold text-rose-600 dark:text-rose-400"}>
