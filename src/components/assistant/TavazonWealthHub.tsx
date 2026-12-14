@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
+import Link from "next/link";
 import AssetLogo from "@/components/ui/AssetLogo";
 import Icon from "@/components/ui/Icon";
 import { RealEstateMark } from "@/components/ui/AssetTypeMarks";
@@ -33,8 +34,9 @@ import type {
 import type { SavedScenarioRow, ScenarioInput, ScenarioResult } from "@/features/assistant/scenarioStudio";
 import type { DecisionCategory, DueDecisionReview, FinancialDecisionRecord } from "@/features/assistant/decisionIntelligence";
 import type { ProactiveWealthDigest } from "@/features/assistant/proactive";
+import type { PeriodicReviewInsight } from "@/features/assistant/periodicReviewEngine";
 
-type HubSection = "strategy" | "debt_financing" | "scenarios" | "goals_review" | "decisions";
+export type HubSection = "strategy" | "debt_financing" | "scenarios" | "goals_review" | "periodic_reports" | "decisions";
 
 const fmt = (n: number) => `${Math.round(n).toLocaleString("fa-IR")}`;
 const fmtToman = (n: number) => `${Math.round(n).toLocaleString("fa-IR")} تومان`;
@@ -380,8 +382,9 @@ export default function TavazonWealthHub(props: {
   decisions: FinancialDecisionRecord[];
   dueReviews: DueDecisionReview[];
   learnedPreferences: string[];
+  initialSection?: HubSection;
 }) {
-  const [section, setSection] = useState<HubSection>("strategy");
+  const [section, setSection] = useState<HubSection>(props.initialSection ?? "strategy");
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -417,6 +420,38 @@ export default function TavazonWealthHub(props: {
   const [monthlyReview, setMonthlyReview] = useState<MonthlyWealthReviewReport>(props.monthlyReview);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const monthPickerRef = useRef<HTMLDivElement>(null);
+
+  // Periodic Reports (1..12 months) on-demand state
+  const [periodicPeriod, setPeriodicPeriod] = useState<1 | 3 | 6 | 9 | 12>(3);
+  const [periodicCache, setPeriodicCache] = useState<Partial<Record<1 | 3 | 6 | 9 | 12, PeriodicReviewInsight>>>({});
+  const [periodicLoading, setPeriodicLoading] = useState(false);
+  const [periodicError, setPeriodicError] = useState<string | null>(null);
+  const periodicInsight = periodicCache[periodicPeriod] ?? null;
+
+  const fetchPeriodicReport = async (period: 1 | 3 | 6 | 9 | 12, force = false) => {
+    if (!force && periodicCache[period]) return;
+    setPeriodicLoading(true);
+    setPeriodicError(null);
+    try {
+      const res = await fetch(`/api/assistant/periodic-report?period=${period}`, { cache: "no-store" });
+      const data = (await res.json()) as { ok?: boolean; insight?: PeriodicReviewInsight; error?: string };
+      if (!res.ok || !data.ok || !data.insight) {
+        throw new Error(data.error || "خطا در دریافت گزارش دوره‌ای");
+      }
+      setPeriodicCache((prev) => ({ ...prev, [period]: data.insight! }));
+    } catch (e) {
+      setPeriodicError(e instanceof Error ? e.message : "خطا در دریافت گزارش دوره‌ای");
+    } finally {
+      setPeriodicLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (section !== "periodic_reports") return;
+    if (periodicCache[periodicPeriod]) return;
+    void fetchPeriodicReport(periodicPeriod);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section, periodicPeriod]);
 
   useEffect(() => {
     if (!monthPickerOpen) return;
@@ -757,6 +792,12 @@ export default function TavazonWealthHub(props: {
       label: "اهداف و گزارش ماهانه",
       glyph: "goals",
       color: "var(--tw-emerald)",
+    },
+    {
+      id: "periodic_reports",
+      label: "گزارش دوره‌ای (۱ تا ۱۲ ماه)",
+      glyph: "monthly_review",
+      color: "var(--tw-indigo)",
     },
     {
       id: "decisions",
@@ -1945,6 +1986,258 @@ export default function TavazonWealthHub(props: {
                 ))}
               </ol>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* SECTION 4B: Deep Periodic Financial Reports (1 to 12 Months) + Actionable Prescriptions */}
+      {section === "periodic_reports" && (
+        <div className="space-y-4">
+          <div className="tw-card" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>
+            <div className="tw-card-head">
+              <h3 className="tw-card-title">
+                <WealthHubLogo glyph="monthly_review" size={38} />
+                <span>تحلیل عمیق گزارش‌های دوره‌ای ({periodicInsight?.periodLabel ?? `${periodicPeriod.toLocaleString("fa-IR")} ماهه`})</span>
+              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="انتخاب بازه گزارش دوره‌ای">
+                  {([1, 3, 6, 9, 12] as const).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setPeriodicPeriod(p)}
+                      className={`min-h-8 rounded-xl px-3 text-xs font-bold transition ${
+                        periodicPeriod === p
+                          ? "bg-[var(--tw-indigo)] text-white shadow-sm"
+                          : "border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {p.toLocaleString("fa-IR")} ماهه
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-soft !min-h-8 !px-3 text-xs"
+                  onClick={() =>
+                    askInChat(
+                      `گزارش دوره‌ای ${periodicPeriod} ماهه من را با ابزار get_periodic_financial_report تحلیل عمیق کن؛ روند هزینه‌ها، مصرف استیبل‌کوین، قدرت خرید دلاری و ۳ اقدام فوری این دوره را بگو.`,
+                    )
+                  }
+                >
+                  <Icon name="sparkle" size={13} /> تحلیل عمیق با دستیار
+                </button>
+                <Link
+                  href={`/periodic-reports?period=${periodicPeriod}`}
+                  className="btn btn-soft !min-h-8 !px-3 text-xs"
+                >
+                  نمای کامل گزارش
+                </Link>
+              </div>
+            </div>
+
+            {periodicLoading && !periodicInsight && (
+              <div className="rounded-2xl border border-dashed border-[var(--border)] p-6 text-center text-xs text-[var(--text-muted)]">
+                در حال محاسبه مهندسی جریان نقدینگی، استیبل‌کوین و تورم سبد برای بازه {periodicPeriod.toLocaleString("fa-IR")} ماهه...
+              </div>
+            )}
+
+            {periodicError && !periodicInsight && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-600 dark:text-rose-300">
+                <span>{periodicError}</span>
+                <button type="button" className="btn btn-soft !min-h-8 !px-3 text-xs" onClick={() => void fetchPeriodicReport(periodicPeriod, true)}>
+                  تلاش مجدد
+                </button>
+              </div>
+            )}
+
+            {periodicInsight && (
+              <div className="space-y-4">
+                {/* KPI Summary Row */}
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
+                    <p className="text-[11px] text-[var(--text-muted)]">درآمد دوره</p>
+                    <p className="mt-1 text-sm font-extrabold tabular-nums text-[var(--text)]">{fmtToman(periodicInsight.kpis.incomeToman)}</p>
+                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">میانگین ماهانه: {fmtToman(periodicInsight.kpis.avgMonthlyIncomeToman)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
+                    <p className="text-[11px] text-[var(--text-muted)]">هزینه عملیاتی دوره</p>
+                    <p className="mt-1 text-sm font-extrabold tabular-nums text-[var(--text)]">{fmtToman(periodicInsight.kpis.expenseToman)}</p>
+                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">معادل دلاری: ${fmt(periodicInsight.kpis.totalExpenseUsd)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
+                    <p className="text-[11px] text-[var(--text-muted)]">پس‌انداز خالص دوره</p>
+                    <p className={`mt-1 text-sm font-extrabold tabular-nums ${periodicInsight.kpis.netSavingsToman >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                      {fmtToman(periodicInsight.kpis.netSavingsToman)}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                      نرخ پس‌انداز: {periodicInsight.kpis.savingsRatePct != null ? `${periodicInsight.kpis.savingsRatePct.toLocaleString("fa-IR")}٪` : "—"}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
+                    <p className="text-[11px] text-[var(--text-muted)]">تاب‌آوری نقدینگی و بدهی</p>
+                    <p className="mt-1 text-sm font-extrabold tabular-nums text-[var(--text)]">
+                      {periodicInsight.kpis.runwayMonths != null ? `${periodicInsight.kpis.runwayMonths.toLocaleString("fa-IR")} ماه` : "—"}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">پرداخت اقساط دوره: {fmtToman(periodicInsight.kpis.debtPaidToman)}</p>
+                  </div>
+                </div>
+
+                {/* Actionable Prescriptions */}
+                {periodicInsight.prescriptions.length > 0 && (
+                  <div className="space-y-2.5">
+                    <p className="text-xs font-extrabold text-[var(--text)]">راهکارهای عملیاتی پیشنهادی برای این بازه</p>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {periodicInsight.prescriptions.map((rx) => {
+                        const badgeCls =
+                          rx.severity === "critical"
+                            ? "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300"
+                            : rx.severity === "warning"
+                              ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                              : rx.severity === "good"
+                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                : "border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300";
+                        return (
+                          <div key={rx.id} className="flex flex-col justify-between gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
+                            <div className="space-y-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-extrabold text-[var(--text)]">{rx.title}</span>
+                                <span className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${badgeCls}`}>{rx.metricBadge}</span>
+                              </div>
+                              <p className="text-xs leading-6 text-[var(--text-muted)]">{rx.detail}</p>
+                            </div>
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                className="btn btn-soft !min-h-8 !px-3 text-xs"
+                                onClick={() => {
+                                  if (rx.actionType === "ask_chat" && rx.chatPrompt) {
+                                    askInChat(rx.chatPrompt);
+                                  } else if (rx.actionType === "open_loop") {
+                                    window.dispatchEvent(new CustomEvent("assistant:open-loop"));
+                                  } else if (rx.actionType === "open_section" && rx.targetSection) {
+                                    setSection(rx.targetSection);
+                                  }
+                                }}
+                              >
+                                {rx.actionLabel}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Trajectory + Liquidity/FX Engineering */}
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[var(--text)]">مسیر هزینه و پیشران‌های دوره</span>
+                      <span className="text-[11px] font-bold text-[var(--text-muted)]">
+                        {periodicInsight.trajectory.direction === "increasing"
+                          ? "روند صعودی"
+                          : periodicInsight.trajectory.direction === "decreasing"
+                            ? "روند نزولی"
+                            : periodicInsight.trajectory.direction === "stable"
+                              ? "روند پایدار"
+                              : "داده محدود"}
+                        {periodicInsight.trajectory.halfShiftPct != null
+                          ? ` (${periodicInsight.trajectory.halfShiftPct > 0 ? "+" : ""}${periodicInsight.trajectory.halfShiftPct.toLocaleString("fa-IR")}٪)`
+                          : ""}
+                      </span>
+                    </div>
+                    {periodicInsight.trajectory.increasingDrivers.length > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">بیشترین رشد هزینه:</p>
+                        {periodicInsight.trajectory.increasingDrivers.slice(0, 3).map((d) => (
+                          <div key={d.name} className="flex items-center justify-between text-xs">
+                            <span className="text-[var(--text)]">{d.name} ({d.share.toLocaleString("fa-IR")}٪)</span>
+                            <span className="tabular-nums text-[var(--text-muted)]">
+                              {fmtToman(d.totalToman)}{d.deltaPct != null ? ` · +${d.deltaPct.toLocaleString("fa-IR")}٪` : ""}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {periodicInsight.trajectory.decreasingDrivers.length > 0 && (
+                      <div className="space-y-1 pt-1">
+                        <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">بیشترین کاهش هزینه:</p>
+                        {periodicInsight.trajectory.decreasingDrivers.slice(0, 3).map((d) => (
+                          <div key={d.name} className="flex items-center justify-between text-xs">
+                            <span className="text-[var(--text)]">{d.name} ({d.share.toLocaleString("fa-IR")}٪)</span>
+                            <span className="tabular-nums text-[var(--text-muted)]">
+                              {fmtToman(d.totalToman)}{d.deltaPct != null ? ` · ${d.deltaPct.toLocaleString("fa-IR")}٪` : ""}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5 space-y-2.5">
+                    <span className="text-xs font-extrabold text-[var(--text)]">مهندسی بانک، استیبل‌کوین و تورم سبد</span>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <span className="text-[11px] text-[var(--text-muted)]">خالص جریان بانکی:</span>
+                        <p className="font-bold tabular-nums text-[var(--text)]">{fmtToman(periodicInsight.liquidityEngineering.bankNetFlowToman)}</p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-[var(--text-muted)]">نقدشدگی استیبل‌کوین:</span>
+                        <p className="font-bold tabular-nums text-[var(--text)]">{fmtToman(periodicInsight.liquidityEngineering.stablecoinSoldToman)}</p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-[var(--text-muted)]">مصرف جاری / بدهی / ذخیره:</span>
+                        <p className="font-bold tabular-nums text-[var(--text)]">
+                          {periodicInsight.liquidityEngineering.operatingPct.toLocaleString("fa-IR")}٪ / {periodicInsight.liquidityEngineering.debtPct.toLocaleString("fa-IR")}٪ / {periodicInsight.liquidityEngineering.reservePct.toLocaleString("fa-IR")}٪
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-[var(--text-muted)]">رشد نرخ تتر در دوره:</span>
+                        <p className="font-bold tabular-nums text-[var(--text)]">
+                          {periodicInsight.fxMacro.tetherGrowthPct != null ? `${periodicInsight.fxMacro.tetherGrowthPct.toLocaleString("fa-IR")}٪` : "—"}
+                        </p>
+                      </div>
+                    </div>
+                    {periodicInsight.fxMacro.priceInflationGroups.length > 0 && (
+                      <div className="space-y-1 pt-1">
+                        <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">گروه‌های با فشار تورم قیمتی:</p>
+                        {periodicInsight.fxMacro.priceInflationGroups.slice(0, 3).map((g) => (
+                          <div key={g.name} className="flex items-center justify-between text-xs">
+                            <span className="text-[var(--text)]">{g.name}</span>
+                            <span className="tabular-nums text-[var(--text-muted)]">
+                              {g.priceInflationPct != null ? `تورم ${g.priceInflationPct.toLocaleString("fa-IR")}٪` : fmtToman(g.totalToman)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Monthly Series Compact Breakdown */}
+                {periodicInsight.monthlySeries.length > 0 && (
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
+                    <p className="mb-2 text-xs font-extrabold text-[var(--text)]">خلاصه ماه‌به‌ماه دوره</p>
+                    <div className="space-y-1.5">
+                      {periodicInsight.monthlySeries.map((m) => (
+                        <div key={m.key} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)]/60 pb-1.5 text-xs last:border-b-0 last:pb-0">
+                          <span className="font-bold text-[var(--text)]">{m.label}</span>
+                          <div className="flex flex-wrap items-center gap-3 tabular-nums text-[var(--text-muted)]">
+                            <span>درآمد: {fmt(m.incomeToman)}</span>
+                            <span>هزینه: {fmt(m.expenseToman)}</span>
+                            <span className={m.netToman >= 0 ? "font-bold text-emerald-600 dark:text-emerald-400" : "font-bold text-rose-600 dark:text-rose-400"}>
+                              خالص: {fmt(m.netToman)} ت
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
