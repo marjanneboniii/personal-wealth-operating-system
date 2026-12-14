@@ -7,8 +7,8 @@ import { faCount } from "@/lib/format";
 const SHEET_PX = 794;
 const PAGE_MM = { w: 210, h: 297, x: 11, y: 12 };
 const FOOTER_PX = 40;
-/** Per-page canvas pixel ceiling (keeps iOS Safari/PWA well within WebKit limits). */
-const MAX_CANVAS_PIXELS = 3_000_000;
+/** Per-page canvas pixel ceiling (~3x A4 = ~288 DPI on desktop, safely within browser/WebKit limits). */
+const MAX_CANVAS_PIXELS = 9_500_000;
 const TRANSPARENT_PIXEL =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 /** A page may end only where one of these begins — never through a line of text. */
@@ -443,8 +443,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const cuts = pageCuts(height, pagePx, breaks);
       const totalPages = cuts.length - 1;
       const ios = isIosDevice();
-      const maxRatio = ios ? 1.25 : 2;
-      const jpegQuality = totalPages > 4 ? 0.82 : 0.85;
+      const maxRatio = ios ? 2.25 : 3;
 
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
       const viewport = document.createElement("div");
@@ -506,7 +505,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           wb.tbody.replaceChildren(frag);
         }
 
-        const maxPx = ios ? 1_800_000 : MAX_CANVAS_PIXELS;
+        const maxPx = ios ? 4_500_000 : MAX_CANVAS_PIXELS;
         const ratio = Math.min(maxRatio, Math.sqrt(maxPx / (SHEET_PX * sliceH)));
         const baseOptions = {
           width: SHEET_PX,
@@ -562,11 +561,11 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           ctx.fillRect(0, 0, page.width, page.height);
           ctx.drawImage(sliceCanvas, 0, 0);
           drawCenteredPageFooter(ctx, page.width, sliceCanvas.height, scale, i + 1, totalPages);
-          pageDataUrl = page.toDataURL("image/jpeg", jpegQuality);
+          pageDataUrl = page.toDataURL("image/png");
           page.width = 0;
           page.height = 0;
         } else {
-          pageDataUrl = sliceCanvas.toDataURL("image/jpeg", jpegQuality);
+          pageDataUrl = sliceCanvas.toDataURL("image/png");
         }
 
         sliceCanvas.width = 0;
@@ -575,11 +574,13 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
         if (i > 0) pdf.addPage();
         pdf.addImage(
           pageDataUrl,
-          "JPEG",
+          "PNG",
           PAGE_MM.x,
           PAGE_MM.y,
           contentW,
           ((sliceH + footerPx) / SHEET_PX) * contentW,
+          undefined,
+          "FAST",
         );
         if (i + 1 < totalPages) {
           await new Promise((r) => setTimeout(r, 0));
