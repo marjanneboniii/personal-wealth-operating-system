@@ -12,6 +12,7 @@ import {
   executeTransferStep,
 } from "@/features/liquidity/service";
 import { payInstallment } from "@/features/planning/service";
+import { recordBnplPurchase } from "@/features/planning/bnplCreditService";
 import { adjustToReported, recordBalanceCheckpoint } from "@/features/reconcile/service";
 import { normalizeTag } from "@/features/tags/normalize";
 import { confirmBankImportAction } from "@/app/actions/bankImport";
@@ -30,7 +31,8 @@ export type AgentActionType =
   | "create_budget"
   | "update_budget"
   | "clear_cheque"
-  | "reconcile_adjust";
+  | "reconcile_adjust"
+  | "record_bnpl_purchase";
 
 export type AgentProposalStatus = "pending" | "approved" | "rejected" | "executed" | "failed";
 
@@ -542,6 +544,37 @@ async function executeProposalPayload(
       });
       const res = await adjustToReported(userId, cp.id, { note });
       return { entityType: "journal_entry", entityId: res.entryId };
+    }
+
+    case "record_bnpl_purchase": {
+      const title = str(p.title);
+      const totalAmountToman = numStr(p.totalAmountToman ?? p.total_amount_toman ?? p.amountToman ?? p.amount_toman);
+      const providerName = str(p.providerName ?? p.provider_name) ?? "سرویس اعتباری";
+      if (!title || !totalAmountToman || D(totalAmountToman).lte(0)) {
+        throw new Error("عنوان خرید و مبلغ کل معتبر برای ثبت خرید اعتباری الزامی هستند.");
+      }
+      const downPaymentToman = numStr(p.downPaymentToman ?? p.down_payment_toman) ?? "0";
+      const bankAccountId = str(p.bankAccountId ?? p.bank_account_id ?? p.accountId ?? p.account_id) ?? null;
+      const instCountRaw = Number(p.installmentCount ?? p.installment_count);
+      const modeRaw = str(p.purchaseMode ?? p.purchase_mode);
+      const purchaseMode = modeRaw === "in_person" ? "in_person" : "online";
+      const res = await recordBnplPurchase(userId, {
+        creditLineId: str(p.creditLineId ?? p.credit_line_id) ?? null,
+        providerName,
+        title,
+        merchantName: str(p.merchantName ?? p.merchant_name) ?? null,
+        purchaseMode,
+        totalAmountToman,
+        downPaymentToman,
+        bankAccountId,
+        categoryId: str(p.categoryId ?? p.category_id) ?? null,
+        installmentCount: Number.isFinite(instCountRaw) && instCountRaw > 0 ? Math.round(instCountRaw) : 4,
+        purchaseDate: str(p.purchaseDate ?? p.purchase_date) ?? null,
+        firstDueDate: str(p.firstDueDate ?? p.first_due_date) ?? null,
+        interestRate: numStr(p.interestRate ?? p.interest_rate) ?? "0",
+        note: str(p.note) ?? null,
+      });
+      return { entityType: "debt", entityId: res.debtId };
     }
 
     default:

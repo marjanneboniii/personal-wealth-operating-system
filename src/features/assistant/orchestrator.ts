@@ -7,6 +7,7 @@ export type WealthSpecialty =
   | "proactive_wealth"
   | "goal_funding"
   | "monthly_review"
+  | "periodic_report"
   | "decision_intelligence";
 
 export type IntentRoutingResult = {
@@ -36,14 +37,14 @@ const SPECIALTY_RULES: Array<{
   },
   {
     specialty: "debt_optimization",
-    pattern: /بدهی|وام|قسط|اقساط|چک|تسویه|بهمن|avalanche|snowball|جریمه|سررسید/i,
-    tools: ["optimize_debt_repayment", "get_debts_and_deposits", "list_cheques"],
-    label: "بهینه‌سازی بدهی و تعهدات",
+    pattern: /بدهی|وام|قسط|اقساط|چک|تسویه|بهمن|avalanche|snowball|جریمه|سررسید|اسنپ‌پی|اسنپ پی|دیجی‌پی|دیجی پی|تارا|ازکی|وندا|bnpl|خط اعتباری/i,
+    tools: ["optimize_debt_repayment", "get_debts_and_deposits", "get_bnpl_credit_lines", "list_cheques"],
+    label: "بهینه‌سازی بدهی، اعتبار خرید و تعهدات",
   },
   {
     specialty: "smart_financing",
-    pattern: /خرید|بخرم|تأمین مالی|تامین مالی|قسطی|نقدی|اقساطی|پیش‌پرداخت|پیش پرداخت|کالا|ماشین|گوشی|لپ‌تاپ|لپتاپ/i,
-    tools: ["evaluate_purchase", "compare_financing_options", "get_liquidity_flows"],
+    pattern: /خرید|بخرم|تأمین مالی|تامین مالی|قسطی|نقدی|اقساطی|پیش‌پرداخت|پیش پرداخت|کالا|ماشین|گوشی|لپ‌تاپ|لپتاپ|اعتبار خرید|bnpl|اسنپ‌پی|دیجی‌پی|تارا/i,
+    tools: ["evaluate_purchase", "compare_financing_options", "get_bnpl_credit_lines", "get_liquidity_flows"],
     label: "مشاور هوشمند تأمین مالی",
   },
   {
@@ -67,8 +68,14 @@ const SPECIALTY_RULES: Array<{
   {
     specialty: "monthly_review",
     pattern: /گزارش ماهانه|عملکرد ماه|مرور ماه|جمع‌بندی ماه|این ماه|ماه گذشته|سلامت مالی/i,
-    tools: ["generate_monthly_wealth_review"],
+    tools: ["generate_monthly_wealth_review", "get_periodic_financial_report"],
     label: "گزارش جامع ماهانه ثروت",
+  },
+  {
+    specialty: "periodic_report",
+    pattern: /گزارش دوره‌ای|گزارش دوره ای|گزارش فصلی|گزارش ۳ ماهه|گزارش ۶ ماهه|گزارش سالانه|مهندسی بانکی|قدرت خرید|آربیتراژ|روند هزینه|گزارش رسمی/i,
+    tools: ["get_periodic_financial_report"],
+    label: "گزارش‌های رسمی و مهندسی دوره‌ای",
   },
   {
     specialty: "decision_intelligence",

@@ -3,15 +3,21 @@ import { Type, type FunctionDeclaration } from "@google/genai";
 import { and, asc, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { commodityItems, commodityPriceRecords, journalEntries, marketReferenceQuotes, purchaseDecisions, wallexAssetCatalog } from "@/db/schema";
+import { Decimal } from "@/domain/decimal";
 import { getAnalyticsSummary } from "@/features/analytics/service";
 import { listSmsDrafts } from "@/features/bankImport/sms";
 import { listPurchaseCases } from "@/features/budgets/purchaseCaseService";
 import { listCheques } from "@/features/cheques/service";
 import { listDeposits } from "@/features/deposits/service";
-import { getTransactions } from "@/features/ledger/queries";
+import { getFxRateHistory } from "@/features/fx/rates";
+import { buildPeriodFinancialReport, parseReportPeriod, reportPeriodWindow } from "@/features/ledger/periodReport";
+import { getRealizedPnl, getTransactions } from "@/features/ledger/queries";
 import { getCategoryById, getFlowByCategory, listCategoryTree, type CategoryRow } from "@/features/categories/service";
 import { getLiquidityOverview, listFundingFlows } from "@/features/liquidity/service";
+import { listBnplCreditLines } from "@/features/planning/bnplCreditService";
 import { listDebts, listInstallmentSchedule } from "@/features/planning/service";
+import { getCurrentNetWorth } from "@/features/portfolio/service";
+import { isStablecoinSymbol } from "@/lib/stablecoins";
 import { setEmploymentProfile, setFinancialProfile, type EmploymentStatus, type RiskTolerance } from "@/features/preferences/service";
 import { listPropertyEconomics } from "@/features/properties/service";
 import { listRecurringPayments } from "@/features/recurring/service";
@@ -329,6 +335,7 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
             "update_budget",
             "clear_cheque",
             "reconcile_adjust",
+            "record_bnpl_purchase",
           ],
           description: "Type of financial action to propose.",
         },
@@ -455,6 +462,30 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
       required: ["operation"],
     },
   },
+  {
+    name: "get_bnpl_credit_lines",
+    description:
+      "List all active BNPL / credit-line services (SnappPay, Digipay, Tara, Lendo, etc.) with credit limit, used amount, available credit, utilization %, active purchases count, and next installment due date/amount.",
+    parameters: { type: Type.OBJECT, properties: {} },
+  },
+  {
+    name: "get_periodic_financial_report",
+    description:
+      "Compute the comprehensive periodic financial report (1, 3, 6, 9, or 12 Jalali months) with aggregated income/expense/savings, monthly series, expense trajectory, bank engineering, stablecoin engineering, FX macro purchasing-power impact, and group inflation.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        period_months: {
+          type: Type.INTEGER,
+          description: "Report window length in Jalali months: 1, 3, 6, 9, or 12. Default 1.",
+        },
+        month: {
+          type: Type.STRING,
+          description: "Optional end Jalali month as YYYY-MM (e.g. '1405-09'). Defaults to current Jalali month.",
+        },
+      },
+    },
+  },
 ];
 
 export type ToolContext = {
@@ -556,6 +587,10 @@ export async function runTool(name: string, args: Record<string, unknown>, ctx: 
         )) as unknown as Record<string, unknown>;
       case "manage_financial_decision":
         return await runManageFinancialDecision(args, ctx);
+      case "get_bnpl_credit_lines":
+        return await runGetBnplCreditLines(ctx);
+      case "get_periodic_financial_report":
+        return await runGetPeriodicFinancialReport(args, ctx);
       default:
         return { error: `unknown tool ${name}` };
     }
@@ -905,6 +940,98 @@ async function runGetDebtsAndDeposits(ctx: ToolContext): Promise<Record<string, 
   };
 }
 
+async function runGetBnplCreditLines(ctx: ToolContext): Promise<Record<string, unknown>> {
+  const lines = await listBnplCreditLines(ctx.userId);
+  const totalLimitToman = lines.reduce((s, l) => s + Math.round(Number(l.creditLimitToman) || 0), 0);
+  const totalUsedToman = lines.reduce((s, l) => s + Math.round(Number(l.usedToman) || 0), 0);
+  const totalAvailableToman = lines.reduce((s, l) => s + Math.round(Number(l.availableToman) || 0), 0);
+  return {
+    count: lines.length,
+    summary: {
+      totalLimitToman,
+      totalUsedToman,
+      totalAvailableToman,
+      utilizationPct: totalLimitToman > 0 ? Math.round((totalUsedToman / totalLimitToman) * 1000) / 10 : 0,
+      activePurchasesCount: lines.reduce((s, l) => s + Number(l.activePurchasesCount || 0), 0),
+    },
+    lines: lines.map((l) => ({
+      id: l.id,
+      providerCode: l.providerCode,
+      providerName: l.providerName,
+      title: l.title,
+      creditLimitToman: Math.round(Number(l.creditLimitToman) || 0),
+      usedToman: Math.round(Number(l.usedToman) || 0),
+      availableToman: Math.round(Number(l.availableToman) || 0),
+      utilizationPct: Math.round(Number(l.utilizationPct || 0) * 10) / 10,
+      activePurchasesCount: l.activePurchasesCount,
+      nextDueDate: l.nextDueDate,
+      nextInstallmentToman: l.nextInstallmentToman ? Math.round(Number(l.nextInstallmentToman) || 0) : null,
+      note: l.note,
+    })),
+  };
+}
+
+async function runGetPeriodicFinancialReport(args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
+  const periodMonths = parseReportPeriod(args.period_months != null ? String(args.period_months) : undefined);
+  const nowJ = toJalali(todayIso());
+  const match = typeof args.month === "string" ? /^(\d{4})-(\d{1,2})$/.exec(args.month.trim()) : null;
+  const parsedMonth = match
+    ? { y: Number(match[1]), m: Number(match[2]) }
+    : null;
+  const validMonth =
+    parsedMonth && parsedMonth.y >= 1300 && parsedMonth.y <= 1500 && parsedMonth.m >= 1 && parsedMonth.m <= 12
+      ? parsedMonth
+      : null;
+  const endMonth =
+    validMonth && (validMonth.y < nowJ.y || (validMonth.y === nowJ.y && validMonth.m <= nowJ.m))
+      ? validMonth
+      : { y: nowJ.y, m: nowJ.m };
+  const periodWin = reportPeriodWindow(endMonth, periodMonths);
+
+  const [nw, pnl, fxHistory, txs] = await Promise.all([
+    getCurrentNetWorth(ctx.userId),
+    getRealizedPnl(ctx.userId),
+    getFxRateHistory("USD", "IRT", 400).catch(() => []),
+    getTransactions({
+      userId: ctx.userId,
+      from: periodWin.from,
+      to: periodWin.to,
+      sort: "old",
+      limit: 5000,
+    }),
+  ]);
+
+  const realizedStablecoinPnlToman = pnl.bySymbol
+    .filter((s) => isStablecoinSymbol(s.symbol))
+    .reduce((acc, s) => acc.add(s.pnlToman), Decimal.zero())
+    .toFixed(0);
+
+  const report = buildPeriodFinancialReport(txs, endMonth, periodMonths, String(ctx.snapshot.usdToToman || 0), {
+    fxHistory: fxHistory.map((h) => ({ effectiveDate: h.effectiveDate, rate: h.rate })),
+    liquidToman: nw.liquidToman,
+    totalLiabilitiesToman: nw.totalLiabilitiesToman,
+    realizedStablecoinPnlToman,
+  });
+
+  const { rows: _txRows, ...aggregateWithoutRawRows } = report.aggregate;
+  return {
+    periodMonths: report.periodMonths,
+    periodLabel: report.periodLabel,
+    startMonth: report.startMonth,
+    endMonth: report.endMonth,
+    from: report.from,
+    to: report.to,
+    totalDays: report.totalDays,
+    aggregate: aggregateWithoutRawRows,
+    monthlySeries: report.monthlySeries,
+    expenseTrajectory: report.expenseTrajectory,
+    bankEngineering: report.bankEngineering,
+    stablecoinEngineering: report.stablecoinEngineering,
+    fxMacroEngineering: report.fxMacroEngineering,
+    groupPurchasingPower: report.groupPurchasingPower,
+  };
+}
+
 async function runListPendingSmsDrafts(ctx: ToolContext): Promise<Record<string, unknown>> {
   const drafts = await listSmsDrafts(ctx.userId);
   return {
@@ -1213,6 +1340,7 @@ const ALLOWED_ACTION_TYPES = new Set<AgentActionType>([
   "update_budget",
   "clear_cheque",
   "reconcile_adjust",
+  "record_bnpl_purchase",
 ]);
 
 const hasStr = (v: unknown) => typeof v === "string" && v.trim().length > 0;
@@ -1272,6 +1400,18 @@ function validateActionPayload(actionType: AgentActionType, p: Record<string, un
       return hasStr(p.checkpointId ?? p.checkpoint_id) || (hasStr(p.accountId ?? p.account_id) && p.reportedQty !== undefined)
         ? null
         : "payload.checkpointId or (accountId + reportedQty) is required (call get_reconciliation_status first)";
+    case "record_bnpl_purchase": {
+      const title = p.title;
+      const total = Number(p.totalAmountToman ?? p.total_amount_toman ?? p.amountToman ?? p.amount_toman);
+      const down = Number(p.downPaymentToman ?? p.down_payment_toman ?? 0);
+      if (!hasStr(title) || !Number.isFinite(total) || total <= 0) {
+        return "payload.title and payload.totalAmountToman (> 0) are required";
+      }
+      if (!Number.isFinite(down) || down < 0 || down >= total) {
+        return "payload.downPaymentToman must be >= 0 and < totalAmountToman";
+      }
+      return null;
+    }
   }
 }
 
