@@ -849,7 +849,7 @@ export default function FinancialReportSheet({
               return (
                 <li key={acct.name} className="mrep-acct-card">
                   <div className="mrep-acct-head">
-                    <ReceiptAccountLogo accountName={name} size={28} />
+                    <ReceiptAccountLogo accountName={name} size={32} />
                     <div className="mrep-acct-title">
                       <b>{name}</b>
                       <small>
@@ -1022,7 +1022,7 @@ export default function FinancialReportSheet({
                       name={item.persianName}
                       logoUrl={item.logoUrl}
                       assetType="crypto"
-                      size={26}
+                      size={30}
                     />
                     <div className="mrep-stable-chip-info">
                       <b>
@@ -1195,7 +1195,7 @@ export default function FinancialReportSheet({
                           name={p.persianName}
                           logoUrl={p.logoUrl}
                           assetType="crypto"
-                          size={18}
+                          size={23}
                         />
                         <span>
                           <span className="num">{toFaDigits(p.qty)}</span> {p.persianName}
@@ -1203,14 +1203,14 @@ export default function FinancialReportSheet({
                       </span>
                       <Icon name="chevronLeft" size={12} className="mrep-stable-arrow" />
                       <span className="mrep-stable-node">
-                        <ReceiptAccountLogo accountName={p.intermediateAccount} symbol="IRT" size={20} />
+                        <ReceiptAccountLogo accountName={p.intermediateAccount} symbol="IRT" size={25} />
                         <span>{p.intermediateAccount}</span>
                       </span>
                       {p.destinationBank && (
                         <>
                           <Icon name="chevronLeft" size={12} className="mrep-stable-arrow" />
                           <span className="mrep-stable-node">
-                            <ReceiptAccountLogo accountName={p.destinationBank} size={20} />
+                            <ReceiptAccountLogo accountName={p.destinationBank} size={25} />
                             <span>{p.destinationBank}</span>
                           </span>
                         </>
@@ -1289,9 +1289,9 @@ export default function FinancialReportSheet({
                             <span className="mrep-credit-chip-id">
                               {item.logoPath ? (
                                 // eslint-disable-next-line @next/next/no-img-element
-                                <img src={item.logoPath} alt="" width={24} height={24} className="mrep-credit-logo" />
+                                <img src={item.logoPath} alt="" width={28} height={28} className="mrep-credit-logo" />
                               ) : (
-                                <ReceiptAccountLogo accountName={item.providerName} size={24} />
+                                <ReceiptAccountLogo accountName={item.providerName} size={28} />
                               )}
                               <b>{item.providerName}</b>
                             </span>
@@ -1305,7 +1305,7 @@ export default function FinancialReportSheet({
                             <strong className="mrep-credit-amt num money-nowrap">{toman(item.toman)}</strong>
                             {item.sourceAccount && (
                               <span className="mrep-credit-source">
-                                <ReceiptAccountLogo accountName={item.sourceAccount} size={15} />
+                                <ReceiptAccountLogo accountName={item.sourceAccount} size={20} />
                                 <span>از {item.sourceAccount}</span>
                               </span>
                             )}
@@ -1703,7 +1703,7 @@ export default function FinancialReportSheet({
                 <div className="mrep-tx-mend">
                   {bankName && (
                     <span className="mrep-tx-mbank" title={bankName}>
-                      <ReceiptAccountLogo accountName={bankName} size={19} />
+                      <ReceiptAccountLogo accountName={bankName} size={24} />
                     </span>
                   )}
                   <div className="mrep-tx-mamt-wrap">
@@ -1755,7 +1755,7 @@ export default function FinancialReportSheet({
                     <span className="mrep-tbl-acct">
                       {bankName && (
                         <span title={bankName} className="mrep-tbl-bank-logo">
-                          <ReceiptAccountLogo accountName={bankName} size={20} />
+                          <ReceiptAccountLogo accountName={bankName} size={25} />
                         </span>
                       )}
                       <span>{bankName ?? "—"}</span>

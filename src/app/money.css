@@ -4468,6 +4468,7 @@ a.month-picker-cell:hover { background: var(--hover); }
   flex-wrap: nowrap;
   align-items: center;
   gap: 0.28rem 0.36rem;
+  padding-block: 3px;
   min-width: 0;
   flex: 1 1 auto;
   overflow-x: auto;
@@ -4633,9 +4634,9 @@ a.month-picker-cell:hover { background: var(--hover); }
   white-space: nowrap;
 }
 .mrep-credit-logo {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   object-fit: contain;
   flex-shrink: 0;
 }
