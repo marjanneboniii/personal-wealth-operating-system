@@ -449,9 +449,27 @@ export default function TavazonWealthHub(props: {
   useEffect(() => {
     if (section !== "periodic_reports") return;
     if (periodicCache[periodicPeriod]) return;
-    void fetchPeriodicReport(periodicPeriod);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section, periodicPeriod]);
+    let cancelled = false;
+    fetch(`/api/assistant/periodic-report?period=${periodicPeriod}`, { cache: "no-store" })
+      .then(async (res) => {
+        const data = (await res.json()) as { ok?: boolean; insight?: PeriodicReviewInsight; error?: string };
+        if (!res.ok || !data.ok || !data.insight) {
+          throw new Error(data.error || "خطا در دریافت گزارش دوره‌ای");
+        }
+        if (!cancelled) {
+          setPeriodicError(null);
+          setPeriodicCache((prev) => ({ ...prev, [periodicPeriod]: data.insight! }));
+        }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) {
+          setPeriodicError(e instanceof Error ? e.message : "خطا در دریافت گزارش دوره‌ای");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [section, periodicPeriod, periodicCache]);
 
   useEffect(() => {
     if (!monthPickerOpen) return;
@@ -2054,7 +2072,7 @@ export default function TavazonWealthHub(props: {
               </div>
             </div>
 
-            {periodicLoading && !periodicInsight && (
+            {(periodicLoading || (!periodicInsight && !periodicError)) && (
               <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--sunken)] p-6 text-center text-xs text-[var(--text-2)]">
                 در حال محاسبه مهندسی جریان نقدینگی، استیبل‌کوین و تورم سبد برای بازه {periodicPeriod.toLocaleString("fa-IR")} ماهه...
               </div>
