@@ -387,7 +387,7 @@ export default function TransactionsView({
               <span className="mny-tx-amt-wrap">
                 {bankName && (
                   <span className="mny-tx-bank" title={bankName}>
-                    <ReceiptAccountLogo accountName={bankName} size={20} entryType={e.type} />
+                    <ReceiptAccountLogo accountName={bankName} size={26} entryType={e.type} />
                   </span>
                 )}
                 <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={h.sign}>
@@ -718,7 +718,7 @@ export default function TransactionsView({
             <span className="mny-tx-amt-wrap">
               {bankName && (
                 <span className="mny-tx-bank" title={bankName}>
-                  <ReceiptAccountLogo accountName={bankName} size={20} entryType={firstRow.type} />
+                  <ReceiptAccountLogo accountName={bankName} size={26} entryType={firstRow.type} />
                 </span>
               )}
               <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={first.sign}>
