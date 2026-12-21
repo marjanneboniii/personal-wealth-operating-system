@@ -90,6 +90,12 @@ type Props = {
   setPriceMode: (mode: "market" | "limit") => void;
   marketUnitPrice: string | null;
   priceUnit: PriceUnit;
+  /** Allow choosing Toman or Tether for the custom unit price (crypto/stablecoins). */
+  canChooseLimitUnit?: boolean;
+  limitPriceUnit?: PriceUnit;
+  setLimitPriceUnit?: (unit: PriceUnit) => void;
+  limitMarketHint?: string | null;
+  limitEquivalent?: string | null;
   limitPrice: string;
   setLimitPrice: (value: string) => void;
   quote: Quote | null;
@@ -356,20 +362,55 @@ export default function TradeFields(p: Props) {
                 هر واحد <span className="num">{inUnit(p.marketUnitPrice, p.priceUnit)}</span>
               </p>
             ) : (
-              <div className="txr-inline-field">
-                <span className="txr-sub">قیمت هر واحد به {p.priceUnit === "IRT" ? "تومان" : "تتر"}</span>
-                <AmountInput
-                  inputMode="decimal"
-                  maxDecimals={p.priceUnit === "IRT" ? 0 : 6}
-                  value={p.limitPrice}
-                  onValueChange={p.setLimitPrice}
-                  placeholder={p.marketUnitPrice ? inUnit(p.marketUnitPrice, p.priceUnit) : "۰"}
-                  className="field num"
-                  unit={p.priceUnit === "IRT" ? "toman" : "USDT"}
-                  aria-label={`قیمت هر واحد به ${p.priceUnit === "IRT" ? "تومان" : "تتر"}`}
-                />
-                {!p.marketUnitPrice && <p className="txr-sub">قیمت بازار این دارایی در دسترس نیست؛ قیمت هر واحد را وارد کنید.</p>}
-              </div>
+              (() => {
+                const activeLimitUnit = p.limitPriceUnit ?? p.priceUnit;
+                const unitLabel = activeLimitUnit === "IRT" ? "تومان" : "تتر";
+                const hint = p.limitMarketHint ?? (activeLimitUnit === p.priceUnit ? p.marketUnitPrice : null);
+                return (
+                  <div className="txr-inline-field">
+                    {p.canChooseLimitUnit && p.setLimitPriceUnit && (
+                      <div className="txr-seg txr-seg-2" role="group" aria-label="واحد قیمت دلخواه">
+                        {(
+                          [
+                            ["IRT", "تومان"],
+                            ["USDT", "تتر"],
+                          ] as const
+                        ).map(([unitKey, label]) => {
+                          const on = activeLimitUnit === unitKey;
+                          return (
+                            <button
+                              key={unitKey}
+                              type="button"
+                              data-on={on || undefined}
+                              aria-pressed={on}
+                              onClick={() => p.setLimitPriceUnit?.(unitKey)}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <span className="txr-sub">قیمت هر واحد به {unitLabel}</span>
+                    <AmountInput
+                      inputMode="decimal"
+                      maxDecimals={activeLimitUnit === "IRT" ? 0 : 6}
+                      value={p.limitPrice}
+                      onValueChange={p.setLimitPrice}
+                      placeholder={hint ? inUnit(hint, activeLimitUnit) : "۰"}
+                      className="field num"
+                      unit={activeLimitUnit === "IRT" ? "toman" : "USDT"}
+                      aria-label={`قیمت هر واحد به ${unitLabel}`}
+                    />
+                    {p.limitEquivalent && (
+                      <p className="txr-sub">
+                        معادل هر واحد: <span className="num">{p.limitEquivalent}</span>
+                      </p>
+                    )}
+                    {!p.marketUnitPrice && <p className="txr-sub">قیمت بازار این دارایی در دسترس نیست؛ قیمت هر واحد را وارد کنید.</p>}
+                  </div>
+                );
+              })()
             )}
 
             {p.quote && (

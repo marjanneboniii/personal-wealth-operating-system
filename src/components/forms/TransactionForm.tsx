@@ -241,9 +241,10 @@ export default function TransactionForm({
   const [type, setType] = useState<TxType>(defaultType);
   const [irtAmount, setIrtAmount] = useState(() => normalizeNumericInput(initialIrtAmount ?? ""));
   const [quantity, setQuantity] = useState(() => normalizeNumericInput(initialQuantity ?? "", { decimal: true }));
-  // Buy / sell: the market price, or a limit price the user types.
+  // Buy / sell: the market price, or a limit price the user types (in Toman or Tether).
   const [priceMode, setPriceMode] = useState<"market" | "limit">("market");
   const [limitPrice, setLimitPrice] = useState("");
+  const [limitPriceUnitOverride, setLimitPriceUnitOverride] = useState<PriceUnit | null>(null);
   // Sell: a property or vehicle («property:<id>»), sold for a Toman price.
   const [registryKey, setRegistryKey] = useState("");
   const [salePrice, setSalePrice] = useState("");
@@ -309,6 +310,7 @@ export default function TransactionForm({
       setIrtAmount("");
       setQuantity("");
       setLimitPrice("");
+      setLimitPriceUnitOverride(null);
       setRegistryKey("");
       setSalePrice("");
       setIncomeAmount("");
@@ -539,7 +541,8 @@ export default function TransactionForm({
 
   /* ── Trade price: Toman-only for funds/stocks/domestic gold; otherwise settlement unit ── */
   const priceUnit = isTomanOnlyInstrument(assetInstrument) ? "IRT" : priceUnitFor(moneyAccount?.symbol);
-  const priceUnitLabel = priceUnit === "IRT" ? "تومان" : "تتر";
+  const canChooseLimitUnit = isTrade && !isRegistrySale && !!assetAccount && !isTomanOnlyInstrument(assetInstrument);
+  const limitPriceUnit: PriceUnit = canChooseLimitUnit ? (limitPriceUnitOverride ?? priceUnit) : priceUnit;
   const usdtToman = needsHistoricalPurchase ? (datedRate?.date === entryDate ? datedRate.rate : null) : market.get("USDT")?.priceTmn ?? effectiveRate ?? null;
   // A coin is moved by its quantity; its Toman value comes from the market price.
   const transferUnitToman = transferIsToman
@@ -547,16 +550,43 @@ export default function TransactionForm({
     : (market.get(transferSymbol)?.priceTmn ?? (isStablecoin(transferSymbol) ? usdtToman : null));
   const transferQuantityToman =
     type === "transfer" && !transferIsToman && hasQuantity && transferUnitToman ? D(quantity).mul(transferUnitToman).toFixed(0) : "";
-  const marketUnitPrice = !assetAccount
-    ? null
-    : priceUnit === "USDT" && isStablecoin(assetSymbol)
-      ? "1"
-      : priceUnit === "IRT"
-        ? (marketRow?.priceTmn ?? null)
-        : (marketRow?.priceUsdt ?? null);
+  const marketPriceFor = (unit: PriceUnit): string | null => {
+    if (!assetAccount) return null;
+    if (unit === "USDT") return isStablecoin(assetSymbol) ? "1" : (marketRow?.priceUsdt ?? null);
+    return marketRow?.priceTmn ?? (isStablecoin(assetSymbol) && usdtToman ? usdtToman : null);
+  };
+  const marketUnitPrice = marketPriceFor(priceUnit);
+  const limitMarketHint = marketPriceFor(limitPriceUnit);
   const usingMarket = !needsHistoricalPurchase && priceMode === "market" && !!marketUnitPrice;
+  const inputPriceUnit: PriceUnit = usingMarket ? priceUnit : limitPriceUnit;
   const unitPrice = usingMarket ? (marketUnitPrice ?? "") : limitPrice;
-  const quote = isTrade && hasQuantity && unitPrice ? quoteTrade({ quantity, unitPrice, priceUnit, usdtToman }) : null;
+  const rawQuote = isTrade && hasQuantity && unitPrice ? quoteTrade({ quantity, unitPrice, priceUnit: inputPriceUnit, usdtToman }) : null;
+  // `quote.total` MUST stay in the settlement account's unit (`priceUnit`),
+  // even when the user typed the custom price in the other unit (e.g. Toman for a USDT/USDC sale).
+  const settleTotal = rawQuote
+    ? priceUnit === "IRT"
+      ? rawQuote.totalToman
+      : rawQuote.totalUsdt
+    : null;
+  const quote = rawQuote && settleTotal ? { ...rawQuote, total: settleTotal } : null;
+  const settleUnitPrice = quote
+    ? priceUnit === "IRT"
+      ? quote.unitToman
+      : (quote.unitUsdt ?? "")
+    : "";
+  const limitEquivalent = (() => {
+    if (usingMarket || !limitPrice || !usdtToman) return null;
+    try {
+      const val = D(limitPrice);
+      const rateVal = D(usdtToman);
+      if (val.lte(0) || rateVal.lte(0)) return null;
+      return limitPriceUnit === "IRT"
+        ? formatInUnit(val.div(rateVal).toString(), "USDT")
+        : formatInUnit(val.mul(rateVal).toString(), "IRT");
+    } catch {
+      return null;
+    }
+  })();
   const overHeld = type === "sell" && hasQuantity && !!heldQty && quantityValue!.gt(heldQty);
   // A trade's Toman amount is DERIVED from quantity × price; it is never typed.
   const salePriceValue = salePrice ? D(salePrice) : null;
@@ -897,7 +927,7 @@ export default function TransactionForm({
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="irtAmount" value={postedIrt} />
       <input type="hidden" name="settleQuantity" value={isRegistrySale ? salePrice : isTrade && quote ? quote.total : ""} />
-      <input type="hidden" name="unitPrice" value={isTrade && !isRegistrySale ? unitPrice : ""} />
+      <input type="hidden" name="unitPrice" value={isTrade && !isRegistrySale ? (usingMarket ? unitPrice : settleUnitPrice) : ""} />
       {isTrade && !isRegistrySale && <input type="hidden" name="priceMode" value={usingMarket ? "market" : "limit"} />}
       <input type="hidden" name="registryKind" value={registryItem?.kind ?? ""} />
       <input type="hidden" name="registryId" value={registryItem?.id ?? ""} />
@@ -1081,18 +1111,21 @@ export default function TransactionForm({
             setAssetAccountId(id);
             setRegistryKey("");
             setPickerOpen(false);
+            setLimitPriceUnitOverride(null);
           }}
           registryAssets={registryAssets}
           registryItem={registryItem}
           onPickRegistry={(key) => {
             setRegistryKey(key);
             setAssetAccountId("");
+            setLimitPriceUnitOverride(null);
           }}
           onClearAsset={() => {
             setRegistryKey("");
             setAssetAccountId("");
             setQuantity("");
             setSalePrice("");
+            setLimitPriceUnitOverride(null);
           }}
           pickerOpen={pickerOpen}
           setPickerOpen={setPickerOpen}
@@ -1136,6 +1169,7 @@ export default function TransactionForm({
             setMoneyAccountId(id);
             // A limit price is typed in the settlement unit; a new unit needs a new price.
             setLimitPrice("");
+            setLimitPriceUnitOverride(null);
           }}
           settleHint={settleHint}
           quantity={quantity}
@@ -1145,6 +1179,14 @@ export default function TransactionForm({
           setPriceMode={setPriceMode}
           marketUnitPrice={marketUnitPrice}
           priceUnit={priceUnit}
+          canChooseLimitUnit={canChooseLimitUnit}
+          limitPriceUnit={limitPriceUnit}
+          setLimitPriceUnit={(u) => {
+            setLimitPriceUnitOverride(u);
+            setLimitPrice("");
+          }}
+          limitMarketHint={limitMarketHint}
+          limitEquivalent={limitEquivalent}
           limitPrice={limitPrice}
           setLimitPrice={setLimitPrice}
           quote={quote}
