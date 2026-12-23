@@ -12,7 +12,7 @@ import { markManyReviewedAction, markReviewedAction, setEntryTagsAction, tagEntr
 import { saveTemplateAction } from "@/app/actions/templates";
 import TagInput from "@/components/transactions/TagInput";
 import type { TagCount, TagSummary } from "@/features/tags/service";
-import { formatConciseTxDescription, humanizeEntry, moneyFlowLabel, txAmountLabel, plainAccountName } from "@/lib/tx";
+import { formatConciseTxDescription, humanizeEntry, localizeStablecoinsInText, moneyFlowLabel, txAmountLabel, plainAccountName } from "@/lib/tx";
 import type { TxRow } from "@/features/ledger/queries";
 import type { EntryFxSnapshot } from "@/features/ledger/fxSnapshots";
 import {
@@ -317,6 +317,7 @@ export default function TransactionsView({
     const rowTitle = compactRowTitle(e.description, e.type, h.from, h.to);
     const bankAccount = e.type === "income" ? (h.to ?? h.from ?? null) : (h.from ?? h.to ?? null);
     const bankName = bankAccount ? plainAccountName(bankAccount) : null;
+    const bankLine = bankAccount ? e.lines.find((l) => l.account === bankAccount) ?? null : null;
     // A buy / sell / swap is recorded with its frozen quantity and unit prices.
     const trade = e.fx?.trade ?? null;
     // A property or vehicle sale is one whole asset: its label («ملک ۱») is the quantity.
@@ -361,7 +362,7 @@ export default function TransactionsView({
               type="checkbox"
               checked={selected.has(e.id)}
               onChange={() => toggleSelect(e.id)}
-              aria-label={`انتخاب «${e.description}»`}
+              aria-label={`انتخاب «${rowTitle}»`}
               className="mny-tx-check"
             />
             <button
@@ -387,7 +388,7 @@ export default function TransactionsView({
               <span className="mny-tx-amt-wrap">
                 {bankName && (
                   <span className="mny-tx-bank" title={bankName}>
-                    <ReceiptAccountLogo accountName={bankName} size={26} entryType={e.type} />
+                    <ReceiptAccountLogo accountName={bankName} symbol={bankLine?.symbol} size={32} entryType={e.type} />
                   </span>
                 )}
                 <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={h.sign}>
@@ -603,7 +604,7 @@ export default function TransactionsView({
                     type="button"
                     className="btn btn-ghost !min-h-9 !px-3 !py-1.5 text-[length:var(--fs-xs)]"
                     aria-expanded={shortcut?.id === e.id}
-                    onClick={() => setShortcut(shortcut?.id === e.id ? null : { id: e.id, label: e.description.slice(0, 40), keepAmount: true })}
+                    onClick={() => setShortcut(shortcut?.id === e.id ? null : { id: e.id, label: localizeStablecoinsInText(e.description).slice(0, 40), keepAmount: true })}
                   >
                     <Icon name="plus" size={14} />
                     میان‌بر
@@ -674,6 +675,7 @@ export default function TransactionsView({
     const first = humanizeEntry(firstRow);
     const bankAccount = firstRow.type === "income" ? (first.to ?? first.from ?? null) : (first.from ?? first.to ?? null);
     const bankName = bankAccount ? plainAccountName(bankAccount) : null;
+    const bankLine = bankAccount ? firstRow.lines.find((l) => l.account === bankAccount) ?? null : null;
     // The run total is shown only when every payment carries its own frozen
     // Toman — a partial sum would understate what left the account.
     const tomans = run.rows.map((r) => humanizeEntry(r).nativeIrt ?? r.fx?.irtAmount ?? null);
@@ -718,7 +720,7 @@ export default function TransactionsView({
             <span className="mny-tx-amt-wrap">
               {bankName && (
                 <span className="mny-tx-bank" title={bankName}>
-                  <ReceiptAccountLogo accountName={bankName} size={26} entryType={firstRow.type} />
+                  <ReceiptAccountLogo accountName={bankName} symbol={bankLine?.symbol} size={32} entryType={firstRow.type} />
                 </span>
               )}
               <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={first.sign}>

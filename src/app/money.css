@@ -3732,8 +3732,9 @@
   box-shadow: none;
 }
 .dark .acct-composed-sub {
+  border: 1.5px solid var(--surface);
   background: var(--surface-elev);
-  box-shadow: 0 0 0 2px var(--surface), 0 2px 5px -1px rgba(0, 0, 0, 0.42);
+  box-shadow: none;
 }
 .acct-special-mark {
   display: inline-flex;
