@@ -723,7 +723,7 @@ const FLOW_ASSET_FA: Record<string, string> = {
   USDT: "تتر",
   USDC: "یو اس دی کوین",
   DAI: "دای",
-  USDG: "یو اس دی جی",
+  USDG: "دلار جهانی",
   USDE: "یو اس دی ای",
   USDS: "یو اس دی اس",
   USD: "دلار",

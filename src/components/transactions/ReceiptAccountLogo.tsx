@@ -9,6 +9,13 @@ for (const asset of SUPPORTED_CRYPTO_ASSETS) {
   CRYPTO_SYMBOL_BY_NAME.set(normalizeBrandKey(asset.name), asset.symbol);
   CRYPTO_SYMBOL_BY_NAME.set(normalizeBrandKey(asset.displayName), asset.symbol);
 }
+// Keep legacy DB-stored Persian & English aliases mapped to their token logos.
+for (const alias of ["یو اس دی سی", "یواس‌دی‌سی", "یو اس دی کوین", "usd coin", "usdc"]) {
+  CRYPTO_SYMBOL_BY_NAME.set(normalizeBrandKey(alias), "USDC");
+}
+for (const alias of ["یو اس دی جی", "یواس‌دی‌جی", "دلار جهانی", "گلوبال دلار", "global dollar", "usdg"]) {
+  CRYPTO_SYMBOL_BY_NAME.set(normalizeBrandKey(alias), "USDG");
+}
 
 function inferSymbolFromName(rawName: string): string {
   const key = normalizeBrandKey(rawName);
@@ -131,7 +138,7 @@ function SpecialAccountMark({ kind, size, title }: { kind: SpecialAccountKind; s
 
 /**
  * Renders ONE unified account mark (never two logos side-by-side):
- * - Exchange/wallet + currency (e.g. «یو اس دی سی - بیت‌پین», «تومان - بیت‌پین»):
+ * - Exchange/wallet + currency (e.g. «یو اس دی کوین - بیت‌پین», «تومان - بیت‌پین»):
  *   Exchange logo as the main plate with the currency logo neatly nested in its corner.
  * - Single-logo salary / income / profit / cash accounts:
  *   Dedicated circular pastel Tavazon icon.
@@ -162,9 +169,9 @@ export default function ReceiptAccountLogo({
   const effectiveSymbol = explicitSymbol || inferSymbolFromName(assetPart);
   const isToman = effectiveSymbol === "IRT" || effectiveSymbol === "IRR";
   const isCrypto = Boolean(effectiveSymbol && getCryptoLogo(effectiveSymbol));
-  const subSize = Math.max(13, Math.round(size * 0.54));
+  const subSize = Math.max(15, Math.round(size * 0.58));
 
-  // 1) Exchange/Wallet + Cryptocurrency (e.g. «یو اس دی سی - بیت‌پین»):
+  // 1) Exchange/Wallet + Cryptocurrency (e.g. «یو اس دی کوین - بیت‌پین»):
   //    Exchange logo as base, currency logo nested inside its corner.
   if (isCrypto && placeLogo) {
     return (
