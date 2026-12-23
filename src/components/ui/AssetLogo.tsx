@@ -216,7 +216,7 @@ export default function AssetLogo({
       aria-hidden="true"
       width={size - inset * 2}
       height={size - inset * 2}
-      loading="lazy"
+      loading="eager"
       decoding="async"
       referrerPolicy="no-referrer"
       style={{ width: size - inset * 2, height: size - inset * 2, objectFit: "contain" }}
