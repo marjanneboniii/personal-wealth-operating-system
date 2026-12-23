@@ -76,6 +76,16 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: { unoptimized: true },
+  // Keep recently visited dynamic routes warm in the in-memory client Router
+  // Cache for 30s so switching between modules in Web & PWA is instant, while
+  // never persisting private HTML to Service Worker Cache Storage (L-03).
+  // Server actions / revalidatePath still invalidate immediately on writes.
+  experimental: {
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
+  },
   env: {
     NEXT_PUBLIC_BUILD_COMMIT: buildCommit(),
     NEXT_PUBLIC_BUILD_TIME: new Date().toISOString(),
