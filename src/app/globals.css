@@ -7359,8 +7359,8 @@ fieldset.policy-step > .policy-step-title + * {
   --mark-lilac: #e0ccf8;
   --mark-rose: #f8c9ce;
   --mark-peach: #fbd6c0;
-  --mark-expense-bg: #f5b8c6;
-  --mark-expense-ink: #8a0f2b;
+  --mark-expense-bg: #ef9cb0;
+  --mark-expense-ink: #720820;
   --mark-expense-soft-bg: #f9dde3;
   --mark-expense-soft-ink: #b42341;
   --mark-slate: #cbddf2;
@@ -7389,8 +7389,8 @@ fieldset.policy-step > .policy-step-title + * {
   --mark-lilac: rgba(224, 204, 248, 0.22);
   --mark-rose: rgba(248, 201, 206, 0.22);
   --mark-peach: rgba(251, 214, 192, 0.22);
-  --mark-expense-bg: rgba(225, 29, 72, 0.34);
-  --mark-expense-ink: #fecdd3;
+  --mark-expense-bg: rgba(225, 29, 72, 0.44);
+  --mark-expense-ink: #ffe4e6;
   --mark-expense-soft-bg: rgba(225, 29, 72, 0.16);
   --mark-expense-soft-ink: #fda4af;
   --mark-slate: rgba(203, 221, 242, 0.22);
