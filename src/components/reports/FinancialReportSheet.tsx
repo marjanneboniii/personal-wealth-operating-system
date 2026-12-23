@@ -257,7 +257,7 @@ export default function FinancialReportSheet({
           <BrandMark size={38} framed />
           <div className="mrep-brand-copy">
             <span>توازن</span>
-            <small>گزارش رسمی و مهندسی مالی</small>
+            <small>گزارش تحلیلی</small>
           </div>
         </div>
         <div className="mrep-heading" data-multi={isMultiMonth ? "true" : undefined}>
@@ -1323,9 +1323,9 @@ export default function FinancialReportSheet({
                             <span className="mrep-credit-chip-id">
                               {item.logoPath ? (
                                 // eslint-disable-next-line @next/next/no-img-element
-                                <img src={item.logoPath} alt="" width={28} height={28} className="mrep-credit-logo" />
+                                <img src={item.logoPath} alt="" width={30} height={30} loading="eager" className="mrep-credit-logo" />
                               ) : (
-                                <ReceiptAccountLogo accountName={item.providerName} size={28} />
+                                <ReceiptAccountLogo accountName={item.providerName} size={30} />
                               )}
                               <b>{item.providerName}</b>
                             </span>
@@ -1339,7 +1339,7 @@ export default function FinancialReportSheet({
                             <strong className="mrep-credit-amt num money-nowrap">{toman(item.toman)}</strong>
                             {item.sourceAccount && (
                               <span className="mrep-credit-source">
-                                <ReceiptAccountLogo accountName={item.sourceAccount} size={20} />
+                                <ReceiptAccountLogo accountName={item.sourceAccount} size={22} />
                                 <span>از {item.sourceAccount}</span>
                               </span>
                             )}
@@ -1587,7 +1587,7 @@ export default function FinancialReportSheet({
                   categoryCode={row.categoryCode}
                   groupCode={row.categoryParentCode ?? row.categoryCode}
                   categoryName={row.category && row.description ? `${row.category} ${row.description}` : (row.category ?? row.description)}
-                  size={24}
+                  size={28}
                 />
                 <span className="mrep-top-text">
                   <b>{row.description}</b>
