@@ -118,8 +118,10 @@ const stripBidi = (s: string) => s.replace(/[\u2066\u2067\u2068\u2069]/g, "");
 function forwardLiquiditySection(html: string): string {
   const start = html.indexOf("نقدینگی پیش‌رو");
   assert.notEqual(start, -1, "reports page must contain the نقدینگی پیش‌رو section");
-  const end = html.indexOf("</table>", start);
-  assert.notEqual(end, -1, "forward liquidity table must render");
+  const tableEnd = html.indexOf("</table>", start);
+  const listEnd = html.indexOf("</ul>", start);
+  const end = tableEnd !== -1 ? tableEnd : listEnd;
+  assert.notEqual(end, -1, "forward liquidity list must render");
   return html.slice(start, end);
 }
 
