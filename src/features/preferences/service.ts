@@ -49,6 +49,28 @@ export async function setUserOccupations(userId: string, input: unknown, client:
 
 export const PRO_MODE_DEFAULT = false;
 
+export const getShellPreferences = cache(async function getShellPreferences(
+  userId: string | null | undefined,
+): Promise<{ proMode: boolean; seenTour: boolean }> {
+  if (!userId) return { proMode: PRO_MODE_DEFAULT, seenTour: true };
+  try {
+    const [row] = await db
+      .select({
+        proMode: userPreferences.proMode,
+        tourSeenAt: userPreferences.tourSeenAt,
+      })
+      .from(userPreferences)
+      .where(eq(userPreferences.userId, userId))
+      .limit(1);
+    return {
+      proMode: row ? row.proMode : PRO_MODE_DEFAULT,
+      seenTour: !!row?.tourSeenAt,
+    };
+  } catch {
+    return { proMode: PRO_MODE_DEFAULT, seenTour: true };
+  }
+});
+
 export const getUserProMode = cache(async function getUserProMode(userId: string | null | undefined): Promise<boolean> {
   if (!userId) return PRO_MODE_DEFAULT;
   try {
