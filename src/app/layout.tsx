@@ -75,13 +75,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       // The three reads are independent, so they run side by side instead of
       // costing three database round trips in a row on every page.
       const uid = (user as { id?: string }).id;
-      const [pro, seenTour, setup] = await Promise.all([
+      const [pro, seenTour] = await Promise.all([
         getUserProMode(uid),
         hasSeenTour(uid),
-        uid ? getSetupState(uid) : Promise.resolve(null),
       ]);
       proMode = pro;
-      if (uid && !seenTour) showTour = !!setup?.completed;
+      if (uid && !seenTour) {
+        const setup = await getSetupState(uid);
+        showTour = !!setup?.completed;
+      }
     }
     publicHome = (await resolveHomeMode(user)) === "landing";
   } catch {

@@ -95,7 +95,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
   const today = todayIso();
   const from = fromDateFor(range, today);
 
-  const [nw, snaps, analytics, fx] = await Promise.all([
+  const [nw, snaps, analytics, fx, snapAsOf, liabilitiesNow] = await Promise.all([
     getCurrentNetWorth(userId),
     // Snapshot history is tenant-scoped — never read another account's rows.
     getSnapshotSeries(420, userId),
@@ -103,13 +103,14 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
     // explicitly so growth/risk/timeline/capital-flows can never blend tenants.
     getAnalyticsSummary(userId),
     getLatestUsdIrtRate(),
+    getSnapshotAsOf(from, userId),
+    getLiabilitiesTotal(userId),
   ]);
   const toIrt = (usd: string | number) => toIrtMoney(usd, fx.rate);
 
   // A snapshot taken today is no baseline: a zero-day window explains nothing.
-  const baselineRow = (await getSnapshotAsOf(from, userId)) ?? (await getFirstSnapshotAfter(from, userId)) ?? null;
+  const baselineRow = snapAsOf ?? (await getFirstSnapshotAfter(from, userId)) ?? null;
   const baseline = baselineRow && baselineRow.asOf < today ? baselineRow : null;
-  const liabilitiesNow = await getLiabilitiesTotal(userId);
   // The headline counts only what has moved. This line also takes off what is
   // scheduled (and adds what is owed to the user). Debts with no due date stay
   // out of every net-worth figure — they are never a dated cash flow.
@@ -134,7 +135,13 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
   // that day's income and spending are already inside the baseline figure.
   const windowStart = baseline ? new Date(Date.parse(baseline.asOf + "T00:00:00Z") + 86_400_000).toISOString().slice(0, 10) : today;
   const windowDays = baseline ? Math.round((Date.parse(today) - Date.parse(baseline.asOf)) / 86_400_000) : 0;
-  const savings = baseline ? D(await getNetSavingsBetween(windowStart, today, userId)) : D("0");
+  const [rawSavings, baseRate] = baseline
+    ? await Promise.all([
+        getNetSavingsBetween(windowStart, today, userId),
+        resolveUsdRateForDate(baseline.asOf, userId).catch(() => null),
+      ])
+    : ["0", null];
+  const savings = D(rawSavings);
   // Repaying principal lowers cash and debt by the same amount: net worth does
   // not move. It is shown beside the change, never as a part of it.
   const debtPaid = baseline ? D(baseline.totalLiabilities).sub(liabilitiesNow) : D("0");
@@ -143,7 +150,6 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Sea
   // Nominal Toman change: today's Toman figure against the baseline valued at
   // the dollar rate OF ITS DAY. It carries inflation, so it is shown beside the
   // real (USD) change, never in place of it. Hidden without a historical rate.
-  const baseRate = baseline ? await resolveUsdRateForDate(baseline.asOf, userId).catch(() => null) : null;
   const nominalDelta =
     baseline && fx.rate && baseRate && !["current", "fallback"].includes(baseRate.source)
       ? D(nw.netWorthToman).sub(D(baseline.netWorth).mul(baseRate.rate)).toFixed(0)

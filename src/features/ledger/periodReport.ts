@@ -258,11 +258,157 @@ export type GroupPurchasingPowerSummary = {
   expandedGroups: GroupPurchasingPowerItem[];
 };
 
+export type BudgetSnapshotInput = {
+  name: string;
+  limitToman: string;
+  spentToman: string;
+  remainingToman: string;
+  usagePct: number;
+  over: boolean;
+  periodStart: string;
+  periodEnd: string;
+};
+
+export type GoalSnapshotInput = {
+  name: string;
+  targetToman: string;
+  savedToman: string;
+  remainingToman: string;
+  progressPct: number;
+  targetDate: string | null;
+};
+
+export type UpcomingCommitmentItem = {
+  id: string;
+  title: string;
+  dueDate: string;
+  amountToman: string;
+  kind: string;
+};
+
+export type UpcomingCommitmentsInput = {
+  realBankBalanceToman: string;
+  pendingIssuedChequesToman: string;
+  pendingIssuedChequesCount: number;
+  freeBankBalanceToman: string;
+  next30DaysObligationsToman: string;
+  next30DaysCount: number;
+  freeBalanceShortfallToman: string;
+  hasFreeBalanceWarning: boolean;
+  items: UpcomingCommitmentItem[];
+};
+
+export type RecurringItemSummary = {
+  label: string;
+  monthlyToman: string;
+  category: string;
+  kind: "recurring" | "installment" | "premium";
+};
+
+export type RecurringSummaryInput = {
+  monthlyTotalToman: string;
+  next12Toman: string;
+  subscriptionsCount: number;
+  installmentsCount: number;
+  premiumsCount: number;
+  topItems: RecurringItemSummary[];
+};
+
+export type NetWorthSnapshotInput = {
+  totalAssetsToman: string;
+  totalLiabilitiesToman: string;
+  netWorthToman: string;
+  liquidToman: string;
+  availableCashToman: string;
+};
+
+export type ExecutiveSummary = {
+  headline: string;
+  status: "positive" | "warning" | "negative";
+  highlights: string[];
+  alerts: string[];
+};
+
+export type PeriodComparisonSummary = {
+  hasData: boolean;
+  prevFrom: string;
+  prevTo: string;
+  prevIncome: string;
+  prevExpense: string;
+  prevNet: string;
+  prevDebtPaid: string;
+  incomeDeltaToman: string;
+  incomeDeltaPct: number | null;
+  expenseDeltaToman: string;
+  expenseDeltaPct: number | null;
+  netDeltaToman: string;
+  debtPaidDeltaToman: string;
+};
+
+export type CostStructureSummary = {
+  essentialToman: string;
+  discretionaryToman: string;
+  essentialPct: number;
+  discretionaryPct: number;
+  fixedToman: string;
+  variableToman: string;
+  fixedPct: number;
+  variablePct: number;
+  unclassifiedCount: number;
+};
+
+export type DataQualitySummary = {
+  totalFetchedCount: number;
+  inWindowCount: number;
+  mayBeTruncated: boolean;
+  missingFxCount: number;
+  uncategorizedExpenseCount: number;
+  nonCashCount: number;
+  scoreLabel: string;
+};
+
+export type BudgetReportSummary = {
+  hasData: boolean;
+  totalLimitToman: string;
+  totalSpentToman: string;
+  usagePct: number;
+  overCount: number;
+  items: BudgetSnapshotInput[];
+};
+
+export type GoalsReportSummary = {
+  hasData: boolean;
+  totalTargetToman: string;
+  totalSavedToman: string;
+  avgProgressPct: number;
+  items: GoalSnapshotInput[];
+};
+
+export type NetWorthBridgeSummary = {
+  hasData: boolean;
+  totalAssetsToman: string;
+  totalLiabilitiesToman: string;
+  netWorthToman: string;
+  liquidToman: string;
+  availableCashToman: string;
+  periodNetCashflowToman: string;
+  debtPaidToman: string;
+  impliedStartNetWorthApproxToman: string;
+};
+
 export type PeriodReportContext = {
   fxHistory?: { effectiveDate: string; rate: string }[];
   liquidToman?: string | null;
   totalLiabilitiesToman?: string | null;
   realizedStablecoinPnlToman?: string | null;
+  previousPeriodTxs?: TxRow[];
+  budgetSummary?: BudgetSnapshotInput[] | null;
+  goalsSummary?: GoalSnapshotInput[] | null;
+  upcomingCommitments?: UpcomingCommitmentsInput | null;
+  recurringSummary?: RecurringSummaryInput | null;
+  netWorthSnapshot?: NetWorthSnapshotInput | null;
+  totalFetchedCount?: number;
+  fetchLimit?: number;
 };
 
 export type PeriodFinancialReport = {
@@ -287,6 +433,24 @@ export type PeriodFinancialReport = {
   fxMacroEngineering: FxMacroEngineeringSummary;
   /** Group-by-group purchasing power, consumption shift & price inflation analysis. */
   groupPurchasingPower: GroupPurchasingPowerSummary;
+  /** High-level executive summary with key highlights and alerts. */
+  executiveSummary: ExecutiveSummary;
+  /** Comparison against the immediately preceding equivalent period. */
+  periodComparison: PeriodComparisonSummary;
+  /** Cost structure split (essential/discretionary and fixed/variable). */
+  costStructure: CostStructureSummary;
+  /** Data completeness & quality indicators. */
+  dataQuality: DataQualitySummary;
+  /** Budget vs. actual summary (when provided). */
+  budgetReport: BudgetReportSummary;
+  /** Financial goals progress summary (when provided). */
+  goalsReport: GoalsReportSummary;
+  /** Upcoming 30-day obligations & free bank cash (when provided). */
+  upcomingReport: UpcomingCommitmentsInput | null;
+  /** Active recurring payments / subscriptions / installments (when provided). */
+  recurringReport: RecurringSummaryInput | null;
+  /** Balance sheet snapshot & approximate net worth bridge. */
+  netWorthBridge: NetWorthBridgeSummary;
 };
 
 function shortMonthLabel(m: ReportMonth): string {
@@ -1255,5 +1419,364 @@ export function buildPeriodFinancialReport(
       reducedConsumptionGroups,
       expandedGroups,
     },
+    ...buildExtendedReportSections({
+      inWindowTxs,
+      aggregate,
+      endMonth,
+      periodMonths,
+      rate,
+      windowFrom: window.from,
+      windowTo: window.to,
+      direction,
+      halfShiftPct,
+      runwayMonths,
+      fundingDependencyPct,
+      context,
+    }),
   };
 }
+
+function buildExtendedReportSections(args: {
+  inWindowTxs: TxRow[];
+  aggregate: MonthlyReport;
+  endMonth: ReportMonth;
+  periodMonths: ReportPeriodMonths;
+  rate: string | null;
+  windowFrom: string;
+  windowTo: string;
+  direction: ExpenseTrajectoryAnalysis["direction"];
+  halfShiftPct: number | null;
+  runwayMonths: number | null;
+  fundingDependencyPct: number | null;
+  context?: PeriodReportContext;
+}): Pick<
+  PeriodFinancialReport,
+  | "executiveSummary"
+  | "periodComparison"
+  | "costStructure"
+  | "dataQuality"
+  | "budgetReport"
+  | "goalsReport"
+  | "upcomingReport"
+  | "recurringReport"
+  | "netWorthBridge"
+> {
+  const {
+    inWindowTxs,
+    aggregate,
+    endMonth,
+    periodMonths,
+    rate,
+    direction,
+    halfShiftPct,
+    runwayMonths,
+    fundingDependencyPct,
+    context,
+  } = args;
+
+  // ── 6. Period-over-Period Comparison ──
+  const prevEndMonth = shiftReportMonth(endMonth, -periodMonths);
+  const prevWindow = reportPeriodWindow(prevEndMonth, periodMonths);
+  const prevTxsRaw = context?.previousPeriodTxs ?? [];
+  const prevInWindow = prevTxsRaw.filter(
+    (tx) => tx.entryDate >= prevWindow.from && tx.entryDate <= prevWindow.to,
+  );
+  const hasPrevData = prevInWindow.length > 0;
+  const prevAgg = hasPrevData
+    ? buildMonthlyReport(prevInWindow, prevEndMonth, rate)
+    : null;
+
+  const curInc = D(aggregate.income);
+  const curExp = D(aggregate.expense);
+  const curNet = D(aggregate.net);
+  const curDebt = D(aggregate.debtPaid);
+  const prevInc = prevAgg ? D(prevAgg.income) : Decimal.zero();
+  const prevExp = prevAgg ? D(prevAgg.expense) : Decimal.zero();
+  const prevNet = prevAgg ? D(prevAgg.net) : Decimal.zero();
+  const prevDebt = prevAgg ? D(prevAgg.debtPaid) : Decimal.zero();
+
+  const incDelta = curInc.sub(prevInc);
+  const expDelta = curExp.sub(prevExp);
+  const incDeltaPct =
+    hasPrevData && prevInc.gt(0) ? Number(incDelta.div(prevInc).mul(100).toFixed(1)) : null;
+  const expDeltaPct =
+    hasPrevData && prevExp.gt(0) ? Number(expDelta.div(prevExp).mul(100).toFixed(1)) : null;
+
+  const periodComparison: PeriodComparisonSummary = {
+    hasData: hasPrevData,
+    prevFrom: prevWindow.from,
+    prevTo: prevWindow.to,
+    prevIncome: prevInc.toFixed(0),
+    prevExpense: prevExp.toFixed(0),
+    prevNet: prevNet.toFixed(0),
+    prevDebtPaid: prevDebt.toFixed(0),
+    incomeDeltaToman: incDelta.toFixed(0),
+    incomeDeltaPct: incDeltaPct,
+    expenseDeltaToman: expDelta.toFixed(0),
+    expenseDeltaPct: expDeltaPct,
+    netDeltaToman: curNet.sub(prevNet).toFixed(0),
+    debtPaidDeltaToman: curDebt.sub(prevDebt).toFixed(0),
+  };
+
+  // ── 7. Cost Structure (Essential/Discretionary & Fixed/Variable) ──
+  const ESSENTIAL_RE = /مسکن|اجاره|شارژ|قبض|آب|برق|گاز|تلفن|اینترنت|موبایل|خوراک|خواربار|نان|لبنیات|گوشت|مرغ|میوه|تره‌بار|درمان|دارو|پزشک|بیمه|بهداشت|حمل|بنزین|سوخت|مالیات|آموزش|شهریه|خانه|تعمیر/;
+  const FIXED_RE = /مسکن|اجاره|شارژ|بیمه|شهریه|اشتراک|اینترنت|قبض|قسط|وام|مالیات|باشگاه|مدرسه|دانشگاه/;
+
+  let essentialToman = Decimal.zero();
+  let discretionaryToman = Decimal.zero();
+  let fixedToman = Decimal.zero();
+  let variableToman = Decimal.zero();
+  let unclassifiedCount = 0;
+
+  for (const tx of inWindowTxs) {
+    if (tx.type !== "expense" || tx.categoryNonCash || tx.isPlannedPurchase) continue;
+    const rawIrt = tx.fxIrtAmount && D(tx.fxIrtAmount).gt(0) ? D(tx.fxIrtAmount) : null;
+    const irtLeg = !rawIrt
+      ? tx.lines.find((l) => (l.symbol === "IRT" || l.symbol === "IRR") && D(l.quantity).lt(0))
+      : null;
+    const amount = rawIrt
+      ? rawIrt
+      : irtLeg
+        ? irtLeg.symbol === "IRR"
+          ? D(irtLeg.quantity).abs().div(10)
+          : D(irtLeg.quantity).abs()
+        : Decimal.zero();
+    if (!amount.gt(0)) continue;
+
+    const label = `${tx.categoryParentName ?? ""} ${tx.categoryName ?? ""} ${tx.description ?? ""}`;
+    if (!tx.categoryName && !tx.categoryParentName) unclassifiedCount += 1;
+
+    if (ESSENTIAL_RE.test(label)) {
+      essentialToman = essentialToman.add(amount);
+    } else {
+      discretionaryToman = discretionaryToman.add(amount);
+    }
+
+    if (FIXED_RE.test(label)) {
+      fixedToman = fixedToman.add(amount);
+    } else {
+      variableToman = variableToman.add(amount);
+    }
+  }
+
+  const csTotal = essentialToman.add(discretionaryToman);
+  const fvTotal = fixedToman.add(variableToman);
+  const costStructure: CostStructureSummary = {
+    essentialToman: essentialToman.toFixed(0),
+    discretionaryToman: discretionaryToman.toFixed(0),
+    essentialPct: csTotal.gt(0) ? Number(essentialToman.div(csTotal).mul(100).toFixed(1)) : 0,
+    discretionaryPct: csTotal.gt(0) ? Number(discretionaryToman.div(csTotal).mul(100).toFixed(1)) : 0,
+    fixedToman: fixedToman.toFixed(0),
+    variableToman: variableToman.toFixed(0),
+    fixedPct: fvTotal.gt(0) ? Number(fixedToman.div(fvTotal).mul(100).toFixed(1)) : 0,
+    variablePct: fvTotal.gt(0) ? Number(variableToman.div(fvTotal).mul(100).toFixed(1)) : 0,
+    unclassifiedCount,
+  };
+
+  // ── 8. Data Quality & Coverage ──
+  const totalFetchedCount = context?.totalFetchedCount ?? inWindowTxs.length;
+  const fetchLimit = context?.fetchLimit ?? 5000;
+  const mayBeTruncated = totalFetchedCount >= fetchLimit;
+  const missingFxCount = inWindowTxs.filter(
+    (tx) =>
+      (tx.type === "expense" || tx.type === "income") &&
+      !tx.categoryNonCash &&
+      (!tx.fxIrtAmount || D(tx.fxIrtAmount).lte(0)),
+  ).length;
+  const nonCashCount = inWindowTxs.filter((tx) => tx.categoryNonCash).length;
+  const scoreLabel =
+    mayBeTruncated
+      ? "احتمال برش داده"
+      : missingFxCount > 5 || unclassifiedCount > 5
+        ? "نیازمند تکمیل دسته‌بندی یا نرخ"
+        : "کامل و معتبر";
+
+  const dataQuality: DataQualitySummary = {
+    totalFetchedCount,
+    inWindowCount: inWindowTxs.length,
+    mayBeTruncated,
+    missingFxCount,
+    uncategorizedExpenseCount: unclassifiedCount,
+    nonCashCount,
+    scoreLabel,
+  };
+
+  // ── 9. Budget & Goals Summaries ──
+  const bItems = context?.budgetSummary ?? [];
+  const bLimit = bItems.reduce((s, b) => s.add(b.limitToman), Decimal.zero());
+  const bSpent = bItems.reduce((s, b) => s.add(b.spentToman), Decimal.zero());
+  const budgetReport: BudgetReportSummary = {
+    hasData: bItems.length > 0,
+    totalLimitToman: bLimit.toFixed(0),
+    totalSpentToman: bSpent.toFixed(0),
+    usagePct: bLimit.gt(0) ? Number(bSpent.div(bLimit).mul(100).toFixed(1)) : 0,
+    overCount: bItems.filter((b) => b.over).length,
+    items: bItems,
+  };
+
+  const gItems = context?.goalsSummary ?? [];
+  const gTarget = gItems.reduce((s, g) => s.add(g.targetToman), Decimal.zero());
+  const gSaved = gItems.reduce((s, g) => s.add(g.savedToman), Decimal.zero());
+  const goalsReport: GoalsReportSummary = {
+    hasData: gItems.length > 0,
+    totalTargetToman: gTarget.toFixed(0),
+    totalSavedToman: gSaved.toFixed(0),
+    avgProgressPct: gTarget.gt(0) ? Math.min(100, Number(gSaved.div(gTarget).mul(100).toFixed(1))) : 0,
+    items: gItems,
+  };
+
+  const upcomingReport = context?.upcomingCommitments ?? null;
+  const recurringReport = context?.recurringSummary ?? null;
+
+  // ── 10. Net Worth Bridge ──
+  const nwSnap = context?.netWorthSnapshot ?? null;
+  const netWorthBridge: NetWorthBridgeSummary = nwSnap
+    ? {
+        hasData: true,
+        totalAssetsToman: nwSnap.totalAssetsToman,
+        totalLiabilitiesToman: nwSnap.totalLiabilitiesToman,
+        netWorthToman: nwSnap.netWorthToman,
+        liquidToman: nwSnap.liquidToman,
+        availableCashToman: nwSnap.availableCashToman,
+        periodNetCashflowToman: curNet.toFixed(0),
+        debtPaidToman: curDebt.toFixed(0),
+        impliedStartNetWorthApproxToman: D(nwSnap.netWorthToman).sub(curNet).toFixed(0),
+      }
+    : {
+        hasData: false,
+        totalAssetsToman: "0",
+        totalLiabilitiesToman: "0",
+        netWorthToman: "0",
+        liquidToman: context?.liquidToman ?? "0",
+        availableCashToman: "0",
+        periodNetCashflowToman: curNet.toFixed(0),
+        debtPaidToman: curDebt.toFixed(0),
+        impliedStartNetWorthApproxToman: "0",
+      };
+
+  // ── 11. Executive Summary ──
+  const highlights: string[] = [];
+  const alerts: string[] = [];
+
+  if (curNet.gt(0)) {
+    highlights.push(
+      `تراز نقدی دوره مثبت است و نرخ پس‌انداز ${aggregate.savingsRate != null ? toFaDigits(String(Math.round(aggregate.savingsRate * 100))) + "٪" : "قابل محاسبه"} ثبت شد.`,
+    );
+  } else if (curNet.lt(0)) {
+    alerts.push("مخارج جاری در این دوره از درآمد ثبت‌شده بیشتر بوده و تراز نقدی منفی است.");
+  }
+
+  if (hasPrevData && expDeltaPct !== null) {
+    if (expDeltaPct <= -5) {
+      highlights.push(`هزینه‌های جاری نسبت به دوره قبل ${toFaDigits(String(Math.abs(expDeltaPct)))}٪ کاهش یافته است.`);
+    } else if (expDeltaPct >= 8) {
+      alerts.push(`هزینه‌های جاری نسبت به دوره قبل ${toFaDigits(String(expDeltaPct))}٪ افزایش یافته است.`);
+    }
+  }
+
+  if (periodMonths > 1 && direction === "increasing" && halfShiftPct !== null) {
+    alerts.push(`روند هزینه‌ها در نیمه دوم دوره افزایشی بوده است (+${toFaDigits(String(Math.abs(halfShiftPct)))}٪).`);
+  } else if (periodMonths > 1 && direction === "decreasing" && halfShiftPct !== null) {
+    highlights.push(`مسیر هزینه‌ها در نیمه دوم دوره کاهشی بوده است (−${toFaDigits(String(Math.abs(halfShiftPct)))}٪).`);
+  }
+
+  if (fundingDependencyPct !== null && fundingDependencyPct >= 40) {
+    alerts.push(`وابستگی نقدینگی به فروش استیبل‌کوین بالا است (${toFaDigits(String(fundingDependencyPct))}٪ از نیازهای نقدی).`);
+  }
+
+  if (runwayMonths !== null && runwayMonths < 3) {
+    alerts.push(`دوام نقدینگی بدون درآمد جدید حدود ${toFaDigits(String(runwayMonths))} ماه برآورد می‌شود.`);
+  } else if (runwayMonths !== null && runwayMonths >= 6) {
+    highlights.push(`حاشیه امنیت نقدینگی مناسب است (حدود ${toFaDigits(String(runwayMonths))} ماه بدون درآمد جدید).`);
+  }
+
+  if (budgetReport.overCount > 0) {
+    alerts.push(`${toFaDigits(String(budgetReport.overCount))} ردیف بودجه از سقف تعیین‌شده فراتر رفته است.`);
+  }
+
+  if (upcomingReport?.hasFreeBalanceWarning) {
+    alerts.push("موجودی آزاد بانکی برای پوشش تعهدات ۳۰ روز آینده کمبود دارد.");
+  }
+
+  if (dataQuality.mayBeTruncated) {
+    alerts.push("تعداد تراکنش‌ها به سقف دریافت رسیده؛ ممکن است برخی تراکنش‌های قدیمی‌تر محاسبه نشده باشند.");
+  }
+
+  const status: ExecutiveSummary["status"] =
+    alerts.length >= 2 || curNet.lt(0) && (runwayMonths === null || runwayMonths < 3)
+      ? "negative"
+      : alerts.length > 0
+        ? "warning"
+        : "positive";
+
+  const headline =
+    status === "positive"
+      ? "وضعیت مالی دوره متعادل و با کنترل مطلوب جریان نقدی ارزیابی می‌شود."
+      : status === "warning"
+        ? "تراز مالی دوره در حال حرکت است اما چند نشانه نیازمند بازبینی وجود دارد."
+        : "فشار جریان نقدی یا تعهدات پیش‌رو نیازمند مدیریت فوری نقدینگی است.";
+
+  return {
+    executiveSummary: { headline, status, highlights, alerts },
+    periodComparison,
+    costStructure,
+    dataQuality,
+    budgetReport,
+    goalsReport,
+    upcomingReport,
+    recurringReport,
+    netWorthBridge,
+  };
+}
+
+function csvCell(value: string | number | null | undefined): string {
+  const s = value == null ? "" : String(value);
+  if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+/**
+ * Build a UTF-8 BOM CSV export of the periodic report (safe for Excel & Google Sheets).
+ */
+export function buildPeriodCsv(
+  report: PeriodFinancialReport,
+  rows: { entryDate: string; description: string; typeLabel: string; accountName?: string | null; category?: string | null; toman?: string | null; sign: number; qtyLabel?: string | null }[],
+): string {
+  const lines: string[] = [];
+  lines.push(["بخش", "شاخص", "مقدار", "واحد/توضیح"].map(csvCell).join(","));
+  lines.push(["خلاصه", "دوره", `${report.from} تا ${report.to}`, report.periodLabel].map(csvCell).join(","));
+  lines.push(["خلاصه", "درآمد کل", report.aggregate.income, "تومان"].map(csvCell).join(","));
+  lines.push(["خلاصه", "هزینه جاری", report.aggregate.expense, "تومان"].map(csvCell).join(","));
+  lines.push(["خلاصه", "مانده جاری", report.aggregate.net, "تومان"].map(csvCell).join(","));
+  lines.push(["خلاصه", "بازپرداخت اقساط و بدهی", report.aggregate.debtPaid, "تومان"].map(csvCell).join(","));
+  lines.push(["خلاصه", "خریدهای بودجه‌ای", report.aggregate.plannedPurchase, "تومان"].map(csvCell).join(","));
+  if (report.netWorthBridge.hasData) {
+    lines.push(["ترازنامه", "جمع دارایی‌ها", report.netWorthBridge.totalAssetsToman, "تومان"].map(csvCell).join(","));
+    lines.push(["ترازنامه", "جمع بدهی‌ها", report.netWorthBridge.totalLiabilitiesToman, "تومان"].map(csvCell).join(","));
+    lines.push(["ترازنامه", "خالص دارایی", report.netWorthBridge.netWorthToman, "تومان"].map(csvCell).join(","));
+  }
+  lines.push(["ساختار هزینه", "هزینه‌های ضروری", report.costStructure.essentialToman, `${report.costStructure.essentialPct}%`].map(csvCell).join(","));
+  lines.push(["ساختار هزینه", "هزینه‌های اختیاری", report.costStructure.discretionaryToman, `${report.costStructure.discretionaryPct}%`].map(csvCell).join(","));
+  lines.push(["ساختار هزینه", "هزینه‌های ثابت", report.costStructure.fixedToman, `${report.costStructure.fixedPct}%`].map(csvCell).join(","));
+  lines.push(["ساختار هزینه", "هزینه‌های متغیر", report.costStructure.variableToman, `${report.costStructure.variablePct}%`].map(csvCell).join(","));
+  lines.push("");
+  lines.push(["تاریخ", "شرح", "نوع", "دسته‌بندی", "حساب", "مبلغ (تومان)", "مقدار/واحد"].map(csvCell).join(","));
+  for (const row of rows) {
+    const signedAmt = row.toman ? (row.sign < 0 ? `-${row.toman}` : row.toman) : "";
+    lines.push(
+      [
+        row.entryDate,
+        row.description,
+        row.typeLabel,
+        row.category ?? "",
+        row.accountName ? plainAccountName(row.accountName) : "",
+        signedAmt,
+        row.qtyLabel ?? "",
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  }
+  return `\uFEFF${lines.join("\r\n")}`;
+}
+
