@@ -183,7 +183,7 @@ function valuationBox(html: string): string {
   assert.ok(start >= 0, "the page must render the «ارزش‌گذاری دارایی‌ها» box");
   const rest = html.slice(start);
   const end = rest.indexOf("خانواده");
-  return end > 0 ? rest.slice(0, end) : rest.slice(0, 4000);
+  return end > 0 ? rest.slice(0, end) : rest.slice(0, 8000);
 }
 
 test("the assets view splits every valuation figure into Toman and USD", async () => {

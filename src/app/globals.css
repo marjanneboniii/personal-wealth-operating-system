@@ -7331,3 +7331,238 @@ fieldset.policy-step > .policy-step-title + * {
   }
 }
 
+
+
+/* ─────────────────────── Pastel + Royal-Navy Icon System ─────────────────────── */
+:root {
+  /* Stroke inks matching the three reference styles */
+  --icon-navy: #163083;
+  --icon-royal: #1546df;
+  --icon-nav-active-bg: #ebf0ff;
+  --mark-ink: #12204a;
+
+  /* Offset pastel backing shapes behind line-art icons */
+  --icon-pastel-peach: #fbd6c0;
+  --icon-pastel-rose: #f8c9ce;
+  --icon-pastel-sky: #c8dcfa;
+  --icon-pastel-amber: #fce5b0;
+  --icon-pastel-lilac: #e0ccf8;
+  --icon-pastel-slate: #cbddf2;
+  --icon-pastel-mint: #c7ecda;
+  --icon-pastel-olive: #d8e2c4;
+
+  /* Rounded-square category badge & asset mark plates */
+  --mark-gold: #fce5b0;
+  --mark-mint: #c7ecda;
+  --mark-blue: #c8dcfa;
+  --mark-sky: #c8dcfa;
+  --mark-lilac: #e0ccf8;
+  --mark-rose: #f8c9ce;
+  --mark-peach: #fbd6c0;
+  --mark-slate: #cbddf2;
+  --mark-olive: #d8e2c4;
+}
+
+.dark, .landing-ink {
+  --icon-navy: #a9c4ff;
+  --icon-royal: #7faaff;
+  --icon-nav-active-bg: rgba(59, 130, 246, 0.16);
+  --mark-ink: #eaf1ff;
+
+  --icon-pastel-peach: rgba(251, 214, 192, 0.22);
+  --icon-pastel-rose: rgba(248, 201, 206, 0.22);
+  --icon-pastel-sky: rgba(200, 220, 250, 0.22);
+  --icon-pastel-amber: rgba(252, 229, 176, 0.22);
+  --icon-pastel-lilac: rgba(224, 204, 248, 0.22);
+  --icon-pastel-slate: rgba(203, 221, 242, 0.22);
+  --icon-pastel-mint: rgba(199, 236, 218, 0.22);
+  --icon-pastel-olive: rgba(216, 226, 196, 0.22);
+
+  --mark-gold: rgba(252, 229, 176, 0.22);
+  --mark-mint: rgba(199, 236, 218, 0.22);
+  --mark-blue: rgba(200, 220, 250, 0.22);
+  --mark-sky: rgba(200, 220, 250, 0.22);
+  --mark-lilac: rgba(224, 204, 248, 0.22);
+  --mark-rose: rgba(248, 201, 206, 0.22);
+  --mark-peach: rgba(251, 214, 192, 0.22);
+  --mark-slate: rgba(203, 221, 242, 0.22);
+  --mark-olive: rgba(216, 226, 196, 0.22);
+}
+
+/* Sidebar & mobile tab navigation: crisp royal-blue line icons & active pill */
+.nav-item svg {
+  color: var(--icon-royal);
+  flex-shrink: 0;
+}
+.nav-item.nav-active {
+  background: var(--icon-nav-active-bg);
+  color: var(--icon-royal);
+  border-radius: 12px;
+  font-weight: 700;
+}
+.nav-item.nav-active::before {
+  background: var(--icon-royal);
+  width: 3.5px;
+  border-radius: 4px;
+}
+.nav-group-toggle.is-active {
+  color: var(--icon-royal);
+}
+.tab-item.tab-active {
+  background: var(--icon-nav-active-bg);
+  color: var(--icon-royal);
+  font-weight: 700;
+}
+.tab-item.tab-active svg {
+  color: var(--icon-royal);
+}
+
+/* Standalone duotone icons use deep royal-navy strokes */
+.pwos-icon-duotone {
+  color: var(--icon-navy);
+}
+.pwos-icon-duotone .icon-pastel-bg {
+  pointer-events: none;
+}
+
+/* Prevent double backgrounds when icons sit inside buttons, nav, or icon plates */
+:is(
+  .nav-item,
+  .tab-item,
+  .btn,
+  .icon-btn,
+  .flow-icon,
+  .quick-icon,
+  .more-tile-icon,
+  .disclosure-icon,
+  .recon-sms-icon,
+  .plan-icon,
+  .empty-mark,
+  .landing-icon,
+  .landing-tile-icon,
+  .landing-diff-icon,
+  .goal-tile-icon,
+  .cf-icon,
+  .action-item-icon,
+  .bnpl-icon-btn,
+  .bnpl-other-ico,
+  .policy-kind-icon,
+  .form-status
+) .icon-pastel-bg {
+  display: none;
+}
+
+:is(
+  .nav-item,
+  .tab-item,
+  .btn,
+  .icon-btn,
+  .flow-icon,
+  .quick-icon,
+  .more-tile-icon,
+  .disclosure-icon,
+  .recon-sms-icon,
+  .plan-icon,
+  .empty-mark,
+  .landing-icon,
+  .landing-tile-icon,
+  .landing-diff-icon,
+  .goal-tile-icon,
+  .cf-icon,
+  .action-item-icon,
+  .bnpl-icon-btn,
+  .bnpl-other-ico,
+  .policy-kind-icon,
+  .form-status
+) .pwos-icon-duotone {
+  color: currentColor;
+}
+
+/* Rounded-square pastel icon badges matching reference style 3 */
+.flow-icon {
+  border-radius: 12px;
+  background: var(--mark-slate);
+  color: var(--mark-ink);
+}
+.flow-icon.is-in {
+  background: var(--mark-mint);
+  color: var(--mark-ink);
+}
+.flow-icon.is-move {
+  background: var(--mark-sky);
+  color: var(--mark-ink);
+}
+.flow-icon:is([data-type="debt_repayment"], [data-type="installment"]) {
+  background: var(--mark-rose);
+  color: var(--mark-ink);
+}
+.ov-recent-row[data-sign="-1"] .flow-icon {
+  background: var(--mark-peach);
+  color: var(--mark-ink);
+}
+.ov-recent-row[data-sign="1"] .flow-icon {
+  background: var(--mark-mint);
+  color: var(--mark-ink);
+}
+.ov-recent-row[data-sign="0"] .flow-icon {
+  background: var(--mark-sky);
+  color: var(--mark-ink);
+}
+
+.quick-icon {
+  border-radius: 10px;
+  background: var(--mark-slate);
+  color: var(--mark-ink);
+}
+.quick-icon[data-kind="expense"] {
+  background: var(--mark-rose);
+  color: var(--mark-ink);
+}
+.quick-icon[data-kind="income"] {
+  background: var(--mark-mint);
+  color: var(--mark-ink);
+}
+.quick-icon[data-kind="transfer"] {
+  background: var(--mark-sky);
+  color: var(--mark-ink);
+}
+.quick-icon[data-kind="buy"],
+.quick-icon[data-kind="sell"] {
+  background: var(--mark-lilac);
+  color: var(--mark-ink);
+}
+
+.more-tile-icon {
+  border-radius: 12px;
+  background: var(--mark-sky);
+  color: var(--mark-ink);
+}
+.more-tile.is-active .more-tile-icon {
+  background: var(--icon-royal);
+  color: #ffffff;
+}
+
+.disclosure-icon {
+  border-radius: 10px;
+  background: var(--mark-sky);
+  color: var(--mark-ink);
+}
+
+.recon-sms-icon {
+  border-radius: 12px;
+  background: var(--mark-lilac);
+  color: var(--mark-ink);
+}
+
+.plan-icon {
+  border-radius: 12px;
+  background: var(--mark-mint);
+  color: var(--mark-ink);
+}
+
+.empty-mark {
+  border-radius: 14px;
+  background: var(--mark-sky);
+  color: var(--mark-ink);
+  box-shadow: 0 0 0 6px color-mix(in oklab, var(--mark-sky) 45%, transparent);
+}
