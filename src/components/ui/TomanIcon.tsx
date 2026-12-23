@@ -1,6 +1,6 @@
 /**
  * Currency mark for تومان. The existing glyph and 48px plate are preserved;
- * plate and ink now use the shared paper/ink palette in both themes.
+ * default plate and ink now follow the soft pastel mint badge + deep navy style.
  */
 import React from "react";
 
@@ -28,8 +28,8 @@ const GLYPH =
 
 const TomanIcon: React.FC<TomanIconProps> = ({
   size = 48,
-  bgColor = "var(--paper-000)",
-  letterColor = "var(--ink-700)",
+  bgColor = "var(--mark-mint, #c7ecda)",
+  letterColor = "var(--mark-ink, #12204a)",
   className = "",
 }) => {
   return (
@@ -44,25 +44,11 @@ const TomanIcon: React.FC<TomanIconProps> = ({
       focusable="false"
     >
       <rect width="48" height="48" rx={PLATE_RADIUS} fill={bgColor} />
-      {/*
-        THE ORIGINAL TOMAN GLYPH, restored exactly.
-
-        An earlier revision of this file replaced it with a bowl and THREE dots,
-        which does not read as «ت» at all — three dots is «ث». The mark is the
-        one the product has always used, and redrawing the letterform was never
-        what needed fixing: the plate and the weight were.
-
-        So the path below is byte-for-byte the original, still mirrored by the
-        same transform. Only the WEIGHT changed — from 1.7 to 3.6 — because at
-        1.7 on a 48 grid the stroke renders about 0.85px at the 24px an asset
-        row actually uses, and simply disappeared, leaving a coloured blob. 3.6
-        is as heavy as this curve takes before the bowl starts closing up.
-      */}
       <g transform="scale(-1,1) translate(-48,0)">
         <path
           d={GLYPH}
           stroke={letterColor}
-          strokeWidth="3.6"
+          strokeWidth="3.4"
           strokeLinecap="round"
           fill="none"
         />
