@@ -12,8 +12,18 @@ const MAX_CANVAS_PIXELS = 12_000_000;
 const TRANSPARENT_PIXEL =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 /** A page may end only where one of these begins — never through a line of text. */
-const BREAK_BEFORE =
-  ".mrep > *, .mrep-section > h2, .mrep-section > :not(h2):not(h2 + *), .mrep-cols > *, .mrep-shares > li:not(:first-child), .mrep-top > li:not(:first-child), .mrep-acct-grid > li:not(:first-child), .mrep-stable-paths > li:not(:first-child), .mrep-table tbody tr:not(:first-child), .mrep-foot > p";
+const BREAK_BEFORE = [
+  ".mrep > *",
+  ".mrep-section > :not(h2):not(h2 + *)",
+  ".mrep-cols > *",
+  ".mrep-shares > li:not(:first-child)",
+  ".mrep-top > li:not(:first-child)",
+  ".mrep-stable-paths > li:not(:first-child)",
+  ".mrep-prog-list > :not(:first-child)",
+  ".mrep-credit-chips > :not(:first-child)",
+  ".mrep-table tbody tr:not(:first-child)",
+  ".mrep-foot > p",
+].join(", ");
 
 /** Greedy page cuts at the last allowed break that fits; a block taller than a page is cut where it must be. */
 function pageCuts(height: number, pageHeight: number, breaks: number[]): number[] {
@@ -400,22 +410,40 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
         )
         .forEach((el) => el.remove());
       await prepareImagesForCapture(copy, sheet);
-      frame.appendChild(copy);
+      const viewport = document.createElement("div");
+      viewport.style.width = `${SHEET_PX}px`;
+      viewport.style.overflow = "hidden";
+      viewport.style.background = "#ffffff";
+      viewport.style.position = "relative";
+      viewport.style.height = "auto";
+      frame.appendChild(viewport);
+      viewport.appendChild(copy);
       (sheet.parentElement ?? document.body).appendChild(frame);
 
       const top = copy.getBoundingClientRect().top;
       const height = Math.ceil(copy.scrollHeight);
-      const breaks = [...copy.querySelectorAll<HTMLElement>(BREAK_BEFORE)].map((el) =>
-        Math.floor(el.getBoundingClientRect().top - top),
-      );
+      const breaks = [...copy.querySelectorAll<HTMLElement>(BREAK_BEFORE)].map((el) => {
+        const elTop = el.getBoundingClientRect().top - top;
+        const prev = el.previousElementSibling;
+        if (prev) {
+          const prevBottom = prev.getBoundingClientRect().bottom - top;
+          if (prevBottom >= 0 && prevBottom < elTop) {
+            return Math.floor((prevBottom + elTop) / 2);
+          }
+        }
+        return Math.max(0, Math.floor(elTop - 6));
+      });
       const topSections = [...copy.children].map((el) => {
         const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
         const h = Math.max(0, r.height);
         const spacer = document.createElement("div");
         spacer.setAttribute("aria-hidden", "true");
+        spacer.style.boxSizing = "border-box";
         spacer.style.height = `${h}px`;
         spacer.style.minHeight = `${h}px`;
-        spacer.style.margin = "0";
+        spacer.style.marginTop = cs.marginTop;
+        spacer.style.marginBottom = cs.marginBottom;
         spacer.style.padding = "0";
         spacer.style.border = "0";
         spacer.style.background = "transparent";
@@ -451,13 +479,6 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const maxRatio = ios ? 2.5 : 3.5;
 
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
-      const viewport = document.createElement("div");
-      viewport.style.width = `${SHEET_PX}px`;
-      viewport.style.overflow = "hidden";
-      viewport.style.background = "#ffffff";
-      viewport.style.position = "relative";
-      frame.appendChild(viewport);
-      viewport.appendChild(copy);
 
       let useSkipFonts = false;
       let fontEmbedCSS: string | undefined;
@@ -472,11 +493,12 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
         const sliceBottom = cuts[i + 1];
         const sliceH = Math.max(1, sliceBottom - sliceTop);
         viewport.style.height = `${sliceH}px`;
-        copy.style.marginTop = `${-sliceTop}px`;
+        copy.style.marginTop = "0";
+        copy.style.transform = `translateY(${-sliceTop}px)`;
 
         copy.replaceChildren(
           ...topSections.map((s) =>
-            s.bottom < sliceTop - 16 || s.top > sliceBottom + 16 ? s.spacer : s.el,
+            s.bottom < sliceTop - 24 || s.top > sliceBottom + 24 ? s.spacer : s.el,
           ),
         );
 
