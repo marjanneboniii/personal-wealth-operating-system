@@ -45,7 +45,7 @@ type Props = {
 
 const STABLE_FA_LABELS: Record<string, string> = {
   USDT: "تتر",
-  USDC: "یو اس دی سی",
+  USDC: "یو اس دی کوین",
   DAI: "دای",
   USDG: "یو اس دی جی",
   USDE: "یو اس دی ای",

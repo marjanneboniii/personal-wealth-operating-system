@@ -38,6 +38,7 @@ import { returnPurchaseCaseAction } from "@/app/actions/purchaseCase";
 import { EXPENSE_GROUP_LOOK, FALLBACK_LOOK } from "@/components/forms/txKit";
 import { EXPENSE_CATEGORY_CATALOG } from "@/features/categories/catalog";
 import { budgetTemplate } from "@/features/planning/budgetTemplates";
+import { knownWalletOf, walletLogoFor } from "@/features/setup/holdingWallets";
 import type { listBudgets } from "@/features/planning/service";
 import {
   PAYMENT_METHOD_LABELS,
@@ -585,6 +586,9 @@ function PurchaseCaseSummaryPanel({
                 )}
               </div>
               <div className="flex flex-wrap gap-1">
+                {c.sources.length > 1 && (
+                  <span className="bgt-status-pill" data-tone="info">پرداخت ترکیبی</span>
+                )}
                 <span className="bgt-status-pill" data-tone="muted">{PLAN_STATUS_FA[c.budgetPlanStatus]}</span>
                 <span className="bgt-status-pill" data-tone="info">{FUNDING_STATUS_FA[c.fundingStatus]}</span>
                 <span className="bgt-status-pill" data-tone={pBadge.tone}>{pBadge.label}</span>
@@ -592,7 +596,7 @@ function PurchaseCaseSummaryPanel({
             </div>
 
             <div className="pf-case-metrics">
-              <div>
+              <div data-tone="muted">
                 <span>خرید واقعی</span>
                 <b className="num" dir="rtl">{toman(c.actualPurchaseToman || c.estimatedToman)}</b>
                 {historicalUsd > 0 && (
@@ -601,17 +605,13 @@ function PurchaseCaseSummaryPanel({
                   </small>
                 )}
               </div>
-              <div>
+              <div data-tone="pos">
                 <span>پرداخت نقدی</span>
                 <b className="num" dir="rtl">{toman(c.totalCashPaidToman)}</b>
               </div>
-              <div>
+              <div data-tone={Number(c.remainingDebtToman) > 0 ? "warn" : "pos"}>
                 <span>مانده بدهی</span>
-                <b
-                  className="num"
-                  dir="rtl"
-                  style={{ color: Number(c.remainingDebtToman) > 0 ? "var(--warning)" : "var(--positive)" }}
-                >
+                <b className="num" dir="rtl">
                   {toman(c.remainingDebtToman)}
                 </b>
               </div>
@@ -619,7 +619,7 @@ function PurchaseCaseSummaryPanel({
 
             {c.sources.length > 0 && (
               <ul className="pf-case-sources">
-                {c.sources.map((s) => {
+                {c.sources.map((s, idx) => {
                   const href =
                     s.sourceType === "sayad_cheque"
                       ? "/cheques"
@@ -640,24 +640,37 @@ function PurchaseCaseSummaryPanel({
                             : s.sourceType === "asset_sale" || s.sourceType === "gold_asset_sale"
                               ? "asset"
                               : "other";
+                  const valTone =
+                    markKind === "bnpl" || markKind === "sayad_cheque"
+                      ? "warn"
+                      : markKind === "bank"
+                        ? "pos"
+                        : "info";
                   const inner = (
                     <>
                       <span className="min-w-0 flex items-center gap-2">
-                        <PaymentBrandMark
-                          kind={markKind}
-                          bankName={s.accountName}
-                          providerName={s.providerName}
-                          title={s.label}
-                          size={26}
-                        />
+                        <span className="pf-source-mark-wrap">
+                          <PaymentBrandMark
+                            kind={markKind}
+                            bankName={s.accountName}
+                            providerName={s.providerName}
+                            title={s.label}
+                            size={26}
+                          />
+                          <span className="bgt-step-order-badge pf-source-order" aria-hidden="true">
+                            {faCount(idx + 1)}
+                          </span>
+                        </span>
                         <span className="truncate">{s.label}</span>
                         <small className="pf-method-tag">{PAYMENT_METHOD_LABELS[s.paymentMethod]}</small>
                       </span>
-                      <b className="num shrink-0" dir="rtl">{toman(s.amountToman)}</b>
+                      <b className="bgt-step-val-pill bgt-step-val-nowrap num shrink-0" data-tone={valTone} dir="rtl">
+                        {toman(s.amountToman)}
+                      </b>
                     </>
                   );
                   return (
-                    <li key={s.id}>
+                    <li key={s.id} className="pf-case-source-item">
                       {href ? (
                         <Link href={href} className="pf-source-link">
                           {inner}
@@ -708,7 +721,7 @@ function PurchaseCaseSummaryPanel({
 
 const FLOW_ASSET_FA: Record<string, string> = {
   USDT: "تتر",
-  USDC: "یو اس دی سی",
+  USDC: "یو اس دی کوین",
   DAI: "دای",
   USDG: "یو اس دی جی",
   USDE: "یو اس دی ای",
@@ -757,12 +770,28 @@ function AccountInlineBadge({
       </span>
     );
   }
+  const rawCandidates = [acc?.walletName || "", acc?.name || "", label];
+  const splitCandidates = rawCandidates.flatMap((raw) => {
+    const parts = raw.trim().split(/\s+[-—–]\s+/);
+    return parts.length >= 2 ? [raw, parts[parts.length - 1]!] : [raw];
+  });
+  let wallet = null;
+  for (const cand of splitCandidates) {
+    if (!cand) continue;
+    const found = knownWalletOf(cand);
+    if (found) {
+      wallet = found;
+      break;
+    }
+  }
+  const resolvedLogo = (wallet ? walletLogoFor(wallet.name) : null) || acc?.logoUrl || null;
   return (
     <span className="bgt-acc-chip">
       <AssetLogo
-        name={label}
-        brandName={acc?.walletName || label}
+        name={wallet?.name || label}
+        brandName={wallet?.name || acc?.walletName || label}
         logoUrl={acc?.logoUrl}
+        userLogoUrl={resolvedLogo}
         assetType="company"
         size={16}
         radius={5}
@@ -816,6 +845,10 @@ function BudgetFlowHistoryPanel({
           const bankAcc = f.destBankAccountId ? accountLookup?.get(f.destBankAccountId) : undefined;
           const payAccId = f.expenseEntries?.[f.expenseEntries.length - 1]?.accountId || f.destBankAccountId;
           const payAcc = payAccId ? accountLookup?.get(payAccId) : undefined;
+          let stepOrder = 0;
+          const step1Num = qtyNum > 0 ? ++stepOrder : 0;
+          const step2Num = netBank > 0 ? ++stepOrder : 0;
+          const step3Num = actualExpense > 0 ? ++stepOrder : 0;
 
           return (
             <div key={f.id} className="bgt-history-item" data-status={f.status}>
@@ -827,9 +860,9 @@ function BudgetFlowHistoryPanel({
                   >
                     <Icon name={isPaid ? "check" : "wallet"} size={14} />
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 space-y-1">
                     <b className="bgt-history-name">{f.title}</b>
-                    <span className="bgt-history-budget num" dir="rtl">
+                    <span className="bgt-hist-pill num" data-tone="muted" dir="rtl">
                       بودجه مصوب: <b>{toman(f.targetToman)}</b>
                     </span>
                   </div>
@@ -845,15 +878,20 @@ function BudgetFlowHistoryPanel({
                     className="bgt-history-step"
                     style={{ ["--step-tone" as string]: "#0f889e" } as CSSProperties}
                   >
-                    <span className="bgt-history-step-logo">
-                      <AssetLogo
-                        symbol={f.assetSymbol || srcAcc?.symbol || "USDT"}
-                        name={flowAssetName(f.assetSymbol)}
-                        logoUrl={srcAcc?.logoUrl}
-                        coingeckoId={srcAcc?.coingeckoId}
-                        size={28}
-                        radius={999}
-                      />
+                    <span className="bgt-history-step-logo-wrap">
+                      <span className="bgt-history-step-logo">
+                        <AssetLogo
+                          symbol={f.assetSymbol || srcAcc?.symbol || "USDT"}
+                          name={flowAssetName(f.assetSymbol)}
+                          logoUrl={srcAcc?.logoUrl}
+                          coingeckoId={srcAcc?.coingeckoId}
+                          size={28}
+                          radius={999}
+                        />
+                      </span>
+                      <span className="bgt-step-order-badge" aria-hidden="true">
+                        {faCount(step1Num)}
+                      </span>
                     </span>
                     <div className="bgt-history-step-body">
                       <div className="bgt-history-step-top">
@@ -866,7 +904,7 @@ function BudgetFlowHistoryPanel({
                             <span className="bgt-step-date num"> · {formatJalaliIso(step1Date)}</span>
                           ) : null}
                         </span>
-                        <b className="bgt-history-step-val num" dir="rtl">
+                        <b className="bgt-step-val-pill num" data-tone="cyan" dir="rtl">
                           {qtyNum.toLocaleString("fa-IR", { maximumFractionDigits: 4 })}{" "}
                           {flowAssetName(f.assetSymbol)}
                           {f.exchangeRateToman ? ` × ${toman(f.exchangeRateToman)}` : ""}
@@ -895,12 +933,17 @@ function BudgetFlowHistoryPanel({
                     className="bgt-history-step"
                     style={{ ["--step-tone" as string]: "#2d64b3" } as CSSProperties}
                   >
-                    <span className="bgt-history-step-logo">
-                      <IranLogo
-                        name={bankAcc?.bankName || bankAcc?.name || "بانک"}
-                        category="bank"
-                        size={28}
-                      />
+                    <span className="bgt-history-step-logo-wrap">
+                      <span className="bgt-history-step-logo">
+                        <IranLogo
+                          name={bankAcc?.bankName || bankAcc?.name || "بانک"}
+                          category="bank"
+                          size={28}
+                        />
+                      </span>
+                      <span className="bgt-step-order-badge" aria-hidden="true">
+                        {faCount(step2Num)}
+                      </span>
                     </span>
                     <div className="bgt-history-step-body">
                       <div className="bgt-history-step-top">
@@ -910,7 +953,9 @@ function BudgetFlowHistoryPanel({
                             <span className="bgt-step-date num"> · {formatJalaliIso(f.transferDate)}</span>
                           ) : null}
                         </span>
-                        <b className="bgt-history-step-val num" dir="rtl">{toman(netBank)}</b>
+                        <b className="bgt-step-val-pill bgt-step-val-nowrap num" data-tone="info" dir="rtl">
+                          {toman(netBank)}
+                        </b>
                       </div>
                       {transferFee > 0 && (
                         <div className="bgt-history-pills">
@@ -931,16 +976,13 @@ function BudgetFlowHistoryPanel({
                     className="bgt-history-step"
                     style={{ ["--step-tone" as string]: "#0f8a7c" } as CSSProperties}
                   >
-                    <span className="bgt-history-step-logo">
-                      {payAcc ? (
-                        <IranLogo
-                          name={payAcc.bankName || payAcc.name}
-                          category={payAcc.walletKind === "bank" || payAcc.bankName ? "bank" : "payment"}
-                          size={28}
-                        />
-                      ) : (
-                        <span className="bgt-history-step-num" data-done="true">۳</span>
-                      )}
+                    <span className="bgt-history-step-logo-wrap">
+                      <span className="bgt-history-step-logo">
+                        <PresetItemLogo title={f.title} size={28} />
+                      </span>
+                      <span className="bgt-step-order-badge" aria-hidden="true">
+                        {faCount(step3Num)}
+                      </span>
                     </span>
                     <div className="bgt-history-step-body">
                       <div className="bgt-history-step-top">
@@ -956,7 +998,9 @@ function BudgetFlowHistoryPanel({
                             <span className="bgt-step-date num"> · {formatJalaliIso(f.expenseDate)}</span>
                           ) : null}
                         </span>
-                        <b className="bgt-history-step-val num" dir="rtl">{toman(actualExpense)}</b>
+                        <b className="bgt-step-val-pill bgt-step-val-nowrap num" data-tone="pos" dir="rtl">
+                          {toman(actualExpense)}
+                        </b>
                       </div>
                       {(step3Usd > 0 || variance < -1000 || variance > 1000 || totalFees > 0) && (
                         <div className="bgt-history-pills">

@@ -56,7 +56,7 @@ export const SUPPORTED_CRYPTO_ASSETS = [
   {
     symbol: "USDC",
     name: "USDC",
-    displayName: "یو اس دی سی",
+    displayName: "یو اس دی کوین",
     coingeckoId: "usd-coin",
     logoUrl: "https://coin-images.coingecko.com/coins/images/6319/large/USDC.png",
     marketCapRank: 5,

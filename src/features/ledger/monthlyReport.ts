@@ -178,7 +178,7 @@ const TOP_EXPENSES = 25;
 const STABLECOIN_SYMBOLS = new Set(["USDT", "USDC", "USDS", "USDE", "USDG", "PYUSD"]);
 const STABLECOIN_PERSIAN: Record<string, string> = {
   USDT: "تتر",
-  USDC: "یو اس دی سی",
+  USDC: "یو اس دی کوین",
   USDS: "یو‌اس‌دی‌اس",
   USDE: "اتنا یو‌اس‌دی‌ای",
   USDG: "یو اس دی جی",

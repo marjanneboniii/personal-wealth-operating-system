@@ -67,7 +67,7 @@ function localLogoFallbackFor(img: HTMLImageElement, src: string): string {
   if (/rabby|ربی/.test(hint)) return "/icons/wallets/rabby.png";
   if (/tejarat|تجارت/.test(hint)) return "/ir-icons/banks/tejarat.svg";
   if (/tether|usdt|تتر/.test(hint)) return "/ir-icons/crypto/usdt.png";
-  if (/usd-coin|usdc|یو اس دی سی/.test(hint)) return "/ir-icons/crypto/usdc.svg";
+  if (/usd-coin|usdc|یو اس دی سی|یو اس دی کوین/.test(hint)) return "/ir-icons/crypto/usdc.svg";
   if (/bitcoin|btc|بیت[‌\s]?کوین/.test(hint)) return "/ir-icons/crypto/btc.svg";
   if (/ethereum|eth|اتریوم/.test(hint)) return "/ir-icons/crypto/eth.svg";
   if (/binance|bnb|بایننس/.test(hint)) return "/ir-icons/crypto/bnb.svg";

@@ -210,7 +210,7 @@ export function moneyFlowLabel(from: string | null, to: string | null): string |
 export function localizeStablecoinsInText(text: string): string {
   return text
     .replace(/\bUSDT\b/gi, "تتر")
-    .replace(/\bUSDC\b/gi, "یو اس دی سی")
+    .replace(/\bUSDC\b/gi, "یو اس دی کوین")
     .replace(/\bUSDS\b/gi, "یو‌اس‌دی‌اس")
     .replace(/\bUSDE\b/gi, "اتنا یو‌اس‌دی‌ای")
     .replace(/\bUSDG\b/gi, "یو اس دی جی")

@@ -174,7 +174,7 @@ export function venueTradeError(
       if (ROBINHOOD_L2_EXCHANGES.has(canonicalWalletName(settle.walletName))) {
         return "در این صرافی روی شبکه رابین‌هود فقط با یو اس دی جی معامله می‌شود.";
       }
-      return "در صرافی خارجی فقط با تتر یا یو اس دی سی معامله می‌شود.";
+      return "در صرافی خارجی فقط با تتر یا یو اس دی کوین معامله می‌شود.";
     }
   }
   return null;
