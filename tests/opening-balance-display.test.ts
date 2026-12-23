@@ -265,7 +265,7 @@ test("crypto-to-crypto sell FX with fee surfaces sold asset qtyLabel and gross U
   assert.equal(h.nativeIrt, "32557440");
   assert.equal(h.amount, "120.00");
   assert.ok(h.qtyLabel?.includes("۱۲۰"), `expected sold qty ۱۲۰, got ${h.qtyLabel}`);
-  assert.ok(h.qtyLabel?.includes("یو اس دی سی"), `expected sold coin یو اس دی سی, got ${h.qtyLabel}`);
+  assert.ok(h.qtyLabel?.includes("یو اس دی کوین"), `expected sold coin یو اس دی کوین, got ${h.qtyLabel}`);
   assert.equal(h.feeBase, "4");
 });
 

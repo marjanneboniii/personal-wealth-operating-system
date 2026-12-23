@@ -85,7 +85,7 @@ const SOURCE_TYPES: Array<{
   { type: "sayad_cheque", label: "چک صیادی", hint: "دسته چک خودتان", tone: "#b87a1a", icon: "receipt" },
   { type: "existing_loan", label: "وام موجود", hint: "واریزشده به بانک", tone: "#0f889e", icon: "accounts" },
   { type: "new_loan", label: "وام جدید", hint: "درخواست یا دریافت", tone: "#3b8f5c", icon: "sparkle" },
-  { type: "asset_sale", label: "فروش دارایی", hint: "تتر، یو اس دی سی…", tone: "#12a594", icon: "swap" },
+  { type: "asset_sale", label: "فروش دارایی", hint: "تتر، یو اس دی کوین…", tone: "#12a594", icon: "swap" },
   { type: "manual_other", label: "سایر منابع", hint: "تعریف دستی", tone: "#5b6b82", icon: "layers" },
 ];
 
@@ -100,7 +100,7 @@ const HYBRID_ADD_OPTIONS: Array<{
   { type: "bnpl_installment", label: "اقساط اعتباری", hint: "اسنپ‌پی / دیجی‌پی / ترب‌پی", tone: "#2d64b3", icon: "card" },
   { type: "sayad_cheque", label: "چک صیادی", hint: "صدور چک با سررسید", tone: "#b87a1a", icon: "receipt" },
   { type: "existing_loan", label: "وام موجود", hint: "تسهیلات واریزشده", tone: "#0f889e", icon: "accounts" },
-  { type: "asset_sale", label: "فروش دارایی", hint: "تتر / یو اس دی سی", tone: "#12a594", icon: "swap" },
+  { type: "asset_sale", label: "فروش دارایی", hint: "تتر / یو اس دی کوین", tone: "#12a594", icon: "swap" },
 ];
 
 function BankAccountTiles({
@@ -1033,7 +1033,7 @@ export default function PurchaseFundingSheet({
                   <div className="grid gap-3">
                     {onOpenAssetSaleFlow && (
                       <div className="liq-done-box flex flex-wrap items-center justify-between gap-2">
-                        <span>هنوز استیبل‌کوین را نفروخته‌اید؟ می‌توانید از چرخه تأمین نقدینگی (تتر/یو اس دی سی ← صرافی ← بانک) استفاده کنید.</span>
+                        <span>هنوز استیبل‌کوین را نفروخته‌اید؟ می‌توانید از چرخه تأمین نقدینگی (تتر/یو اس دی کوین ← صرافی ← بانک) استفاده کنید.</span>
                         <button
                           type="button"
                           className="liq-mini-btn"

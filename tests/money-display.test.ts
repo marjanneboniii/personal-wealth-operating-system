@@ -94,7 +94,7 @@ test("currencyLabel maps codes (case-insensitive) and passes unknown tickers thr
   assert.ok(!ethMoney.includes("ETH"), "the Latin ticker never reaches the screen");
   // Supported coins read by their Persian name — the Latin ticker is for the market view only.
   assert.equal(currencyLabel("USDE"), "اتنا یو‌اس‌دی‌ای");
-  assert.equal(currencyLabel("usdc"), "یو اس دی سی");
+  assert.equal(currencyLabel("usdc"), "یو اس دی کوین");
   const usdeMoney = formatMoney("120.5", "USDE");
   assert.ok(!/[A-Za-z0-9]/.test(bare(usdeMoney)), "no Latin ticker or Latin digit reaches the screen");
   assert.equal(currencyLabel("GOLD18"), "گرم طلای ۱۸ عیار", "gold reads in grams, in Persian");
