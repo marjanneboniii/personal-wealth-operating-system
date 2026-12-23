@@ -480,11 +480,11 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
               </div>
 
               <div className="rpt-fwd-head" aria-hidden="true">
-                <span>ماه</span>
+                <span className="rpt-fwd-h-month">ماه</span>
                 <span className="rpt-fwd-col-bar" />
-                <span className="td-num">ورودی</span>
-                <span className="td-num">خروجی</span>
-                <span className="td-num hidden sm:block">خالص</span>
+                <span className="rpt-fwd-h-num">ورودی</span>
+                <span className="rpt-fwd-h-num">خروجی</span>
+                <span className="rpt-fwd-h-num hidden sm:block">خالص</span>
               </div>
 
               <ul className="rpt-fwd-list">
