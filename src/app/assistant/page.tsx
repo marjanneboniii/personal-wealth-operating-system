@@ -369,7 +369,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   let snapshot: FinancialSnapshot | null = null;
   let loadError = false;
   try {
-    snapshot = await buildFinancialSnapshot(user.id, { fresh: true });
+    snapshot = await buildFinancialSnapshot(user.id);
   } catch (e) {
     loadError = true;
     console.error("[assistant] snapshot failed:", e instanceof Error ? e.message : e);

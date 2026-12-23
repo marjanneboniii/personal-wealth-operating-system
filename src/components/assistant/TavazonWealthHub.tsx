@@ -2054,7 +2054,7 @@ export default function TavazonWealthHub(props: {
                       key={p}
                       type="button"
                       onClick={() => setPeriodicPeriod(p)}
-                      className={`flex min-h-9 items-center justify-center rounded-lg px-1.5 text-[11px] font-bold whitespace-nowrap transition sm:px-3 sm:text-xs ${
+                      className={`flex h-9 items-center justify-center rounded-lg px-1.5 text-[11px] font-bold whitespace-nowrap transition sm:px-3 sm:text-xs ${
                         periodicPeriod === p
                           ? "bg-[#0f766e] text-white shadow-sm"
                           : "text-[var(--text-2)] hover:text-[var(--text)]"
@@ -2144,7 +2144,7 @@ export default function TavazonWealthHub(props: {
                         <span className="text-[11px] font-semibold text-[var(--text-2)]">ماه</span>
                       )}
                     </p>
-                    <p className="mt-1 text-[11px] text-[var(--text-2)]">پرداخت اقساط دوره: {fmtToman(periodicInsight.kpis.debtPaidToman)}</p>
+                    <p className="mt-1 text-[11px] text-[var(--text-2)]">پرداخت اقساط: <span className="whitespace-nowrap font-semibold text-[var(--text)]">{fmtToman(periodicInsight.kpis.debtPaidToman)}</span></p>
                   </div>
                 </div>
 
@@ -2225,10 +2225,10 @@ export default function TavazonWealthHub(props: {
                                 {d.name}
                                 <span className="ms-1 text-[10.5px] text-[var(--text-2)]">({d.share.toLocaleString("fa-IR")}٪)</span>
                               </span>
-                              <span className="shrink-0 text-left tabular-nums">
-                                <span className="font-bold text-[var(--text)]">{fmtToman(d.totalToman)}</span>
+                              <span className="inline-flex shrink-0 items-center gap-2 tabular-nums">
+                                <span className="whitespace-nowrap font-bold text-[var(--text)]">{fmtToman(d.totalToman)}</span>
                                 {d.deltaPct != null && (
-                                  <span dir="ltr" className="ms-1.5 inline-block text-[10.5px] font-bold text-rose-700 dark:text-rose-400">
+                                  <span dir="ltr" className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
                                     +{d.deltaPct.toLocaleString("fa-IR")}٪
                                   </span>
                                 )}
@@ -2248,10 +2248,10 @@ export default function TavazonWealthHub(props: {
                                 {d.name}
                                 <span className="ms-1 text-[10.5px] text-[var(--text-2)]">({d.share.toLocaleString("fa-IR")}٪)</span>
                               </span>
-                              <span className="shrink-0 text-left tabular-nums">
-                                <span className="font-bold text-[var(--text)]">{fmtToman(d.totalToman)}</span>
+                              <span className="inline-flex shrink-0 items-center gap-2 tabular-nums">
+                                <span className="whitespace-nowrap font-bold text-[var(--text)]">{fmtToman(d.totalToman)}</span>
                                 {d.deltaPct != null && (
-                                  <span dir="ltr" className="ms-1.5 inline-block text-[10.5px] font-bold text-emerald-700 dark:text-emerald-400">
+                                  <span dir="ltr" className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                                     {d.deltaPct.toLocaleString("fa-IR")}٪
                                   </span>
                                 )}
@@ -2268,27 +2268,27 @@ export default function TavazonWealthHub(props: {
                       مهندسی بانک، استیبل‌کوین و تورم سبد
                     </span>
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="min-w-0 rounded-xl border border-[var(--border)]/70 bg-[var(--sunken)]/60 p-2.5">
+                      <div className="min-w-0 rounded-xl border border-[var(--border)]/45 bg-white/60 p-2.5 dark:border-white/10 dark:bg-white/[0.03]">
                         <span className="block text-[10.5px] text-[var(--text-2)]">خالص جریان بانکی</span>
                         <p className={`mt-1 text-[12.5px] font-extrabold tabular-nums ${periodicInsight.liquidityEngineering.bankNetFlowToman >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
                           <span dir="ltr">{periodicInsight.liquidityEngineering.bankNetFlowToman < 0 ? "−" : ""}{fmt(Math.abs(periodicInsight.liquidityEngineering.bankNetFlowToman))}</span>{" "}
                           <span className="text-[10.5px] font-semibold text-[var(--text-2)]">تومان</span>
                         </p>
                       </div>
-                      <div className="min-w-0 rounded-xl border border-[var(--border)]/70 bg-[var(--sunken)]/60 p-2.5">
+                      <div className="min-w-0 rounded-xl border border-[var(--border)]/45 bg-white/60 p-2.5 dark:border-white/10 dark:bg-white/[0.03]">
                         <span className="block text-[10.5px] text-[var(--text-2)]">نقدشدگی استیبل‌کوین</span>
                         <p className="mt-1 text-[12.5px] font-extrabold tabular-nums text-[var(--text)]">
                           {fmt(periodicInsight.liquidityEngineering.stablecoinSoldToman)}{" "}
                           <span className="text-[10.5px] font-semibold text-[var(--text-2)]">تومان</span>
                         </p>
                       </div>
-                      <div className="min-w-0 rounded-xl border border-[var(--border)]/70 bg-[var(--sunken)]/60 p-2.5">
+                      <div className="min-w-0 rounded-xl border border-[var(--border)]/45 bg-white/60 p-2.5 dark:border-white/10 dark:bg-white/[0.03]">
                         <span className="block text-[10.5px] text-[var(--text-2)]">جاری / بدهی / ذخیره</span>
                         <p className="mt-1 text-[12.5px] font-extrabold tabular-nums text-[var(--text)]">
                           {periodicInsight.liquidityEngineering.operatingPct.toLocaleString("fa-IR")}٪ / {periodicInsight.liquidityEngineering.debtPct.toLocaleString("fa-IR")}٪ / {periodicInsight.liquidityEngineering.reservePct.toLocaleString("fa-IR")}٪
                         </p>
                       </div>
-                      <div className="min-w-0 rounded-xl border border-[var(--border)]/70 bg-[var(--sunken)]/60 p-2.5">
+                      <div className="min-w-0 rounded-xl border border-[var(--border)]/45 bg-white/60 p-2.5 dark:border-white/10 dark:bg-white/[0.03]">
                         <span className="block text-[10.5px] text-[var(--text-2)]">رشد نرخ تتر در دوره</span>
                         <p className="mt-1 text-[12.5px] font-extrabold tabular-nums text-[var(--text)]">
                           {periodicInsight.fxMacro.tetherGrowthPct != null ? `${periodicInsight.fxMacro.tetherGrowthPct.toLocaleString("fa-IR")}٪` : "—"}
