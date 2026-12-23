@@ -1,9 +1,109 @@
 import type { JSX, SVGProps } from "react";
 
 /**
- * PWOS Icon System — 24px grid, 1.7 stroke, round caps/joins.
- * One visual language: quiet, precise, geometric. No emoji.
+ * PWOS Icon System — 24px grid, 1.65 stroke, round caps/joins.
+ * Blended dual-tone navy + pastel backing style for feature/domain icons,
+ * cleanly suppressed inside nav items, buttons, and solid pastel badges via CSS.
  */
+
+type PastelTone = "peach" | "rose" | "sky" | "amber" | "lilac" | "slate" | "mint" | "olive";
+
+type BackingSpec = {
+  tone: PastelTone;
+  shape: "circle" | "rect";
+  cx?: number;
+  cy?: number;
+  r?: number;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  rx?: number;
+};
+
+const DUOTONE_BACKING: Partial<Record<string, BackingSpec>> = {
+  // Expense categories
+  car: { tone: "mint", shape: "rect", x: 10.5, y: 7.5, w: 10, h: 9.5, rx: 3.5 },
+  food: { tone: "peach", shape: "circle", cx: 14.5, cy: 13.5, r: 6 },
+  heart: { tone: "rose", shape: "circle", cx: 14.5, cy: 10.5, r: 5.5 },
+  sparkle: { tone: "amber", shape: "circle", cx: 14.5, cy: 11, r: 6 },
+  shirt: { tone: "lilac", shape: "rect", x: 9.5, y: 6.5, w: 9.5, h: 11, rx: 3.5 },
+  ticket: { tone: "peach", shape: "rect", x: 10, y: 7.5, w: 10, h: 9, rx: 3 },
+  phone: { tone: "sky", shape: "rect", x: 9.5, y: 5, w: 8.5, h: 13.5, rx: 3.2 },
+  bag: { tone: "rose", shape: "rect", x: 9.5, y: 8.5, w: 9.5, h: 10.5, rx: 3.2 },
+  users: { tone: "sky", shape: "circle", cx: 14, cy: 10.5, r: 6 },
+  shield: { tone: "mint", shape: "circle", cx: 14, cy: 12, r: 6 },
+  book: { tone: "rose", shape: "rect", x: 10, y: 5, w: 9, h: 13.5, rx: 3 },
+  briefcase: { tone: "slate", shape: "rect", x: 9.5, y: 8.5, w: 10.5, h: 9.5, rx: 3.2 },
+  receipt: { tone: "amber", shape: "rect", x: 10, y: 5, w: 8.5, h: 13, rx: 3 },
+  gift: { tone: "rose", shape: "rect", x: 9.5, y: 8.5, w: 10, h: 10, rx: 3.2 },
+  ring: { tone: "amber", shape: "circle", cx: 13.5, cy: 13.5, r: 5.8 },
+  plane: { tone: "sky", shape: "circle", cx: 14.5, cy: 10.5, r: 6 },
+  hammer: { tone: "olive", shape: "circle", cx: 14, cy: 10, r: 5.5 },
+
+  // Dedicated expense category groups
+  "cat-kitchen": { tone: "peach", shape: "rect", x: 9.5, y: 9.5, w: 10.5, h: 9.5, rx: 3.5 },
+  "cat-electric": { tone: "amber", shape: "circle", cx: 14, cy: 10.5, r: 6 },
+  "cat-digital": { tone: "sky", shape: "rect", x: 9, y: 5.5, w: 11, h: 10, rx: 3.2 },
+  "cat-hygiene": { tone: "mint", shape: "rect", x: 9.5, y: 8.5, w: 8.5, h: 11, rx: 3.2 },
+  "cat-beauty": { tone: "rose", shape: "circle", cx: 14.5, cy: 11.5, r: 5.8 },
+  "cat-health": { tone: "mint", shape: "rect", x: 8.5, y: 5.5, w: 11.5, h: 12, rx: 3.8 },
+  "cat-telecom": { tone: "sky", shape: "circle", cx: 14.5, cy: 11, r: 6 },
+  "cat-finance": { tone: "lilac", shape: "circle", cx: 14, cy: 11.5, r: 6 },
+  "cat-education": { tone: "slate", shape: "circle", cx: 14, cy: 11.5, r: 6 },
+  "cat-misc": { tone: "olive", shape: "rect", x: 9.5, y: 8.5, w: 10.5, h: 10.5, rx: 3.5 },
+  "cat-bills": { tone: "peach", shape: "rect", x: 9.5, y: 5, w: 9.5, h: 13.5, rx: 3 },
+  "cat-pet": { tone: "olive", shape: "circle", cx: 13.5, cy: 13, r: 5.8 },
+  "cat-sport": { tone: "mint", shape: "circle", cx: 14.5, cy: 12, r: 5.8 },
+  "cat-coffee": { tone: "peach", shape: "circle", cx: 12.5, cy: 13, r: 5.8 },
+  "cat-baby": { tone: "rose", shape: "circle", cx: 14, cy: 11.5, r: 5.8 },
+  "cat-garden": { tone: "mint", shape: "circle", cx: 14.5, cy: 11.5, r: 5.8 },
+  "cat-music": { tone: "lilac", shape: "circle", cx: 14.5, cy: 12, r: 5.8 },
+  "cat-travel": { tone: "sky", shape: "rect", x: 9.5, y: 7.5, w: 9.5, h: 11, rx: 3.2 },
+  "cat-jewelry": { tone: "amber", shape: "circle", cx: 13.5, cy: 10.5, r: 5.8 },
+  "cat-camera": { tone: "slate", shape: "rect", x: 9, y: 7.5, w: 11.5, h: 11, rx: 3.5 },
+  "cat-tools": { tone: "olive", shape: "circle", cx: 14, cy: 10.5, r: 5.8 },
+
+  // Navigation / domain modules
+  overview: { tone: "sky", shape: "rect", x: 9.5, y: 6.5, w: 11, h: 11, rx: 3.8 },
+  transactions: { tone: "slate", shape: "circle", cx: 13.5, cy: 12, r: 6 },
+  accounts: { tone: "sky", shape: "rect", x: 8.5, y: 8.5, w: 11.5, h: 10, rx: 3.5 },
+  cashflow: { tone: "mint", shape: "circle", cx: 13.5, cy: 12, r: 6 },
+  ledger: { tone: "rose", shape: "rect", x: 9.5, y: 4.5, w: 9.5, h: 14, rx: 3 },
+  portfolio: { tone: "lilac", shape: "circle", cx: 14, cy: 11.5, r: 6.2 },
+  crypto: { tone: "lilac", shape: "circle", cx: 14.5, cy: 11, r: 6 },
+  networth: { tone: "mint", shape: "rect", x: 8.5, y: 7.5, w: 11.5, h: 11, rx: 3.5 },
+  budgets: { tone: "amber", shape: "circle", cx: 13.5, cy: 11, r: 6.2 },
+  goals: { tone: "mint", shape: "circle", cx: 14, cy: 11.5, r: 6.2 },
+  debts: { tone: "peach", shape: "rect", x: 9.5, y: 5, w: 9.5, h: 13.5, rx: 3 },
+  installments: { tone: "peach", shape: "rect", x: 9, y: 6.5, w: 11, h: 12, rx: 3.5 },
+  reports: { tone: "slate", shape: "rect", x: 9.5, y: 5.5, w: 9.5, h: 13, rx: 3 },
+  audit: { tone: "olive", shape: "circle", cx: 13.5, cy: 11.5, r: 6 },
+  settings: { tone: "slate", shape: "circle", cx: 14, cy: 11.5, r: 5.8 },
+  command: { tone: "sky", shape: "rect", x: 8.5, y: 8.5, w: 10.5, h: 10.5, rx: 3.5 },
+
+  // Domain features & utilities
+  bell: { tone: "amber", shape: "circle", cx: 14.5, cy: 10.5, r: 5.8 },
+  "trend-up": { tone: "mint", shape: "rect", x: 10, y: 7, w: 10, h: 10, rx: 3.2 },
+  "trend-down": { tone: "rose", shape: "rect", x: 10, y: 7, w: 10, h: 10, rx: 3.2 },
+  wallet: { tone: "sky", shape: "rect", x: 9, y: 7.5, w: 11.5, h: 11, rx: 3.5 },
+  coins: { tone: "amber", shape: "circle", cx: 14, cy: 12, r: 6 },
+  card: { tone: "slate", shape: "rect", x: 9, y: 6.5, w: 12, h: 11, rx: 3.2 },
+  pie: { tone: "lilac", shape: "circle", cx: 14, cy: 11, r: 6.2 },
+  swap: { tone: "sky", shape: "circle", cx: 13.5, cy: 12, r: 6 },
+  scale: { tone: "mint", shape: "circle", cx: 13.5, cy: 12, r: 6.2 },
+  calendar: { tone: "peach", shape: "rect", x: 9, y: 6.5, w: 11, h: 12, rx: 3.5 },
+  home: { tone: "peach", shape: "rect", x: 9, y: 8.5, w: 10.5, h: 10.5, rx: 3.2 },
+  layers: { tone: "lilac", shape: "circle", cx: 14, cy: 11.5, r: 6 },
+  send: { tone: "sky", shape: "circle", cx: 14.5, cy: 10, r: 5.8 },
+  globe: { tone: "mint", shape: "circle", cx: 14, cy: 11.5, r: 6 },
+  lock: { tone: "olive", shape: "rect", x: 9.5, y: 9.5, w: 9.5, h: 10, rx: 3.2 },
+  note: { tone: "amber", shape: "rect", x: 9.5, y: 5, w: 9.5, h: 13.5, rx: 3 },
+  snapshot: { tone: "slate", shape: "rect", x: 9, y: 7, w: 11.5, h: 11.5, rx: 3.5 },
+  import: { tone: "sky", shape: "rect", x: 8.5, y: 9, w: 11.5, h: 10.5, rx: 3.5 },
+  keyboard: { tone: "slate", shape: "rect", x: 9, y: 7, w: 11.5, h: 10, rx: 3 },
+  safari: { tone: "sky", shape: "circle", cx: 14, cy: 11.5, r: 6 },
+};
 
 const PATHS: Record<string, JSX.Element> = {
   // Expense categories
@@ -350,7 +450,6 @@ const PATHS: Record<string, JSX.Element> = {
   ),
   command: (
     <>
-      <path d="M9 8.5V6a2.5 2.5 0 1 0-2.5 2.5zm0 0v6m0-6h6m-6 6H6A2.5 2.5 0 1 0 8.5 17v-2.5zm0 0V17a2.5 2.5 0 1 0 2.5-2.5zm6 0H17a2.5 2.5 0 1 0-2.5 2.5v-2.5zm0-6V6a2.5 2.5 0 1 1 2.5 2.5z" opacity="0" />
       <circle cx="6.5" cy="6.5" r="2.5" />
       <circle cx="17.5" cy="6.5" r="2.5" />
       <circle cx="6.5" cy="17.5" r="2.5" />
@@ -502,7 +601,6 @@ const PATHS: Record<string, JSX.Element> = {
   ),
   swap: (
     <>
-      <path d="M7 4v13M4 14l3 3 3-3M17 20V7M20 10l-3-3-3 3" opacity="0" />
       <path d="M4 7h11M11.5 3.5 15 7l-3.5 3.5" />
       <path d="M20 17H9M12.5 13.5 9 17l3.5 3.5" />
     </>
@@ -552,7 +650,7 @@ const PATHS: Record<string, JSX.Element> = {
       <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3.5 3.5l17 17" />
     </>
   ),
-    lock: (
+  lock: (
     <>
       <rect x="5.5" y="10.5" width="13" height="9.5" rx="2" />
       <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
@@ -621,7 +719,7 @@ export type IconName = keyof typeof PATHS;
 export default function Icon({
   name,
   size = 20,
-  strokeWidth = 1.7,
+  strokeWidth = 1.65,
   className = "",
   ...rest
 }: {
@@ -629,6 +727,9 @@ export default function Icon({
   size?: number;
   strokeWidth?: number;
 } & SVGProps<SVGSVGElement>) {
+  const backing = size >= 15 ? DUOTONE_BACKING[name] : undefined;
+  const classes = backing ? `pwos-icon-duotone ${className}`.trim() : className;
+
   return (
     <svg
       viewBox="0 0 24 24"
@@ -639,10 +740,32 @@ export default function Icon({
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={className}
+      className={classes}
       aria-hidden="true"
       {...rest}
     >
+      {backing &&
+        (backing.shape === "circle" ? (
+          <circle
+            cx={backing.cx}
+            cy={backing.cy}
+            r={backing.r}
+            fill={`var(--icon-pastel-${backing.tone})`}
+            stroke="none"
+            className="icon-pastel-bg"
+          />
+        ) : (
+          <rect
+            x={backing.x}
+            y={backing.y}
+            width={backing.w}
+            height={backing.h}
+            rx={backing.rx ?? 4.2}
+            fill={`var(--icon-pastel-${backing.tone})`}
+            stroke="none"
+            className="icon-pastel-bg"
+          />
+        ))}
       {PATHS[name] ?? null}
     </svg>
   );
