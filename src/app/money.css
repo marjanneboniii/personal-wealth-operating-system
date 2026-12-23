@@ -4280,27 +4280,48 @@ a.month-picker-cell:hover { background: var(--hover); }
 .mrep-page { display: grid; gap: var(--s-3); width: 100%; max-width: 64rem; margin-inline: auto; padding-block: var(--s-2) var(--s-8); }
 .mrep-toolbar {
   display: grid;
-  gap: 0.65rem;
-  padding: 0.7rem 0.85rem;
-  border-radius: 16px;
+  gap: 0.75rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 18px;
   border: 1px solid var(--border);
   background: var(--surface);
-  box-shadow: 0 2px 10px -8px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 2px 12px -8px rgba(15, 23, 42, 0.14);
 }
 .mrep-toolbar-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: 0.65rem;
 }
 .mrep-print-wrap { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
-.mrep-print-wrap .btn { height: 38px; min-height: 38px; padding: 0 0.9rem; border-radius: 11px; font-size: 0.77rem; }
+.mrep-print-wrap .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 0.95rem;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
 .mrep-print-err { font-size: 0.7rem; color: var(--negative); font-weight: 600; }
-.mrep-months { display: inline-flex; align-items: center; gap: 0.2rem; height: 38px; padding: 0 0.25rem; border-radius: 11px; border: 1px solid var(--border); background: var(--sunken); }
-.mrep-months .icon-btn { width: 30px; height: 30px; min-width: 30px; min-height: 30px; border-radius: 8px; }
-.mrep-months b { min-width: 6.4rem; text-align: center; font-size: 0.78rem; font-weight: 700; }
-.mrep-months [data-disabled] { opacity: 0.35; }
+.mrep-months {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  height: 40px;
+  padding: 0 0.25rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+}
+.mrep-months .icon-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; border-radius: 9px; }
+.mrep-months b { min-width: 6.8rem; text-align: center; font-size: 0.8rem; font-weight: 700; color: var(--text); }
+.mrep-months [data-disabled] { opacity: 0.32; }
 
 .mrep {
   --surface: #ffffff;
@@ -5285,10 +5306,12 @@ a.month-picker-cell:hover { background: var(--hover); }
 
 /* Multi-period selector & Financial Engineering blocks */
 .mrep-period-tabs {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  padding: 3px;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
   border-radius: 13px;
   border: 1px solid var(--border);
   background: var(--sunken);
@@ -5297,24 +5320,28 @@ a.month-picker-cell:hover { background: var(--hover); }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.38rem 0.78rem;
-  border-radius: 10px;
+  min-height: 36px;
+  padding: 0.35rem 0.85rem;
+  border-radius: 9px;
   border: 0;
   background: transparent;
   color: var(--text-2);
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.1;
   white-space: nowrap;
   text-decoration: none;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 .mrep-period-tab:hover {
   color: var(--text);
+  background: rgba(15, 23, 42, 0.04);
 }
 .mrep-period-tab[data-active="true"] {
-  background: linear-gradient(135deg, #0f8a7c 0%, #0f889e 55%, #2d64b3 100%);
+  background: #0f766e;
   color: #ffffff;
-  box-shadow: 0 3px 10px -3px rgba(15, 136, 158, 0.45);
+  font-weight: 700;
+  box-shadow: 0 2px 8px -2px rgba(15, 118, 110, 0.38);
 }
 
 .mrep-eng-card {
@@ -5703,26 +5730,45 @@ a.month-picker-cell:hover { background: var(--hover); }
   .mrep-page { width: calc(100% + 1rem); margin-inline: -0.5rem; }
   .mrep-toolbar {
     display: grid;
-    gap: 0.55rem;
-    padding: 0.55rem;
-    border-radius: 15px;
+    gap: 0.65rem;
+    padding: 0.65rem;
+    border-radius: 16px;
     border: 1px solid var(--border);
     background: var(--surface);
   }
   .mrep-period-tabs {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-flow: row;
     width: 100%;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 12px;
   }
   .mrep-period-tab {
-    padding: 0.42rem 0.15rem;
-    font-size: 0.71rem;
+    min-height: 38px;
+    padding: 0.35rem 0.15rem;
+    border-radius: 9px;
+    font-size: 0.72rem;
+    letter-spacing: -0.01em;
   }
   .mrep-toolbar-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
     width: 100%;
   }
   .mrep-months {
+    width: 100%;
+    justify-content: space-between;
     background: var(--sunken);
+  }
+  .mrep-months b {
+    flex: 1 1 auto;
+  }
+  .mrep-print-wrap {
+    align-items: stretch;
+    width: 100%;
   }
   .mrep { padding: 0.9rem 0.65rem; border-radius: 14px; }
   .mrep-head { grid-template-columns: 1fr; text-align: center; justify-items: center; }
@@ -9697,17 +9743,19 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 0.75rem;
+  gap: 0.6rem 0.85rem;
   width: 100%;
-  padding-bottom: 0.55rem;
+  padding-bottom: 0.7rem;
   border-bottom: 1px solid var(--border);
 }
 .mrep-view-tabs {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.22rem;
-  padding: 0.2rem;
-  border-radius: 11px;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
   background: var(--sunken);
   border: 1px solid var(--border);
 }
@@ -9715,33 +9763,41 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 32px;
-  padding: 0.22rem 0.78rem;
-  border-radius: 8px;
-  font-size: 0.75rem;
-  font-weight: 700;
+  min-height: 36px;
+  padding: 0.32rem 0.88rem;
+  border-radius: 9px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.1;
   color: var(--text-muted);
   text-decoration: none;
   white-space: nowrap;
   transition: background var(--motion-micro) var(--ease), color var(--motion-micro) var(--ease), box-shadow var(--motion-micro) var(--ease);
 }
+.mrep-view-tab:hover {
+  color: var(--text);
+}
 .mrep-view-tab[data-active="true"] {
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.09);
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
 }
 .mrep-export-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
 }
 .mrep-csv-btn {
-  height: 38px;
-  min-height: 38px;
-  padding: 0 0.82rem;
-  border-radius: 11px;
-  font-size: 0.77rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 0.9rem;
+  border-radius: 12px;
+  font-size: 0.78rem;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -10131,26 +10187,43 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
   color: #64748b;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .mrep-toolbar-tabs {
     flex-direction: column;
     align-items: stretch;
+    gap: 0.5rem;
+    padding-bottom: 0.65rem;
   }
   .mrep-view-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
-    justify-content: space-between;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 12px;
   }
   .mrep-view-tab {
-    flex: 1 1 50%;
+    width: 100%;
     min-height: 36px;
+    padding: 0.3rem 0.5rem;
+    border-radius: 9px;
+    font-size: 0.74rem;
   }
   .mrep-export-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
     width: 100%;
-    justify-content: stretch;
   }
-  .mrep-export-actions > * {
-    flex: 1 1 auto;
+  .mrep-csv-btn {
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    justify-content: center;
   }
+}
+
+@media (max-width: 560px) {
   .mrep-comp-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.45rem;
