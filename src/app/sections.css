@@ -5081,6 +5081,176 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   .rpt-forward { font-size: var(--fs-xs); }
   .rpt-forward th, .rpt-forward td { padding-inline: 0.5rem; }
 }
+/* ── Forward Liquidity (نقدینگی پیش‌رو) — clean, subtle, tile-free ledger view ── */
+.rpt-fwd {
+  display: grid;
+  padding: 0.35rem 1.15rem 0.45rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 42%, transparent);
+  background: var(--surface);
+  overflow: hidden;
+}
+.rpt-fwd-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+  padding: 0.78rem 0 0.85rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 46%, transparent);
+}
+.rpt-fwd-stat {
+  display: grid;
+  gap: 0.22rem;
+  min-width: 0;
+  padding-inline-end: 0.85rem;
+  border-inline-end: 1px solid color-mix(in srgb, var(--border) 38%, transparent);
+}
+.rpt-fwd-stat:last-child {
+  padding-inline-end: 0;
+  border-inline-end: 0;
+}
+.rpt-fwd-stat > span {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.rpt-fwd-stat > b {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.rpt-fwd-stat > b[data-tone="pos"] { color: var(--positive); }
+.rpt-fwd-stat > b[data-tone="neg"] { color: #be123c; }
+.dark .rpt-fwd-stat > b[data-tone="neg"] { color: #fda4af; }
+.rpt-fwd-stat > b[data-tone="zero"] { color: var(--text-3); }
+.rpt-fwd-head {
+  display: grid;
+  grid-template-columns: minmax(104px, 1.05fr) minmax(70px, 1.15fr) minmax(94px, 1fr) minmax(94px, 1fr) minmax(106px, 1fr);
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.62rem 0 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-3);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 46%, transparent);
+}
+.rpt-fwd-h-month {
+  text-align: start;
+}
+.rpt-fwd-h-num {
+  text-align: end;
+}
+.rpt-fwd-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.rpt-fwd-row {
+  display: grid;
+  grid-template-columns: minmax(104px, 1.05fr) minmax(70px, 1.15fr) minmax(94px, 1fr) minmax(94px, 1fr) minmax(106px, 1fr);
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.66rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 34%, transparent);
+  transition: background var(--motion-micro) var(--ease);
+}
+.rpt-fwd-row:last-child { border-bottom: 0; }
+@media (hover: hover) {
+  .rpt-fwd-row:hover {
+    background: color-mix(in srgb, var(--hover) 48%, transparent);
+  }
+}
+.rpt-fwd-row[data-quiet="true"] {
+  opacity: 0.58;
+}
+.rpt-fwd-month {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  min-width: 0;
+  font-size: 0.81rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+.rpt-fwd-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--text-3) 40%, transparent);
+}
+.rpt-fwd-row[data-tone="pos"] .rpt-fwd-dot { background: var(--positive); }
+.rpt-fwd-row[data-tone="neg"] .rpt-fwd-dot { background: #e11d48; }
+.rpt-fwd-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 36%, transparent);
+  overflow: hidden;
+}
+.rpt-fwd-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, #e11d48 70%, var(--surface));
+}
+.rpt-fwd-row[data-tone="pos"] .rpt-fwd-fill {
+  background: color-mix(in srgb, var(--positive) 76%, var(--surface));
+}
+.rpt-fwd-num,
+.rpt-fwd-net {
+  text-align: end;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rpt-fwd-num[data-tone="pos"] { color: var(--positive); font-weight: 600; }
+.rpt-fwd-num[data-tone="neg"] { color: #be123c; font-weight: 600; }
+.dark .rpt-fwd-num[data-tone="neg"] { color: #fda4af; }
+.rpt-fwd-num[data-tone="zero"] { color: var(--text-3); font-weight: 500; }
+.rpt-fwd-net {
+  font-weight: 800;
+}
+.rpt-fwd-net[data-tone="pos"] { color: var(--positive); }
+.rpt-fwd-net[data-tone="neg"] { color: #be123c; }
+.dark .rpt-fwd-net[data-tone="neg"] { color: #fda4af; }
+.rpt-fwd-net[data-tone="zero"] { color: var(--text-3); font-weight: 600; }
+@media (max-width: 639px) {
+  .rpt-fwd {
+    padding: 0.25rem 0.8rem 0.35rem;
+  }
+  .rpt-fwd-summary {
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+    padding: 0.65rem 0;
+  }
+  .rpt-fwd-stat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline-end: 0;
+    border-inline-end: 0;
+  }
+  .rpt-fwd-head {
+    grid-template-columns: minmax(82px, 1fr) minmax(76px, 1fr) minmax(76px, 1fr);
+    gap: 0.45rem;
+  }
+  .rpt-fwd-col-bar,
+  .rpt-fwd-track {
+    display: none;
+  }
+  .rpt-fwd-row {
+    grid-template-columns: minmax(82px, 1fr) minmax(76px, 1fr) minmax(76px, 1fr);
+    gap: 0.45rem;
+    padding: 0.6rem 0;
+  }
+  .rpt-fwd-month { font-size: 0.76rem; gap: 0.35rem; }
+  .rpt-fwd-num { font-size: 0.74rem; }
+}
 .rpt-backup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 1rem; }
 
 /* اجاره و بازده · هزینه و سررسید خودرو — one card per property or car:
