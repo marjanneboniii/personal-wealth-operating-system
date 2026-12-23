@@ -16,15 +16,15 @@ interface TonePalette {
  * پس‌زمینه پاستلی نرم + خط دور ظریف + لایه دوم شفاف درون آیکون برای تمایز ظریف از لوپ نقد.
  */
 const TONES: Record<WealthLogoTone, TonePalette> = {
-  sky: { bg: "#e6f5fd", ink: "#0369a1", ring: "rgba(2, 132, 199, 0.22)" },
-  indigo: { bg: "#eef2ff", ink: "#4338ca", ring: "rgba(79, 70, 229, 0.22)" },
-  violet: { bg: "#f3e8ff", ink: "#7c3aed", ring: "rgba(124, 58, 237, 0.22)" },
-  mint: { bg: "#e6faf4", ink: "#0f7e6c", ring: "rgba(15, 126, 108, 0.22)" },
-  emerald: { bg: "#e8f8f0", ink: "#047857", ring: "rgba(5, 150, 105, 0.22)" },
-  sand: { bg: "#f6ede4", ink: "#9a4a1f", ring: "rgba(154, 74, 31, 0.22)" },
-  amber: { bg: "#fef3c7", ink: "#b45309", ring: "rgba(217, 119, 6, 0.24)" },
-  rose: { bg: "#fdeced", ink: "#be123c", ring: "rgba(225, 29, 72, 0.22)" },
-  slate: { bg: "#eef1f6", ink: "#334155", ring: "rgba(51, 65, 85, 0.2)" },
+  sky: { bg: "linear-gradient(145deg, #f0f9ff 0%, #e0f2fe 100%)", ink: "#0284c7", ring: "rgba(2, 132, 199, 0.18)" },
+  indigo: { bg: "linear-gradient(145deg, #f5f7ff 0%, #e8ecff 100%)", ink: "#4f46e5", ring: "rgba(79, 70, 229, 0.18)" },
+  violet: { bg: "linear-gradient(145deg, #faf5ff 0%, #efe6ff 100%)", ink: "#7c3aed", ring: "rgba(124, 58, 237, 0.18)" },
+  mint: { bg: "linear-gradient(145deg, #effcf8 0%, #dcf7ee 100%)", ink: "#0d9488", ring: "rgba(13, 148, 136, 0.18)" },
+  emerald: { bg: "linear-gradient(145deg, #effbf5 0%, #dcf5e8 100%)", ink: "#059669", ring: "rgba(5, 150, 105, 0.18)" },
+  sand: { bg: "linear-gradient(145deg, #fdf7f2 0%, #f5e6d8 100%)", ink: "#b45309", ring: "rgba(180, 83, 9, 0.18)" },
+  amber: { bg: "linear-gradient(145deg, #fffbeb 0%, #fef0c7 100%)", ink: "#c2691b", ring: "rgba(194, 105, 27, 0.2)" },
+  rose: { bg: "linear-gradient(145deg, #fff5f6 0%, #fde7ea 100%)", ink: "#e11d48", ring: "rgba(225, 29, 72, 0.18)" },
+  slate: { bg: "linear-gradient(145deg, #f8fafc 0%, #edf1f6 100%)", ink: "#334155", ring: "rgba(51, 65, 85, 0.16)" },
 };
 
 export type WealthGlyphKey =
@@ -524,6 +524,9 @@ export function WealthHubLogo({
   const p = TONES[resolvedTone];
   const iconPx = Math.round(size * 0.5);
 
+  const squircleRadius = size <= 28 ? 8 : Math.round(size * 0.3);
+  const logoShadow = `0 0 0 1px ${p.ring}, inset 0 1px 0 rgba(255,255,255,0.82), 0 4px 10px -6px ${p.ring}`;
+
   if (glyph === "property" || glyph === "alloc_physical") {
     return (
       <span
@@ -531,14 +534,15 @@ export function WealthHubLogo({
         style={{
           width: size,
           height: size,
-          backgroundColor: p.bg,
+          borderRadius: squircleRadius,
+          background: p.bg,
           color: p.ink,
-          boxShadow: `0 0 0 1px ${p.ring}, inset 0 1px 0 rgba(255,255,255,0.65)`,
+          boxShadow: logoShadow,
           overflow: "hidden",
         }}
         aria-hidden="true"
       >
-        <RealEstateMark size={Math.round(size * 0.92)} plate="transparent" ink={p.ink} />
+        <RealEstateMark size={Math.round(size * 0.9)} plate="transparent" ink={p.ink} />
       </span>
     );
   }
@@ -549,9 +553,10 @@ export function WealthHubLogo({
       style={{
         width: size,
         height: size,
-        backgroundColor: p.bg,
+        borderRadius: squircleRadius,
+        background: p.bg,
         color: p.ink,
-        boxShadow: `0 0 0 1px ${p.ring}, inset 0 1px 0 rgba(255,255,255,0.65)`,
+        boxShadow: logoShadow,
       }}
       aria-hidden="true"
     >
@@ -561,7 +566,7 @@ export function WealthHubLogo({
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.75"
+        strokeWidth="1.85"
         strokeLinecap="round"
         strokeLinejoin="round"
       >

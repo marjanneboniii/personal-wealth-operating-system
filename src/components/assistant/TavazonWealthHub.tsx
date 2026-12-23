@@ -813,7 +813,7 @@ export default function TavazonWealthHub(props: {
     },
     {
       id: "periodic_reports",
-      label: "گزارش دوره‌ای (۱ تا ۱۲ ماه)",
+      label: "گزارش دوره‌ای",
       glyph: "monthly_review",
       color: "var(--tw-indigo)",
     },
@@ -919,14 +919,14 @@ export default function TavazonWealthHub(props: {
             style={{ "--tw-tab-c": t.color } as CSSProperties}
             onClick={() => setSection(t.id)}
           >
-            <WealthHubLogo glyph={t.glyph} size={26} />
+            <WealthHubLogo glyph={t.glyph} size={24} />
             <span>{t.label}</span>
             {t.badge && <span className="tw-badge num">{t.badge}</span>}
           </button>
         ))}
       </div>
 
-      <details className="rounded-2xl border border-[var(--border)] bg-[var(--sunken)] px-3.5 py-2.5 text-xs">
+      <details className="rounded-2xl border border-white/80 dark:border-white/10 bg-[var(--sunken)]/70 px-4 py-2.5 text-xs">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-bold text-[var(--text)]">
           <span className="flex items-center gap-1.5">
             <Icon name="sparkle" size={14} />
@@ -2422,12 +2422,12 @@ export default function TavazonWealthHub(props: {
                 </button>
               )}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <label className="tw-field-tile sm:col-span-2" style={{ "--tw-c": "var(--tw-amber)" } as CSSProperties}>
                 <span className="tw-field-label">عنوان تصمیم</span>
                 <input className="pa-field-input" placeholder="مثلاً نگهداری اتریوم یا تعویق خرید" value={decTitle} onChange={(e) => setDecTitle(e.target.value)} />
               </label>
-              <div className="tw-dec-cat-wrap sm:col-span-2 lg:col-span-3">
+              <div className="tw-dec-cat-wrap sm:col-span-2">
                 <span className="tw-field-label" style={{ "--tw-c": "var(--tw-indigo)" } as CSSProperties}>دسته‌بندی تصمیم</span>
                 <div className="tw-dec-cat-grid" role="radiogroup" aria-label="دسته‌بندی تصمیم">
                   {DECISION_CATEGORY_META.map((cat) => {
@@ -2450,6 +2450,10 @@ export default function TavazonWealthHub(props: {
                   })}
                 </div>
               </div>
+              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
+                <span className="tw-field-label">گزینه انتخاب‌شده</span>
+                <input className="pa-field-input" placeholder="مثلاً پرداخت ترکیبی بدون فروش استیبل‌کوین" value={decChosen} onChange={(e) => setDecChosen(e.target.value)} />
+              </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-emerald)" } as CSSProperties}>
                 <span className="tw-field-label">مبلغ مرتبط (تومان - اختیاری)</span>
                 <PersianNumInput
@@ -2465,10 +2469,6 @@ export default function TavazonWealthHub(props: {
                   <span className="tw-field-words">{amountToWords(decAmount, "toman")}</span>
                 )}
               </label>
-              <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
-                <span className="tw-field-label">گزینه انتخاب‌شده</span>
-                <input className="pa-field-input" placeholder="مثلاً پرداخت ترکیبی بدون فروش استیبل‌کوین" value={decChosen} onChange={(e) => setDecChosen(e.target.value)} />
-              </label>
               <label className="tw-field-tile" style={{ "--tw-c": "var(--tw-violet)" } as CSSProperties}>
                 <span className="tw-field-label">دلیل تصمیم</span>
                 <input className="pa-field-input" placeholder="حفظ ذخیره اضطراری" value={decReason} onChange={(e) => setDecReason(e.target.value)} />
@@ -2478,9 +2478,11 @@ export default function TavazonWealthHub(props: {
                 <input className="pa-field-input" placeholder="حفظ پوشش ۶ ماهه هزینه" value={decExpected} onChange={(e) => setDecExpected(e.target.value)} />
               </label>
             </div>
-            <button type="submit" disabled={pending} className="btn btn-primary tw-btn-vibrant w-full sm:w-auto">
-              {pending ? "در حال ذخیره…" : editingDecisionId ? "ذخیره تغییرات تصمیم" : "ثبت در حافظه تصمیم‌گیری"}
-            </button>
+            <div className="flex justify-end pt-1">
+              <button type="submit" disabled={pending} className="btn btn-primary tw-btn-vibrant w-full sm:w-auto sm:px-7">
+                {pending ? "در حال ذخیره…" : editingDecisionId ? "ذخیره تغییرات تصمیم" : "ثبت در حافظه تصمیم‌گیری"}
+              </button>
+            </div>
           </form>
 
           <div className="tw-card" style={{ "--tw-c": "var(--tw-cyan)" } as CSSProperties}>
