@@ -36,6 +36,9 @@ import {
 import TomanIcon from "@/components/ui/TomanIcon";
 import { marketLogoFor } from "@/features/branding/marketLogos";
 import {
+  AirbnbMark,
+  AnthropicMark,
+  BRAND_EQUITY_MARKS,
   CoinMark,
   CommodityFundMark,
   EquityFundMark,
@@ -173,10 +176,19 @@ export default function AssetLogo({
    */
   const trimmedSymbol = (input.symbol ?? "").trim();
   const upperSymbol = trimmedSymbol.toUpperCase();
+  const brandLabel = `${input.name ?? ""} ${trimmedSymbol}`;
+  const namedStockMark =
+    /anthropic|آنتروپیک/i.test(brandLabel)
+      ? AnthropicMark
+      : /airbnb|ایربی|آیرن\s*بی/i.test(brandLabel)
+        ? AirbnbMark
+        : undefined;
   // `mark:fiat-EUR` → the euro's sign; any other `mark:<key>` → KIND_MARKS.
   const markKey = input.logoUrl?.startsWith("mark:") ? input.logoUrl.slice(5) : null;
   const commodityMark = !input.userLogoUrl && !marketLogo
     ? WALLEX_ASSET_MARKS[upperSymbol] ??
+      BRAND_EQUITY_MARKS[upperSymbol] ??
+      namedStockMark ??
       FUND_SYMBOL_MARKS[trimmedSymbol] ??
       (markKey
         ? (markKey.startsWith("fiat-") ? FIAT_MARKS[markKey.slice(5)] : KIND_MARKS[markKey]) ?? StockMark

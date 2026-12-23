@@ -37,7 +37,7 @@ test("CoinGecko current price is Fresh, then explicitly Stale after a failed ref
   assert.equal(cached.get("bitcoin")?.freshness, "fresh");
   assert.equal(calls, 1, "market-level TTL cache avoids duplicate API calls");
 
-  const stale = await getCurrentUsdPrices([identity], { client, now: 1_061_000, spotQuotes: null });
+  const stale = await getCurrentUsdPrices([identity], { client, now: 1_181_000, spotQuotes: null });
   assert.equal(stale.get("bitcoin")?.priceUsd, "100000");
   assert.equal(stale.get("bitcoin")?.freshness, "stale");
   assert.equal(stale.get("bitcoin")?.failureCode, "upstream_error");

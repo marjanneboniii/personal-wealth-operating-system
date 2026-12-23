@@ -205,11 +205,13 @@ export default function FinancialReportSheet({
   issuedDateIso,
   sheetId = "monthly-report-sheet",
   allRows,
+  viewMode = "full",
 }: {
   report: PeriodFinancialReport;
   issuedDateIso: string;
   sheetId?: string;
   allRows?: ReportRow[];
+  viewMode?: "summary" | "full";
 }) {
   const r = report.aggregate;
   const isMultiMonth = report.periodMonths > 1;
@@ -258,7 +260,7 @@ export default function FinancialReportSheet({
             <small>گزارش رسمی و مهندسی مالی</small>
           </div>
         </div>
-        <div className="mrep-heading">
+        <div className="mrep-heading" data-multi={isMultiMonth ? "true" : undefined}>
           <span className="mrep-kicker">{report.periodLabel}</span>
           <h1>{titleLabel}</h1>
           <p className="mrep-range">
@@ -279,6 +281,38 @@ export default function FinancialReportSheet({
           </span>
         </div>
       </header>
+
+      {/* Executive Summary & Data Quality */}
+      <section className="mrep-exec mrep-keep" data-status={report.executiveSummary.status} aria-label="خلاصه مدیریتی">
+        <div className="mrep-exec-head">
+          <div className="mrep-exec-title">
+            <span className="mrep-exec-dot" aria-hidden="true" />
+            <b>خلاصه مدیریتی دوره</b>
+          </div>
+          <span className="mrep-dq-badge" data-warn={report.dataQuality.mayBeTruncated || report.dataQuality.missingFxCount > 5 ? "true" : undefined}>
+            پوشش داده: {report.dataQuality.scoreLabel} ({faCount(report.dataQuality.inWindowCount)} تراکنش)
+          </span>
+        </div>
+        <p className="mrep-exec-headline">{report.executiveSummary.headline}</p>
+        {(report.executiveSummary.highlights.length > 0 || report.executiveSummary.alerts.length > 0) && (
+          <div className="mrep-exec-lists">
+            {report.executiveSummary.highlights.length > 0 && (
+              <ul className="mrep-exec-list" data-tone="pos">
+                {report.executiveSummary.highlights.map((item, i) => (
+                  <li key={i}>{item}</li>
+                ))}
+              </ul>
+            )}
+            {report.executiveSummary.alerts.length > 0 && (
+              <ul className="mrep-exec-list" data-tone="neg">
+                {report.executiveSummary.alerts.map((item, i) => (
+                  <li key={i}>{item}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
 
       {/* Primary KPIs */}
       <section className="mrep-kpis" aria-label="خلاصهٔ اعداد دوره">
@@ -1671,7 +1705,276 @@ export default function FinancialReportSheet({
         )}
       </div>
 
+      {/* ── Period-over-Period Comparison ── */}
+      {report.periodComparison.hasData && (
+        <section className="mrep-section mrep-keep" aria-label="مقایسه با دوره قبل">
+          <SectionTitle
+            icon="scale"
+            tone="#2d64b3"
+            title="مقایسه با دوره قبل"
+            countLabel={isMultiMonth ? `${faCount(report.periodMonths)} ماه قبل` : "ماه قبل"}
+          />
+          <p className="mrep-sec-sub">
+            بازه مقایسه: <bdi className="num">{formatJalaliIso(report.periodComparison.prevFrom)}</bdi> تا{" "}
+            <bdi className="num">{formatJalaliIso(report.periodComparison.prevTo)}</bdi>
+          </p>
+          <div className="mrep-comp-grid">
+            <div className="mrep-comp-card">
+              <span>درآمد دوره</span>
+              <b className="num money-nowrap">{toman(r.income)}</b>
+              <small>
+                دوره قبل: <span className="num">{toman(report.periodComparison.prevIncome)}</span>
+                {report.periodComparison.incomeDeltaPct !== null && (
+                  <em data-tone={report.periodComparison.incomeDeltaPct >= 0 ? "pos" : "neg"}>
+                    {" "}<SignedPct value={report.periodComparison.incomeDeltaPct} decimals={1} />
+                  </em>
+                )}
+              </small>
+            </div>
+            <div className="mrep-comp-card">
+              <span>هزینه جاری</span>
+              <b className="num money-nowrap">{toman(r.expense)}</b>
+              <small>
+                دوره قبل: <span className="num">{toman(report.periodComparison.prevExpense)}</span>
+                {report.periodComparison.expenseDeltaPct !== null && (
+                  <em data-tone={report.periodComparison.expenseDeltaPct <= 0 ? "pos" : "neg"}>
+                    {" "}<SignedPct value={report.periodComparison.expenseDeltaPct} decimals={1} />
+                  </em>
+                )}
+              </small>
+            </div>
+            <div className="mrep-comp-card">
+              <span>تغییر مانده جاری</span>
+              <b className="num money-nowrap" data-tone={D(report.periodComparison.netDeltaToman).gte(0) ? "pos" : "neg"}>
+                {signedToman(report.periodComparison.netDeltaToman)}
+              </b>
+              <small>
+                دوره قبل: <span className="num">{signedToman(report.periodComparison.prevNet)}</span>
+              </small>
+            </div>
+            <div className="mrep-comp-card">
+              <span>بازپرداخت بدهی و اقساط</span>
+              <b className="num money-nowrap">{toman(r.debtPaid)}</b>
+              <small>
+                دوره قبل: <span className="num">{toman(report.periodComparison.prevDebtPaid)}</span>
+              </small>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── Net Worth Bridge & Balance Sheet Snapshot ── */}
+      {report.netWorthBridge.hasData && (
+        <section className="mrep-section mrep-keep" aria-label="تصویر ترازنامه و پل خالص دارایی">
+          <SectionTitle icon="networth" tone="#0f8a7c" title="تصویر ترازنامه و پل تغییر خالص دارایی" />
+          <div className="mrep-comp-grid">
+            <div className="mrep-comp-card">
+              <span>جمع کل دارایی‌ها</span>
+              <b className="num money-nowrap">{toman(report.netWorthBridge.totalAssetsToman)}</b>
+              <small>نقدینگی قابل دسترس: <span className="num">{toman(report.netWorthBridge.liquidToman)}</span></small>
+            </div>
+            <div className="mrep-comp-card">
+              <span>جمع کل بدهی‌ها</span>
+              <b className="num money-nowrap" data-tone="neg">{toman(report.netWorthBridge.totalLiabilitiesToman)}</b>
+              <small>بازپرداخت این دوره: <span className="num">{toman(report.netWorthBridge.debtPaidToman)}</span></small>
+            </div>
+            <div className="mrep-comp-card" data-highlight="true">
+              <span>خالص دارایی فعلی</span>
+              <b className="num money-nowrap" data-tone={D(report.netWorthBridge.netWorthToman).gte(0) ? "pos" : "neg"}>
+                {toman(report.netWorthBridge.netWorthToman)}
+              </b>
+              <small>موجودی آزاد بانکی: <span className="num">{toman(report.netWorthBridge.availableCashToman)}</span></small>
+            </div>
+            <div className="mrep-comp-card">
+              <span>اثر جریان نقدی دوره</span>
+              <b className="num money-nowrap" data-tone={D(report.netWorthBridge.periodNetCashflowToman).gte(0) ? "pos" : "neg"}>
+                {signedToman(report.netWorthBridge.periodNetCashflowToman)}
+              </b>
+              <small>برآورد خالص شروع دوره: <span className="num">{toman(report.netWorthBridge.impliedStartNetWorthApproxToman)}</span></small>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── Cost Structure: Essential/Discretionary & Fixed/Variable ── */}
+      {(D(report.costStructure.essentialToman).gt(0) || D(report.costStructure.discretionaryToman).gt(0)) && (
+        <section className="mrep-section mrep-keep" aria-label="ساختار هزینه‌ها">
+          <SectionTitle icon="pie" tone="#7c3aed" title="ساختار هزینه‌ها: ضروری / اختیاری و ثابت / متغیر" />
+          <div className="mrep-split-grid">
+            <div className="mrep-split-card">
+              <div className="mrep-split-head">
+                <b>ضروری در برابر اختیاری</b>
+                <span className="num">{formatPct(report.costStructure.essentialPct, 0)} ضروری</span>
+              </div>
+              <div className="mrep-split-bar" aria-hidden="true">
+                <i style={{ width: `${report.costStructure.essentialPct}%` }} data-tone="primary" />
+                <i style={{ width: `${report.costStructure.discretionaryPct}%` }} data-tone="muted" />
+              </div>
+              <div className="mrep-split-meta">
+                <span>ضروری: <b className="num money-nowrap">{toman(report.costStructure.essentialToman)}</b> ({formatPct(report.costStructure.essentialPct, 1)})</span>
+                <span>اختیاری: <b className="num money-nowrap">{toman(report.costStructure.discretionaryToman)}</b> ({formatPct(report.costStructure.discretionaryPct, 1)})</span>
+              </div>
+            </div>
+            <div className="mrep-split-card">
+              <div className="mrep-split-head">
+                <b>ثابت در برابر متغیر</b>
+                <span className="num">{formatPct(report.costStructure.fixedPct, 0)} ثابت</span>
+              </div>
+              <div className="mrep-split-bar" aria-hidden="true">
+                <i style={{ width: `${report.costStructure.fixedPct}%` }} data-tone="teal" />
+                <i style={{ width: `${report.costStructure.variablePct}%` }} data-tone="amber" />
+              </div>
+              <div className="mrep-split-meta">
+                <span>ثابت: <b className="num money-nowrap">{toman(report.costStructure.fixedToman)}</b> ({formatPct(report.costStructure.fixedPct, 1)})</span>
+                <span>متغیر: <b className="num money-nowrap">{toman(report.costStructure.variableToman)}</b> ({formatPct(report.costStructure.variablePct, 1)})</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── Budget vs. Actual ── */}
+      {report.budgetReport.hasData && (
+        <section className="mrep-section mrep-keep" aria-label="بودجه در برابر عملکرد واقعی">
+          <SectionTitle
+            icon="goals"
+            tone="#b87a1a"
+            title="بودجه در برابر عملکرد واقعی"
+            countLabel={`${faCount(report.budgetReport.items.length)} ردیف`}
+          />
+          <div className="mrep-eng-summary">
+            <span>سقف کل بودجه: <b className="num">{toman(report.budgetReport.totalLimitToman)}</b></span>
+            <span>مصرف‌شده: <b className="num">{toman(report.budgetReport.totalSpentToman)}</b> ({formatPct(report.budgetReport.usagePct, 1)})</span>
+            {report.budgetReport.overCount > 0 && (
+              <span data-tone="neg">تجاوز از سقف: <b className="num">{faCount(report.budgetReport.overCount)} مورد</b></span>
+            )}
+          </div>
+          <ul className="mrep-prog-list">
+            {report.budgetReport.items.slice(0, 12).map((b, idx) => (
+              <li key={`${b.name}-${idx}`} className="mrep-prog-row" data-over={b.over ? "true" : undefined}>
+                <div className="mrep-prog-head">
+                  <b>{b.name}</b>
+                  <span className="num money-nowrap">
+                    {toman(b.spentToman)} <small>از {toman(b.limitToman)} ({formatPct(b.usagePct, 0)})</small>
+                  </span>
+                </div>
+                <div className="mrep-prog-track" aria-hidden="true">
+                  <i style={{ width: `${Math.min(100, Math.max(2, b.usagePct))}%` }} data-tone={b.over ? "neg" : b.usagePct >= 85 ? "amber" : "pos"} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* ── Goals Progress ── */}
+      {report.goalsReport.hasData && (
+        <section className="mrep-section mrep-keep" aria-label="پیشرفت اهداف مالی">
+          <SectionTitle
+            icon="goals"
+            tone="#0f889e"
+            title="پیشرفت اهداف مالی"
+            countLabel={`${faCount(report.goalsReport.items.length)} هدف`}
+          />
+          <div className="mrep-eng-summary">
+            <span>مجموع هدف‌گذاری: <b className="num">{toman(report.goalsReport.totalTargetToman)}</b></span>
+            <span>پس‌اندازشده: <b className="num" data-tone="pos">{toman(report.goalsReport.totalSavedToman)}</b> ({formatPct(report.goalsReport.avgProgressPct, 1)})</span>
+          </div>
+          <ul className="mrep-prog-list">
+            {report.goalsReport.items.slice(0, 10).map((g, idx) => (
+              <li key={`${g.name}-${idx}`} className="mrep-prog-row">
+                <div className="mrep-prog-head">
+                  <b>{g.name}</b>
+                  <span className="num money-nowrap">
+                    {toman(g.savedToman)} <small>از {toman(g.targetToman)} ({formatPct(g.progressPct, 0)})</small>
+                  </span>
+                </div>
+                <div className="mrep-prog-track" aria-hidden="true">
+                  <i style={{ width: `${Math.min(100, Math.max(2, g.progressPct))}%` }} data-tone="teal" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* ── Upcoming 30-Day Commitments & Free Cash ── */}
+      {report.upcomingReport && (
+        <section className="mrep-section mrep-keep" aria-label="تعهدات ۳۰ روز آینده">
+          <SectionTitle
+            icon="calendar"
+            tone={report.upcomingReport.hasFreeBalanceWarning ? "#be123c" : "#0f8a7c"}
+            title="تعهدات ۳۰ روز آینده و موجودی آزاد بانکی"
+            countLabel={`${faCount(report.upcomingReport.next30DaysCount)} تعهد`}
+          />
+          <div className="mrep-comp-grid">
+            <div className="mrep-comp-card">
+              <span>موجودی واقعی بانک</span>
+              <b className="num money-nowrap">{toman(report.upcomingReport.realBankBalanceToman)}</b>
+              <small>چک‌های در جریان: <span className="num">{toman(report.upcomingReport.pendingIssuedChequesToman)}</span></small>
+            </div>
+            <div className="mrep-comp-card">
+              <span>موجودی آزاد بانکی</span>
+              <b className="num money-nowrap" data-tone={D(report.upcomingReport.freeBankBalanceToman).gte(0) ? "pos" : "neg"}>
+                {toman(report.upcomingReport.freeBankBalanceToman)}
+              </b>
+              <small>پس از کسر چک‌های صادرشده</small>
+            </div>
+            <div className="mrep-comp-card">
+              <span>تعهدات ۳۰ روز آینده</span>
+              <b className="num money-nowrap">{toman(report.upcomingReport.next30DaysObligationsToman)}</b>
+              <small>{faCount(report.upcomingReport.next30DaysCount)} سررسید نزدیک</small>
+            </div>
+            {report.upcomingReport.hasFreeBalanceWarning && (
+              <div className="mrep-comp-card" data-tone="neg">
+                <span>کسری پوشش ۳۰ روز آینده</span>
+                <b className="num money-nowrap" data-tone="neg">{toman(report.upcomingReport.freeBalanceShortfallToman)}</b>
+                <small>نیاز به تأمین نقدینگی</small>
+              </div>
+            )}
+          </div>
+          {report.upcomingReport.items.length > 0 && (
+            <ul className="mrep-simple-list">
+              {report.upcomingReport.items.slice(0, 8).map((item) => (
+                <li key={item.id}>
+                  <span className="mrep-simple-title">{item.title}</span>
+                  <span className="mrep-simple-date num">{formatJalaliIso(item.dueDate)}</span>
+                  <b className="num money-nowrap">{toman(item.amountToman)}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* ── Active Recurring Payments, Subscriptions & Installments ── */}
+      {report.recurringReport && report.recurringReport.topItems.length > 0 && (
+        <section className="mrep-section mrep-keep" aria-label="پرداخت‌های دوره‌ای و اشتراک‌ها">
+          <SectionTitle
+            icon="refresh"
+            tone="#2d64b3"
+            title="پرداخت‌های دوره‌ای، اشتراک‌ها و اقساط فعال"
+            countLabel={`${faCount(report.recurringReport.subscriptionsCount + report.recurringReport.installmentsCount + report.recurringReport.premiumsCount)} مورد`}
+          />
+          <div className="mrep-eng-summary">
+            <span>بار ماهانه تقریبی: <b className="num">{toman(report.recurringReport.monthlyTotalToman)}</b></span>
+            <span>برآورد ۱۲ ماه آینده: <b className="num">{toman(report.recurringReport.next12Toman)}</b></span>
+            <span>اشتراک: <b className="num">{faCount(report.recurringReport.subscriptionsCount)}</b> · قسط: <b className="num">{faCount(report.recurringReport.installmentsCount)}</b> · بیمه: <b className="num">{faCount(report.recurringReport.premiumsCount)}</b></span>
+          </div>
+          <ul className="mrep-simple-list">
+            {report.recurringReport.topItems.map((item, idx) => (
+              <li key={`${item.label}-${idx}`}>
+                <span className="mrep-simple-title">{item.label}</span>
+                <span className="mrep-simple-cat">{item.category}</span>
+                <b className="num money-nowrap">{toman(item.monthlyToman)}<small> /ماه</small></b>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Transactions Table */}
+      {viewMode === "full" && (
       <section className="mrep-section">
         <SectionTitle
           icon="ledger"
@@ -1781,6 +2084,7 @@ export default function FinancialReportSheet({
           </tbody>
         </table>
       </section>
+      )}
 
       <footer className="mrep-foot mrep-keep">
         <p>مبلغ‌ها به تومان است و همان رقمی است که هنگام ثبت ذخیره شده؛ تغییر نرخ دلار آن‌ها را عوض نمی‌کند.</p>

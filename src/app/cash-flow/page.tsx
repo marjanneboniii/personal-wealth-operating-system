@@ -9,6 +9,7 @@ import { EmptyState, Section, SectionLink } from "@/components/ui/Card";
 import MoneyHeader from "@/components/money/MoneyHeader";
 import StatCard, { type StatDelta } from "@/components/money/StatCard";
 import FlowBars from "@/components/money/FlowBars";
+import CashFlowBreakdown, { type BreakdownGroupItem } from "@/components/money/CashFlowBreakdown";
 import FormattedMoney from "@/components/ui/FormattedMoney";
 import { D, Decimal } from "@/domain/decimal";
 import { monthToman, windowToman } from "@/lib/cashflowToman";
@@ -172,11 +173,22 @@ function FlowList({ rows, color, rate, empty }: { rows: FlowRow[]; color: string
 }
 
 /** Expense categories grouped under their parent — the tree the user files spending in. */
-function categoryGroups(rows: CategoryFlowRow[], rate: string | null) {
-  const groups = new Map<string, { name: string; parentId: string; total: Decimal; totalToman: Decimal; isMisc: boolean; leaves: CategoryFlowRow[] }>();
+function categoryGroups(rows: CategoryFlowRow[], rate: string | null): { total: string; groups: BreakdownGroupItem[] } {
+  const groups = new Map<
+    string,
+    { code: string; name: string; parentId: string; total: Decimal; totalToman: Decimal; isMisc: boolean; leaves: CategoryFlowRow[] }
+  >();
   for (const r of rows) {
     const key = r.parentId ?? r.categoryId;
-    const g = groups.get(key) ?? { name: r.parentName ?? r.name, parentId: key, total: Decimal.zero(), totalToman: Decimal.zero(), isMisc: false, leaves: [] };
+    const g = groups.get(key) ?? {
+      code: r.parentCode ?? r.code,
+      name: r.parentName ?? r.name,
+      parentId: key,
+      total: Decimal.zero(),
+      totalToman: Decimal.zero(),
+      isMisc: false,
+      leaves: [],
+    };
     g.total = g.total.add(r.total);
     g.totalToman = g.totalToman.add(r.totalToman);
     g.isMisc = g.isMisc || r.parentCode === MISC_PARENT_CODE;
@@ -201,6 +213,7 @@ function categoryGroups(rows: CategoryFlowRow[], rate: string | null) {
     total,
     groups: sorted.map((g) => ({
       key: g.parentId,
+      code: g.code,
       name: g.name,
       isMisc: g.isMisc,
       share: grand.isZero() ? 0 : g.total.div(grand).mul(100).toNumber(),
@@ -211,8 +224,10 @@ function categoryGroups(rows: CategoryFlowRow[], rate: string | null) {
         .sort((a, b) => Number(D(b.total).sub(a.total).toString()))
         .map((l) => ({
           key: l.categoryId,
+          code: l.code,
           name: l.name,
           nonCash: l.nature === "non_cash",
+          shareInGroup: g.total.isZero() ? 0 : D(l.total).div(g.total).mul(100).toNumber(),
           label:
             isFrozenCover(l.entries, l.entriesWithSnap) && D(l.totalToman).gt(0)
               ? formatMoney(D(l.totalToman).toFixed(0), "IRT")
@@ -460,49 +475,13 @@ export default async function CashFlowPage() {
             <Section
               title="هزینه‌های ۶ ماه اخیر"
               action={
-                <span className="muted num text-[length:var(--fs-xs)]" dir="rtl">
+                <span className="cf-bd-sec-total num" data-kind="expense" dir="rtl">
                   {categoryFlows.length > 0 ? categories.total : totalLabel(expenses, rate)}
                 </span>
               }
             >
               {categoryFlows.length > 0 ? (
-                <div className="card breakdown">
-                  <ul>
-                    {categories.groups.map((g) => (
-                      <BreakdownRow
-                        key={g.key}
-                        name={g.name}
-                        share={g.share}
-                        toman={g.toman}
-                        usd={g.usd}
-                        color="var(--negative)"
-                        extra={
-                          g.isMisc ? (
-                            <Link href={`/transactions?category=${g.key}`} className="badge badge-warn">
-                              بررسی
-                            </Link>
-                          ) : undefined
-                        }
-                      >
-                        {(g.leaves.length > 1 || g.leaves.some((l) => l.nonCash)) && (
-                          <ul className="breakdown-leaves">
-                            {g.leaves.map((l) => (
-                              <li key={l.key} className="flex items-center justify-between gap-2">
-                                <span className="min-w-0 truncate">
-                                  {l.name}
-                                  {l.nonCash && <span className="badge badge-neutral ms-1.5">غیرنقدی</span>}
-                                </span>
-                                <span className="num shrink-0 money-nowrap" dir="rtl">
-                                  {l.label}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </BreakdownRow>
-                    ))}
-                  </ul>
-                </div>
+                <CashFlowBreakdown groups={categories.groups} kind="expense" />
               ) : (
                 <FlowList rows={expenses} color="var(--negative)" rate={rate} empty="هزینه‌ای ثبت نشده است" />
               )}
@@ -512,33 +491,14 @@ export default async function CashFlowPage() {
               title="درآمدهای ۶ ماه اخیر"
               action={
                 incomeCategoryFlows.length > 0 || incomes.length > 0 ? (
-                  <span className="muted num text-[length:var(--fs-xs)]" dir="rtl">
+                  <span className="cf-bd-sec-total num" data-kind="income" dir="rtl">
                     {incomeCategoryFlows.length > 0 ? incomeSources.total : totalLabel(incomes, rate)}
                   </span>
                 ) : undefined
               }
             >
               {incomeCategoryFlows.length > 0 ? (
-                <div className="card breakdown">
-                  <ul>
-                    {incomeSources.groups.map((g) => (
-                      <BreakdownRow key={g.key} name={g.name} share={g.share} toman={g.toman} usd={g.usd} color="var(--positive)">
-                        {g.leaves.length > 1 && (
-                          <ul className="breakdown-leaves">
-                            {g.leaves.map((l) => (
-                              <li key={l.key} className="flex items-center justify-between gap-2">
-                                <span className="min-w-0 truncate">{l.name}</span>
-                                <span className="num shrink-0 money-nowrap" dir="rtl">
-                                  {l.label}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </BreakdownRow>
-                    ))}
-                  </ul>
-                </div>
+                <CashFlowBreakdown groups={incomeSources.groups} kind="income" />
               ) : (
                 <FlowList rows={incomes} color="var(--positive)" rate={rate} empty="درآمدی ثبت نشده است" />
               )}

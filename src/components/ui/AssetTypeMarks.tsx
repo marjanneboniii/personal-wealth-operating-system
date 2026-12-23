@@ -40,11 +40,11 @@ function Plate({ fill }: { fill: string }) {
   return <rect width="48" height="48" rx={PLATE_RADIUS} fill={fill} />;
 }
 
-/** خودرو — modern front-view car line-art on a soft pastel sky plate. */
+/** خودرو — modern front-view car line-art on a bright light sky plate. */
 export function VehicleMark({
   size = 48,
-  plate = "var(--mark-sky, #c8dcfa)",
-  ink = DEFAULT_INK,
+  plate = "var(--mark-sky-light, #e8f3ff)",
+  ink = "var(--mark-sky-ink, #2563eb)",
   className = "",
 }: MarkProps) {
   return (
@@ -96,11 +96,11 @@ export function VehicleMark({
   );
 }
 
-/** ملک — stepped apartment block & pitched wing in navy line-art on peach plate. */
+/** ملک — stepped apartment block & pitched wing on a bright light peach plate. */
 export function RealEstateMark({
   size = 48,
-  plate = "var(--mark-peach, #fbd6c0)",
-  ink = DEFAULT_INK,
+  plate = "var(--mark-peach-light, #fff1e6)",
+  ink = "var(--mark-peach-ink, #ea580c)",
   className = "",
 }: MarkProps) {
   return (
@@ -403,12 +403,96 @@ export function IndexMark({
   );
 }
 
+/** آنتروپیک (Anthropic) — geometric A\ brand monogram on warm sand plate. */
+export function AnthropicMark({
+  size = 48,
+  plate = "#f8efe6",
+  ink = "#181512",
+  className = "",
+}: MarkProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <Plate fill={plate} />
+      <path
+        d="M27.3 14h4.1L39 34h-4.2l-1.5-4.3h-6.1L25.7 34h-4.1L27.3 14zm.9 12.1h4.1L30.2 19l-2 7.1z"
+        fill={ink}
+      />
+      <path
+        d="M17.1 14h4.1L29 34h-4.3l-5.7-15.4L13.3 34H9l8.1-20z"
+        fill={ink}
+        opacity="0.92"
+      />
+    </svg>
+  );
+}
+
+/** ایربی‌ان‌بی (Airbnb) — Belo loop mark in Rausch coral on soft blush plate. */
+export function AirbnbMark({
+  size = 48,
+  plate = "#fff1f2",
+  ink = "#ff5a5f",
+  className = "",
+}: MarkProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <Plate fill={plate} />
+      <path
+        d="M24 12.2c-1.9 0-3.3 1.5-4.7 4.4l-5.6 11.4c-1.2 2.4-1.5 4-.9 5.5.8 2 2.7 3.3 5 3.3 2.5 0 4.6-1.5 6.2-3.9 1.6 2.4 3.7 3.9 6.2 3.9 2.3 0 4.2-1.3 5-3.3.6-1.5.3-3.1-.9-5.5l-5.6-11.4c-1.4-2.9-2.8-4.4-4.7-4.4z"
+        stroke={ink}
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M24 23.2c-2 0-3.4 1.6-3.4 3.5 0 2.3 1.8 4.4 3.4 6.2 1.6-1.8 3.4-3.9 3.4-6.2 0-1.9-1.4-3.5-3.4-3.5z"
+        stroke={ink}
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export const WALLEX_ASSET_MARKS: Record<string, (props: MarkProps) => React.JSX.Element> = {
   USOON: OilMark,
   UNGON: NaturalGasMark,
   SLVON: SilverMark,
   PPLTON: PlatinumMark,
   COPXON: CopperMark,
+};
+
+export const BRAND_EQUITY_MARKS: Record<string, (props: MarkProps) => React.JSX.Element> = {
+  ANTH: AnthropicMark,
+  ANTHX: AnthropicMark,
+  ANTHON: AnthropicMark,
+  ANTHB: AnthropicMark,
+  ANTHROPIC: AnthropicMark,
+  ANTHROPICX: AnthropicMark,
+  CLAUDE: AnthropicMark,
+  ABNB: AirbnbMark,
+  ABNBX: AirbnbMark,
+  ABNBON: AirbnbMark,
+  ABNBB: AirbnbMark,
+  AIRBNB: AirbnbMark,
+  AIRBNBX: AirbnbMark,
 };
 
 export const FUND_KIND_MARKS = {
