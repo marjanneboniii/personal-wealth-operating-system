@@ -443,37 +443,84 @@ export default async function ReportsPage(rawProps: { searchParams?: SearchParam
           projectCashflow: "Projection unit = Toman"). Never pass them through
           toIrt/usd→irt: that multiplies by the live rate a second time. */}
       <Section title="نقدینگی پیش‌رو" hint="۱۲ ماه آینده · برنامه‌ها، اقساط و تعهدات">
-        <div className="card overflow-x-auto">
-          <table className="table rpt-forward">
-            <thead>
-              <tr>
-                <th scope="col">ماه</th>
-                <th scope="col" className="td-num">ورودی</th>
-                <th scope="col" className="td-num">خروجی</th>
-                <th scope="col" className="td-num hidden sm:table-cell">خالص</th>
-              </tr>
-            </thead>
-            <tbody>
-              {projection.points.map((p) => {
-                const net = D(p.inflow).sub(p.outflow);
-                return (
-                  <tr key={p.month}>
-                    <td>{jalaliMonthLabel(jalaliMonthKey(p.month))}</td>
-                    <td className="td-num money-nowrap" dir="rtl" style={{ color: D(p.inflow).gt(0) ? "var(--positive)" : "var(--text-3)" }}>
-                      {formatMoney(p.inflow, "IRT")}
-                    </td>
-                    <td className="td-num money-nowrap" dir="rtl" style={{ color: D(p.outflow).gt(0) ? "var(--negative)" : "var(--text-3)" }}>
-                      {formatMoney(p.outflow, "IRT")}
-                    </td>
-                    <td className="td-num money-nowrap font-semibold hidden sm:table-cell" dir="rtl" style={{ color: net.isZero() ? "var(--text-3)" : net.isNegative() ? "var(--negative)" : "var(--positive)" }}>
-                      {formatSignedMoney(net.toFixed(0), "IRT")}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        {(() => {
+          const totalIn = projection.points.reduce((acc, p) => acc.add(p.inflow), D(0));
+          const totalOut = projection.points.reduce((acc, p) => acc.add(p.outflow), D(0));
+          const totalNet = totalIn.sub(totalOut);
+          const maxMag = projection.points.reduce((m, p) => {
+            const absNet = D(p.inflow).sub(p.outflow).abs();
+            const out = D(p.outflow);
+            const cur = out.gt(absNet) ? out : absNet;
+            return cur.gt(m) ? cur : m;
+          }, D(0));
+          return (
+            <div className="rpt-fwd">
+              <div className="rpt-fwd-summary">
+                <div className="rpt-fwd-stat">
+                  <span>جمع ورودی ۱۲ ماه</span>
+                  <b className="num money-nowrap" data-tone={totalIn.gt(0) ? "pos" : "zero"}>
+                    {formatMoney(totalIn.toFixed(0), "IRT")}
+                  </b>
+                </div>
+                <div className="rpt-fwd-stat">
+                  <span>جمع خروجی ۱۲ ماه</span>
+                  <b className="num money-nowrap" data-tone={totalOut.gt(0) ? "neg" : "zero"}>
+                    {formatMoney(totalOut.toFixed(0), "IRT")}
+                  </b>
+                </div>
+                <div className="rpt-fwd-stat">
+                  <span>خالص کل ۱۲ ماه</span>
+                  <b
+                    className="num money-nowrap"
+                    data-tone={totalNet.isZero() ? "zero" : totalNet.isNegative() ? "neg" : "pos"}
+                  >
+                    {formatSignedMoney(totalNet.toFixed(0), "IRT")}
+                  </b>
+                </div>
+              </div>
+
+              <div className="rpt-fwd-head" aria-hidden="true">
+                <span>ماه</span>
+                <span className="rpt-fwd-col-bar" />
+                <span className="td-num">ورودی</span>
+                <span className="td-num">خروجی</span>
+                <span className="td-num hidden sm:block">خالص</span>
+              </div>
+
+              <ul className="rpt-fwd-list">
+                {projection.points.map((p) => {
+                  const inflow = D(p.inflow);
+                  const outflow = D(p.outflow);
+                  const net = inflow.sub(outflow);
+                  const tone = net.isZero() ? "zero" : net.isNegative() ? "neg" : "pos";
+                  const mag = outflow.gt(net.abs()) ? outflow : net.abs();
+                  const pct = maxMag.gt(0) ? Math.min(100, Math.round((mag.toNumber() / maxMag.toNumber()) * 100)) : 0;
+                  const isQuiet = inflow.isZero() && outflow.isZero();
+                  return (
+                    <li key={p.month} className="rpt-fwd-row" data-quiet={isQuiet ? "true" : undefined} data-tone={tone}>
+                      <span className="rpt-fwd-month">
+                        <i className="rpt-fwd-dot" aria-hidden="true" />
+                        <span>{jalaliMonthLabel(jalaliMonthKey(p.month))}</span>
+                      </span>
+                      <span className="rpt-fwd-track" aria-hidden="true">
+                        {pct > 0 && <span className="rpt-fwd-fill" style={{ width: `${pct}%` }} />}
+                      </span>
+                      <span className="rpt-fwd-num num money-nowrap" dir="rtl" data-tone={inflow.gt(0) ? "pos" : "zero"}>
+                        {formatMoney(p.inflow, "IRT")}
+                      </span>
+                      <span className="rpt-fwd-num num money-nowrap" dir="rtl" data-tone={outflow.gt(0) ? "neg" : "zero"}>
+                        {formatMoney(p.outflow, "IRT")}
+                      </span>
+                      <span className="rpt-fwd-net num money-nowrap hidden sm:block" dir="rtl" data-tone={tone}>
+                        {formatSignedMoney(net.toFixed(0), "IRT")}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })()}
       </Section>
 
       {/* Recovery & exports */}

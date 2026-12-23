@@ -15,15 +15,24 @@ const TRANSPARENT_PIXEL =
 const BREAK_BEFORE = [
   ".mrep > *",
   ".mrep-section > :not(h2):not(h2 + *)",
+  ".mrep-credit-card",
+  ".mrep-eng-card",
+  ".mrep-comp-card",
+  ".mrep-ratio-card",
+  ".mrep-days-card",
+  ".mrep-gpp-card",
   ".mrep-cols > *",
   ".mrep-shares > li:not(:first-child)",
   ".mrep-top > li:not(:first-child)",
   ".mrep-stable-paths > li:not(:first-child)",
   ".mrep-prog-list > :not(:first-child)",
-  ".mrep-credit-chips > :not(:first-child)",
   ".mrep-table tbody tr:not(:first-child)",
   ".mrep-foot > p",
 ].join(", ");
+const HEADING_PREV_SELECTOR =
+  "h1, h2, h3, h4, .mrep-sec-head, .mrep-credit-head, .mrep-eng-head, .mrep-exec-head, .mrep-days-head, .mrep-prog-head, [class$='-head']";
+const ATOMIC_CARD_SELECTOR =
+  ".mrep-keep, .mrep-credit-card, .mrep-eng-card, .mrep-exec, .mrep-comp-card, .mrep-ratio-card, .mrep-days-card, .mrep-gpp-card";
 
 /** Greedy page cuts at the last allowed break that fits; a block taller than a page is cut where it must be. */
 function pageCuts(height: number, pageHeight: number, breaks: number[]): number[] {
@@ -422,17 +431,30 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
 
       const top = copy.getBoundingClientRect().top;
       const height = Math.ceil(copy.scrollHeight);
-      const breaks = [...copy.querySelectorAll<HTMLElement>(BREAK_BEFORE)].map((el) => {
-        const elTop = el.getBoundingClientRect().top - top;
-        const prev = el.previousElementSibling;
-        if (prev) {
-          const prevBottom = prev.getBoundingClientRect().bottom - top;
-          if (prevBottom >= 0 && prevBottom < elTop) {
-            return Math.floor((prevBottom + elTop) / 2);
+      const contentW = PAGE_MM.w - 2 * PAGE_MM.x;
+      const maxPagePx = Math.floor(((PAGE_MM.h - 2 * PAGE_MM.y) / contentW) * SHEET_PX);
+      const isMultiPage = height > maxPagePx;
+      const footerPx = isMultiPage ? FOOTER_PX : 0;
+      const pagePx = maxPagePx - footerPx;
+      const breaks = [...copy.querySelectorAll<HTMLElement>(BREAK_BEFORE)]
+        .filter((el) => {
+          const prev = el.previousElementSibling;
+          if (prev && prev.matches(HEADING_PREV_SELECTOR)) return false;
+          const atomicParent = el.parentElement?.closest<HTMLElement>(ATOMIC_CARD_SELECTOR);
+          if (atomicParent && atomicParent.getBoundingClientRect().height <= pagePx) return false;
+          return true;
+        })
+        .map((el) => {
+          const elTop = el.getBoundingClientRect().top - top;
+          const prev = el.previousElementSibling;
+          if (prev) {
+            const prevBottom = prev.getBoundingClientRect().bottom - top;
+            if (prevBottom >= 0 && prevBottom < elTop) {
+              return Math.floor((prevBottom + elTop) / 2);
+            }
           }
-        }
-        return Math.max(0, Math.floor(elTop - 6));
-      });
+          return Math.max(0, Math.floor(elTop - 6));
+        });
       const topSections = [...copy.children].map((el) => {
         const r = el.getBoundingClientRect();
         const cs = getComputedStyle(el);
@@ -468,11 +490,6 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           return { tbody, rows: measured };
         });
 
-      const contentW = PAGE_MM.w - 2 * PAGE_MM.x;
-      const maxPagePx = Math.floor(((PAGE_MM.h - 2 * PAGE_MM.y) / contentW) * SHEET_PX);
-      const isMultiPage = height > maxPagePx;
-      const footerPx = isMultiPage ? FOOTER_PX : 0;
-      const pagePx = maxPagePx - footerPx;
       const cuts = pageCuts(height, pagePx, breaks);
       const totalPages = cuts.length - 1;
       const ios = isIosDevice();
