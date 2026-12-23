@@ -11,7 +11,7 @@
      • On logout/login the client posts {type:"PURGE_CACHES"} → every cache is
        wiped so no residue of the previous tenant survives on the device. */
 
-const VERSION = "pwos-v8"; // bump → old versioned caches (incl. legacy page cache) are deleted on activate
+const VERSION = "pwos-v9"; // bump → old versioned caches (incl. legacy page cache) are deleted on activate
 const STATIC_CACHE = VERSION + "-static";
 
 // Brand assets (VEZAN) — immutable, cache-first.
@@ -73,7 +73,8 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/_next/static") ||
     url.pathname.startsWith("/fonts/") ||
-    url.pathname === "/ir-icons/crypto/cirbtc.jpg" ||
+    url.pathname.startsWith("/ir-icons/") ||
+    url.pathname.startsWith("/icons/") ||
     url.pathname === "/icon.svg" ||
     url.pathname === "/favicon.svg" ||
     url.pathname === "/icon-192.png" ||

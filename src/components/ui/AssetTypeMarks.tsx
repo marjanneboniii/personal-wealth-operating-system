@@ -73,11 +73,11 @@ export function VehicleMark({
   );
 }
 
-/** ملک — stepped apartment block & pitched wing in navy line-art on peach plate. */
+/** ملک — stepped apartment block & pitched wing, restored to original neutral palette. */
 export function RealEstateMark({
   size = 48,
-  plate = "var(--mark-peach, #fbd6c0)",
-  ink = DEFAULT_INK,
+  plate = "var(--paper-000)",
+  ink = "var(--ink-700)",
   className = "",
 }: MarkProps) {
   return (

@@ -7,8 +7,8 @@ import { faCount } from "@/lib/format";
 const SHEET_PX = 794;
 const PAGE_MM = { w: 210, h: 297, x: 11, y: 12 };
 const FOOTER_PX = 40;
-/** Per-page canvas pixel ceiling (~3x A4 = ~288 DPI on desktop, safely within browser/WebKit limits). */
-const MAX_CANVAS_PIXELS = 9_500_000;
+/** Per-page canvas pixel ceiling (~3.5x A4 = ~336 DPI on desktop, safely within browser/WebKit limits). */
+const MAX_CANVAS_PIXELS = 12_000_000;
 const TRANSPARENT_PIXEL =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 /** A page may end only where one of these begins — never through a line of text. */
@@ -55,8 +55,13 @@ function localLogoFallbackFor(img: HTMLImageElement, src: string): string {
   return "/ir-icons/defaults/asset.svg";
 }
 
-function rasterizeImageElement(img: HTMLImageElement, dim = 128): string | null {
+function rasterizeImageElement(img: HTMLImageElement, dim = 320): string | null {
   try {
+    const natW = img.naturalWidth || img.width || dim;
+    const natH = img.naturalHeight || img.height || dim;
+    const scale = Math.min(dim / natW, dim / natH);
+    const drawW = Math.max(1, Math.round(natW * scale));
+    const drawH = Math.max(1, Math.round(natH * scale));
     const c = document.createElement("canvas");
     c.width = dim;
     c.height = dim;
@@ -64,7 +69,7 @@ function rasterizeImageElement(img: HTMLImageElement, dim = 128): string | null 
     if (!ctx) return null;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(img, 0, 0, dim, dim);
+    ctx.drawImage(img, Math.round((dim - drawW) / 2), Math.round((dim - drawH) / 2), drawW, drawH);
     return c.toDataURL("image/png");
   } catch {
     return null;
@@ -95,7 +100,7 @@ async function fetchAsDataUrl(url: string, timeoutMs = 12000): Promise<string | 
       }
       const rawUrl = await blobToDataUrl(blob);
       try {
-        const dim = 128;
+        const dim = 320;
         const img = new Image();
         img.width = dim;
         img.height = dim;
@@ -143,15 +148,15 @@ async function prepareImagesForCapture(root: HTMLElement, liveRoot?: HTMLElement
     let p = cache.get(url);
     if (!p) {
       const liveImg = liveLoaded.get(url);
-      const inlined = liveImg ? rasterizeImageElement(liveImg, 128) : null;
+      const inlined = liveImg ? rasterizeImageElement(liveImg, 320) : null;
       p = inlined ? Promise.resolve(inlined) : fetchAsDataUrl(url);
       cache.set(url, p);
     }
     return p;
   };
 
-  // Process in small batches so mobile/PWA WebKit never saturates concurrent fetches
-  const BATCH_SIZE = 6;
+  // Process in moderate batches for faster logo preparation without saturating WebKit
+  const BATCH_SIZE = 10;
   for (let i = 0; i < imgs.length; i += BATCH_SIZE) {
     const batch = imgs.slice(i, i + BATCH_SIZE);
     await Promise.all(
@@ -443,7 +448,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const cuts = pageCuts(height, pagePx, breaks);
       const totalPages = cuts.length - 1;
       const ios = isIosDevice();
-      const maxRatio = ios ? 2.25 : 3;
+      const maxRatio = ios ? 2.5 : 3.5;
 
       const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
       const viewport = document.createElement("div");
@@ -505,7 +510,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           wb.tbody.replaceChildren(frag);
         }
 
-        const maxPx = ios ? 4_500_000 : MAX_CANVAS_PIXELS;
+        const maxPx = ios ? 5_800_000 : MAX_CANVAS_PIXELS;
         const ratio = Math.min(maxRatio, Math.sqrt(maxPx / (SHEET_PX * sliceH)));
         const baseOptions = {
           width: SHEET_PX,
@@ -580,7 +585,7 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           contentW,
           ((sliceH + footerPx) / SHEET_PX) * contentW,
           undefined,
-          "FAST",
+          "MEDIUM",
         );
         if (i + 1 < totalPages) {
           await new Promise((r) => setTimeout(r, 0));
