@@ -264,7 +264,7 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
         }
       />
 
-      <section className="mrep-page" aria-label="گزارش‌های رسمی دوره‌ای و مهندسی مالی">
+      <section className="mrep-page" aria-label="گزارش تحلیلی دوره‌ای">
         <div className="mrep-toolbar">
           <div className="mrep-toolbar-tabs">
             <div className="mrep-period-tabs" role="tablist" aria-label="بازه گزارش">
