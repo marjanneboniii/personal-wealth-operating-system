@@ -38,7 +38,7 @@ export async function GET(req: Request): Promise<Response> {
       status: 200,
       headers: {
         "Content-Type": contentType,
-        "Cache-Control": "public, max-age=86400",
+        "Cache-Control": "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=604800",
         "X-Content-Type-Options": "nosniff",
       },
     });
