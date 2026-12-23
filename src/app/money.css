@@ -1325,7 +1325,7 @@
 
 .mny-acct-row {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto 36px;
+  grid-template-columns: 44px minmax(0, 1fr) auto 36px;
   align-items: center;
   gap: 0 0.72rem;
   min-height: 58px;
@@ -1340,12 +1340,21 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
   border: 0;
-  background: color-mix(in srgb, var(--acct-tone, var(--maf-tone, #2d64b3)) 7%, var(--sunken));
+  background: var(--paper-000);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--icon-navy, #12204a) 8%, transparent),
+    0 2px 6px -2px rgba(18, 32, 74, 0.10);
   overflow: visible;
+}
+.dark .acct-logo-frame {
+  background: var(--surface-elev);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.10),
+    0 2px 6px -2px rgba(0, 0, 0, 0.34);
 }
 .mny-acct-id {
   min-width: 0;
@@ -3460,21 +3469,25 @@
 }
 .acct-composed-mark > :first-child,
 .acct-composed-mark > :first-child img {
-  border-radius: 30% !important;
+  border-radius: 25% !important;
   overflow: hidden;
 }
 .acct-composed-sub {
   position: absolute;
-  inset-block-end: -2px;
-  inset-inline-start: -2px;
+  inset-block-end: -3px;
+  inset-inline-start: -3px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--border-strong, #cbd5e1) 78%, transparent);
-  background: var(--surface-elev);
-  box-shadow: 0 0 0 1px var(--surface-elev), 0 1px 3px rgba(13, 23, 38, 0.16);
+  border: 0;
+  background: var(--paper-000);
+  box-shadow: 0 0 0 2px var(--surface), 0 2px 5px -1px rgba(18, 32, 74, 0.18);
   overflow: hidden;
+}
+.dark .acct-composed-sub {
+  background: var(--surface-elev);
+  box-shadow: 0 0 0 2px var(--surface), 0 2px 5px -1px rgba(0, 0, 0, 0.42);
 }
 .acct-special-mark {
   display: inline-flex;
@@ -7061,12 +7074,21 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 .holdings-logo-plate {
   display: inline-grid;
   place-items: center;
-  width: 2.3rem;
-  height: 2.3rem;
+  width: 2.35rem;
+  height: 2.35rem;
   flex-shrink: 0;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--ht-tone, #0f8a7c) 9%, var(--sunken));
-  border: 1px solid color-mix(in srgb, var(--ht-tone, #0f8a7c) 20%, var(--border));
+  border-radius: 11px;
+  border: 0;
+  background: var(--paper-000);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--icon-navy, #12204a) 8%, transparent),
+    0 2px 6px -2px rgba(18, 32, 74, 0.09);
+}
+.dark .holdings-logo-plate {
+  background: var(--surface-elev);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.10),
+    0 2px 6px -2px rgba(0, 0, 0, 0.34);
 }
 .holdings-row-title {
   font-size: var(--fs-sm);

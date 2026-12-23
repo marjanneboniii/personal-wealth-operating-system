@@ -40,10 +40,10 @@ function Plate({ fill }: { fill: string }) {
   return <rect width="48" height="48" rx={PLATE_RADIUS} fill={fill} />;
 }
 
-/** خودرو — clean side profile line-art on a soft olive/mint pastel plate. */
+/** خودرو — modern front-view car line-art on a soft pastel sky plate. */
 export function VehicleMark({
   size = 48,
-  plate = "var(--mark-olive, #d8e2c4)",
+  plate = "var(--mark-sky, #c8dcfa)",
   ink = DEFAULT_INK,
   className = "",
 }: MarkProps) {
@@ -60,24 +60,47 @@ export function VehicleMark({
     >
       <Plate fill={plate} />
       <path
-        d="M12.5 28.5v-3c0-1.2.7-2.2 1.9-2.5l3.6-1 2.4-3.3c.7-.9 1.7-1.4 2.9-1.4h4.2c1.2 0 2.3.5 3 1.4l2.7 3.3 2.5 1c1.1.4 1.8 1.3 1.8 2.5v3c0 .9-.7 1.6-1.6 1.6h-2.1m-17.4 0h-2.3c-.9 0-1.6-.7-1.6-1.6z"
+        d="M14.5 23.2l2.1-5.6c.6-1.6 2.1-2.6 3.8-2.6h7.2c1.7 0 3.2 1 3.8 2.6l2.1 5.6"
         stroke={ink}
-        strokeWidth="2.5"
+        strokeWidth="2.4"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path d="M21.8 30.1h4.6" stroke={ink} strokeWidth="2.5" strokeLinecap="round" />
-      <circle cx="18.6" cy="30.4" r="3" stroke={ink} strokeWidth="2.5" fill={plate} />
-      <circle cx="29.6" cy="30.4" r="3" stroke={ink} strokeWidth="2.5" fill={plate} />
+      <path
+        d="M11.8 22.8h2.2M34 22.8h2.2"
+        stroke={ink}
+        strokeWidth="2.3"
+        strokeLinecap="round"
+      />
+      <rect
+        x="12.5"
+        y="22.8"
+        width="23"
+        height="8.6"
+        rx="3.2"
+        stroke={ink}
+        strokeWidth="2.4"
+        fill={plate}
+      />
+      <circle cx="17.5" cy="27.1" r="1.4" fill={ink} />
+      <circle cx="30.5" cy="27.1" r="1.4" fill={ink} />
+      <path d="M21.4 27.1h5.2" stroke={ink} strokeWidth="2.2" strokeLinecap="round" opacity="0.6" />
+      <path
+        d="M15.2 31.4v2.1a1.5 1.5 0 0 0 3 0v-2.1M29.8 31.4v2.1a1.5 1.5 0 0 0 3 0v-2.1"
+        stroke={ink}
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
-/** ملک — stepped apartment block & pitched wing, restored to original neutral palette. */
+/** ملک — stepped apartment block & pitched wing in navy line-art on peach plate. */
 export function RealEstateMark({
   size = 48,
-  plate = "var(--paper-000)",
-  ink = "var(--ink-700)",
+  plate = "var(--mark-peach, #fbd6c0)",
+  ink = DEFAULT_INK,
   className = "",
 }: MarkProps) {
   return (
