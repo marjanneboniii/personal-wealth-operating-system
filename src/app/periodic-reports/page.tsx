@@ -3,27 +3,38 @@ import { ensureAuth } from "@/lib/authGuard";
 import { seedIfEmpty } from "@/db/seed";
 import * as ledgerQueries from "@/features/ledger/queries";
 import {
+  buildPeriodCsv,
   buildPeriodFinancialReport,
   parseReportPeriod,
   REPORT_PERIOD_OPTIONS,
   reportPeriodWindow,
+  type BudgetSnapshotInput,
+  type GoalSnapshotInput,
+  type RecurringSummaryInput,
+  type UpcomingCommitmentsInput,
 } from "@/features/ledger/periodReport";
 import { buildMonthlyReport, reportMonthKey, shiftReportMonth } from "@/features/ledger/monthlyReport";
 import FinancialReportSheet from "@/components/reports/FinancialReportSheet";
+import ReportCsvButton from "@/components/reports/ReportCsvButton";
 import ReportPrint from "@/components/transactions/ReportPrint";
 import { PageHeader } from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
-import { Decimal } from "@/domain/decimal";
+import { D, Decimal } from "@/domain/decimal";
 import { JALALI_MONTHS, toFaDigits, toJalali, todayIso } from "@/lib/format";
 import { getLatestUsdIrtRate } from "@/lib/fx";
 import { getFxRateHistory } from "@/features/fx/rates";
 import { getCurrentNetWorth } from "@/features/portfolio/service";
+import { listBudgets, listGoals } from "@/features/planning/service";
+import { listRecurringPayments } from "@/features/recurring/service";
+import { getBudgetObligationsOverview } from "@/features/budgets/purchaseCaseService";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = { title: "گزارش‌های دوره‌ای" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+const REPORT_FETCH_LIMIT = 5000;
 
 function parseMonthKey(raw: string | string[] | undefined): { y: number; m: number } | null {
   const match = typeof raw === "string" ? /^(\d{4})-(\d{1,2})$/.exec(raw) : null;
@@ -35,6 +46,7 @@ function parseMonthKey(raw: string | string[] | undefined): { y: number; m: numb
 
 export default async function PeriodicReportsPage(rawProps: { searchParams?: SearchParams }) {
   const authUser = (await ensureAuth()) as { id?: string } | undefined;
+  const userId = authUser?.id;
   await seedIfEmpty();
   const sp = (await rawProps?.searchParams) ?? {};
   const today = todayIso();
@@ -42,7 +54,10 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
   const picked = parseMonthKey(sp.month);
   const month = picked && (picked.y < nowJ.y || (picked.y === nowJ.y && picked.m <= nowJ.m)) ? picked : { y: nowJ.y, m: nowJ.m };
   const periodMonths = parseReportPeriod(sp.period);
+  const viewMode: "summary" | "full" = sp.view === "summary" ? "summary" : "full";
   const periodWin = reportPeriodWindow(month, periodMonths);
+  const prevEndMonth = shiftReportMonth(month, -periodMonths);
+  const prevWin = reportPeriodWindow(prevEndMonth, periodMonths);
   const isCurrentOrFuture = month.y > nowJ.y || (month.y === nowJ.y && month.m >= nowJ.m);
 
   const fetchReportTxs = async () => {
@@ -52,25 +67,42 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
         from: periodWin.from,
         to: periodWin.to,
         sort: "old",
-        limit: 5000,
-        userId: authUser?.id,
+        limit: REPORT_FETCH_LIMIT,
+        userId,
       });
     }
     return ledgerQueries.getTransactions({
       to: isCurrentOrFuture ? undefined : periodWin.to,
       sort: "old",
-      limit: 5000,
-      userId: authUser?.id,
+      limit: REPORT_FETCH_LIMIT,
+      userId,
     });
   };
 
-  const [nw, pnl, fx, fxHistory, fetchedTxs] = await Promise.all([
+  const fetchPrevTxs = async () => {
+    if (typeof ledgerQueries.getTransactions !== "function") return [];
+    return ledgerQueries.getTransactions({
+      from: prevWin.from,
+      to: prevWin.to,
+      sort: "old",
+      limit: REPORT_FETCH_LIMIT,
+      userId,
+    });
+  };
+
+  const [nw, pnl, fx, fxHistory, fetchedTxs, prevFetchedTxs, rawBudgets, rawGoals, rawRecurring] = await Promise.all([
     getCurrentNetWorth(),
     ledgerQueries.getRealizedPnl(),
     getLatestUsdIrtRate(),
     getFxRateHistory("USD", "IRT", 400).catch(() => []),
     fetchReportTxs(),
+    fetchPrevTxs().catch(() => []),
+    listBudgets(userId).catch(() => []),
+    listGoals(userId).catch(() => []),
+    userId ? listRecurringPayments(userId, today).catch(() => null) : Promise.resolve(null),
   ]);
+
+  const rawUpcoming = await getBudgetObligationsOverview(userId, nw.availableCashToman, today).catch(() => null);
 
   const periodTxs =
     periodMonths === 1
@@ -84,19 +116,132 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
     .reduce((acc, s) => acc.add(s.pnlToman), Decimal.zero())
     .toFixed(0);
 
+  const budgetSummary: BudgetSnapshotInput[] = rawBudgets
+    .filter((b) => b.periodEnd >= periodWin.from && b.periodStart <= periodWin.to)
+    .map((b) => ({
+      name: b.name,
+      limitToman: b.amountToman,
+      spentToman: b.spentToman,
+      remainingToman: b.remainingToman,
+      usagePct: Math.round(b.usage * 10) / 10,
+      over: b.over,
+      periodStart: b.periodStart,
+      periodEnd: b.periodEnd,
+    }));
+
+  const goalsSummary: GoalSnapshotInput[] = rawGoals.map((g) => ({
+    name: g.name,
+    targetToman: g.targetToman,
+    savedToman: g.savedToman,
+    remainingToman: g.remainingToman,
+    progressPct: Math.round(g.progress * 10) / 10,
+    targetDate: g.targetDate ?? null,
+  }));
+
+  const upcomingCommitments: UpcomingCommitmentsInput | null = rawUpcoming
+    ? {
+        realBankBalanceToman: rawUpcoming.realBankBalanceToman,
+        pendingIssuedChequesToman: rawUpcoming.pendingIssuedChequesToman,
+        pendingIssuedChequesCount: rawUpcoming.pendingIssuedChequesCount,
+        freeBankBalanceToman: rawUpcoming.freeBankBalanceToman,
+        next30DaysObligationsToman: rawUpcoming.next30DaysObligationsToman,
+        next30DaysCount: rawUpcoming.next30DaysCount,
+        freeBalanceShortfallToman: rawUpcoming.freeBalanceShortfallToman,
+        hasFreeBalanceWarning: rawUpcoming.hasFreeBalanceWarning,
+        items: rawUpcoming.calendarItems.slice(0, 12).map((item) => ({
+          id: item.id,
+          title: item.title,
+          dueDate: item.dueDate,
+          amountToman: item.amountToman,
+          kind: item.kind,
+        })),
+      }
+    : null;
+
+  const recurringSummary: RecurringSummaryInput | null = rawRecurring
+    ? (() => {
+        const detectedMonthly = rawRecurring.detected.reduce((s, d) => s.add(d.monthlyToman), Decimal.zero());
+        const instMonthly = rawRecurring.installments.reduce(
+          (s, i) => {
+            const iv = i.intervalMonths ?? 1;
+            return s.add(iv > 1 ? D(i.nextToman).div(iv) : D(i.nextToman));
+          },
+          Decimal.zero(),
+        );
+        const premMonthly = rawRecurring.premiums.reduce((s, p) => {
+          const factor = p.frequency === "annual" ? 1 / 12 : p.frequency === "quarterly" ? 1 / 3 : p.frequency === "once" ? 0 : 1;
+          return s.add(D(p.perPaymentToman).mul(factor));
+        }, Decimal.zero());
+
+        const topItems = [
+          ...rawRecurring.detected.map((d) => ({
+            label: d.label,
+            monthlyToman: D(d.monthlyToman).toFixed(0),
+            category: d.category || "اشتراک",
+            kind: "recurring" as const,
+          })),
+          ...rawRecurring.installments.map((i) => {
+            const iv = i.intervalMonths ?? 1;
+            return {
+              label: i.title,
+              monthlyToman: (iv > 1 ? D(i.nextToman).div(iv) : D(i.nextToman)).toFixed(0),
+              category: "قسط فعال",
+              kind: "installment" as const,
+            };
+          }),
+          ...rawRecurring.premiums.map((p) => {
+            const factor = p.frequency === "annual" ? 1 / 12 : p.frequency === "quarterly" ? 1 / 3 : p.frequency === "once" ? 0 : 1;
+            return {
+              label: p.title,
+              monthlyToman: D(p.perPaymentToman).mul(factor).toFixed(0),
+              category: "حق بیمه / تعهد",
+              kind: "premium" as const,
+            };
+          }),
+        ]
+          .sort((a, b) => D(b.monthlyToman).cmp(D(a.monthlyToman)))
+          .slice(0, 10);
+
+        return {
+          monthlyTotalToman: detectedMonthly.add(instMonthly).add(premMonthly).toFixed(0),
+          next12Toman: rawRecurring.next12Toman,
+          subscriptionsCount: rawRecurring.detected.length,
+          installmentsCount: rawRecurring.installments.length,
+          premiumsCount: rawRecurring.premiums.length,
+          topItems,
+        };
+      })()
+    : null;
+
   const periodReport = buildPeriodFinancialReport(periodTxs, month, periodMonths, rate, {
     fxHistory: fxHistory.map((h) => ({ effectiveDate: h.effectiveDate, rate: h.rate })),
     liquidToman: nw.liquidToman,
     totalLiabilitiesToman: nw.totalLiabilitiesToman,
     realizedStablecoinPnlToman,
+    previousPeriodTxs: prevFetchedTxs,
+    budgetSummary,
+    goalsSummary,
+    upcomingCommitments,
+    recurringSummary,
+    netWorthSnapshot: {
+      totalAssetsToman: nw.totalAssetsToman,
+      totalLiabilitiesToman: nw.totalLiabilitiesToman,
+      netWorthToman: nw.netWorthToman,
+      liquidToman: nw.liquidToman,
+      availableCashToman: nw.availableCashToman,
+    },
+    totalFetchedCount: fetchedTxs.length,
+    fetchLimit: REPORT_FETCH_LIMIT,
   });
 
   const allRows = periodMonths >= 3 ? buildMonthlyReport(fetchedTxs, month, rate).rows : undefined;
+  const csvData = buildPeriodCsv(periodReport, allRows ?? periodReport.aggregate.rows);
 
   const monthName = `${JALALI_MONTHS[month.m - 1]} ${toFaDigits(String(month.y))}`;
   const prevMonth = shiftReportMonth(month, -1);
   const nextMonth = shiftReportMonth(month, 1);
-  const pdfFileName = `${periodReport.periodLabel} ${monthName}`;
+  const pdfFileName = `${periodReport.periodLabel} ${monthName}${viewMode === "summary" ? " (خلاصه)" : ""}`;
+  const baseHref = `/periodic-reports?period=${periodMonths}&month=${reportMonthKey(month)}`;
 
   return (
     <div className="mny-page">
@@ -121,22 +266,40 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
 
       <section className="mrep-page" aria-label="گزارش‌های رسمی دوره‌ای و مهندسی مالی">
         <div className="mrep-toolbar">
-          <div className="mrep-period-tabs" role="tablist" aria-label="بازه گزارش">
-            {REPORT_PERIOD_OPTIONS.map((opt) => (
+          <div className="mrep-toolbar-tabs">
+            <div className="mrep-period-tabs" role="tablist" aria-label="بازه گزارش">
+              {REPORT_PERIOD_OPTIONS.map((opt) => (
+                <Link
+                  key={opt.months}
+                  href={`/periodic-reports?period=${opt.months}&month=${reportMonthKey(month)}&view=${viewMode}`}
+                  className="mrep-period-tab"
+                  data-active={periodMonths === opt.months ? "true" : undefined}
+                >
+                  {opt.shortLabel}
+                </Link>
+              ))}
+            </div>
+            <div className="mrep-view-tabs" role="tablist" aria-label="نوع نمایش گزارش">
               <Link
-                key={opt.months}
-                href={`/periodic-reports?period=${opt.months}&month=${reportMonthKey(month)}`}
-                className="mrep-period-tab"
-                data-active={periodMonths === opt.months ? "true" : undefined}
+                href={`${baseHref}&view=full`}
+                className="mrep-view-tab"
+                data-active={viewMode === "full" ? "true" : undefined}
               >
-                {opt.shortLabel}
+                گزارش کامل
               </Link>
-            ))}
+              <Link
+                href={`${baseHref}&view=summary`}
+                className="mrep-view-tab"
+                data-active={viewMode === "summary" ? "true" : undefined}
+              >
+                خلاصه مدیریتی
+              </Link>
+            </div>
           </div>
           <div className="mrep-toolbar-row">
             <div className="mrep-months">
               <Link
-                href={`/periodic-reports?period=${periodMonths}&month=${reportMonthKey(prevMonth)}`}
+                href={`/periodic-reports?period=${periodMonths}&month=${reportMonthKey(prevMonth)}&view=${viewMode}`}
                 className="icon-btn"
                 aria-label={`ماه قبل، ${JALALI_MONTHS[prevMonth.m - 1]} ${toFaDigits(String(prevMonth.y))}`}
               >
@@ -149,7 +312,7 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
                 </span>
               ) : (
                 <Link
-                  href={`/periodic-reports?period=${periodMonths}&month=${reportMonthKey(nextMonth)}`}
+                  href={`/periodic-reports?period=${periodMonths}&month=${reportMonthKey(nextMonth)}&view=${viewMode}`}
                   className="icon-btn"
                   aria-label={`ماه بعد، ${JALALI_MONTHS[nextMonth.m - 1]} ${toFaDigits(String(nextMonth.y))}`}
                 >
@@ -157,7 +320,10 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
                 </Link>
               )}
             </div>
-            <ReportPrint targetId="financial-report-sheet" fileName={pdfFileName} />
+            <div className="mrep-export-actions">
+              <ReportCsvButton csv={csvData} fileName={pdfFileName} />
+              <ReportPrint targetId="financial-report-sheet" fileName={pdfFileName} />
+            </div>
           </div>
         </div>
         <FinancialReportSheet
@@ -165,6 +331,7 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
           issuedDateIso={today}
           sheetId="financial-report-sheet"
           allRows={allRows}
+          viewMode={viewMode}
         />
       </section>
     </div>

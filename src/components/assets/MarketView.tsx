@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * نمای بازار — Delicate, airy, fine-grained category strip and clean market rows
- * with instant search, subtle tonal dots, and crisp dual-currency prices.
+ * نمای بازار — Redesigned Kashi 2.0 Market Overview for Web & PWA.
+ * Features a compact summary KPI strip, tactile category pills, instant search
+ * with quick clear, crisp dual-currency market cards, and smooth pagination.
  *
  * No exchange name appears anywhere on this screen.
  */
@@ -34,7 +35,7 @@ const KIND_LOOK: Record<string, { tone: string; icon: IconName }> = {
   tokenized_stock: { tone: "#1e5fa8", icon: "networth" },
   index: { tone: "#0e7490", icon: "pie" },
   commodity: { tone: "#b8651f", icon: "layers" },
-  energy: { tone: "#c94a59", icon: "sparkle" },
+  energy: { tone: "#b91c48", icon: "trend-up" },
   bond: { tone: "#2c6b4f", icon: "shield" },
   gold: { tone: "#c0841a", icon: "coins" },
   ir_fund: { tone: "#0f889e", icon: "briefcase" },
@@ -44,6 +45,15 @@ const KIND_LOOK: Record<string, { tone: string; icon: IconName }> = {
 
 function kindLook(kind: string): { tone: string; icon: IconName } {
   return KIND_LOOK[kind] ?? { tone: "#0f8a7c", icon: "coins" };
+}
+
+function freshnessMeta(freshness: MarketCatalogLoadResult["freshness"]): {
+  label: string;
+  tone: "ok" | "warn" | "idle";
+} {
+  if (freshness === "fresh") return { label: "به‌روز", tone: "ok" };
+  if (freshness === "stale") return { label: "در حال تازه‌سازی", tone: "warn" };
+  return { label: "دریافت‌نشده", tone: "idle" };
 }
 
 export default function MarketView({
@@ -80,6 +90,14 @@ export default function MarketView({
 
   const sections = MARKET_KIND_ORDER.filter((k) => (counts.get(k) ?? 0) > 0);
 
+  const livePricedCount = useMemo(() => {
+    let n = 0;
+    for (const row of catalog.rows) {
+      if (referenceQuotes[`${row.kind}:${row.symbol}`] || row.priceTmn || row.priceUsdt) n += 1;
+    }
+    return n;
+  }, [catalog.rows, referenceQuotes]);
+
   const matches = useMemo(
     () => rankMarketRows(catalog.rows, deferredQuery, { kinds: section === "all" ? undefined : [section] }),
     [catalog.rows, deferredQuery, section],
@@ -87,6 +105,12 @@ export default function MarketView({
 
   const pick = (next: string) => {
     setSection(next);
+    setShown(PAGE);
+  };
+
+  const resetAll = () => {
+    setSection("all");
+    setQuery("");
     setShown(PAGE);
   };
 
@@ -100,11 +124,47 @@ export default function MarketView({
 
   const activeLook = kindLook(section);
   const activeLabel = section === "all" ? "همه بازارها" : WALLEX_KIND_LABELS[section] ?? "بازار";
+  const fresh = freshnessMeta(catalog.freshness);
+  const visibleRows = matches.slice(0, shown);
 
   return (
     <div className="mkt-wrap" dir="rtl">
-      {/* Search & Refresh Toolbar */}
-      <div className="mkt-toolbar">
+      {/* Compact Executive Summary Strip */}
+      <section className="mkt-hero" aria-label="خلاصه نمای بازار">
+        <div className="mkt-hero-main">
+          <div className="mkt-hero-stats">
+            <div className="mkt-kpi">
+              <span className="mkt-kpi-label">نمادهای بازار</span>
+              <b className="mkt-kpi-val num">{toFaDigits(String(catalog.rows.length))}</b>
+            </div>
+            <div className="mkt-kpi">
+              <span className="mkt-kpi-label">دسته‌بندی فعال</span>
+              <b className="mkt-kpi-val num">{toFaDigits(String(sections.length))}</b>
+            </div>
+            <div className="mkt-kpi">
+              <span className="mkt-kpi-label">دارای قیمت زنده</span>
+              <b className="mkt-kpi-val num">{toFaDigits(String(livePricedCount))}</b>
+            </div>
+          </div>
+
+          <div className="mkt-hero-actions">
+            <span className="mkt-fresh-pill" data-tone={fresh.tone}>
+              <i aria-hidden="true" />
+              {fresh.label}
+            </span>
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={refreshing}
+              className="btn btn-primary mkt-refresh-btn shrink-0"
+            >
+              <Icon name="refresh" size={15} className={refreshing ? "animate-spin" : ""} />
+              {refreshing ? "در حال به‌روزرسانی…" : "به‌روزرسانی قیمت‌ها"}
+            </button>
+          </div>
+        </div>
+
+        {/* Search Bar */}
         <div className="mkt-search-box">
           <Icon name="search" size={16} />
           <input
@@ -114,19 +174,28 @@ export default function MarketView({
               setQuery(e.target.value);
               setShown(PAGE);
             }}
-            placeholder="جست‌وجوی نام یا نماد: بیت‌کوین، طلا، دلار، اپل، S&P، نفت، فولاد…"
+            placeholder="جست‌وجوی نام یا نماد: بیت‌کوین، طلا، دلار، اپل، آنتروپیک، ایربی‌ان‌بی، نفت، فولاد…"
             className="field"
             aria-label="جست‌وجوی نماد"
             autoComplete="off"
           />
+          {query && (
+            <button
+              type="button"
+              className="mkt-search-clear"
+              onClick={() => {
+                setQuery("");
+                setShown(PAGE);
+              }}
+              aria-label="پاک کردن جست‌وجو"
+            >
+              <Icon name="x" size={14} />
+            </button>
+          )}
         </div>
-        <button type="button" onClick={refresh} disabled={refreshing} className="btn btn-soft mkt-refresh-btn shrink-0">
-          <Icon name="refresh" size={15} className={refreshing ? "animate-spin" : ""} />
-          {refreshing ? "در حال به‌روزرسانی…" : "به‌روزرسانی قیمت‌ها"}
-        </button>
-      </div>
+      </section>
 
-      {/* Delicate, fine-grained category strip */}
+      {/* Tactile Category Filter Strip */}
       <div className="mkt-cats" role="group" aria-label="بخش بازار">
         <button
           type="button"
@@ -162,51 +231,70 @@ export default function MarketView({
         })}
       </div>
 
-      {/* Compact inline status bar (no heavy spotlight tile) */}
+      {/* Inline Status Bar */}
       <div className="mkt-status-bar" style={{ ["--mkt-tone" as string]: activeLook.tone } as CSSProperties}>
         <div className="mkt-status-id">
-          <span className="mkt-status-dot" aria-hidden="true" />
-          <span className="mkt-status-title">{activeLabel}</span>
-          <span className="mkt-status-count num">{toFaDigits(String(matches.length))} نماد</span>
+          <span className="mkt-status-icon" aria-hidden="true">
+            <Icon name={activeLook.icon} size={15} />
+          </span>
+          <div className="mkt-status-copy">
+            <span className="mkt-status-title">{activeLabel}</span>
+            <span className="mkt-status-count num">
+              {matches.length > 0
+                ? `نمایش ${toFaDigits(String(visibleRows.length))} از ${toFaDigits(String(matches.length))} نماد`
+                : "بدون نتیجه"}
+            </span>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {(section === "ir_fund" || section === "ir_stock") && (
-            <Link href="/funds" className="mkt-reset-btn">
+            <Link href="/funds" className="mkt-action-chip">
+              <Icon name="plus" size={13} />
               ثبت در دارایی‌ها
             </Link>
           )}
-          {section !== "all" && (
-            <button type="button" className="mkt-reset-btn" onClick={() => pick("all")}>
-              نمایش همه
+          {(section !== "all" || query.trim().length > 0) && (
+            <button type="button" className="mkt-reset-btn" onClick={resetAll}>
+              پاک کردن فیلتر
             </button>
           )}
         </div>
       </div>
 
       {catalog.freshness === "stale" && (
-        <p className="soft rounded-[var(--r-md)] p-2.5 text-[length:var(--fs-xs)] leading-5" role="status">
-          قیمت‌ها در حال به‌روزرسانی‌اند؛ تا آن زمان آخرین قیمت ذخیره‌شده نمایش داده می‌شود.
+        <p className="mkt-banner" data-tone="warn" role="status">
+          <Icon name="info" size={15} />
+          <span>قیمت‌ها در حال به‌روزرسانی‌اند؛ تا آن زمان آخرین قیمت ذخیره‌شده نمایش داده می‌شود.</span>
         </p>
       )}
       {catalog.freshness === "unavailable" && (
-        <p className="soft rounded-[var(--r-md)] p-2.5 text-[length:var(--fs-xs)] leading-5" role="status">
-          فهرست بازار هنوز دریافت نشده است. «به‌روزرسانی قیمت‌ها» را بزنید.
+        <p className="mkt-banner" data-tone="idle" role="status">
+          <Icon name="alert" size={15} />
+          <span>فهرست بازار هنوز دریافت نشده است. «به‌روزرسانی قیمت‌ها» را بزنید.</span>
         </p>
       )}
       {message && (
-        <p className="text-[length:var(--fs-xs)] leading-5" role="status">
-          {message}
+        <p className="mkt-banner" data-tone="ok" role="status">
+          <Icon name="check-circle" size={15} />
+          <span>{message}</span>
         </p>
       )}
 
-      {/* Clean, refined two-column list of market rows */}
+      {/* Refined Responsive Market Card Grid */}
       {matches.length === 0 ? (
-        <div className="card p-8 text-center">
-          <p className="muted text-[length:var(--fs-sm)]">نمادی با این نام پیدا نشد.</p>
+        <div className="mkt-empty">
+          <span className="mkt-empty-icon" aria-hidden="true">
+            <Icon name="search" size={20} />
+          </span>
+          <p className="mkt-empty-title">نمادی با این نام یا فیلتر پیدا نشد</p>
+          <p className="mkt-empty-sub">عبارت جست‌وجو را کوتاه‌تر کنید یا فیلتر دسته‌بندی را روی «همه» بگذارید.</p>
+          <button type="button" className="btn btn-soft" onClick={resetAll}>
+            نمایش همه نمادها
+          </button>
         </div>
       ) : (
         <ul className="mkt-grid">
-          {matches.slice(0, shown).map((row) => {
+          {visibleRows.map((row) => {
             const reference = referenceQuotes[`${row.kind}:${row.symbol}`];
             const look = kindLook(row.kind);
             return (
@@ -217,18 +305,20 @@ export default function MarketView({
               >
                 <div className="mkt-card-id">
                   <span className="mkt-logo-wrap">
-                    <AssetLogo symbol={row.symbol} name={row.displayName} logoUrl={row.logoUrl} size={36} radius={10} />
+                    <AssetLogo symbol={row.symbol} name={row.displayName} logoUrl={row.logoUrl} size={40} radius={11} />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="mkt-card-name-row">
                       <b className="mkt-card-name">{row.displayName}</b>
+                    </div>
+                    <div className="mkt-card-meta">
                       <span className="mkt-symbol-pill num" dir="ltr">
                         {row.symbol}
                       </span>
+                      <span className="mkt-kind-chip">
+                        {reference?.boardLabel ? `${row.kindLabel} · ${reference.boardLabel}` : row.kindLabel}
+                      </span>
                     </div>
-                    <span className="mkt-kind-chip">
-                      {reference?.boardLabel ? `${row.kindLabel} · ${reference.boardLabel}` : row.kindLabel}
-                    </span>
                   </div>
                 </div>
 
@@ -261,14 +351,17 @@ export default function MarketView({
       )}
 
       {matches.length > shown && (
-        <button type="button" className="btn btn-soft w-full" onClick={() => setShown((n) => n + PAGE)}>
-          نمایش بیشتر ({toFaDigits(String(matches.length - shown))} نماد دیگر)
-        </button>
+        <div className="mkt-more-wrap">
+          <button type="button" className="btn btn-soft mkt-more-btn" onClick={() => setShown((n) => n + PAGE)}>
+            <Icon name="chevronDown" size={16} />
+            نمایش بیشتر ({toFaDigits(String(matches.length - shown))} نماد دیگر)
+          </button>
+        </div>
       )}
 
-      <p className="muted text-[length:var(--fs-xs)] leading-6">
-        این صفحه فقط قیمت بازار را نشان می‌دهد. برای ثبت خرید یا فروش به{" "}
-        <Link href="/new?type=buy" className="font-medium underline">
+      <p className="mkt-footnote">
+        این صفحه فقط قیمت‌های مرجع بازار را نمایش می‌دهد. برای ثبت خرید یا فروش به{" "}
+        <Link href="/new?type=buy" className="font-semibold underline">
           ثبت تراکنش
         </Link>{" "}
         بروید.

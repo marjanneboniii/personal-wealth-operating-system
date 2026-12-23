@@ -33,7 +33,7 @@ export type LiveQuoteClient = {
   fetchUsdPrices(ids: string[]): Promise<Map<string, { priceUsd: string; observedAt: string }>>;
 };
 
-const FRESH_TTL_MS = 60_000;
+const FRESH_TTL_MS = 180_000;
 /** After a failed live refresh, ids stay out of the upstream path this long. */
 const FAILURE_COOLDOWN_MS = 30_000;
 

@@ -26,7 +26,7 @@ const DUOTONE_BACKING: Partial<Record<string, BackingSpec>> = {
   car: { tone: "mint", shape: "rect", x: 10.5, y: 7.5, w: 10, h: 9.5, rx: 3.5 },
   food: { tone: "peach", shape: "circle", cx: 14.5, cy: 13.5, r: 6 },
   heart: { tone: "rose", shape: "circle", cx: 14.5, cy: 10.5, r: 5.5 },
-  sparkle: { tone: "amber", shape: "circle", cx: 14.5, cy: 11, r: 6 },
+  sparkle: { tone: "sky", shape: "circle", cx: 12, cy: 12, r: 6.5 },
   shirt: { tone: "lilac", shape: "rect", x: 9.5, y: 6.5, w: 9.5, h: 11, rx: 3.5 },
   ticket: { tone: "peach", shape: "rect", x: 10, y: 7.5, w: 10, h: 9, rx: 3 },
   phone: { tone: "sky", shape: "rect", x: 9.5, y: 5, w: 8.5, h: 13.5, rx: 3.2 },
@@ -124,9 +124,12 @@ const PATHS: Record<string, JSX.Element> = {
   heart: <path d="M12 19.5s-7-4.3-8.4-8.8A4.5 4.5 0 0 1 12 7.3a4.5 4.5 0 0 1 8.4 3.4C19 15.2 12 19.5 12 19.5z" />,
   sparkle: (
     <>
-      <path d="M12 3.5 19.5 7.8v8.4L12 20.5 4.5 16.2V7.8L12 3.5Z" />
-      <path d="M12 8.2v7.6M8.7 10.1l6.6 3.8M15.3 10.1l-6.6 3.8" />
-    </>
+      <path d="M5.6 13.8a6.8 6.8 0 0 1 11.4-4.7" />
+      <path d="M18.4 10.2a6.8 6.8 0 0 1-11.4 4.7" />
+      <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+      <circle cx="18.3" cy="6.1" r="1.45" fill="currentColor" stroke="none" />
+      <circle cx="5.7" cy="17.9" r="1.45" fill="currentColor" stroke="none" />
+    </> 
   ),
   shirt: <path d="M8.5 4 4 6.5l1.5 4 2-.8V20h9V9.7l2 .8 1.5-4L15.5 4a3.5 3.5 0 0 1-7 0z" />,
   ticket: (
