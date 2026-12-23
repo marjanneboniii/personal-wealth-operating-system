@@ -7359,8 +7359,10 @@ fieldset.policy-step > .policy-step-title + * {
   --mark-lilac: #e0ccf8;
   --mark-rose: #f8c9ce;
   --mark-peach: #fbd6c0;
-  --mark-expense-bg: #f9d1d9;
-  --mark-expense-ink: #9f1d38;
+  --mark-expense-bg: #ef9cb0;
+  --mark-expense-ink: #720820;
+  --mark-expense-soft-bg: #f9dde3;
+  --mark-expense-soft-ink: #b42341;
   --mark-slate: #cbddf2;
   --mark-olive: #d8e2c4;
 }
@@ -7387,8 +7389,10 @@ fieldset.policy-step > .policy-step-title + * {
   --mark-lilac: rgba(224, 204, 248, 0.22);
   --mark-rose: rgba(248, 201, 206, 0.22);
   --mark-peach: rgba(251, 214, 192, 0.22);
-  --mark-expense-bg: rgba(225, 29, 72, 0.24);
-  --mark-expense-ink: #fda4af;
+  --mark-expense-bg: rgba(225, 29, 72, 0.44);
+  --mark-expense-ink: #ffe4e6;
+  --mark-expense-soft-bg: rgba(225, 29, 72, 0.16);
+  --mark-expense-soft-ink: #fda4af;
   --mark-slate: rgba(203, 221, 242, 0.22);
   --mark-olive: rgba(216, 226, 196, 0.22);
 }
@@ -7501,8 +7505,8 @@ fieldset.policy-step > .policy-step-title + * {
   color: var(--mark-ink);
 }
 .ov-recent-row[data-sign="-1"] .flow-icon {
-  background: var(--mark-peach);
-  color: var(--mark-ink);
+  background: var(--mark-expense-soft-bg);
+  color: var(--mark-expense-soft-ink);
 }
 .ov-recent-row[data-sign="1"] .flow-icon {
   background: var(--mark-mint);
