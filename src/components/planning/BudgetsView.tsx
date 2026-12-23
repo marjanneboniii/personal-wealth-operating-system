@@ -25,6 +25,8 @@ import {
   updateBudgetMetaAction,
 } from "@/app/actions/liquidity";
 import AmountInput from "@/components/ui/AmountInput";
+import AssetLogo from "@/components/ui/AssetLogo";
+import { IranLogo } from "@/components/ui/IranLogo";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import Sheet from "@/components/ui/Sheet";
@@ -50,6 +52,7 @@ import {
 import type {
   BudgetItemStatus,
   BudgetPriority,
+  LiquidityAccountSummary,
   LiquidityFlowItem,
   LiquidityOverview,
 } from "@/features/liquidity/service";
@@ -719,14 +722,66 @@ function flowAssetName(symbol: string | null | undefined) {
   return FLOW_ASSET_FA[symbol.trim().toUpperCase()] ?? symbol;
 }
 
+function AccountInlineBadge({
+  acc,
+  fallbackSymbol,
+  fallbackKind,
+}: {
+  acc?: LiquidityAccountSummary;
+  fallbackSymbol?: string | null;
+  fallbackKind: "stable" | "exchange" | "bank" | "account";
+}) {
+  if (fallbackKind === "stable") {
+    const sym = acc?.symbol || fallbackSymbol || "USDT";
+    return (
+      <span className="bgt-acc-chip">
+        <AssetLogo
+          symbol={sym}
+          name={acc?.name ?? sym}
+          logoUrl={acc?.logoUrl}
+          coingeckoId={acc?.coingeckoId}
+          size={16}
+          radius={999}
+        />
+        <span>{flowAssetName(sym)}</span>
+      </span>
+    );
+  }
+  const label = acc?.bankName || acc?.walletName || acc?.name;
+  if (!label) return null;
+  if (fallbackKind === "bank" || acc?.walletKind === "bank" || acc?.bankName) {
+    return (
+      <span className="bgt-acc-chip">
+        <IranLogo name={acc?.bankName || label} category="bank" size={16} />
+        <span>{label}</span>
+      </span>
+    );
+  }
+  return (
+    <span className="bgt-acc-chip">
+      <AssetLogo
+        name={label}
+        brandName={acc?.walletName || label}
+        logoUrl={acc?.logoUrl}
+        assetType="company"
+        size={16}
+        radius={5}
+      />
+      <span>{label}</span>
+    </span>
+  );
+}
+
 function BudgetFlowHistoryPanel({
   flows,
   onOpenFlow,
   inHistory = false,
+  accountLookup,
 }: {
   flows: LiquidityFlowItem[];
   onOpenFlow: (flow: LiquidityFlowItem) => void;
   inHistory?: boolean;
+  accountLookup?: Map<string, LiquidityAccountSummary>;
 }) {
   if (flows.length === 0) return null;
   return (
@@ -756,6 +811,11 @@ function BudgetFlowHistoryPanel({
           const step1Date = f.fxEntries?.[f.fxEntries.length - 1]?.date || f.fxDate;
           const step3Usd = Number(f.expenseUsd || 0);
           const step3Rate = Number(f.expenseFxRate || f.exchangeRateToman || 0);
+          const srcAcc = f.sourceAccountId ? accountLookup?.get(f.sourceAccountId) : undefined;
+          const exchAcc = f.exchangeTomanAccountId ? accountLookup?.get(f.exchangeTomanAccountId) : undefined;
+          const bankAcc = f.destBankAccountId ? accountLookup?.get(f.destBankAccountId) : undefined;
+          const payAccId = f.expenseEntries?.[f.expenseEntries.length - 1]?.accountId || f.destBankAccountId;
+          const payAcc = payAccId ? accountLookup?.get(payAccId) : undefined;
 
           return (
             <div key={f.id} className="bgt-history-item" data-status={f.status}>
@@ -785,11 +845,23 @@ function BudgetFlowHistoryPanel({
                     className="bgt-history-step"
                     style={{ ["--step-tone" as string]: "#0f889e" } as CSSProperties}
                   >
-                    <span className="bgt-history-step-num">۱</span>
+                    <span className="bgt-history-step-logo">
+                      <AssetLogo
+                        symbol={f.assetSymbol || srcAcc?.symbol || "USDT"}
+                        name={flowAssetName(f.assetSymbol)}
+                        logoUrl={srcAcc?.logoUrl}
+                        coingeckoId={srcAcc?.coingeckoId}
+                        size={28}
+                        radius={999}
+                      />
+                    </span>
                     <div className="bgt-history-step-body">
                       <div className="bgt-history-step-top">
                         <span className="bgt-history-step-title">
                           فروش {flowAssetName(f.assetSymbol)}
+                          {exchAcc && (
+                            <AccountInlineBadge acc={exchAcc} fallbackKind="exchange" />
+                          )}
                           {step1Date ? (
                             <span className="bgt-step-date num"> · {formatJalaliIso(step1Date)}</span>
                           ) : null}
@@ -823,11 +895,17 @@ function BudgetFlowHistoryPanel({
                     className="bgt-history-step"
                     style={{ ["--step-tone" as string]: "#2d64b3" } as CSSProperties}
                   >
-                    <span className="bgt-history-step-num">۲</span>
+                    <span className="bgt-history-step-logo">
+                      <IranLogo
+                        name={bankAcc?.bankName || bankAcc?.name || "بانک"}
+                        category="bank"
+                        size={28}
+                      />
+                    </span>
                     <div className="bgt-history-step-body">
                       <div className="bgt-history-step-top">
                         <span className="bgt-history-step-title">
-                          واریز به بانک
+                          واریز به {bankAcc?.bankName || bankAcc?.name || "بانک"}
                           {f.transferDate ? (
                             <span className="bgt-step-date num"> · {formatJalaliIso(f.transferDate)}</span>
                           ) : null}
@@ -853,11 +931,27 @@ function BudgetFlowHistoryPanel({
                     className="bgt-history-step"
                     style={{ ["--step-tone" as string]: "#0f8a7c" } as CSSProperties}
                   >
-                    <span className="bgt-history-step-num" data-done="true">۳</span>
+                    <span className="bgt-history-step-logo">
+                      {payAcc ? (
+                        <IranLogo
+                          name={payAcc.bankName || payAcc.name}
+                          category={payAcc.walletKind === "bank" || payAcc.bankName ? "bank" : "payment"}
+                          size={28}
+                        />
+                      ) : (
+                        <span className="bgt-history-step-num" data-done="true">۳</span>
+                      )}
+                    </span>
                     <div className="bgt-history-step-body">
                       <div className="bgt-history-step-top">
                         <span className="bgt-history-step-title">
                           خرید نهایی
+                          {payAcc && (
+                            <AccountInlineBadge
+                              acc={payAcc}
+                              fallbackKind={payAcc.walletKind === "bank" || payAcc.bankName ? "bank" : "account"}
+                            />
+                          )}
                           {f.expenseDate ? (
                             <span className="bgt-step-date num"> · {formatJalaliIso(f.expenseDate)}</span>
                           ) : null}
@@ -1008,6 +1102,7 @@ function ProjectCard({
   inHistory = false,
   activeFlow,
   budgetFlows,
+  accountLookup,
   cases,
   onEdit,
   onMeta,
@@ -1023,6 +1118,7 @@ function ProjectCard({
   inHistory?: boolean;
   activeFlow?: LiquidityFlowItem;
   budgetFlows: LiquidityFlowItem[];
+  accountLookup?: Map<string, LiquidityAccountSummary>;
   cases: PurchaseCaseView[];
   onEdit: (e: Editing) => void;
   onMeta: (b: Budget) => void;
@@ -1220,7 +1316,7 @@ function ProjectCard({
         </p>
       )}
 
-      <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} inHistory={inHistory} />
+      <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} inHistory={inHistory} accountLookup={accountLookup} />
       <BudgetPurchasesPanel purchases={b.purchases ?? []} flows={budgetFlows} cases={cases} />
       <PurchaseCaseSummaryPanel cases={cases} onReturnCase={onReturnCase} />
 
@@ -1276,6 +1372,7 @@ function CategoryRow({
   bankTotal,
   inHistory = false,
   budgetFlows,
+  accountLookup,
   onMeta,
   onDelete,
   onFund,
@@ -1285,6 +1382,7 @@ function CategoryRow({
   bankTotal: number;
   inHistory?: boolean;
   budgetFlows: LiquidityFlowItem[];
+  accountLookup?: Map<string, LiquidityAccountSummary>;
   onMeta: (b: Budget) => void;
   onDelete: (b: Budget) => void;
   onFund: (seed: LiquidityFlowSeed) => void;
@@ -1370,7 +1468,7 @@ function CategoryRow({
         </div>
       </dl>
 
-      <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} inHistory={inHistory} />
+      <BudgetFlowHistoryPanel flows={budgetFlows} onOpenFlow={onResumeFlow} inHistory={inHistory} accountLookup={accountLookup} />
       <BudgetPurchasesPanel purchases={b.purchases ?? []} flows={budgetFlows} cases={[]} />
 
       {!inHistory && (
@@ -1482,6 +1580,17 @@ export default function BudgetsView({
     }
     return m;
   }, [activeFlows]);
+  const accountLookup = useMemo(() => {
+    const m = new Map<string, LiquidityAccountSummary>();
+    for (const acc of [
+      ...(liquidity.bankAccounts ?? []),
+      ...(liquidity.exchangeTomanAccounts ?? []),
+      ...(liquidity.stablecoinAccounts ?? []),
+    ]) {
+      m.set(acc.id, acc);
+    }
+    return m;
+  }, [liquidity.bankAccounts, liquidity.exchangeTomanAccounts, liquidity.stablecoinAccounts]);
   const flowsByBudget = useMemo(() => {
     const m = new Map<string, LiquidityFlowItem[]>();
     for (const f of flows) {
@@ -1887,6 +1996,7 @@ export default function BudgetsView({
                 inHistory={scopeTab === "history"}
                 activeFlow={activeFlowByBudget.get(b.id)}
                 budgetFlows={flowsByBudget.get(b.id) ?? []}
+                accountLookup={accountLookup}
                 cases={casesByBudget.get(b.id) ?? []}
                 onEdit={setEditing}
                 onMeta={setMetaEditing}
@@ -1916,6 +2026,7 @@ export default function BudgetsView({
                 bankTotal={bankTotal}
                 inHistory={scopeTab === "history"}
                 budgetFlows={flowsByBudget.get(b.id) ?? []}
+                accountLookup={accountLookup}
                 onMeta={setMetaEditing}
                 onDelete={setDeleting}
                 onFund={(seed) => setFlowSheet({ seed })}
