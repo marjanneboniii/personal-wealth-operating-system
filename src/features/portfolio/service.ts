@@ -153,28 +153,73 @@ async function loadUnheldRealAssets(input: {
     extras.push(row);
   };
 
-  const propertyRows = await db
-    .select({
-      assetId: realEstateProperties.assetId,
-      symbol: assets.symbol,
-      name: assets.name,
-      logoUrl: assets.logoUrl,
-      decimals: assets.decimals,
-      className: assetClasses.name,
-      classColor: assetClasses.color,
-      currentValueUsd: realEstateProperties.currentValueUsd,
-      currentValueToman: realEstateProperties.currentValueToman,
-      purchaseValueUsd: realEstateProperties.purchaseValueUsd,
-      purchasePriceToman: realEstateProperties.purchasePriceToman,
-      valuationDate: realEstateProperties.valuationDate,
-    })
-    .from(realEstateProperties)
-    .innerJoin(assets, eq(assets.id, realEstateProperties.assetId))
-    .innerJoin(assetClasses, eq(assetClasses.id, assets.classId))
-    .where(and(
-      isNull(assets.deletedAt),
-      userId ? eq(realEstateProperties.userId, userId) : sql`1=1`,
-    ));
+  const [propertyRows, vehicleRows, ownershipRows] = await Promise.all([
+    db
+      .select({
+        assetId: realEstateProperties.assetId,
+        symbol: assets.symbol,
+        name: assets.name,
+        logoUrl: assets.logoUrl,
+        decimals: assets.decimals,
+        className: assetClasses.name,
+        classColor: assetClasses.color,
+        currentValueUsd: realEstateProperties.currentValueUsd,
+        currentValueToman: realEstateProperties.currentValueToman,
+        purchaseValueUsd: realEstateProperties.purchaseValueUsd,
+        purchasePriceToman: realEstateProperties.purchasePriceToman,
+        valuationDate: realEstateProperties.valuationDate,
+      })
+      .from(realEstateProperties)
+      .innerJoin(assets, eq(assets.id, realEstateProperties.assetId))
+      .innerJoin(assetClasses, eq(assetClasses.id, assets.classId))
+      .where(and(
+        isNull(assets.deletedAt),
+        userId ? eq(realEstateProperties.userId, userId) : sql`1=1`,
+      )),
+    db
+      .select({
+        vehicleId: vehicleAssets.id,
+        assetId: vehicleAssets.assetId,
+        catalogId: vehicleAssets.catalogId,
+        symbol: assets.symbol,
+        name: assets.name,
+        logoUrl: assets.logoUrl,
+        decimals: assets.decimals,
+        className: assetClasses.name,
+        classColor: assetClasses.color,
+        status: vehicleAssets.status,
+        brand: vehicleAssets.brand,
+        purchaseValueUsd: vehicleAssets.purchaseValueUsd,
+        purchasePriceToman: vehicleAssets.purchasePriceToman,
+      })
+      .from(vehicleAssets)
+      .innerJoin(assets, eq(assets.id, vehicleAssets.assetId))
+      .innerJoin(assetClasses, eq(assetClasses.id, assets.classId))
+      .where(and(
+        isNull(assets.deletedAt),
+        userId ? eq(vehicleAssets.userId, userId) : sql`1=1`,
+        sql`coalesce(${vehicleAssets.status}, 'active') <> 'sold'`,
+      )),
+    db
+      .select({
+        assetId: rwaOwnershipRecords.assetId,
+        symbol: assets.symbol,
+        name: assets.name,
+        logoUrl: assets.logoUrl,
+        decimals: assets.decimals,
+        className: assetClasses.name,
+        classColor: assetClasses.color,
+        purchaseToman: rwaOwnershipRecords.acquisitionPriceIRR,
+      })
+      .from(rwaOwnershipRecords)
+      .innerJoin(assets, eq(assets.id, rwaOwnershipRecords.assetId))
+      .innerJoin(assetClasses, eq(assetClasses.id, assets.classId))
+      .where(and(
+        isNull(assets.deletedAt),
+        eq(rwaOwnershipRecords.isActive, true),
+        userId ? eq(rwaOwnershipRecords.userId, userId) : sql`1=1`,
+      )),
+  ]);
 
   for (const row of propertyRows) {
     const currentValue = row.currentValueUsd?.toString()
@@ -212,39 +257,28 @@ async function loadUnheldRealAssets(input: {
     });
   }
 
-  const vehicleRows = await db
-    .select({
-      vehicleId: vehicleAssets.id,
-      assetId: vehicleAssets.assetId,
-      catalogId: vehicleAssets.catalogId,
-      symbol: assets.symbol,
-      name: assets.name,
-      logoUrl: assets.logoUrl,
-      decimals: assets.decimals,
-      className: assetClasses.name,
-      classColor: assetClasses.color,
-      status: vehicleAssets.status,
-      brand: vehicleAssets.brand,
-      purchaseValueUsd: vehicleAssets.purchaseValueUsd,
-      purchasePriceToman: vehicleAssets.purchasePriceToman,
-    })
-    .from(vehicleAssets)
-    .innerJoin(assets, eq(assets.id, vehicleAssets.assetId))
-    .innerJoin(assetClasses, eq(assetClasses.id, assets.classId))
-    .where(and(
-      isNull(assets.deletedAt),
-      userId ? eq(vehicleAssets.userId, userId) : sql`1=1`,
-      sql`coalesce(${vehicleAssets.status}, 'active') <> 'sold'`,
-    ));
-
   const vehicleIds = vehicleRows.map((row) => row.vehicleId);
-  const snapshotRows = vehicleIds.length
-    ? await db
-        .select()
-        .from(vehicleValuationSnapshots)
-        .where(inArray(vehicleValuationSnapshots.userVehicleId, vehicleIds))
-        .orderBy(desc(vehicleValuationSnapshots.snapshotDate), desc(vehicleValuationSnapshots.createdAt))
-    : [];
+  const ownedIds = ownershipRows.map((row) => row.assetId).filter((id) => !seen.has(id));
+  const [snapshotRows, genericValuationRows] = await Promise.all([
+    vehicleIds.length
+      ? db
+          .select()
+          .from(vehicleValuationSnapshots)
+          .where(inArray(vehicleValuationSnapshots.userVehicleId, vehicleIds))
+          .orderBy(desc(vehicleValuationSnapshots.snapshotDate), desc(vehicleValuationSnapshots.createdAt))
+      : Promise.resolve([]),
+    ownedIds.length
+      ? db
+          .select()
+          .from(rwaValuationEvents)
+          .where(and(
+            inArray(rwaValuationEvents.assetId, ownedIds),
+            userId ? eq(rwaValuationEvents.userId, userId) : sql`1=1`,
+          ))
+          .orderBy(desc(rwaValuationEvents.valuationDate), desc(rwaValuationEvents.createdAt))
+      : Promise.resolve([]),
+  ]);
+
   const latestByVehicle = new Map<string, (typeof snapshotRows)[number]>();
   for (const snap of snapshotRows) {
     if (snap.userVehicleId && !latestByVehicle.has(snap.userVehicleId)) {
@@ -291,38 +325,6 @@ async function loadUnheldRealAssets(input: {
       priceObservedAt: snap?.snapshotDate ? `${snap.snapshotDate}T00:00:00.000Z` : null,
     });
   }
-
-  const ownershipRows = await db
-    .select({
-      assetId: rwaOwnershipRecords.assetId,
-      symbol: assets.symbol,
-      name: assets.name,
-      logoUrl: assets.logoUrl,
-      decimals: assets.decimals,
-      className: assetClasses.name,
-      classColor: assetClasses.color,
-      purchaseToman: rwaOwnershipRecords.acquisitionPriceIRR,
-    })
-    .from(rwaOwnershipRecords)
-    .innerJoin(assets, eq(assets.id, rwaOwnershipRecords.assetId))
-    .innerJoin(assetClasses, eq(assetClasses.id, assets.classId))
-    .where(and(
-      isNull(assets.deletedAt),
-      eq(rwaOwnershipRecords.isActive, true),
-      userId ? eq(rwaOwnershipRecords.userId, userId) : sql`1=1`,
-    ));
-
-  const ownedIds = ownershipRows.map((row) => row.assetId).filter((id) => !seen.has(id));
-  const genericValuationRows = ownedIds.length
-    ? await db
-        .select()
-        .from(rwaValuationEvents)
-        .where(and(
-          inArray(rwaValuationEvents.assetId, ownedIds),
-          userId ? eq(rwaValuationEvents.userId, userId) : sql`1=1`,
-        ))
-        .orderBy(desc(rwaValuationEvents.valuationDate), desc(rwaValuationEvents.createdAt))
-    : [];
   const latestGeneric = new Map<string, (typeof genericValuationRows)[number]>();
   for (const row of genericValuationRows) {
     if (!latestGeneric.has(row.assetId)) latestGeneric.set(row.assetId, row);
@@ -503,70 +505,114 @@ export async function getPortfolioValuation(
     };
   }
 
-  const [holdings, openLots, balances, fx, historicalTomanCosts] = await Promise.all([
+  const [holdings, openLots, fx, historicalTomanCosts] = await Promise.all([
     getHoldings(userId ?? undefined),
     getOpenLots(undefined, userId ?? undefined),
-    getAccountBalances(userId ?? undefined),
     getLatestUsdIrtRateForUser(userId),
     historicalTomanCostByAsset(userId),
   ]);
 
-  void balances;
-
   const activeHoldings = holdings.filter((holding) => D(holding.quantity).abs().gt("0.00000001"));
   const assetIds = activeHoldings.map((holding) => holding.assetId);
 
-  const metadataRows = assetIds.length
-    ? await db
-        .select({
-          assetId: assets.id,
-          pricingMethod: assets.pricingMethod,
-          coingeckoId: assets.coingeckoId,
-          logoUrl: assets.logoUrl,
-          classCode: assetClasses.code,
-        })
-        .from(assets)
-        .innerJoin(assetClasses, eq(assetClasses.id, assets.classId))
-        .where(inArray(assets.id, assetIds))
-    : [];
+  const stableHoldings = activeHoldings.filter((holding) => isStablecoinSymbol(holding.symbol));
+  const [
+    metadataRows,
+    realEstateRows,
+    heldVehicleRows,
+    genericOwnershipRows,
+    genericValuationRows,
+    stableCost,
+  ] = await Promise.all([
+    assetIds.length
+      ? db
+          .select({
+            assetId: assets.id,
+            pricingMethod: assets.pricingMethod,
+            coingeckoId: assets.coingeckoId,
+            logoUrl: assets.logoUrl,
+            classCode: assetClasses.code,
+          })
+          .from(assets)
+          .innerJoin(assetClasses, eq(assetClasses.id, assets.classId))
+          .where(inArray(assets.id, assetIds))
+      : Promise.resolve([]),
+    assetIds.length
+      ? db
+          .select({
+            assetId: realEstateProperties.assetId,
+            currentValueUsd: realEstateProperties.currentValueUsd,
+            currentValueToman: realEstateProperties.currentValueToman,
+            purchasePriceToman: realEstateProperties.purchasePriceToman,
+            valuationDate: realEstateProperties.valuationDate,
+          })
+          .from(realEstateProperties)
+          .where(and(
+            inArray(realEstateProperties.assetId, assetIds),
+            userId ? eq(realEstateProperties.userId, userId) : sql`1=1`,
+          ))
+      : Promise.resolve([]),
+    // A vehicle bought from a bank account is carried in the ledger (quantity 1),
+    // so it arrives here as a holding and `loadUnheldRealAssets` skips it. Its
+    // value must still be its latest valuation snapshot — never the purchase price
+    // frozen in the ledger's cost basis.
+    assetIds.length
+      ? db
+          .select({
+            vehicleId: vehicleAssets.id,
+            assetId: vehicleAssets.assetId,
+            purchaseValueUsd: vehicleAssets.purchaseValueUsd,
+            purchasePriceToman: vehicleAssets.purchasePriceToman,
+          })
+          .from(vehicleAssets)
+          .where(and(
+            inArray(vehicleAssets.assetId, assetIds),
+            userId ? eq(vehicleAssets.userId, userId) : sql`1=1`,
+            sql`coalesce(${vehicleAssets.status}, 'active') <> 'sold'`,
+          ))
+      : Promise.resolve([]),
+    assetIds.length
+      ? db
+          .select({
+            assetId: rwaOwnershipRecords.assetId,
+            purchaseToman: rwaOwnershipRecords.acquisitionPriceIRR,
+          })
+          .from(rwaOwnershipRecords)
+          .where(and(
+            inArray(rwaOwnershipRecords.assetId, assetIds),
+            eq(rwaOwnershipRecords.isActive, true),
+            userId ? eq(rwaOwnershipRecords.userId, userId) : sql`1=1`,
+          ))
+      : Promise.resolve([]),
+    assetIds.length
+      ? db
+          .select()
+          .from(rwaValuationEvents)
+          .where(and(
+            inArray(rwaValuationEvents.assetId, assetIds),
+            userId ? eq(rwaValuationEvents.userId, userId) : sql`1=1`,
+          ))
+          .orderBy(desc(rwaValuationEvents.valuationDate), desc(rwaValuationEvents.createdAt))
+      : Promise.resolve([]),
+    // Stablecoins are money: their cost never comes from FIFO lots (a swap opens
+    // and consumes none, so a setup lot would linger forever). Dollars: tether
+    // is face value (cost = quantity, P&L 0), other coins their book value.
+    // Toman: the weighted average of what each acquisition actually cost.
+    loadStablecoinTomanCost(
+      stableHoldings.map((holding) => holding.assetId),
+      userId,
+      fx.rate,
+    ),
+  ]);
+
   const metadata = new Map(metadataRows.map((row) => [row.assetId, row]));
-
-  const realEstateRows = assetIds.length
-    ? await db
-        .select({
-          assetId: realEstateProperties.assetId,
-          currentValueUsd: realEstateProperties.currentValueUsd,
-          currentValueToman: realEstateProperties.currentValueToman,
-          purchasePriceToman: realEstateProperties.purchasePriceToman,
-          valuationDate: realEstateProperties.valuationDate,
-        })
-        .from(realEstateProperties)
-        .where(and(
-          inArray(realEstateProperties.assetId, assetIds),
-          userId ? eq(realEstateProperties.userId, userId) : sql`1=1`,
-        ))
-    : [];
   const realEstate = new Map(realEstateRows.map((row) => [row.assetId, row]));
+  const genericPurchaseToman = new Map(genericOwnershipRows.map((row) => [row.assetId, row.purchaseToman?.toString() ?? null]));
+  const latestGenericValuation = new Map<string, (typeof genericValuationRows)[number]>();
+  for (const row of genericValuationRows) {
+    if (!latestGenericValuation.has(row.assetId)) latestGenericValuation.set(row.assetId, row);
+  }
 
-  // A vehicle bought from a bank account is carried in the ledger (quantity 1),
-  // so it arrives here as a holding and `loadUnheldRealAssets` skips it. Its
-  // value must still be its latest valuation snapshot — never the purchase price
-  // frozen in the ledger's cost basis.
-  const heldVehicleRows = assetIds.length
-    ? await db
-        .select({
-          vehicleId: vehicleAssets.id,
-          assetId: vehicleAssets.assetId,
-          purchaseValueUsd: vehicleAssets.purchaseValueUsd,
-          purchasePriceToman: vehicleAssets.purchasePriceToman,
-        })
-        .from(vehicleAssets)
-        .where(and(
-          inArray(vehicleAssets.assetId, assetIds),
-          userId ? eq(vehicleAssets.userId, userId) : sql`1=1`,
-          sql`coalesce(${vehicleAssets.status}, 'active') <> 'sold'`,
-        ))
-    : [];
   const heldVehicleSnapshots = heldVehicleRows.length
     ? await db
         .select()
@@ -582,47 +628,6 @@ export async function getPortfolioValuation(
   }
   const heldVehicles = new Map(
     heldVehicleRows.map((row) => [row.assetId, { ...row, snap: latestHeldVehicleSnapshot.get(row.vehicleId) ?? null }]),
-  );
-
-  const genericOwnershipRows = assetIds.length
-    ? await db
-        .select({
-          assetId: rwaOwnershipRecords.assetId,
-          purchaseToman: rwaOwnershipRecords.acquisitionPriceIRR,
-        })
-        .from(rwaOwnershipRecords)
-        .where(and(
-          inArray(rwaOwnershipRecords.assetId, assetIds),
-          eq(rwaOwnershipRecords.isActive, true),
-          userId ? eq(rwaOwnershipRecords.userId, userId) : sql`1=1`,
-        ))
-    : [];
-  const genericPurchaseToman = new Map(genericOwnershipRows.map((row) => [row.assetId, row.purchaseToman?.toString() ?? null]));
-
-  const genericValuationRows = assetIds.length
-    ? await db
-        .select()
-        .from(rwaValuationEvents)
-        .where(and(
-          inArray(rwaValuationEvents.assetId, assetIds),
-          userId ? eq(rwaValuationEvents.userId, userId) : sql`1=1`,
-        ))
-        .orderBy(desc(rwaValuationEvents.valuationDate), desc(rwaValuationEvents.createdAt))
-    : [];
-  const latestGenericValuation = new Map<string, (typeof genericValuationRows)[number]>();
-  for (const row of genericValuationRows) {
-    if (!latestGenericValuation.has(row.assetId)) latestGenericValuation.set(row.assetId, row);
-  }
-
-  // Stablecoins are money: their cost never comes from FIFO lots (a swap opens
-  // and consumes none, so a setup lot would linger forever). Dollars: tether
-  // is face value (cost = quantity, P&L 0), other coins their book value.
-  // Toman: the weighted average of what each acquisition actually cost.
-  const stableHoldings = activeHoldings.filter((holding) => isStablecoinSymbol(holding.symbol));
-  const stableCost = await loadStablecoinTomanCost(
-    stableHoldings.map((holding) => holding.assetId),
-    userId,
-    fx.rate,
   );
   for (const holding of stableHoldings) {
     const model = stableCost.get(holding.assetId);
@@ -861,7 +866,14 @@ export async function getPortfolioValuation(
   // the time — never today's rate applied to yesterday's purchase. Additive
   // only: `costBasis`, `unrealizedPnl*` and the headline totals above are
   // untouched, and no lot is opened, consumed or re-costed.
-  const dcaByAsset = await loadDcaForAssets(assetIds, userId, fx.rate);
+  const [dcaByAsset, extras] = await Promise.all([
+    loadDcaForAssets(assetIds, userId, fx.rate),
+    loadUnheldRealAssets({
+      userId,
+      fxRate: fx.rate,
+      alreadyHeld: new Set(assetValuations.map((row) => row.assetId)),
+    }),
+  ]);
   for (const holding of stableHoldings) {
     dcaByAsset.set(
       holding.assetId,
@@ -892,11 +904,7 @@ export async function getPortfolioValuation(
     investedToman = investedToman.add(dca.totalInvestedToman);
   }
 
-  const extras = await loadUnheldRealAssets({
-    userId,
-    fxRate: fx.rate,
-    alreadyHeld: new Set(assetValuations.map((row) => row.assetId)),
-  });
+
   for (const extra of extras) {
     totalNetWorth = totalNetWorth.add(extra.currentValue);
     totalNetWorthToman = totalNetWorthToman.add(extra.currentValueToman);
