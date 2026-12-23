@@ -9,7 +9,7 @@ import "./assistant.css";
 import Shell from "@/components/layout/Shell";
 import { ProModeProvider } from "@/components/layout/ProModeProvider";
 import { getCurrentUser } from "@/lib/auth";
-import { getUserProMode, hasSeenTour } from "@/features/preferences/service";
+import { getShellPreferences } from "@/features/preferences/service";
 import { getSetupState } from "@/features/setup/service";
 import { resolveHomeMode } from "@/lib/publicEntry";
 
@@ -75,10 +75,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       // The three reads are independent, so they run side by side instead of
       // costing three database round trips in a row on every page.
       const uid = (user as { id?: string }).id;
-      const [pro, seenTour] = await Promise.all([
-        getUserProMode(uid),
-        hasSeenTour(uid),
-      ]);
+      const { proMode: pro, seenTour } = await getShellPreferences(uid);
       proMode = pro;
       if (uid && !seenTour) {
         const setup = await getSetupState(uid);

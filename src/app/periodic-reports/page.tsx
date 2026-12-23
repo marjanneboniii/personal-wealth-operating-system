@@ -90,17 +90,24 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
     });
   };
 
-  const [nw, pnl, fx, fxHistory, fetchedTxs, prevFetchedTxs, rawBudgets, rawGoals, rawRecurring] = await Promise.all([
+  const [nw, pnl, fx, fxHistory, fetchedTxs, rawPrevFetchedTxs, rawBudgets, rawGoals, rawRecurring] = await Promise.all([
     getCurrentNetWorth(),
     ledgerQueries.getRealizedPnl(),
     getLatestUsdIrtRate(),
     getFxRateHistory("USD", "IRT", 400).catch(() => []),
     fetchReportTxs(),
-    fetchPrevTxs().catch(() => []),
+    periodMonths === 1 ? fetchPrevTxs().catch(() => []) : Promise.resolve(null),
     listBudgets(userId).catch(() => []),
     listGoals(userId).catch(() => []),
     userId ? listRecurringPayments(userId, today).catch(() => null) : Promise.resolve(null),
   ]);
+
+  const prevFetchedTxs =
+    rawPrevFetchedTxs !== null
+      ? rawPrevFetchedTxs
+      : fetchedTxs.length < REPORT_FETCH_LIMIT
+        ? fetchedTxs.filter((tx) => tx.entryDate >= prevWin.from && tx.entryDate <= prevWin.to)
+        : await fetchPrevTxs().catch(() => []);
 
   const rawUpcoming = await getBudgetObligationsOverview(userId, nw.availableCashToman, today).catch(() => null);
 
