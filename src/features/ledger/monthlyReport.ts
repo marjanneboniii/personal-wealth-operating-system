@@ -211,7 +211,7 @@ function detectBnplProvider(text: string | null | undefined): { nameFa: string; 
   return null;
 }
 
-function resolveCreditLogo(name: string | null | undefined, fallbackText?: string | null): string | null {
+export function resolveCreditLogo(name: string | null | undefined, fallbackText?: string | null): string | null {
   const bnpl = detectBnplProvider(name) ?? detectBnplProvider(fallbackText);
   if (bnpl) return bnpl.logoPath;
   return (

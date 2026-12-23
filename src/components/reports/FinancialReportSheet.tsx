@@ -4,7 +4,7 @@ import AssetLogo from "@/components/ui/AssetLogo";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import ReceiptAccountLogo from "@/components/transactions/ReceiptAccountLogo";
 import { TxReviewExpenseLogo, TxReviewIncomeLogo } from "@/components/forms/TransactionReviewLogos";
-import type { CategoryShare, ReportRow } from "@/features/ledger/monthlyReport";
+import { resolveCreditLogo, type CategoryShare, type ReportRow } from "@/features/ledger/monthlyReport";
 import type { PeriodFinancialReport } from "@/features/ledger/periodReport";
 import { D } from "@/domain/decimal";
 import {
@@ -286,8 +286,28 @@ export default function FinancialReportSheet({
       <section className="mrep-exec mrep-keep" data-status={report.executiveSummary.status} aria-label="خلاصه مدیریتی">
         <div className="mrep-exec-head">
           <div className="mrep-exec-title">
-            <span className="mrep-exec-dot" aria-hidden="true" />
-            <b>خلاصه مدیریتی دوره</b>
+            <span className="mrep-exec-icon" aria-hidden="true">
+              <Icon
+                name={
+                  report.executiveSummary.status === "negative"
+                    ? "alert"
+                    : report.executiveSummary.status === "warning"
+                      ? "clock"
+                      : "shield"
+                }
+                size={16}
+              />
+            </span>
+            <div className="mrep-exec-title-copy">
+              <b>خلاصه مدیریتی دوره</b>
+              <small>
+                {report.executiveSummary.status === "negative"
+                  ? "وضعیت کلی: نیازمند اقدام فوری نقدینگی"
+                  : report.executiveSummary.status === "warning"
+                    ? "وضعیت کلی: نیازمند بررسی و احتیاط"
+                    : "وضعیت کلی: پایدار و متوازن"}
+              </small>
+            </div>
           </div>
           <span className="mrep-dq-badge" data-warn={report.dataQuality.mayBeTruncated || report.dataQuality.missingFxCount > 5 ? "true" : undefined}>
             پوشش داده: {report.dataQuality.scoreLabel} ({faCount(report.dataQuality.inWindowCount)} تراکنش)
@@ -297,18 +317,36 @@ export default function FinancialReportSheet({
         {(report.executiveSummary.highlights.length > 0 || report.executiveSummary.alerts.length > 0) && (
           <div className="mrep-exec-lists">
             {report.executiveSummary.highlights.length > 0 && (
-              <ul className="mrep-exec-list" data-tone="pos">
-                {report.executiveSummary.highlights.map((item, i) => (
-                  <li key={i}>{item}</li>
-                ))}
-              </ul>
+              <div className="mrep-exec-panel" data-tone="pos">
+                <div className="mrep-exec-panel-head">
+                  <span className="mrep-exec-panel-label">
+                    <Icon name="check" size={13} />
+                    نقاط قوت دوره
+                  </span>
+                  <span className="mrep-exec-panel-count num">{faCount(report.executiveSummary.highlights.length)}</span>
+                </div>
+                <ul className="mrep-exec-list" data-tone="pos">
+                  {report.executiveSummary.highlights.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+              </div>
             )}
             {report.executiveSummary.alerts.length > 0 && (
-              <ul className="mrep-exec-list" data-tone="neg">
-                {report.executiveSummary.alerts.map((item, i) => (
-                  <li key={i}>{item}</li>
-                ))}
-              </ul>
+              <div className="mrep-exec-panel" data-tone="neg">
+                <div className="mrep-exec-panel-head">
+                  <span className="mrep-exec-panel-label">
+                    <Icon name="alert" size={13} />
+                    موارد نیازمند توجه
+                  </span>
+                  <span className="mrep-exec-panel-count num">{faCount(report.executiveSummary.alerts.length)}</span>
+                </div>
+                <ul className="mrep-exec-list" data-tone="neg">
+                  {report.executiveSummary.alerts.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         )}
@@ -1935,13 +1973,31 @@ export default function FinancialReportSheet({
           </div>
           {report.upcomingReport.items.length > 0 && (
             <ul className="mrep-simple-list">
-              {report.upcomingReport.items.slice(0, 8).map((item) => (
-                <li key={item.id}>
-                  <span className="mrep-simple-title">{item.title}</span>
-                  <span className="mrep-simple-date num">{formatJalaliIso(item.dueDate)}</span>
-                  <b className="num money-nowrap">{toman(item.amountToman)}</b>
-                </li>
-              ))}
+              {report.upcomingReport.items.slice(0, 8).map((item) => {
+                const logoPath = resolveCreditLogo(item.title);
+                return (
+                  <li key={item.id}>
+                    <span className="mrep-simple-id">
+                      {logoPath ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={logoPath}
+                          alt=""
+                          width={26}
+                          height={26}
+                          loading="eager"
+                          className="mrep-credit-logo"
+                        />
+                      ) : (
+                        <ReceiptAccountLogo accountName={item.title} size={26} />
+                      )}
+                      <span className="mrep-simple-title">{item.title}</span>
+                    </span>
+                    <span className="mrep-simple-date num">{formatJalaliIso(item.dueDate)}</span>
+                    <b className="num money-nowrap">{toman(item.amountToman)}</b>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
