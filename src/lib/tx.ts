@@ -213,7 +213,7 @@ export function localizeStablecoinsInText(text: string): string {
     .replace(/\bUSDC\b/gi, "یو اس دی کوین")
     .replace(/\bUSDS\b/gi, "یو‌اس‌دی‌اس")
     .replace(/\bUSDE\b/gi, "اتنا یو‌اس‌دی‌ای")
-    .replace(/\bUSDG\b/gi, "یو اس دی جی")
+    .replace(/\bUSDG\b/gi, "دلار جهانی")
     .replace(/\bPYUSD\b/gi, "پی‌پل یو‌اس‌دی");
 }
 

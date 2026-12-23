@@ -6,11 +6,11 @@ import { INFLATION_CATEGORY_SUGGESTIONS } from "../src/features/inflation/consta
 
 test("USDG legacy display names retain custom prefixes and normalize everywhere", () => {
   for (const name of ["Global Dollar", "گلوبال دلار", "USDG", "global dollar", "Global Dollar (USDG)"]) {
-    assert.equal(displayAccountName(name), "یو اس دی جی");
-    assert.equal(plainAccountName(`کیف من · ${name}`), "کیف من · یو اس دی جی");
+    assert.equal(displayAccountName(name), "دلار جهانی");
+    assert.equal(plainAccountName(`کیف من · ${name}`), "کیف من · دلار جهانی");
   }
   assert.equal(displayAccountName("بانک ملت"), "بانک ملت");
-  assert.equal(displayAccountName(displayAccountName("Global Dollar")), "یو اس دی جی");
+  assert.equal(displayAccountName(displayAccountName("Global Dollar")), "دلار جهانی");
 });
 
 test("inflation suggestions cover everyday services as well as groceries without duplicates", () => {
