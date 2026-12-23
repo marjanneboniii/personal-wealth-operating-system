@@ -90,14 +90,6 @@ export default function MarketView({
 
   const sections = MARKET_KIND_ORDER.filter((k) => (counts.get(k) ?? 0) > 0);
 
-  const livePricedCount = useMemo(() => {
-    let n = 0;
-    for (const row of catalog.rows) {
-      if (referenceQuotes[`${row.kind}:${row.symbol}`] || row.priceTmn || row.priceUsdt) n += 1;
-    }
-    return n;
-  }, [catalog.rows, referenceQuotes]);
-
   const matches = useMemo(
     () => rankMarketRows(catalog.rows, deferredQuery, { kinds: section === "all" ? undefined : [section] }),
     [catalog.rows, deferredQuery, section],
@@ -129,42 +121,8 @@ export default function MarketView({
 
   return (
     <div className="mkt-wrap" dir="rtl">
-      {/* Compact Executive Summary Strip */}
-      <section className="mkt-hero" aria-label="خلاصه نمای بازار">
-        <div className="mkt-hero-main">
-          <div className="mkt-hero-stats">
-            <div className="mkt-kpi">
-              <span className="mkt-kpi-label">نمادهای بازار</span>
-              <b className="mkt-kpi-val num">{toFaDigits(String(catalog.rows.length))}</b>
-            </div>
-            <div className="mkt-kpi">
-              <span className="mkt-kpi-label">دسته‌بندی فعال</span>
-              <b className="mkt-kpi-val num">{toFaDigits(String(sections.length))}</b>
-            </div>
-            <div className="mkt-kpi">
-              <span className="mkt-kpi-label">دارای قیمت زنده</span>
-              <b className="mkt-kpi-val num">{toFaDigits(String(livePricedCount))}</b>
-            </div>
-          </div>
-
-          <div className="mkt-hero-actions">
-            <span className="mkt-fresh-pill" data-tone={fresh.tone}>
-              <i aria-hidden="true" />
-              {fresh.label}
-            </span>
-            <button
-              type="button"
-              onClick={refresh}
-              disabled={refreshing}
-              className="btn btn-primary mkt-refresh-btn shrink-0"
-            >
-              <Icon name="refresh" size={15} className={refreshing ? "animate-spin" : ""} />
-              {refreshing ? "در حال به‌روزرسانی…" : "به‌روزرسانی قیمت‌ها"}
-            </button>
-          </div>
-        </div>
-
-        {/* Search Bar */}
+      {/* Clean Single-Row Toolbar: Search + Refresh */}
+      <div className="mkt-toolbar" role="search" aria-label="جست‌وجو و تازه‌سازی بازار">
         <div className="mkt-search-box">
           <Icon name="search" size={16} />
           <input
@@ -174,7 +132,7 @@ export default function MarketView({
               setQuery(e.target.value);
               setShown(PAGE);
             }}
-            placeholder="جست‌وجوی نام یا نماد: بیت‌کوین، طلا، دلار، اپل، آنتروپیک، ایربی‌ان‌بی، نفت، فولاد…"
+            placeholder="جست‌وجوی نام یا نماد: بیت‌کوین، طلا، دلار، اپل، نفت، فولاد…"
             className="field"
             aria-label="جست‌وجوی نماد"
             autoComplete="off"
@@ -193,7 +151,17 @@ export default function MarketView({
             </button>
           )}
         </div>
-      </section>
+
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={refreshing}
+          className="btn btn-primary mkt-refresh-btn shrink-0"
+        >
+          <Icon name="refresh" size={15} className={refreshing ? "animate-spin" : ""} />
+          <span>{refreshing ? "در حال به‌روزرسانی…" : "به‌روزرسانی قیمت‌ها"}</span>
+        </button>
+      </div>
 
       {/* Tactile Category Filter Strip */}
       <div className="mkt-cats" role="group" aria-label="بخش بازار">
@@ -241,12 +209,16 @@ export default function MarketView({
             <span className="mkt-status-title">{activeLabel}</span>
             <span className="mkt-status-count num">
               {matches.length > 0
-                ? `نمایش ${toFaDigits(String(visibleRows.length))} از ${toFaDigits(String(matches.length))} نماد`
+                ? `${toFaDigits(String(visibleRows.length))} از ${toFaDigits(String(matches.length))} نماد`
                 : "بدون نتیجه"}
             </span>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mkt-status-actions">
+          <span className="mkt-fresh-pill" data-tone={fresh.tone}>
+            <i aria-hidden="true" />
+            {fresh.label}
+          </span>
           {(section === "ir_fund" || section === "ir_stock") && (
             <Link href="/funds" className="mkt-action-chip">
               <Icon name="plus" size={13} />

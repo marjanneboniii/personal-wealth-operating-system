@@ -260,7 +260,7 @@ export default function FinancialReportSheet({
             <small>گزارش رسمی و مهندسی مالی</small>
           </div>
         </div>
-        <div className="mrep-heading">
+        <div className="mrep-heading" data-multi={isMultiMonth ? "true" : undefined}>
           <span className="mrep-kicker">{report.periodLabel}</span>
           <h1>{titleLabel}</h1>
           <p className="mrep-range">
@@ -1712,8 +1712,12 @@ export default function FinancialReportSheet({
             icon="scale"
             tone="#2d64b3"
             title="مقایسه با دوره قبل"
-            countLabel={`${formatJalaliIso(report.periodComparison.prevFrom)} تا ${formatJalaliIso(report.periodComparison.prevTo)}`}
+            countLabel={isMultiMonth ? `${faCount(report.periodMonths)} ماه قبل` : "ماه قبل"}
           />
+          <p className="mrep-sec-sub">
+            بازه مقایسه: <bdi className="num">{formatJalaliIso(report.periodComparison.prevFrom)}</bdi> تا{" "}
+            <bdi className="num">{formatJalaliIso(report.periodComparison.prevTo)}</bdi>
+          </p>
           <div className="mrep-comp-grid">
             <div className="mrep-comp-card">
               <span>درآمد دوره</span>

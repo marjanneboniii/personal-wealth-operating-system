@@ -7501,8 +7501,8 @@ fieldset.policy-step > .policy-step-title + * {
   color: var(--mark-ink);
 }
 .ov-recent-row[data-sign="-1"] .flow-icon {
-  background: var(--mark-expense-bg);
-  color: var(--mark-expense-ink);
+  background: var(--mark-peach);
+  color: var(--mark-ink);
 }
 .ov-recent-row[data-sign="1"] .flow-icon {
   background: var(--mark-mint);
