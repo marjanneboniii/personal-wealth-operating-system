@@ -1265,32 +1265,34 @@ export default function FinancialReportSheet({
                 {stEng.paths.map((p, idx) => (
                   <li key={`${p.symbol}-${p.sourceAccount}-${idx}`} className="mrep-stable-path">
                     <span className="mrep-stable-route">
-                      <span className="mrep-stable-node">
+                      <span className="mrep-stable-node mrep-stable-node--src">
                         <AssetLogo
                           symbol={p.symbol}
                           name={p.persianName}
                           logoUrl={p.logoUrl}
                           assetType="crypto"
-                          size={23}
+                          size={24}
                         />
                         <span>
                           <span className="num">{toFaDigits(p.qty)}</span> {p.persianName}
                         </span>
                       </span>
-                      <Icon name="chevronLeft" size={12} className="mrep-stable-arrow" />
-                      <span className="mrep-stable-node">
-                        <ReceiptAccountLogo accountName={p.intermediateAccount} symbol="IRT" size={25} />
-                        <span>{p.intermediateAccount}</span>
+                      <Icon name="chevronLeft" size={12} className="mrep-stable-arrow mrep-stable-arrow--src" />
+                      <span className="mrep-stable-dest">
+                        <span className="mrep-stable-node">
+                          <ReceiptAccountLogo accountName={p.intermediateAccount} symbol="IRT" size={24} />
+                          <span>{p.intermediateAccount}</span>
+                        </span>
+                        {p.destinationBank && (
+                          <>
+                            <Icon name="chevronLeft" size={12} className="mrep-stable-arrow" />
+                            <span className="mrep-stable-node">
+                              <ReceiptAccountLogo accountName={p.destinationBank} size={24} />
+                              <span>{p.destinationBank}</span>
+                            </span>
+                          </>
+                        )}
                       </span>
-                      {p.destinationBank && (
-                        <>
-                          <Icon name="chevronLeft" size={12} className="mrep-stable-arrow" />
-                          <span className="mrep-stable-node">
-                            <ReceiptAccountLogo accountName={p.destinationBank} size={25} />
-                            <span>{p.destinationBank}</span>
-                          </span>
-                        </>
-                      )}
                     </span>
                     <span className="mrep-stable-path-amt-wrap">
                       <b className="mrep-stable-path-amt money-nowrap">
