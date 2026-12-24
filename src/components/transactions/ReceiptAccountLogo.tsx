@@ -169,7 +169,7 @@ export default function ReceiptAccountLogo({
   const effectiveSymbol = explicitSymbol || inferSymbolFromName(assetPart);
   const isToman = effectiveSymbol === "IRT" || effectiveSymbol === "IRR";
   const isCrypto = Boolean(effectiveSymbol && getCryptoLogo(effectiveSymbol));
-  const subSize = Math.max(15, Math.round(size * 0.58));
+  const subSize = Math.max(12, Math.round(size * 0.46));
 
   // 1) Exchange/Wallet + Cryptocurrency (e.g. «یو اس دی کوین - بیت‌پین»):
   //    Exchange logo as base, currency logo nested inside its corner.
@@ -182,6 +182,7 @@ export default function ReceiptAccountLogo({
           name={placeLabel}
           size={size}
           title={placeLabel}
+          fill
         />
         <span className="acct-composed-sub">
           <AssetLogo
@@ -190,6 +191,7 @@ export default function ReceiptAccountLogo({
             assetClassName="رمزارز"
             size={subSize}
             title={assetPart || effectiveSymbol}
+            fill
           />
         </span>
       </span>
@@ -207,9 +209,10 @@ export default function ReceiptAccountLogo({
           name={placeLabel}
           size={size}
           title={placeLabel}
+          fill
         />
         <span className="acct-composed-sub">
-          <AssetLogo symbol="IRT" name="تومان" size={subSize} title="تومان" />
+          <AssetLogo symbol="IRT" name="تومان" size={subSize} title="تومان" fill />
         </span>
       </span>
     );

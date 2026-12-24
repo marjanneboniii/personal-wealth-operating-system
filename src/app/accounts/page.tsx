@@ -470,11 +470,12 @@ export default async function AccountsPage() {
                         userLogoUrl={walletLogo ?? undefined}
                         size={40}
                         radius={12}
+                        fill
                       />
                       {showAssetBadge && (
                         <span className="acct-composed-sub">
                           {showVenueTomanBadge ? (
-                            <AssetLogo symbol="IRT" name="تومان" size={17} />
+                            <AssetLogo symbol="IRT" name="تومان" size={16} fill />
                           ) : (
                             <AssetLogo
                               symbol={first.symbol}
@@ -482,7 +483,8 @@ export default async function AccountsPage() {
                               logoUrl={firstMeta?.logoUrl ?? null}
                               assetClassName={first.className}
                               coingeckoId={firstMeta?.coingeckoId ?? null}
-                              size={17}
+                              size={16}
+                              fill
                             />
                           )}
                         </span>
@@ -498,6 +500,7 @@ export default async function AccountsPage() {
                         coingeckoId={firstMeta?.coingeckoId ?? null}
                         size={40}
                         radius={12}
+                        fill
                       />
                     </span>
                   ) : (

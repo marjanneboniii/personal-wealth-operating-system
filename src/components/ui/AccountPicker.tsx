@@ -107,16 +107,16 @@ export function balanceText(a: PickerAccount, raw: string | undefined): ReactNod
 export function AccountMark({ account: a, size = 36 }: { account: PickerAccount; size?: number }) {
   const group = groupOf(a);
   const place = a.walletName ?? a.name;
-  const subSize = Math.max(13, Math.round(size * 0.5));
+  const subSize = Math.max(12, Math.round(size * 0.44));
   if (group === "bank") return <AssetLogo assetType="bank" brandName={place} name={place} size={size} />;
   if (group === "venue") {
     const venueLogo = walletLogoFor(place);
     return (
       <span className="acct-composed-mark" style={{ width: size, height: size }}>
-        <AssetLogo assetType="company" brandName={place} name={place} userLogoUrl={venueLogo ?? undefined} size={size} />
+        <AssetLogo assetType="company" brandName={place} name={place} userLogoUrl={venueLogo ?? undefined} size={size} fill />
         {venueLogo && (
           <span className="acct-composed-sub">
-            <AssetLogo symbol="IRT" name="تومان" size={subSize} />
+            <AssetLogo symbol="IRT" name="تومان" size={subSize} fill />
           </span>
         )}
       </span>
@@ -133,9 +133,9 @@ export function AccountMark({ account: a, size = 36 }: { account: PickerAccount;
   if (placeLogo) {
     return (
       <span className="acct-composed-mark" style={{ width: size, height: size }}>
-        <AssetLogo userLogoUrl={placeLogo} brandName={a.walletName ?? place} name={a.walletName ?? place} size={size} />
+        <AssetLogo userLogoUrl={placeLogo} brandName={a.walletName ?? place} name={a.walletName ?? place} size={size} fill />
         <span className="acct-composed-sub">
-          <AssetLogo symbol={a.symbol} name={a.name} logoUrl={a.logoUrl ?? null} coingeckoId={a.coingeckoId ?? null} assetClassName={a.className} size={subSize} />
+          <AssetLogo symbol={a.symbol} name={a.name} logoUrl={a.logoUrl ?? null} coingeckoId={a.coingeckoId ?? null} assetClassName={a.className} size={subSize} fill />
         </span>
       </span>
     );
