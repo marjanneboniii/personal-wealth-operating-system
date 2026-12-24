@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition, type CSSProperties } from "
 import Link from "next/link";
 import AssetLogo from "@/components/ui/AssetLogo";
 import Icon from "@/components/ui/Icon";
-import { RealEstateMark, VehicleMark } from "@/components/ui/AssetTypeMarks";
+import { RealEstateMark } from "@/components/ui/AssetTypeMarks";
 import { PaymentBrandMark } from "@/components/planning/PaymentBrandMark";
 import { amountToWords, toLatinDigits } from "@/lib/numberToWords";
 import { WealthHubLogo, type WealthGlyphKey } from "./WealthHubLogo";
@@ -119,7 +119,15 @@ function HoldingEmblem({ holding }: { holding: PortfolioHoldingAnalysis }) {
     /ملک|املاک|خانه|آپارتمان|زمین|ویلا|مغازه/.test(combined);
 
   if (isVehicle) {
-    return <VehicleMark size={38} />;
+    return (
+      <AssetLogo
+        symbol={holding.symbol}
+        name={holding.name}
+        assetType="vehicle"
+        assetClassName={holding.marketLabel}
+        size={38}
+      />
+    );
   }
 
   if (isProperty) {
