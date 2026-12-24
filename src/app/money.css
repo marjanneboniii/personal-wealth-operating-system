@@ -5825,7 +5825,10 @@ a.month-picker-cell:hover { background: var(--hover); }
   .mrep-stable-route { display: contents; }
   .mrep-stable-node--src { grid-area: src; min-width: 0; }
   .mrep-stable-arrow--src { display: none; }
-  .mrep-stable-dest { grid-area: dest; display: flex; flex-wrap: nowrap; align-items: center; gap: 0.32rem; min-width: 0; padding-top: 0.36rem; border-top: 1px dashed #e2ecf2; }
+  .mrep-stable-dest { grid-area: dest; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.45rem; width: 100%; min-width: 0; padding-top: 0.4rem; border-top: 1px dashed #e2ecf2; }
+  .mrep-stable-dest > .mrep-stable-node:first-child { justify-self: start; }
+  .mrep-stable-dest > .mrep-stable-arrow { justify-self: center; }
+  .mrep-stable-dest > .mrep-stable-arrow ~ .mrep-stable-node { justify-self: end; }
   .mrep-stable-node { font-size: 0.68rem; gap: 0.26rem; }
   .mrep-stable-arrow { width: 10px; height: 10px; }
   .mrep-stable-path-amt-wrap { grid-area: amt; flex-shrink: 0; justify-items: end; margin-inline-start: 0; }
