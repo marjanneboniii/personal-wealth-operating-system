@@ -106,6 +106,12 @@ export type AssetLogoProps = Omit<AssetLogoInput, "className"> & {
   /** Accessible label; defaults to the asset name/symbol. */
   title?: string;
   /**
+   * When true, real raster/vector brand artwork fills the plate edge-to-edge
+   * (zero white inset) — used on composed wallet/exchange + stablecoin marks
+   * so more of both icons are visible without changing the outer size.
+   */
+  fill?: boolean;
+  /**
    * Kept so existing call sites compile. The plate radius is fixed by the mark
    * system (see the note above) and this value is ignored.
    */
@@ -117,6 +123,7 @@ export default function AssetLogo({
   className = "",
   assetClassName,
   title,
+  fill = false,
   radius: _radius,
   ...input
 }: AssetLogoProps) {
@@ -153,7 +160,7 @@ export default function AssetLogo({
         width: size,
         height: size,
         borderRadius,
-        background: "var(--paper-000)",
+        background: fill ? "transparent" : "var(--paper-000)",
       }}
       role="img"
       aria-label={alt}
@@ -215,10 +222,12 @@ export default function AssetLogo({
 
   /*
    * Real artwork, drawn for a LIGHT background, inset on the plate by the same
-   * margin the drawn marks keep from its edge — so a round coin reads as a
-   * glyph ON the white square, never as a circle beside a square.
+   * margin the drawn marks keep from its edge — unless `fill` is set for
+   * composed wallet/exchange + stablecoin badges, where edge-to-edge fill
+   * maximizes legibility without enlarging the outer logo footprint.
    */
-  const inset = size <= 14 ? 0 : size <= 18 ? 1 : Math.max(2, Math.round(size * 0.14));
+  const inset = fill || size <= 14 ? 0 : size <= 18 ? 1 : Math.max(2, Math.round(size * 0.14));
+  const imgSize = size - inset * 2;
   return plate(
     /* eslint-disable-next-line @next/next/no-img-element */
     <img
@@ -226,12 +235,17 @@ export default function AssetLogo({
       src={src}
       alt=""
       aria-hidden="true"
-      width={size - inset * 2}
-      height={size - inset * 2}
+      width={imgSize}
+      height={imgSize}
       loading="eager"
       decoding="async"
       referrerPolicy="no-referrer"
-      style={{ width: size - inset * 2, height: size - inset * 2, objectFit: "contain" }}
+      style={{
+        display: "block",
+        width: imgSize,
+        height: imgSize,
+        objectFit: fill ? "cover" : "contain",
+      }}
       // Remote artwork may fail offline; fall back once to a local mark.
       // `failed` short-circuits further attempts, so there is no loop.
       onError={() => setFailed(true)}

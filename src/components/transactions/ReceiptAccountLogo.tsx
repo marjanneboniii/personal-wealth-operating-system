@@ -182,6 +182,7 @@ export default function ReceiptAccountLogo({
           name={placeLabel}
           size={size}
           title={placeLabel}
+          fill
         />
         <span className="acct-composed-sub">
           <AssetLogo
@@ -190,6 +191,7 @@ export default function ReceiptAccountLogo({
             assetClassName="رمزارز"
             size={subSize}
             title={assetPart || effectiveSymbol}
+            fill
           />
         </span>
       </span>
@@ -207,9 +209,10 @@ export default function ReceiptAccountLogo({
           name={placeLabel}
           size={size}
           title={placeLabel}
+          fill
         />
         <span className="acct-composed-sub">
-          <AssetLogo symbol="IRT" name="تومان" size={subSize} title="تومان" />
+          <AssetLogo symbol="IRT" name="تومان" size={subSize} title="تومان" fill />
         </span>
       </span>
     );
