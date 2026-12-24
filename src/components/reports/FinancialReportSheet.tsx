@@ -251,7 +251,11 @@ export default function FinancialReportSheet({
     r.creditSummary.repaymentItems.length;
 
   return (
-    <article className="mrep" id={sheetId} aria-label={`${report.periodLabel} ${titleLabel}`}>
+    <article
+      className="mrep"
+      id={sheetId}
+      aria-label={isMultiMonth ? `${report.periodLabel} ${titleLabel}` : report.periodLabel}
+    >
       <header className="mrep-head">
         <div className="mrep-brand">
           <BrandMark size={38} framed />
@@ -262,7 +266,7 @@ export default function FinancialReportSheet({
         </div>
         <div className="mrep-heading" data-multi={isMultiMonth ? "true" : undefined}>
           <span className="mrep-kicker">{report.periodLabel}</span>
-          <h1>{titleLabel}</h1>
+          {isMultiMonth && <h1>{titleLabel}</h1>}
           <p className="mrep-range">
             <Icon name="calendar" size={13} />
             <span>
