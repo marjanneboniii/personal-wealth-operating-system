@@ -107,7 +107,7 @@ export function balanceText(a: PickerAccount, raw: string | undefined): ReactNod
 export function AccountMark({ account: a, size = 36 }: { account: PickerAccount; size?: number }) {
   const group = groupOf(a);
   const place = a.walletName ?? a.name;
-  const subSize = Math.max(13, Math.round(size * 0.5));
+  const subSize = Math.max(12, Math.round(size * 0.44));
   if (group === "bank") return <AssetLogo assetType="bank" brandName={place} name={place} size={size} />;
   if (group === "venue") {
     const venueLogo = walletLogoFor(place);
