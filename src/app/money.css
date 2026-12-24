@@ -3704,8 +3704,8 @@
   flex-shrink: 0;
 }
 .acct-composed-mark > :first-child {
-  width: 100% !important;
-  height: 100% !important;
+  width: 72% !important;
+  height: 72% !important;
   border-radius: 25% !important;
   background: transparent !important;
   overflow: hidden;
@@ -3720,8 +3720,8 @@
 }
 .acct-composed-sub {
   position: absolute;
-  inset-block-end: -2px;
-  inset-inline-start: -2px;
+  inset-block-end: 0;
+  inset-inline-start: 0;
   z-index: 2;
   display: inline-flex;
   align-items: center;
