@@ -755,6 +755,7 @@ function AccountInlineBadge({
           coingeckoId={acc?.coingeckoId}
           size={16}
           radius={999}
+          fill
         />
         <span>{flowAssetName(sym)}</span>
       </span>
@@ -795,6 +796,7 @@ function AccountInlineBadge({
         assetType="company"
         size={16}
         radius={5}
+        fill
       />
       <span>{label}</span>
     </span>
@@ -887,6 +889,7 @@ function BudgetFlowHistoryPanel({
                           coingeckoId={srcAcc?.coingeckoId}
                           size={28}
                           radius={999}
+                          fill
                         />
                       </span>
                       <span className="bgt-step-order-badge" aria-hidden="true">

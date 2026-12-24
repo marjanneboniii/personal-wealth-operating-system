@@ -500,6 +500,7 @@ export default async function AccountsPage() {
                         coingeckoId={firstMeta?.coingeckoId ?? null}
                         size={40}
                         radius={12}
+                        fill
                       />
                     </span>
                   ) : (
