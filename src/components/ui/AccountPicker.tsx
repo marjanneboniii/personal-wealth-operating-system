@@ -113,10 +113,10 @@ export function AccountMark({ account: a, size = 36 }: { account: PickerAccount;
     const venueLogo = walletLogoFor(place);
     return (
       <span className="acct-composed-mark" style={{ width: size, height: size }}>
-        <AssetLogo assetType="company" brandName={place} name={place} userLogoUrl={venueLogo ?? undefined} size={size} />
+        <AssetLogo assetType="company" brandName={place} name={place} userLogoUrl={venueLogo ?? undefined} size={size} fill />
         {venueLogo && (
           <span className="acct-composed-sub">
-            <AssetLogo symbol="IRT" name="تومان" size={subSize} />
+            <AssetLogo symbol="IRT" name="تومان" size={subSize} fill />
           </span>
         )}
       </span>
@@ -133,9 +133,9 @@ export function AccountMark({ account: a, size = 36 }: { account: PickerAccount;
   if (placeLogo) {
     return (
       <span className="acct-composed-mark" style={{ width: size, height: size }}>
-        <AssetLogo userLogoUrl={placeLogo} brandName={a.walletName ?? place} name={a.walletName ?? place} size={size} />
+        <AssetLogo userLogoUrl={placeLogo} brandName={a.walletName ?? place} name={a.walletName ?? place} size={size} fill />
         <span className="acct-composed-sub">
-          <AssetLogo symbol={a.symbol} name={a.name} logoUrl={a.logoUrl ?? null} coingeckoId={a.coingeckoId ?? null} assetClassName={a.className} size={subSize} />
+          <AssetLogo symbol={a.symbol} name={a.name} logoUrl={a.logoUrl ?? null} coingeckoId={a.coingeckoId ?? null} assetClassName={a.className} size={subSize} fill />
         </span>
       </span>
     );

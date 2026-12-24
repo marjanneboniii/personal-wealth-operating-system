@@ -3703,36 +3703,51 @@
   justify-content: center;
   flex-shrink: 0;
 }
-.acct-composed-mark > :first-child,
+.acct-composed-mark > :first-child {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 25% !important;
+  background: transparent !important;
+  overflow: hidden;
+}
 .acct-composed-mark > :first-child img {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
   border-radius: 25% !important;
   overflow: hidden;
 }
 .acct-composed-sub {
   position: absolute;
-  inset-block-end: -3px;
-  inset-inline-start: -3px;
+  inset-block-end: -2px;
+  inset-inline-start: -2px;
   z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  border: 1.5px solid var(--surface);
+  border: 1px solid var(--surface);
   background: var(--paper-000);
   box-shadow: none;
   overflow: hidden;
 }
+.acct-composed-sub > span {
+  border-radius: 9999px !important;
+  background: transparent !important;
+  overflow: hidden;
+}
 .acct-composed-sub img {
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
   border-radius: 9999px;
   border: 0;
   box-shadow: none;
 }
 .dark .acct-composed-sub {
-  border: 1.5px solid var(--surface);
+  border: 1px solid var(--surface);
   background: var(--surface-elev);
   box-shadow: none;
 }
@@ -4700,7 +4715,7 @@ a.month-picker-cell:hover { background: var(--hover); }
 .mrep-acct-out b,
 .mrep-acct-net[data-tone="neg"] b { color: var(--p-neg); font-weight: 800; }
 .mrep .acct-composed-sub {
-  border: 1.5px solid #ffffff;
+  border: 1px solid #ffffff;
   background: #ffffff;
   box-shadow: none;
 }

@@ -72,6 +72,7 @@ export default function AccountListItem({
           coingeckoId={coingeckoId}
           size={28}
           radius={10}
+          fill
         />
       </span>
       <div className="mny-acct-id">

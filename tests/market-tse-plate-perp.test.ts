@@ -71,7 +71,7 @@ test("one white plate for every logo; a caller's radius cannot make a circle", (
   assert.match(src, /export function plateRadius\(size: number\): number \{\s*return Math\.round\(\(size \* 12\) \/ 48\);/);
   assert.match(src, /const borderRadius = plateRadius\(size\);/);
   assert.match(src, /radius: _radius/, "the radius prop is accepted but not applied");
-  assert.match(src, /background: "var\(--paper-000\)"/, "the plate is the white paper token");
+  assert.match(src, /background: fill \? "transparent" : "var\(--paper-000\)"/, "the plate is the white paper token unless fill is set");
   // Every branch — Toman, drawn marks, real artwork — renders through the plate.
   assert.equal((src.match(/return plate\(/g) ?? []).length, 4);
 });
