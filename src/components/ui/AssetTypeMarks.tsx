@@ -40,7 +40,7 @@ function Plate({ fill }: { fill: string }) {
   return <rect width="48" height="48" rx={PLATE_RADIUS} fill={fill} />;
 }
 
-/** خودرو — modern front-view car line-art on a bright light sky plate. */
+/** خودرو — minimal geometric side-silhouette car icon on a soft sky plate. */
 export function VehicleMark({
   size = 48,
   plate = "var(--mark-sky-light, #e8f3ff)",
@@ -60,38 +60,15 @@ export function VehicleMark({
     >
       <Plate fill={plate} />
       <path
-        d="M14.5 23.2l2.1-5.6c.6-1.6 2.1-2.6 3.8-2.6h7.2c1.7 0 3.2 1 3.8 2.6l2.1 5.6"
-        stroke={ink}
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M11.8 22.8h2.2M34 22.8h2.2"
-        stroke={ink}
-        strokeWidth="2.3"
-        strokeLinecap="round"
-      />
-      <rect
-        x="12.5"
-        y="22.8"
-        width="23"
-        height="8.6"
-        rx="3.2"
-        stroke={ink}
-        strokeWidth="2.4"
-        fill={plate}
-      />
-      <circle cx="17.5" cy="27.1" r="1.4" fill={ink} />
-      <circle cx="30.5" cy="27.1" r="1.4" fill={ink} />
-      <path d="M21.4 27.1h5.2" stroke={ink} strokeWidth="2.2" strokeLinecap="round" opacity="0.6" />
-      <path
-        d="M15.2 31.4v2.1a1.5 1.5 0 0 0 3 0v-2.1M29.8 31.4v2.1a1.5 1.5 0 0 0 3 0v-2.1"
+        d="M12.5 29h-1.2c-.7 0-1.3-.6-1.3-1.3v-3.1c0-1.1.8-2.1 1.9-2.3l4-.7 3.7-4.8c.5-.6 1.2-1 2-1h8.8c.9 0 1.8.5 2.2 1.3l2.5 4.5 1.8.4c1 .2 1.7 1.1 1.7 2.1v3.6c0 .7-.6 1.3-1.3 1.3H35.5"
         stroke={ink}
         strokeWidth="2.3"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <path d="M20.5 29h7" stroke={ink} strokeWidth="2.3" strokeLinecap="round" />
+      <circle cx="16.5" cy="29" r="3.4" stroke={ink} strokeWidth="2.3" />
+      <circle cx="31.5" cy="29" r="3.4" stroke={ink} strokeWidth="2.3" />
     </svg>
   );
 }
