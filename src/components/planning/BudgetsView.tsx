@@ -796,7 +796,6 @@ function AccountInlineBadge({
         assetType="company"
         size={16}
         radius={5}
-        fill
       />
       <span>{label}</span>
     </span>
