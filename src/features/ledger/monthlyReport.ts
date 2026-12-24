@@ -181,7 +181,7 @@ const STABLECOIN_PERSIAN: Record<string, string> = {
   USDC: "یو اس دی کوین",
   USDS: "یو‌اس‌دی‌اس",
   USDE: "اتنا یو‌اس‌دی‌ای",
-  USDG: "یو اس دی جی",
+  USDG: "دلار جهانی",
   PYUSD: "پی‌پل یو‌اس‌دی",
 };
 

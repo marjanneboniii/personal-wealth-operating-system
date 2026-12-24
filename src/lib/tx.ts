@@ -182,7 +182,7 @@ function extractAccountPlace(account: string): string {
 }
 
 function isCurrencyPrefixedAccount(assetPart: string): boolean {
-  return /^(?:تومان|ریال|دلار|یورو|تتر|یو\s*اس\s*دی\s*سی|یو‌اس‌دی‌اس|اتنا|پی‌پل|بیت‌کوین|اتریوم)$/.test(
+  return /^(?:تومان|ریال|دلار|یورو|تتر|یو\s*اس\s*دی\s*کوین|یو\s*اس\s*دی\s*سی|دلار\s*جهانی|یو\s*اس\s*دی\s*جی|یو‌اس‌دی‌اس|اتنا|پی‌پل|بیت‌کوین|اتریوم)$/.test(
     assetPart.trim(),
   );
 }
@@ -208,13 +208,15 @@ export function moneyFlowLabel(from: string | null, to: string | null): string |
 }
 
 export function localizeStablecoinsInText(text: string): string {
-  return text
-    .replace(/\bUSDT\b/gi, "تتر")
-    .replace(/\bUSDC\b/gi, "یو اس دی کوین")
-    .replace(/\bUSDS\b/gi, "یو‌اس‌دی‌اس")
-    .replace(/\bUSDE\b/gi, "اتنا یو‌اس‌دی‌ای")
-    .replace(/\bUSDG\b/gi, "یو اس دی جی")
-    .replace(/\bPYUSD\b/gi, "پی‌پل یو‌اس‌دی");
+  return displayAccountName(
+    text
+      .replace(/\bUSDT\b/gi, "تتر")
+      .replace(/\bUSDC\b/gi, "یو اس دی کوین")
+      .replace(/\bUSDS\b/gi, "یو‌اس‌دی‌اس")
+      .replace(/\bUSDE\b/gi, "اتنا یو‌اس‌دی‌ای")
+      .replace(/\bUSDG\b/gi, "دلار جهانی")
+      .replace(/\bPYUSD\b/gi, "پی‌پل یو‌اس‌دی"),
+  );
 }
 
 /**

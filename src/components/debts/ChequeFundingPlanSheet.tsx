@@ -39,7 +39,7 @@ const toman = (v: string | number) => formatMoney(String(Math.round(Number(v) ||
 
 const STABLECOIN_OPTIONS: Array<{ symbol: ChequeFundingAsset; labelFa: string; tone: string }> = [
   { symbol: "USDT", labelFa: "تتر (USDT)", tone: "#0f8a7c" },
-  { symbol: "USDC", labelFa: "یو اس دی کوین (USDC)", tone: "#2563eb" },
+  { symbol: "USDC", labelFa: "یو اس دی کوین", tone: "#2563eb" },
 ];
 
 export default function ChequeFundingPlanSheet({

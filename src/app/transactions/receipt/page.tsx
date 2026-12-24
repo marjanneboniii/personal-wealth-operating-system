@@ -9,7 +9,7 @@ import ReceiptAccountLogo from "@/components/transactions/ReceiptAccountLogo";
 import DateTile from "@/components/ui/DateTile";
 import FormattedMoney from "@/components/ui/FormattedMoney";
 import { ReceiptCode, ReceiptPrint } from "@/components/transactions/ReceiptActions";
-import { humanizeEntry, plainAccountName } from "@/lib/tx";
+import { humanizeEntry, localizeStablecoinsInText, plainAccountName } from "@/lib/tx";
 import { amountToWords } from "@/lib/numberToWords";
 import { D } from "@/domain/decimal";
 import { formatJalaliIso, formatMoney, jalaliWeekdayName, toFaDigits } from "@/lib/format";
@@ -112,7 +112,7 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
       ? "این سند با یک سند معکوس خنثی شده است و در گزارش‌ها حساب نمی‌شود."
       : status === "pending"
         ? "این تراکنش از پیامک یا فایل بانک آمده است و هنوز تأیید نشده."
-        : entry.description;
+        : localizeStablecoinsInText(entry.description);
 
   const stampLabel =
     status === "failed"
@@ -146,13 +146,13 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
     add(
       fromLabel,
       <span className="receipt-account">
-        <ReceiptAccountLogo accountName={fromName} symbol={fromLine?.symbol} size={26} entryType={entry.type} />
+        <ReceiptAccountLogo accountName={fromName} symbol={fromLine?.symbol} size={30} entryType={entry.type} />
         <span className="receipt-account-name">{fromName}</span>
       </span>,
     );
   }
   if (entry.type === "expense" || entry.type === "installment" || entry.type === "debt_repayment") {
-    add("بابت", entry.description || entry.categoryName || null);
+    add("بابت", localizeStablecoinsInText(entry.description) || entry.categoryName || null);
     if (entry.categoryName) add("دسته", entry.categoryName);
   } else {
     if (h.to) {
@@ -160,7 +160,7 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
       add(
         "به حساب",
         <span className="receipt-account">
-          <ReceiptAccountLogo accountName={toName} symbol={toLine?.symbol} size={26} entryType={entry.type} />
+          <ReceiptAccountLogo accountName={toName} symbol={toLine?.symbol} size={30} entryType={entry.type} />
           <span className="receipt-account-name">{toName}</span>
         </span>,
       );

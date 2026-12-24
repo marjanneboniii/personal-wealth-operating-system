@@ -3712,18 +3712,29 @@
   position: absolute;
   inset-block-end: -3px;
   inset-inline-start: -3px;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  border: 0;
+  border: 1.5px solid var(--surface);
   background: var(--paper-000);
-  box-shadow: 0 0 0 2px var(--surface), 0 2px 5px -1px rgba(18, 32, 74, 0.18);
+  box-shadow: none;
   overflow: hidden;
 }
+.acct-composed-sub img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 9999px;
+  border: 0;
+  box-shadow: none;
+}
 .dark .acct-composed-sub {
+  border: 1.5px solid var(--surface);
   background: var(--surface-elev);
-  box-shadow: 0 0 0 2px var(--surface), 0 2px 5px -1px rgba(0, 0, 0, 0.42);
+  box-shadow: none;
 }
 .acct-special-mark {
   display: inline-flex;
@@ -4689,9 +4700,9 @@ a.month-picker-cell:hover { background: var(--hover); }
 .mrep-acct-out b,
 .mrep-acct-net[data-tone="neg"] b { color: var(--p-neg); font-weight: 800; }
 .mrep .acct-composed-sub {
-  border: 1px solid #cbd5e1;
+  border: 1.5px solid #ffffff;
   background: #ffffff;
-  box-shadow: 0 0 0 1px #ffffff, 0 1px 2px rgba(13, 23, 38, 0.14);
+  box-shadow: none;
 }
 
 /* Stablecoin Liquidity & Conversion Path Card */

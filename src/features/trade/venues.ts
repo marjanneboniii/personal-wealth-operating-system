@@ -172,7 +172,7 @@ export function venueTradeError(
     if (!quotes.has(symbol)) {
       if (where === "domestic_exchange") return "در صرافی داخلی فقط با تومان یا تتر معامله می‌شود.";
       if (ROBINHOOD_L2_EXCHANGES.has(canonicalWalletName(settle.walletName))) {
-        return "در این صرافی روی شبکه رابین‌هود فقط با یو اس دی جی معامله می‌شود.";
+        return "در این صرافی روی شبکه رابین‌هود فقط با دلار جهانی معامله می‌شود.";
       }
       return "در صرافی خارجی فقط با تتر یا یو اس دی کوین معامله می‌شود.";
     }

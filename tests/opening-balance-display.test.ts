@@ -284,5 +284,5 @@ test("crypto-to-crypto buy FX with fee keeps bought asset qtyLabel", () => {
     ],
   });
   assert.ok(h.qtyLabel?.includes("۱۴۳.۹۱"), `expected bought qty ۱۴۳.۹۱, got ${h.qtyLabel}`);
-  assert.ok(h.qtyLabel?.includes("یو اس دی جی"), `expected bought coin یو اس دی جی, got ${h.qtyLabel}`);
+  assert.ok(h.qtyLabel?.includes("دلار جهانی"), `expected bought coin دلار جهانی, got ${h.qtyLabel}`);
 });
