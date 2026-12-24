@@ -13345,8 +13345,9 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   max-width: 100%;
   font-size: var(--fs-xs);
   font-weight: 800;
-  white-space: nowrap;
+  white-space: normal;
   overflow-wrap: anywhere;
+  text-align: end;
 }
 @media (min-width: 641px) {
   .nw-fx-pill {
@@ -13355,7 +13356,7 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
     gap: 0.16rem;
   }
   .nw-fx-pill b {
-    white-space: normal;
+    text-align: start;
   }
 }
 
