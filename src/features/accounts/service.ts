@@ -410,15 +410,17 @@ async function ensureOpeningEquityAccount(
  * shared/global rows) and incrementing. Uniqueness is per (userId, code), which
  * the schema's `accounts_user_code_uq` index enforces.
  */
-async function nextAssetCode(tx: any, userId?: string): Promise<string> {
+async function nextAssetCode(tx: any, userId?: string, attempt = 0): Promise<string> {
+  // Unique index `accounts_user_code_uq` spans ALL rows for (user_id, code),
+  // including soft-deleted and non-asset accounts. Filtering `deleted_at is null`
+  // or `type = 'asset'` caused repeated collisions after deleting an account.
   const res = await tx.execute(sql`
     select coalesce(max(case when code ~ '^[0-9]+$' then code::bigint else 0 end), 0)::bigint as m
     from accounts
-    where type = 'asset' and deleted_at is null
-      and (user_id is null or user_id = ${userId ?? null})
+    where (user_id is null or user_id = ${userId ?? null})
   `);
   const m = Number((res.rows[0] as { m?: string | number } | undefined)?.m ?? 0);
-  return String(Math.max(m, 1600) + 10);
+  return String(Math.max(m, 1600) + 10 + attempt * 10);
 }
 
 export async function registerMoneyAccount(
@@ -548,7 +550,7 @@ export async function registerMoneyAccount(
     let account: typeof accounts.$inferSelect | undefined;
     let code = "";
     for (let attempt = 0; attempt < 8 && !account; attempt++) {
-      code = await nextAssetCode(tx, input.userId);
+      code = await nextAssetCode(tx, input.userId, attempt);
       [account] = await tx
         .insert(accounts)
         .values({

@@ -1,5 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="زراعت بانک">
   <rect width="64" height="64" rx="16" fill="#DC2626"/>
-  <path d="M20 18h24v6L29 34h15v6H20v-6l15-10H20z" fill="#fff"/>
-  <text x="32" y="53" text-anchor="middle" font-family="Vazirmatn,Tahoma,sans-serif" font-size="9.5" font-weight="700" fill="#fff">لیر</text>
+  <path d="M18 19h28v7L30 38h16v7H18v-7l16-12H18z" fill="#fff"/>
 </svg>

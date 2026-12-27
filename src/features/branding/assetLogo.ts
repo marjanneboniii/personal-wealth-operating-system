@@ -105,7 +105,11 @@ const COMMODITY_CLASS_RE = /طلا|کالا|فلز|gold|commodity|metal/i;
 const REAL_ESTATE_NAME_RE = /ملک|آپارتمان|خانه|زمین|ویلا|مغازه|دفتر کار/;
 
 /** Fiat currency codes rendered with a dedicated currency mark. */
-const FIAT_SYMBOLS = new Set(["IRT", "IRR", "USD", "EUR", "GBP", "AED", "TRY", "CNY", "JPY", "CAD", "AUD"]);
+const FIAT_SYMBOLS = new Set([
+  "IRT", "IRR", "USD", "EUR", "GBP", "AED", "TRY", "CNY", "JPY", "CAD", "AUD",
+  "OMR", "SAR", "KWD", "IQD", "AFN", "CHF", "SEK", "NOK", "DKK", "RUB", "INR",
+  "AZN", "AMD", "THB", "MYR", "HKD",
+]);
 
 /**
  * Best-effort product type for an asset. Pure and deterministic: an explicit
