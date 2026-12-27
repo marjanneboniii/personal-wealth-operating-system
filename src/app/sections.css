@@ -4014,7 +4014,7 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
    button take it from the form root. Only the amount is typed: tiles, chips
    and switches carry every other choice. One spacing scale — 0.5rem between
    tiles, 1rem card padding (1.25rem from 640px), 0.75rem between cards. */
-.txr { display: grid; gap: 0.75rem; min-width: 0; }
+.txr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; min-width: 0; max-width: 100%; }
 /* ONE colour per DOMAIN of money, shared by «ثبت تراکنش» and «سوابق گذشته»:
    colour = domain, icon = direction. Buy and sell are both investment
    (purple, arrows tell them apart); debt repayment, repayment and borrowing
@@ -4048,7 +4048,7 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 .txr[data-kind="sell"], .txr-type[data-kind="sell"] { --tx: var(--kind-invest); --tx-solid: #8e4ec6; --tx-on: #fff; }
 .txr[data-kind="debt_repayment"], .txr-type[data-kind="debt_repayment"] { --tx: var(--kind-debt); --tx-solid: #c93c95; --tx-on: #fff; }
 @media (min-width: 640px) { .txr { gap: 1rem; } }
-.txr-stack { display: grid; gap: 0.75rem; min-width: 0; }
+.txr-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; min-width: 0; max-width: 100%; }
 @media (min-width: 640px) { .txr-stack { gap: 1rem; } }
 
 /* Type switch — 3×2 on a phone, 6×1 from 640px. */
@@ -4081,7 +4081,8 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 
 /* Cards */
 .txr-card {
-  display: grid; gap: 0.75rem; min-width: 0; padding: 1rem;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.85rem; min-width: 0; max-width: 100%; padding: 1rem;
+  overflow-x: clip;
   border: 1px solid var(--border); border-radius: var(--r-lg);
   background: var(--surface); box-shadow: var(--shadow-sm);
 }
@@ -14206,4 +14207,298 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 .exp-cat-add-group:hover {
   border-color: #0d9488 !important;
   background: color-mix(in srgb, #0d9488 6%, transparent) !important;
+}
+
+/* ── Market Asset Picker (WallexAssetPicker) — Kashi 2.0 Web & PWA ── */
+.mkp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.mkp-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15rem 0.1rem 0.3rem;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.mkp-tabs::-webkit-scrollbar { display: none; }
+@media (min-width: 640px) {
+  .mkp-tabs { flex-wrap: wrap; overflow-x: visible; padding-bottom: 0.1rem; }
+}
+.mkp-tab {
+  --mkp-c: var(--kind-invest, #8e4ec6);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  min-height: 2.35rem;
+  padding: 0.3rem 0.82rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--mkp-c) 24%, var(--border));
+  background: color-mix(in srgb, var(--mkp-c) 6%, var(--surface));
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.mkp-tab:hover {
+  border-color: var(--mkp-c);
+  color: var(--text);
+}
+.mkp-tab[aria-pressed="true"] {
+  border-color: var(--mkp-c);
+  background: var(--mkp-c);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--mkp-c) 55%, transparent);
+}
+.mkp-tab-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--mkp-c);
+  flex-shrink: 0;
+}
+.mkp-tab[aria-pressed="true"] .mkp-tab-dot {
+  background: #ffffff;
+}
+
+.mkp-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+.mkp-search > svg {
+  position: absolute;
+  inset-inline-start: 0.85rem;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.mkp-search > input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.85rem;
+  padding-inline-start: 2.4rem;
+  padding-inline-end: 2.4rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--sunken);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.mkp-search > input:focus {
+  outline: none;
+  background: var(--surface);
+  border-color: var(--tx, #8e4ec6);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tx, #8e4ec6) 18%, transparent);
+}
+.mkp-search-clear {
+  position: absolute;
+  inset-inline-end: 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+
+.mkp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.mkp-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  min-height: 2.25rem;
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.mkp-refresh:hover:not(:disabled) {
+  border-color: var(--tx-line, var(--border-strong));
+  color: var(--text);
+  background: var(--hover);
+}
+.mkp-refresh:disabled { opacity: 0.6; }
+.mkp-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.62rem;
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mkp-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.62rem 0.8rem;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--border));
+  background: var(--warning-soft);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.mkp-banner > svg { flex-shrink: 0; margin-top: 0.15rem; color: var(--warning); }
+
+.mkp-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  max-height: 22rem;
+  width: 100%;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.55rem;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  list-style: none;
+  margin: 0;
+  -webkit-overflow-scrolling: touch;
+}
+.mkp-row {
+  --mkp-c: var(--kind-invest, #8e4ec6);
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 4.15rem;
+  padding: 0.62rem 0.72rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--mkp-c) 16%, var(--border));
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+  touch-action: manipulation;
+  box-shadow: 0 1px 2px rgba(13, 23, 38, 0.04);
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+.mkp-row:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--mkp-c) 48%, var(--border));
+  background: color-mix(in srgb, var(--mkp-c) 5%, var(--surface));
+  box-shadow: 0 6px 14px -10px color-mix(in srgb, var(--mkp-c) 55%, transparent);
+}
+.mkp-row:active:not(:disabled) { transform: scale(0.99); }
+.mkp-row:disabled { opacity: 0.6; }
+
+.mkp-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mkp-c) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--mkp-c) 20%, var(--border));
+}
+.mkp-main {
+  display: grid;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
+}
+.mkp-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.mkp-name {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.mkp-symbol {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-3);
+  padding: 0.05rem 0.35rem;
+  border-radius: 6px;
+  background: var(--sunken);
+}
+.mkp-kind {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 0.08rem 0.48rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mkp-c) 12%, var(--surface));
+  color: color-mix(in srgb, var(--mkp-c) 78%, var(--text));
+  white-space: nowrap;
+}
+.mkp-prices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.65rem;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  min-width: 0;
+}
+.mkp-price-main { font-weight: 700; color: var(--text); }
+.mkp-price-sub { font-size: 11px; color: var(--text-3); }
+.mkp-cta {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.2rem;
+  padding: 0.25rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--mkp-c) 34%, var(--border));
+  background: color-mix(in srgb, var(--mkp-c) 10%, var(--surface));
+  color: color-mix(in srgb, var(--mkp-c) 82%, var(--text));
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mkp-row:hover:not(:disabled) .mkp-cta {
+  background: var(--mkp-c);
+  border-color: var(--mkp-c);
+  color: #ffffff;
 }
