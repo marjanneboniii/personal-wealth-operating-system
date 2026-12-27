@@ -28,7 +28,7 @@ export function tseMarketRows(): MarketRow[] {
     kind: "ir_fund",
     kindLabel:
       fund.kind === "retirement"
-        ? "بازنشستگی تکمیلی · صدور و ابطال"
+        ? "بازنشستگی تکمیلی"
         : WALLEX_KIND_LABELS.ir_fund,
     logoUrl: `mark:fund-${fund.kind}`,
     priceTmn: null,
