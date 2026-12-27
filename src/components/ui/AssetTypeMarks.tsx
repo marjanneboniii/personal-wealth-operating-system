@@ -376,6 +376,15 @@ export const AtashGoldMark = makeGoldFundMark("atash", "آتش", "#dc2626", "#7f
 export const EmeraldGoldMark = makeGoldFundMark("emerald", "امرالد", "#059669", "#064e3b", "#fef9c3", 11);
 export const DornaGoldMark = makeGoldFundMark("dorna", "درنا", "#2563eb", "#1e3a8a", "#fde68a", 13);
 export const GoldaGoldMark = makeGoldFundMark("golda", "گلدا", "#e11d48", "#881337", "#fef08a", 13);
+export const MehrgoldGoldMark = makeGoldFundMark("mehrgold", "مهرگلد", "#b45309", "#713f12", "#fef9c3", 10);
+export const ZariranGoldMark = makeGoldFundMark("zariran", "زریران", "#0f766e", "#134e4a", "#fde68a", 10.5);
+export const GholakGoldMark = makeGoldFundMark("gholak", "قلک گلد", "#7e22ce", "#3b0764", "#fef08a", 9.6);
+export const DafinehGoldMark = makeGoldFundMark("dafineh", "دفینه", "#92400e", "#451a03", "#fef08a", 11.5);
+export const MirasGoldMark = makeGoldFundMark("miras", "میراث", "#1d4ed8", "#1e3a8a", "#fde68a", 11.5);
+export const HamyanGoldMark = makeGoldFundMark("hamyan", "همیان", "#047857", "#064e3b", "#fef9c3", 11.5);
+export const NeginFarsGoldMark = makeGoldFundMark("neginfars", "نگین", "#0e7490", "#083344", "#fde68a", 12);
+export const JamGoldMark = makeGoldFundMark("jam", "جام", "#be123c", "#4c0519", "#fef08a", 13.5);
+export const RosegoldGoldMark = makeGoldFundMark("rosegold", "رزگلد", "#be185d", "#831843", "#ffe4e6", 11);
 
 /** اندوخته آگاه — foresight eye mark on sky plate. */
 export function AndookhtehAgahMark({
@@ -691,6 +700,15 @@ export const FUND_SYMBOL_MARKS: Record<string, (props: MarkProps) => React.JSX.E
   "امرالد": EmeraldGoldMark,
   "درنا": DornaGoldMark,
   "گلدا": GoldaGoldMark,
+  "مهرگلد": MehrgoldGoldMark,
+  "زریران": ZariranGoldMark,
+  "قلک گلد": GholakGoldMark,
+  "دفینه": DafinehGoldMark,
+  "میراث": MirasGoldMark,
+  "همیان": HamyanGoldMark,
+  "نگین فارس": NeginFarsGoldMark,
+  "جام": JamGoldMark,
+  "رزگلد": RosegoldGoldMark,
   "اندوخته آگاه": AndookhtehAgahMark,
   "کاریز": KarizMark,
   "آینده‌ساز": AyandehSazFarabiMark,

@@ -69,6 +69,15 @@ export const FUND_CATALOG: readonly FundSeed[] = [
   { symbol: "امرالد", name: "صندوق طلای امرالد", kind: "gold" },
   { symbol: "درنا", name: "صندوق طلای درنا", kind: "gold" },
   { symbol: "گلدا", name: "صندوق طلای گلدا", kind: "gold" },
+  { symbol: "مهرگلد", name: "صندوق طلای مهرگلد", kind: "gold" },
+  { symbol: "زریران", name: "صندوق طلای زریران", kind: "gold" },
+  { symbol: "قلک گلد", name: "صندوق طلای قلک گلد", kind: "gold" },
+  { symbol: "دفینه", name: "صندوق طلای دفینه", kind: "gold" },
+  { symbol: "میراث", name: "صندوق طلای میراث", kind: "gold" },
+  { symbol: "همیان", name: "صندوق طلای همیان", kind: "gold" },
+  { symbol: "نگین فارس", name: "صندوق طلای نگین فارس", kind: "gold" },
+  { symbol: "جام", name: "صندوق طلای جام", kind: "gold" },
+  { symbol: "رزگلد", name: "صندوق طلای رزگلد", kind: "gold" },
 
   // ── صندوق‌های درآمد ثابت ──
   { symbol: "اعتماد", name: "صندوق اعتماد آفرین پارسیان", kind: "fixed_income" },
