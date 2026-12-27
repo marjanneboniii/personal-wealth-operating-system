@@ -1529,44 +1529,207 @@
   border-radius: 11px;
 }
 
-/* ── Add Account Form (MoneyAccountForm — Kashi 2.0 Section-by-Section) ── */
+/* ── Add Account Form (MoneyAccountForm — Kashi 2.0 Redesigned Web & PWA) ── */
 .maf-root {
-  --maf-tone: #2d64b3;
+  --maf-tone: #2563eb;
+  --maf-card-from: #1e40af;
+  --maf-card-to: #3b82f6;
   display: grid;
-  gap: 0.95rem;
+  gap: 0.9rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: clip;
 }
+.maf-root *,
+.maf-root *::before,
+.maf-root *::after {
+  box-sizing: border-box;
+}
+
+/* Live visual account card */
+.maf-live-card {
+  position: relative;
+  display: grid;
+  gap: 1.1rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1.05rem 1.1rem;
+  border-radius: 20px;
+  overflow: hidden;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--maf-card-from), var(--maf-card-to));
+  box-shadow:
+    0 14px 30px -16px color-mix(in srgb, var(--maf-card-from) 75%, #000),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: background 240ms var(--ease), box-shadow 240ms var(--ease);
+}
+.maf-live-glow {
+  position: absolute;
+  inset-inline-start: -22%;
+  top: -45%;
+  width: 68%;
+  height: 150%;
+  border-radius: 999px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.24), transparent 68%);
+}
+.maf-live-top {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.maf-live-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  flex: 1;
+}
+.maf-logo-plate {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+  padding: 3px;
+}
+.maf-logo-plate img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.maf-logo-plate.is-icon {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  box-shadow: none;
+}
+.maf-live-copy {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+}
+.maf-live-name {
+  font-size: var(--fs-md);
+  font-weight: 800;
+  line-height: 1.35;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.maf-live-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+}
+.maf-live-chip {
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+}
+.maf-live-tag {
+  flex-shrink: 0;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.96);
+  white-space: nowrap;
+}
+.maf-live-bottom {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.45rem 0.85rem;
+  min-width: 0;
+  padding-top: 0.2rem;
+}
+.maf-live-bal-block {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.maf-live-bal-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.8);
+}
+.maf-live-bal {
+  font-size: 1.35rem;
+  font-weight: 900;
+  line-height: 1.2;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+.maf-live-eq {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  overflow-wrap: anywhere;
+}
+
+/* Sections */
 .maf-section {
   display: grid;
-  gap: 0.8rem;
+  gap: 0.85rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 0.95rem 1rem;
   border-radius: 18px;
   border: 1px solid var(--border);
   background: var(--surface);
   box-shadow: var(--card-lift);
+  overflow: hidden;
 }
 .maf-section-tinted {
-  border-color: color-mix(in srgb, var(--maf-tone) 28%, var(--border));
+  border-color: color-mix(in srgb, var(--maf-tone) 30%, var(--border));
   background:
-    radial-gradient(90% 90% at 100% 0%, color-mix(in srgb, var(--maf-tone) 10%, transparent), transparent 60%),
-    linear-gradient(174deg, color-mix(in srgb, var(--maf-tone) 5%, var(--surface)), var(--surface) 60%);
+    radial-gradient(95% 95% at 100% 0%, color-mix(in srgb, var(--maf-tone) 10%, transparent), transparent 62%),
+    linear-gradient(176deg, color-mix(in srgb, var(--maf-tone) 5%, var(--surface)), var(--surface) 60%);
 }
 .maf-sec-head {
   display: flex;
   align-items: flex-start;
   gap: 0.65rem;
+  min-width: 0;
 }
 .maf-step {
   display: inline-grid;
   place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1.8rem;
+  height: 1.8rem;
   flex-shrink: 0;
-  border-radius: 9px;
-  background: linear-gradient(135deg, var(--maf-tone), color-mix(in srgb, var(--maf-tone) 75%, #000));
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--maf-tone), color-mix(in srgb, var(--maf-tone) 72%, #000));
   color: #ffffff;
   font-size: var(--fs-xs);
   font-weight: 800;
-  box-shadow: 0 4px 10px -4px var(--maf-tone);
+  box-shadow: 0 5px 12px -5px var(--maf-tone);
 }
 .maf-sec-title {
   margin: 0;
@@ -1576,16 +1739,18 @@
   line-height: 1.4;
 }
 .maf-sec-sub {
-  margin-top: 0.1rem;
+  margin: 0.1rem 0 0;
   font-size: 11.5px;
   color: var(--text-3);
   line-height: 1.5;
 }
 
+/* Section 1: Kind cards */
 .maf-kind-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.55rem;
+  min-width: 0;
 }
 @media (min-width: 560px) {
   .maf-kind-grid {
@@ -1593,39 +1758,43 @@
   }
 }
 .maf-kind-card {
-  --kind-tone: #2d64b3;
+  --kind-tone: #2563eb;
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 0.6rem;
-  min-height: 4.3rem;
-  padding: 0.65rem 0.7rem;
+  gap: 0.58rem;
+  min-width: 0;
+  min-height: 4.35rem;
+  padding: 0.65rem 0.68rem;
   border-radius: 15px;
-  border: 1px solid color-mix(in srgb, var(--kind-tone) 22%, var(--border));
-  background: linear-gradient(165deg, color-mix(in srgb, var(--kind-tone) 7%, var(--surface)), var(--surface) 65%);
+  border: 1px solid color-mix(in srgb, var(--kind-tone) 24%, var(--border));
+  background: linear-gradient(165deg, color-mix(in srgb, var(--kind-tone) 8%, var(--surface)), var(--surface) 66%);
   text-align: start;
   cursor: pointer;
   touch-action: manipulation;
   transition: border-color var(--motion-micro) var(--ease), transform var(--motion-micro) var(--ease), box-shadow var(--motion-micro) var(--ease);
 }
 .maf-kind-card:hover {
-  border-color: color-mix(in srgb, var(--kind-tone) 50%, var(--border));
+  border-color: color-mix(in srgb, var(--kind-tone) 54%, var(--border));
   transform: translateY(-1px);
 }
 .maf-kind-card[data-on] {
   border-color: var(--kind-tone);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--kind-tone) 17%, var(--surface)), color-mix(in srgb, var(--kind-tone) 6%, var(--surface)));
-  box-shadow: inset 0 0 0 1px var(--kind-tone), 0 8px 16px -12px var(--kind-tone);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--kind-tone) 18%, var(--surface)), color-mix(in srgb, var(--kind-tone) 7%, var(--surface)));
+  box-shadow: inset 0 0 0 1px var(--kind-tone), 0 8px 18px -12px var(--kind-tone);
 }
 .maf-kind-icon {
   display: inline-grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 2.1rem;
+  height: 2.1rem;
   flex-shrink: 0;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--kind-tone) 15%, var(--surface));
-  color: color-mix(in srgb, var(--kind-tone) 82%, var(--text));
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--kind-tone) 16%, var(--surface));
+  color: color-mix(in srgb, var(--kind-tone) 88%, var(--text));
+}
+.dark .maf-kind-icon {
+  color: color-mix(in srgb, var(--kind-tone) 60%, #ffffff);
 }
 .maf-kind-card[data-on] .maf-kind-icon {
   background: var(--kind-tone);
@@ -1640,17 +1809,18 @@
   font-size: var(--fs-xs);
   font-weight: 800;
   color: var(--text);
-  line-height: 1.4;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
 }
 .maf-kind-copy small {
   font-size: 10.5px;
   color: var(--text-3);
-  line-height: 1.45;
+  line-height: 1.42;
 }
 .maf-kind-check {
   position: absolute;
-  inset-inline-end: 0.45rem;
-  top: 0.45rem;
+  inset-inline-end: 0.42rem;
+  top: 0.42rem;
   display: inline-grid;
   place-items: center;
   width: 1.15rem;
@@ -1660,21 +1830,124 @@
   color: #ffffff;
 }
 
+/* Section 2: Quick-pick brand logo grids */
+.maf-quick-stack {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+.maf-quick-block {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.maf-quick-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.maf-quick-badge {
+  padding: 0.06rem 0.42rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, #dc2626 14%, var(--surface));
+  color: #b91c1c;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+.dark .maf-quick-badge {
+  background: color-mix(in srgb, #ef4444 22%, var(--surface));
+  color: #fca5a5;
+}
+.maf-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  min-width: 0;
+}
+@media (min-width: 440px) {
+  .maf-quick-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.maf-quick-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.4rem 0.55rem;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color var(--motion-micro) var(--ease), background var(--motion-micro) var(--ease), transform var(--motion-micro) var(--ease), box-shadow var(--motion-micro) var(--ease);
+}
+.maf-quick-chip:hover {
+  border-color: color-mix(in srgb, var(--maf-tone) 48%, var(--border));
+  transform: translateY(-1px);
+}
+.maf-quick-chip[data-on] {
+  border-color: var(--maf-tone);
+  background: color-mix(in srgb, var(--maf-tone) 13%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--maf-tone), 0 6px 14px -10px var(--maf-tone);
+}
+.maf-quick-chip.is-foreign[data-on] {
+  border-color: var(--maf-card-from);
+  background: color-mix(in srgb, var(--maf-card-from) 12%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--maf-card-from), 0 6px 14px -10px var(--maf-card-from);
+}
+.maf-quick-logo {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  padding: 2px;
+  overflow: hidden;
+}
+.maf-quick-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.maf-quick-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
 .maf-picker-wrap {
   display: grid;
   gap: 0.35rem;
+  min-width: 0;
 }
 
+/* Currency pills */
 .maf-currency-grid {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
+  min-width: 0;
 }
 .maf-currency-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.42rem;
-  min-height: 2.5rem;
+  min-height: 42px;
   padding: 0.3rem 0.78rem;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -1693,8 +1966,8 @@
 }
 .maf-currency-pill[data-on] {
   border-color: var(--maf-tone);
-  background: color-mix(in srgb, var(--maf-tone) 15%, var(--surface));
-  color: color-mix(in srgb, var(--maf-tone) 82%, var(--text));
+  background: color-mix(in srgb, var(--maf-tone) 14%, var(--surface));
+  color: color-mix(in srgb, var(--maf-tone) 88%, var(--text));
   box-shadow: inset 0 0 0 1px var(--maf-tone);
 }
 .dark .maf-currency-pill[data-on] {
@@ -1706,19 +1979,64 @@
 }
 .maf-hint {
   margin: 0;
-  padding: 0.45rem 0.7rem;
-  border-radius: 10px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 11px;
   background: color-mix(in srgb, var(--maf-tone) 9%, var(--sunken));
   color: var(--text-2);
   font-size: 11px;
   line-height: 1.6;
 }
 
+/* Section 3 & 4: Fields */
+.maf-fields-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-width: 0;
+}
+@media (min-width: 560px) {
+  .maf-fields-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.maf-field-wrap {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.maf-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.maf-auto-pill {
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--positive) 14%, var(--surface));
+  color: var(--positive);
+  font-size: 10px;
+  font-weight: 800;
+}
+.maf-reset-name {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--maf-tone);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .maf-cost-box {
   padding: 0.75rem 0.85rem;
   border-radius: 14px;
-  border: 1px solid color-mix(in srgb, #b87a1a 28%, var(--border));
-  background: color-mix(in srgb, #b87a1a 7%, var(--sunken));
+  border: 1px solid color-mix(in srgb, #c27803 30%, var(--border));
+  background: color-mix(in srgb, #c27803 8%, var(--sunken));
 }
 
 .maf-actions .btn {
@@ -1727,17 +2045,21 @@
   font-weight: 800;
 }
 
+/* Section 5: Confirmation Preview */
 .maf-preview-card {
   position: relative;
   overflow: hidden;
   display: grid;
   gap: 0.85rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 1rem;
   border-radius: 18px;
-  border: 1.5px solid color-mix(in srgb, var(--maf-tone) 40%, var(--border));
+  border: 1.5px solid color-mix(in srgb, var(--maf-card-from) 42%, var(--border));
   background:
-    radial-gradient(95% 95% at 100% 0%, color-mix(in srgb, var(--maf-tone) 13%, transparent), transparent 58%),
-    linear-gradient(172deg, color-mix(in srgb, var(--maf-tone) 7%, var(--surface)), var(--surface) 60%);
+    radial-gradient(95% 95% at 100% 0%, color-mix(in srgb, var(--maf-card-from) 12%, transparent), transparent 58%),
+    linear-gradient(172deg, color-mix(in srgb, var(--maf-card-from) 6%, var(--surface)), var(--surface) 60%);
   box-shadow: var(--shadow-sm);
 }
 .maf-preview-card::before {
@@ -1747,7 +2069,7 @@
   top: 0;
   height: 3.5px;
   border-radius: 0 0 999px 999px;
-  background: var(--maf-tone);
+  background: linear-gradient(90deg, var(--maf-card-from), var(--maf-card-to));
 }
 .maf-preview-banner {
   display: flex;
@@ -1769,17 +2091,20 @@
 .maf-preview-body {
   display: grid;
   gap: 0.75rem;
+  min-width: 0;
 }
 .maf-preview-id {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  min-width: 0;
 }
 .maf-preview-name {
   display: block;
   font-size: var(--fs-md);
   font-weight: 800;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 .maf-preview-cur {
   display: inline-flex;

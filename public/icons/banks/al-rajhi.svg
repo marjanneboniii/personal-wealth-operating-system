@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="بانک الراجحی">
+  <rect width="64" height="64" rx="16" fill="#1E3A8A"/>
+  <path d="M20 38V22h10l6 10-6 6H20z" fill="#fff"/>
+  <path d="M35 22h9v16h-9l5-8z" fill="#38BDF8"/>
+  <text x="32" y="53" text-anchor="middle" font-family="Vazirmatn,Tahoma,sans-serif" font-size="7.5" font-weight="700" fill="#fff">ریال عربستان</text>
+</svg>

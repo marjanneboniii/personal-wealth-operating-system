@@ -188,18 +188,71 @@ export type TransferAccount = {
 };
 
 const TOMAN_UNITS: ReadonlySet<string> = new Set(["IRT", "IRR"]);
-const FIAT_UNITS: ReadonlySet<string> = new Set(["IRT", "IRR", "USD", "EUR", "AED", "TRY", "GBP"]);
+const FIAT_UNITS: ReadonlySet<string> = new Set(["IRT", "IRR", "USD", "EUR", "AED", "TRY", "GBP", "OMR", "SAR", "KWD"]);
+const FOREIGN_PAYOUT_STABLES: ReadonlySet<string> = new Set(["USDT", "USDC"]);
+const FOREIGN_BANK_OR_CARD_NAMES: ReadonlySet<string> = new Set([
+  "ویزا",
+  "مستر کارت",
+  "مسترکارت",
+  "پی پال",
+  "پی‌پال",
+  "وایز",
+  "رولوت",
+  "پایونیر",
+  "آمریکن اکسپرس",
+  "بانک مسقط",
+  "امارات ان‌بی‌دی",
+  "بانک الراجحی",
+  "زراعت بانک",
+  "دویچه بانک",
+  "اچ‌اس‌بی‌سی",
+]);
+
+function isForeignBankOrCard(account: TransferAccount): boolean {
+  const sym = (account.symbol ?? "").trim().toUpperCase();
+  if (sym && FIAT_UNITS.has(sym) && !TOMAN_UNITS.has(sym)) return true;
+  const wallet = canonicalWalletName(account.walletName);
+  const name = (account.name ?? "").trim();
+  if (wallet && FOREIGN_BANK_OR_CARD_NAMES.has(wallet)) return true;
+  for (const label of FOREIGN_BANK_OR_CARD_NAMES) {
+    if (name.includes(label)) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether `from` → `to` is an allowed crypto-to-foreign-bank payout:
+ * strictly USDT or USDC held in a self-custody crypto wallet or a foreign
+ * exchange (never an Iranian domestic exchange) sent to a Visa card or
+ * foreign/Arab bank account.
+ */
+export function isAllowedWalletPayout(from: TransferAccount, to: TransferAccount): boolean {
+  const fromSymbol = (from.symbol ?? "").trim().toUpperCase();
+  const toSymbol = (to.symbol ?? "").trim().toUpperCase();
+  const where = venueTypeOf(from);
+  return (
+    FOREIGN_PAYOUT_STABLES.has(fromSymbol) &&
+    (isSelfCustody(where) || where === "foreign_exchange") &&
+    isForeignBankOrCard(to) &&
+    !TOMAN_UNITS.has(toSymbol)
+  );
+}
 
 /**
  * Where money may be moved — «انتقال».
  *
  *   • Toman moves between Toman bank accounts, the Toman held at an Iranian
  *     exchange and the Toman held at a brokerage, in every direction — never
- *     to a crypto wallet, a foreign exchange or a cash box. It is also paid
- *     INTO a life policy's savings account (wallet kind `insurance`).
- *   • A coin or a tokenised asset (Tether included) goes to the SAME asset
- *     held at an exchange or a wallet — never into Toman, a bank or a
- *     brokerage — and only on a network that place supports.
+ *     to a crypto wallet, a foreign exchange, a Visa/foreign card, an Arab or
+ *     foreign bank, or a cash box. It is also paid INTO a life policy's
+ *     savings account (wallet kind `insurance`).
+ *   • Foreign fiat and Visa/foreign cards never transfer into or out of Toman.
+ *   • Only USDT and USDC held in a self-custody crypto wallet or a foreign
+ *     exchange may transfer to a Visa card or Arab/foreign bank account. ETH,
+ *     BTC, other coins, and USDT/USDC held at Iranian exchanges are blocked.
+ *   • Otherwise, a coin or a tokenised asset (Tether included) goes to the
+ *     SAME asset held at an exchange or a wallet — never into Toman, a bank
+ *     or a brokerage — and only on a network that place supports.
  *
  * Returns a Persian reason, or `null` when the move is allowed.
  */
@@ -210,16 +263,36 @@ export function transferDestinationError(
 ): string | null {
   const fromSymbol = (from.symbol ?? "").trim().toUpperCase();
   const toSymbol = (to.symbol ?? "").trim().toUpperCase();
+  const fromIsToman = TOMAN_UNITS.has(fromSymbol);
+  const toIsToman = TOMAN_UNITS.has(toSymbol);
 
-  if (TOMAN_UNITS.has(fromSymbol)) {
-    if (!TOMAN_UNITS.has(toSymbol)) return "تومان فقط به حساب تومانی منتقل می‌شود.";
+  if (fromIsToman) {
+    if (!toIsToman || isForeignBankOrCard(to)) return "تومان فقط به حساب تومانی منتقل می‌شود.";
     if (isTomanBankAccount(to) || isTomanExchangeAccount(to) || isTomanBrokerAccount(to)) return null;
     // A life policy's savings (اندوخته): the saved part of each premium is paid into it.
     if ((to.walletKind ?? "").trim().toLowerCase() === "insurance") return null;
     return "تومان فقط بین حساب بانکی، تومانِ صرافی داخلی و تومانِ کارگزاری منتقل می‌شود.";
   }
 
-  if (!fromSymbol || FIAT_UNITS.has(fromSymbol)) return venueTransferError(toSymbol, to, networks);
+  if (isForeignBankOrCard(from) && toIsToman) {
+    return "انتقال از حساب ویزا یا بانک خارجی به حساب تومانی مجاز نیست.";
+  }
+
+  if (!fromSymbol || FIAT_UNITS.has(fromSymbol)) {
+    if (toIsToman && FIAT_UNITS.has(fromSymbol)) {
+      return "انتقال از حساب ارزی به حساب تومانی مجاز نیست.";
+    }
+    return venueTransferError(toSymbol, to, networks);
+  }
+
+  // Crypto / tokenised asset → Visa or Arab/foreign bank account
+  if (isForeignBankOrCard(to)) {
+    if (isAllowedWalletPayout(from, to)) return null;
+    if (FOREIGN_PAYOUT_STABLES.has(fromSymbol)) {
+      return "انتقال تتر یا یو اس دی کوین به حساب ویزا و بانک خارجی فقط از کیف پول‌های کریپتویی و صرافی‌های خارجی مجاز است.";
+    }
+    return "انتقال اتریوم، بیت‌کوین و سایر رمزارزها به حساب ویزا یا بانک خارجی مجاز نیست؛ فقط تتر و یو اس دی کوین از کیف پول‌های کریپتویی و صرافی‌های خارجی مجاز است.";
+  }
 
   if (toSymbol !== fromSymbol) return "رمزارز و دارایی توکنیزه فقط به همان دارایی در صرافی یا کیف پول دیگر منتقل می‌شود.";
   const kind = (to.walletKind ?? "").trim().toLowerCase();

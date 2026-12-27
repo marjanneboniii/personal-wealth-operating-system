@@ -1,8 +1,14 @@
 import { normalizeBankName } from "@/features/bankImport/matching";
 import { normalizeBankText } from "@/features/bankImport/parser";
 
-/** `foreign`: a foreign account, card or payment service — held in US dollars, shown in Toman. */
-export type SetupBankOption = { name: string; value: string; logo: string; foreign: boolean };
+/** `foreign`: a foreign account, card or payment service — held in its own currency (default USD). */
+export type SetupBankOption = {
+  name: string;
+  value: string;
+  logo: string;
+  foreign: boolean;
+  currency?: string;
+};
 
 // The institutions in the supplied reference, in display order. Bitcoin is
 // intentionally excluded: it belongs to the separate crypto holdings step.
@@ -49,27 +55,66 @@ const entries = [
   ["پایونیر", "payoneer"],
   ["وایز", "wise"],
   ["رولوت", "revolut"],
+  ["بانک مسقط", "bank-muscat"],
+  ["امارات ان‌بی‌دی", "emirates-nbd"],
+  ["بانک الراجحی", "al-rajhi"],
+  ["زراعت بانک", "ziraat-bank"],
+  ["دویچه بانک", "deutsche-bank"],
+  ["اچ‌اس‌بی‌سی", "hsbc"],
 ] as const;
 
-// Foreign accounts, cards and payment services: their balance is in US dollars.
-const FOREIGN = new Set(["american-express", "mastercard", "paypal", "visa", "payoneer", "wise", "revolut"]);
+// Foreign accounts, cards and payment services: their native currency is locked per institution.
+const FOREIGN_CURRENCY: Record<string, string> = {
+  "american-express": "USD",
+  mastercard: "USD",
+  paypal: "USD",
+  visa: "USD",
+  payoneer: "USD",
+  wise: "USD",
+  revolut: "USD",
+  "bank-muscat": "OMR",
+  "emirates-nbd": "AED",
+  "al-rajhi": "SAR",
+  "ziraat-bank": "TRY",
+  "deutsche-bank": "EUR",
+  hsbc: "GBP",
+};
 
 const referenceLogos = new Set(["abank", "american-express", "paypal", "tobank", "farda", "mastercard"]);
-const brandLogos = new Set(["visa", "payoneer", "wise", "revolut"]);
+const brandLogos = new Set([
+  "visa",
+  "payoneer",
+  "wise",
+  "revolut",
+  "bank-muscat",
+  "emirates-nbd",
+  "al-rajhi",
+  "ziraat-bank",
+  "deutsche-bank",
+  "hsbc",
+]);
 export const SETUP_BANKS: readonly SetupBankOption[] = entries.map(([name, slug]) => ({
   name,
   value: normalizeBankName(name),
-  foreign: FOREIGN.has(slug),
+  foreign: slug in FOREIGN_CURRENCY,
+  currency: FOREIGN_CURRENCY[slug] ?? "IRT",
   logo: referenceLogos.has(slug) ? `/icons/banks/${slug}.png`
     : brandLogos.has(slug) ? `/icons/banks/${slug}.svg`
     : slug === "zarrinpal" ? `/ir-icons/payment-gateways/${slug}.svg`
     : `/ir-icons/banks/${slug}.svg`,
 }));
 
-/** True when the institution is a foreign account/card/payment service (USD balance). */
+/** True when the institution is a foreign account/card/payment service. */
 export function isForeignSetupBank(bankName: string) {
   const value = normalizeBankName(bankName);
   return SETUP_BANKS.some((bank) => bank.foreign && bank.value === value);
+}
+
+/** Native ISO currency for a foreign bank/card (e.g. OMR, AED, SAR, TRY, EUR, GBP, USD), or null for Iranian banks. */
+export function foreignBankCurrency(bankName: string): string | null {
+  const value = normalizeBankName(bankName);
+  const found = SETUP_BANKS.find((bank) => bank.foreign && bank.value === value);
+  return found?.currency ?? null;
 }
 
 export function searchSetupBanks(query: string) {

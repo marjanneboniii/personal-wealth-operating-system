@@ -87,6 +87,12 @@ export const CURRENCY_LABELS: Record<string, string> = {
   IRT: "تومان",
   IRR: "تومان",
   EUR: "یورو",
+  GBP: "پوند انگلیس",
+  AED: "درهم امارات",
+  OMR: "ریال عمان",
+  SAR: "ریال عربستان",
+  KWD: "دینار کویت",
+  TRY: "لیر ترکیه",
   ETH: "اتریوم",
   // Gold is held in grams: «۱۲۰ گرم طلای ۱۸ عیار», never «۱۲۰ GOLD18».
   GOLD18: "گرم طلای ۱۸ عیار",

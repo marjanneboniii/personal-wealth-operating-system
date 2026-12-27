@@ -4,9 +4,9 @@ import { test } from "node:test";
 import { SETUP_BANKS, isForeignSetupBank, isSuggestedBankAccountName, searchSetupBanks, suggestedBankAccountName } from "../src/features/setup/bankCatalog";
 import { validateSetupBankAccounts } from "../src/features/setup/bankAccounts";
 
-test("all 42 reference institutions have local logos and valid stored bank names, excluding Bitcoin", () => {
-  assert.equal(SETUP_BANKS.length, 42);
-  assert.equal(new Set(SETUP_BANKS.map((bank) => bank.value)).size, 42);
+test("all 48 reference institutions have local logos and valid stored bank names, excluding Bitcoin", () => {
+  assert.equal(SETUP_BANKS.length, 48);
+  assert.equal(new Set(SETUP_BANKS.map((bank) => bank.value)).size, 48);
   assert.ok(!SETUP_BANKS.some((bank) => /bitcoin|بیت\s*کوین/i.test(bank.name)));
   for (const bank of SETUP_BANKS) {
     assert.ok(existsSync(`public${bank.logo}`), bank.name);
@@ -19,7 +19,7 @@ test("bank search tolerates Persian and Arabic letters, spaces and half spaces",
   assert.equal(searchSetupBanks("قرض الحسنه").length, 2);
   assert.equal(searchSetupBanks("بلو بانک")[0].name, "بلوبانک");
   assert.equal(searchSetupBanks("ناشناخته").length, 0);
-  assert.equal(searchSetupBanks("").length, 42);
+  assert.equal(searchSetupBanks("").length, 48);
 });
 
 test("automatic account names remain unique for multiple accounts at the same bank", () => {

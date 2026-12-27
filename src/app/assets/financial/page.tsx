@@ -1,8 +1,13 @@
 import Link from "next/link";
+import { and, eq, isNull } from "drizzle-orm";
 import { ensureAuth } from "@/lib/authGuard";
+import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/db";
+import { accounts, assets, assetClasses } from "@/db/schema";
 import { seedIfEmpty } from "@/db/seed";
 import { getPortfolioValuation, listRegisteredWithoutHoldings } from "@/features/portfolio/service";
 import { getRealizedPnl } from "@/features/ledger/queries";
+import { isLiquidAccount } from "@/features/accounts/classification";
 import { EmptyState, Section, SectionLink } from "@/components/ui/Card";
 import FormattedMoney from "@/components/ui/FormattedMoney";
 import Icon from "@/components/ui/Icon";
@@ -11,10 +16,11 @@ import ModuleHeader from "@/components/money/ModuleHeader";
 import HoldingsTable from "@/components/assets/HoldingsTable";
 import AllocationBar from "@/components/assets/AllocationBar";
 import UnheldRegistrations from "@/components/assets/UnheldRegistrations";
+import CryptoAdjustModal, { type CryptoAdjustOption } from "@/components/assets/CryptoAdjustModal";
 import AssetValuationSummary, { valuationTotalsOf } from "@/components/assets/AssetValuationSummary";
 import { splitAssetFamilies } from "@/features/portfolio/assetFamilies";
 import { D, Decimal } from "@/domain/decimal";
-import { faCount, formatMoney, formatPct, toIrtMoney } from "@/lib/format";
+import { faCount, formatMoney, formatPct, todayIso, toIrtMoney } from "@/lib/format";
 import { getLatestUsdIrtRate } from "@/lib/fx";
 
 export const dynamic = "force-dynamic";
@@ -58,15 +64,40 @@ const BUCKET_COLOR: Record<string, string> = {
 export default async function FinancialAssetsPage() {
   await ensureAuth();
   await seedIfEmpty();
+  const user = await getCurrentUser();
 
-  const [valuation, pnl, fx, unheld] = await Promise.all([
+  const [valuation, pnl, fx, unheld, cryptoAccountRows] = await Promise.all([
     getPortfolioValuation(),
     getRealizedPnl(),
     getLatestUsdIrtRate(),
     // Registered identities with no position yet. They are OUTSIDE the
     // valuation (a registration is not a holding) and get their own list.
     listRegisteredWithoutHoldings(),
+    user?.id
+      ? db
+          .select({
+            id: accounts.id,
+            name: accounts.name,
+            symbol: assets.symbol,
+            classCode: assetClasses.code,
+          })
+          .from(accounts)
+          .innerJoin(assets, eq(assets.id, accounts.assetId))
+          .leftJoin(assetClasses, eq(assetClasses.id, assets.classId))
+          .where(
+            and(
+              eq(accounts.userId, user.id),
+              eq(accounts.type, "asset"),
+              eq(accounts.isActive, true),
+              isNull(accounts.deletedAt),
+              isNull(assets.deletedAt),
+            ),
+          )
+      : Promise.resolve([]),
   ]);
+  const cryptoAdjustOptions: CryptoAdjustOption[] = cryptoAccountRows
+    .filter((r) => (r.classCode ?? "").toLowerCase() === "crypto" && !isLiquidAccount({ symbol: r.symbol }))
+    .map((r) => ({ id: r.id, name: r.name, symbol: r.symbol }));
   const toIrt = (usd: string | number) => toIrtMoney(usd, fx.rate);
 
   const { financial } = splitAssetFamilies(valuation.assetValuations);
@@ -186,7 +217,10 @@ export default async function FinancialAssetsPage() {
               title={b.name}
               action={
                 b.name === "رمزارز" ? (
-                  <SectionLink href="/crypto" label="کیف‌های رمزارز" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CryptoAdjustModal options={cryptoAdjustOptions} today={todayIso()} />
+                    <SectionLink href="/crypto" label="کیف‌های رمزارز" />
+                  </div>
                 ) : (
                   <span className="muted num text-[length:var(--fs-xs)] money-nowrap" dir="rtl">
                     <FormattedMoney value={b.toman} />

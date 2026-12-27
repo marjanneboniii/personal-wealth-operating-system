@@ -222,7 +222,7 @@ export async function createWalletAction(input: { name: string; kind: string; no
     return { ok: false, message: "خطای احراز هویت: دسترسی رد شد" };
   }
 
-  const allowed = ["bank", "exchange", "hot", "cold", "cash", "fund"];
+  const allowed = ["bank", "exchange", "broker", "hot", "cold", "cash", "fund"];
   const name = input.name.trim();
   if (!name || !allowed.includes(input.kind)) return { ok: false, message: "نام و نوع حساب را بررسی کنید." };
   await db.insert(wallets).values({ name, kind: input.kind, note: input.note?.trim() || null, userId: user?.id ?? null } as any);
@@ -2868,4 +2868,53 @@ export async function fetchAnalyticsSummaryAction() {
     // Tracking must never fail the read.
   }
   return summary;
+}
+
+/**
+ * Adds forgotten/unrecorded quantity to an existing crypto holding with the
+ * user's average buy price (USD/unit), posting against equity 3020 and opening
+ * a FIFO cost-basis lot without touching cash, income, expense, or budgets.
+ */
+export async function adjustCryptoHoldingAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  let user: any = null;
+  try {
+    const ctx = await getAuthContext();
+    if (ctx.hasAuth && !ctx.user) return { ok: false, message: loginRequiredMessage() };
+    user = ctx.user;
+  } catch (e: any) {
+    if (e?.message?.includes("Authentication/Database error")) {
+      return { ok: false, message: "خطای احراز هویت/پایگاه داده: دسترسی رد شد" };
+    }
+    return { ok: false, message: "خطای احراز هویت: دسترسی رد شد" };
+  }
+  if (!user?.id) return { ok: false, message: loginRequiredMessage() };
+
+  try {
+    const accountId = String(fd.get("accountId") ?? "").trim();
+    const extraQty = normalizeNumericInput(String(fd.get("extraQty") ?? ""), { decimal: true });
+    const avgBuyPriceUsd = normalizeNumericInput(String(fd.get("avgBuyPriceUsd") ?? ""), { decimal: true });
+    const entryDate = String(fd.get("entryDate") ?? "").trim() || todayIso();
+    const note = String(fd.get("note") ?? "").trim();
+
+    if (!isUuid(accountId)) return { ok: false, message: "دارایی رمزارزی معتبر نیست." };
+    await validateAccountOwnership(accountId, user.id);
+
+    const { adjustCryptoHoldingWithCostBasis } = await import("@/features/assets/adjustHolding");
+    const res = await adjustCryptoHoldingWithCostBasis({
+      userId: user.id,
+      accountId,
+      extraQty,
+      avgBuyPriceUsd,
+      entryDate,
+      note,
+    });
+    if (res.ok) {
+      refreshAll();
+      revalidatePath("/assets");
+      revalidatePath("/assets/financial");
+    }
+    return { ok: res.ok, message: res.message, entryId: res.entryId };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "خطا در ثبت موجودی فراموش‌شده" };
+  }
 }
