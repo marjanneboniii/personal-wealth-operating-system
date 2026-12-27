@@ -66,16 +66,14 @@ export default function SetupBankPicker({
   const groups: Array<{
     key: Exclude<PickerFilter, "all">;
     title: string;
-    badge: string;
     items: SetupBankOption[];
   }> = [
-    { key: "iran", title: "بانک‌ها و مؤسسات ایرانی", badge: "تومان", items: iranAll },
-    { key: "foreign_bank", title: "بانک‌های خارجی و عربی", badge: "ارز اختصاصی", items: foreignBankAll },
-    { key: "card_pay", title: "کارت‌ها و سرویس‌های پرداخت", badge: "دلار", items: cardPayAll },
+    { key: "iran", title: "بانک‌ها و مؤسسات ایرانی", items: iranAll },
+    { key: "foreign_bank", title: "بانک‌های خارجی و عربی", items: foreignBankAll },
+    { key: "card_pay", title: "کارت‌ها و سرویس‌های پرداخت", items: cardPayAll },
   ].filter((g) => (filter === "all" || filter === g.key) && g.items.length > 0) as Array<{
     key: Exclude<PickerFilter, "all">;
     title: string;
-    badge: string;
     items: SetupBankOption[];
   }>;
 
@@ -181,12 +179,10 @@ export default function SetupBankPicker({
               >
                 <div className="setup-bank-picker-groupHead">
                   <p className="setup-bank-picker-groupTitle">{group.title}</p>
-                  <span className="setup-bank-picker-groupBadge">{group.badge}</span>
                 </div>
                 <div className="setup-bank-picker-grid" role="group" aria-label={group.title}>
                   {group.items.map((bank) => {
                     const isSelected = value === bank.value;
-                    const cur = bank.currency ?? (bank.foreign ? "USD" : "IRT");
                     return (
                       <button
                         key={bank.value}
@@ -202,7 +198,6 @@ export default function SetupBankPicker({
                         <BankLogo bank={bank} />
                         <span className="setup-bank-picker-optCopy">
                           <span className="setup-bank-picker-optName">{bank.name}</span>
-                          <span className="setup-bank-picker-optCur">{currencyLabel(cur)}</span>
                         </span>
                         {isSelected && (
                           <span className="setup-bank-picker-check" aria-hidden="true">
