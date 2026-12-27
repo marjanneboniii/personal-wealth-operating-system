@@ -136,3 +136,44 @@ export function isSuggestedBankAccountName(name: string, bank?: SetupBankOption)
   const normalized = normalizeBankText(name);
   return normalized === bank.name || (normalized.startsWith(`${bank.name} `) && /^\d+$/.test(normalized.slice(bank.name.length + 1)));
 }
+
+const CARD_OR_PAYMENT_SLUGS = new Set([
+  "american-express",
+  "mastercard",
+  "paypal",
+  "visa",
+  "payoneer",
+  "wise",
+  "revolut",
+  "zarrinpal",
+]);
+
+const CARD_OR_PAYMENT_VALUES = new Set(
+  entries
+    .filter(([, slug]) => CARD_OR_PAYMENT_SLUGS.has(slug))
+    .map(([name]) => normalizeBankName(name)),
+);
+
+/** Match a bank, card, or payment service by name (tolerates trailing number suffixes like «ویزا ۲»). */
+export function findSetupBankByName(name: string | null | undefined): SetupBankOption | null {
+  if (!name?.trim()) return null;
+  const exact = normalizeBankName(name);
+  const direct = SETUP_BANKS.find((bank) => bank.value === exact);
+  if (direct) return direct;
+  const stripped = exact.replace(/\s+[0-9۰-۹]+$/, "").trim();
+  if (stripped && stripped !== exact) {
+    return SETUP_BANKS.find((bank) => bank.value === stripped) ?? null;
+  }
+  return null;
+}
+
+/** Local official logo path for any bank, card, or payment service in SETUP_BANKS. */
+export function setupBankLogoFor(name: string | null | undefined): string | null {
+  return findSetupBankByName(name)?.logo ?? null;
+}
+
+/** True for cards and payment services (Visa, Mastercard, PayPal, Wise, Revolut, Payoneer, Zarrinpal). */
+export function isCardOrPaymentService(name: string | null | undefined): boolean {
+  const found = findSetupBankByName(name);
+  return found ? CARD_OR_PAYMENT_VALUES.has(found.value) : false;
+}

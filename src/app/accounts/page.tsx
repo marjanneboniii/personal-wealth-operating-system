@@ -1,4 +1,7 @@
 import BankIdentifiers from "@/components/transactions/BankIdentifiers";
+import type { CSSProperties } from "react";
+import { BnplLogo, resolveBnplBrand } from "@/components/planning/PaymentBrandMark";
+import { listBnplCreditLines } from "@/features/planning/bnplCreditService";
 import {listSmsBankAccounts,listBankIdentifiers} from "@/features/bankImport/identifiers";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import Link from "next/link";
@@ -25,12 +28,13 @@ import { resolveAssetLogoDetailed } from "@/features/branding/assetLogo";
 import MoneyAccountForm from "@/components/forms/MoneyAccountForm";
 import { ACCOUNT_TYPE_LABELS, type AccountType } from "@/domain/accounting";
 import { D, Decimal } from "@/domain/decimal";
-import { faCount, persianAssetName, formatMoney, formatPct, toIrtMoney, toFaDigits } from "@/lib/format";
+import { faCount, persianAssetName, formatMoney, formatPct, sumToman, toIrtMoney, toFaDigits } from "@/lib/format";
 import { getLatestUsdIrtRate } from "@/lib/fx";
 import { getUserProMode } from "@/features/preferences/service";
 import AccountListItem from "@/components/accounts/AccountListItem";
 import DeleteAccountButton from "@/components/accounts/DeleteAccountButton";
 import { walletLogoFor } from "@/features/setup/holdingWallets";
+import { isCardOrPaymentService, setupBankLogoFor } from "@/features/setup/bankCatalog";
 import { listReconciliation } from "@/features/reconcile/service";
 import { listTradingAccounts, TRADING_STALE_DAYS } from "@/features/trading/service";
 import TradingAccountCard from "@/components/accounts/TradingAccountCard";
@@ -68,9 +72,10 @@ function cleanDisplayName(value: string): string {
  */
 function walletSubtitleOf(wallet: { name: string | null; kind: string | null; institution: string | null; network: string | null } | undefined) {
   if (!wallet) return null;
-  const kindLabel = wallet.kind === "broker" ? "" : (WALLET_KIND[wallet.kind ?? ""] ?? wallet.kind ?? "");
   const title = wallet.name ?? "";
   const detail = wallet.institution ?? wallet.network ?? "";
+  const isCardPay = isCardOrPaymentService(title) || isCardOrPaymentService(detail);
+  const kindLabel = wallet.kind === "broker" || isCardPay ? "" : (WALLET_KIND[wallet.kind ?? ""] ?? wallet.kind ?? "");
   const detailAddsAnything = !!detail && detail !== title && !title.includes(detail);
   const kindAddsAnything = !!kindLabel && !title.includes(kindLabel) && kindLabel !== detail;
   const parts = [kindAddsAnything ? kindLabel : null, detailAddsAnything ? detail : null]
@@ -94,6 +99,7 @@ export default async function AccountsPage() {
     cookieStore,
     bankProfileAccounts,
     bankProfileIdentifiers,
+    bnplLines,
   ] = await Promise.all([
     getUserProMode(userId),
     listMoneyAccountCurrencies(),
@@ -119,6 +125,7 @@ export default async function AccountsPage() {
     cookies(),
     listSmsBankAccounts(user.id),
     listBankIdentifiers(user.id),
+    listBnplCreditLines(userId).catch(() => []),
   ]);
   const reconcileMismatchCount = reconcileRows.filter((r) => r.state === "mismatch").length;
   const fxRate = fx.rate && Number(fx.rate) > 0 ? String(fx.rate) : null;
@@ -273,6 +280,8 @@ export default async function AccountsPage() {
     if (i.kind === "card" && i.suffix && !cardTail.has(i.accountId)) cardTail.set(i.accountId, `•• ${toFaDigits(i.suffix.slice(-4))}`);
   }
 
+  const bnplTotalLimit = sumToman(bnplLines.map((l) => l.creditLimitToman));
+  const bnplTotalAvail = sumToman(bnplLines.map((l) => l.availableToman));
   const irtShare = totalToman && totalToman.gt(0) ? irtToman.div(totalToman).mul(100).toNumber() : null;
   return (
     <div className="accounts-page mny-page">
@@ -433,8 +442,13 @@ export default async function AccountsPage() {
                   ? w.meta.kind
                   : "bank";
               const kindBadge = WALLET_KIND[kindKey] ?? (kindKey === "broker" ? "کارگزاری" : "بانک");
-              // A known crypto wallet (بیت‌پین، لجر، متامسک…) shows its own local logo.
-              const walletLogo = w.meta ? walletLogoFor(w.meta.name) : null;
+              // A known crypto wallet (بیت‌پین، لجر، متامسک…) or any bank/card/payment
+              // service from SETUP_BANKS (ویزا، مسترکارت، پی‌پال، الراجحی…) shows its own official local logo.
+              const walletLogo =
+                (w.meta ? walletLogoFor(w.meta.name) : null) ??
+                setupBankLogoFor(w.meta?.institution) ??
+                setupBankLogoFor(w.name) ??
+                setupBankLogoFor(first.name);
               const useWalletMark =
                 !!walletLogo || resolveAssetLogoDetailed({ assetType: logoType, brandName, name: w.name }).source === "persianlabs";
               // A single account at an exchange/wallet nests its currency/asset badge inside the venue logo.
@@ -585,6 +599,113 @@ export default async function AccountsPage() {
               );
             })}
           </ul>
+        )}
+      </Section>
+
+      <Section
+        title="اعتبارهای خرید"
+        hint="جدا از دارایی"
+        className="acct-bnpl-section"
+        action={<SectionLink href="/debts#bnpl" label={bnplLines.length > 0 ? "مدیریت" : "افزودن"} />}
+      >
+        {bnplLines.length === 0 ? (
+          <Link href="/debts#bnpl" className="acct-bnpl-empty">
+            <div className="acct-bnpl-empty-logos" aria-hidden="true">
+              <BnplLogo name="اسنپ‌پی" size={28} />
+              <BnplLogo name="دیجی‌پی" size={28} />
+              <BnplLogo name="ترب‌پی" size={28} />
+              <BnplLogo name="تارا" size={28} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[length:var(--fs-sm)] font-bold">اسنپ‌پی، دیجی‌پی، ترب‌پی و…</p>
+              <p className="muted text-[length:var(--fs-xs)]">فقط جهت نمایش اعتبار آزاد؛ بدون افزودن به دارایی خالص</p>
+            </div>
+            <span className="acct-bnpl-empty-cta">
+              ثبت اعتبار
+              <Icon name="chevronLeft" size={14} />
+            </span>
+          </Link>
+        ) : (
+          <div className="acct-bnpl-shell">
+            <div className="acct-bnpl-summary">
+              <div className="acct-bnpl-summary-meta">
+                <span>{faCount(bnplLines.length)} اعتبار فعال</span>
+                <span className="acct-bnpl-pill">جدا از دارایی</span>
+              </div>
+              <div className="acct-bnpl-summary-nums num" dir="rtl">
+                <div className="acct-bnpl-summary-item">
+                  <span>آزاد</span>
+                  <b style={{ color: "var(--positive)" }}>
+                    <FormattedMoney value={formatMoney(bnplTotalAvail, "IRT")} />
+                  </b>
+                </div>
+                <div className="acct-bnpl-summary-item">
+                  <span>سقف کل</span>
+                  <b>
+                    <FormattedMoney value={formatMoney(bnplTotalLimit, "IRT")} />
+                  </b>
+                </div>
+              </div>
+            </div>
+            <div className="acct-bnpl-grid">
+              {bnplLines.map((line) => {
+                const brand = resolveBnplBrand(line.providerName);
+                const tone = brand?.tone ?? "#2d64b3";
+                return (
+                  <Link
+                    key={line.id}
+                    href="/debts#bnpl"
+                    className="acct-bnpl-card"
+                    style={{ ["--bnpl-tone" as string]: tone } as CSSProperties}
+                  >
+                    <div className="acct-bnpl-card-top">
+                      <div className="acct-bnpl-card-id">
+                        <BnplLogo name={line.providerName} size={34} />
+                        <div className="min-w-0">
+                          <p className="acct-bnpl-card-name">{line.title}</p>
+                          <p className="acct-bnpl-card-sub">
+                            {line.providerName}
+                            {line.activePurchasesCount > 0
+                              ? ` · ${faCount(line.activePurchasesCount)} خرید فعال`
+                              : " · فقط نمایش"}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="acct-bnpl-card-chev" aria-hidden="true">
+                        <Icon name="chevronLeft" size={16} />
+                      </span>
+                    </div>
+                    <div className="bnpl-meter-wrap">
+                      <div
+                        className="bnpl-meter-track"
+                        role="progressbar"
+                        aria-valuenow={line.utilizationPct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                      >
+                        <span className="bnpl-meter-fill" style={{ width: `${line.utilizationPct}%` }} />
+                      </div>
+                      <span className="bnpl-meter-pct num">{faCount(line.utilizationPct)}٪ مصرف</span>
+                    </div>
+                    <div className="acct-bnpl-amounts">
+                      <div className="acct-bnpl-amt">
+                        <span>اعتبار آزاد</span>
+                        <b className="num" dir="rtl" style={{ color: "var(--positive)" }}>
+                          <FormattedMoney value={formatMoney(line.availableToman, "IRT")} />
+                        </b>
+                      </div>
+                      <div className="acct-bnpl-amt">
+                        <span>سقف اعتبار</span>
+                        <b className="num" dir="rtl">
+                          <FormattedMoney value={formatMoney(line.creditLimitToman, "IRT")} />
+                        </b>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
         )}
       </Section>
 

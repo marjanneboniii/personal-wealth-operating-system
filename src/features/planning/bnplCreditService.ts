@@ -16,6 +16,7 @@ export type BnplCreditLineView = {
   providerName: string;
   title: string;
   creditLimitToman: string;
+  initialUsedToman: string;
   usedToman: string;
   availableToman: string;
   utilizationPct: number;
@@ -32,6 +33,7 @@ export type UpsertBnplCreditLineInput = {
   providerName: string;
   title?: string | null;
   creditLimitToman: string;
+  initialUsedToman?: string | null;
   note?: string | null;
 };
 
@@ -81,6 +83,9 @@ export async function ensureBnplSchema(): Promise<void> {
         `),
       );
       await db.execute(
+        sql.raw(`ALTER TABLE bnpl_credit_lines ADD COLUMN IF NOT EXISTS initial_used_toman numeric(38,18) NOT NULL DEFAULT 0`),
+      );
+      await db.execute(
         sql.raw(`CREATE INDEX IF NOT EXISTS bnpl_credit_lines_user_idx ON bnpl_credit_lines(user_id)`),
       );
       await db.execute(
@@ -102,7 +107,7 @@ export async function listBnplCreditLines(userId: string | null | undefined): Pr
   try {
     await ensureBnplSchema();
     const res = await db.execute(sql`
-      SELECT id, provider_code, provider_name, title, credit_limit_toman, note, created_at
+      SELECT id, provider_code, provider_name, title, credit_limit_toman, COALESCE(initial_used_toman, 0) AS initial_used_toman, note, created_at
       FROM bnpl_credit_lines
       WHERE user_id = ${userId} AND deleted_at IS NULL AND status = 'active'
       ORDER BY created_at DESC
@@ -113,6 +118,7 @@ export async function listBnplCreditLines(userId: string | null | undefined): Pr
       provider_name: string;
       title: string;
       credit_limit_toman: string;
+      initial_used_toman: string | null;
       note: string | null;
       created_at: Date | string;
     }>;
@@ -173,7 +179,9 @@ export async function listBnplCreditLines(userId: string | null | undefined): Pr
 
     return rows.map((r) => {
       const limit = D(r.credit_limit_toman || "0");
-      const used = usedByLine.get(r.id) ?? Decimal.zero();
+      const initialUsed = D(r.initial_used_toman || "0");
+      const debtUsed = usedByLine.get(r.id) ?? Decimal.zero();
+      const used = initialUsed.add(debtUsed);
       const avail = limit.gt(used) ? limit.sub(used) : Decimal.zero();
       const pct = limit.gt(0) ? Math.min(100, Math.round(Number(used.div(limit).mul("100").toFixed(0)))) : 0;
       const next = nextDueByLine.get(r.id);
@@ -184,6 +192,7 @@ export async function listBnplCreditLines(userId: string | null | undefined): Pr
         providerName: r.provider_name,
         title: r.title,
         creditLimitToman: limit.toFixed(0),
+        initialUsedToman: initialUsed.toFixed(0),
         usedToman: used.toFixed(0),
         availableToman: avail.toFixed(0),
         utilizationPct: pct,
@@ -211,6 +220,10 @@ export async function upsertBnplCreditLine(
   const limit = D(input.creditLimitToman || "0");
   if (!limit.gt(0)) throw new Error("سقف اعتبار باید بیشتر از صفر باشد.");
 
+  const initialUsed = D(input.initialUsedToman?.trim() || "0");
+  if (initialUsed.lt(0)) throw new Error("مبلغ مصرف‌شده قبلی نمی‌تواند منفی باشد.");
+  if (initialUsed.gt(limit)) throw new Error("مبلغ مصرف‌شده قبلی نمی‌تواند بیشتر از سقف اعتبار باشد.");
+
   const title = (input.title?.trim() || `اعتبار خرید ${providerName}`).slice(0, 120);
   const note = input.note?.trim().slice(0, 300) || null;
 
@@ -228,6 +241,7 @@ export async function upsertBnplCreditLine(
           provider_name = ${providerName},
           title = ${title},
           credit_limit_toman = ${limit.toFixed(0)},
+          initial_used_toman = ${initialUsed.toFixed(0)},
           note = ${note},
           updated_at = now()
       WHERE id = ${input.id} AND user_id = ${userId}
@@ -236,8 +250,8 @@ export async function upsertBnplCreditLine(
   }
 
   const inserted = await db.execute(sql`
-    INSERT INTO bnpl_credit_lines (user_id, provider_code, provider_name, title, credit_limit_toman, note)
-    VALUES (${userId}, ${providerCode}, ${providerName}, ${title}, ${limit.toFixed(0)}, ${note})
+    INSERT INTO bnpl_credit_lines (user_id, provider_code, provider_name, title, credit_limit_toman, initial_used_toman, note)
+    VALUES (${userId}, ${providerCode}, ${providerName}, ${title}, ${limit.toFixed(0)}, ${initialUsed.toFixed(0)}, ${note})
     RETURNING id
   `);
   const id = (inserted.rows?.[0] as { id?: string } | undefined)?.id;
