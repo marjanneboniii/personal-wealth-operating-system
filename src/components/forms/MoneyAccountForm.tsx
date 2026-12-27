@@ -409,7 +409,7 @@ export default function MoneyAccountForm({
     qty.gt(0) && currency
       ? currency.symbol === "IRT"
         ? formatMoney(qty.toFixed(0), "IRT")
-        : `${qty.toString()} ${currency.symbol}`
+        : `${toFaDigits(qty.toString())} ${currencyLabel(currency.symbol)}`
       : currency?.symbol === "IRT"
         ? `${toFaDigits("0")} تومان`
         : currency
@@ -827,10 +827,10 @@ export default function MoneyAccountForm({
               <div className="maf-preview-balance">
                 <div className="min-w-0">
                   <span className="muted block text-[length:var(--fs-micro)]">موجودی افتتاحیه</span>
-                  <strong className="num text-[length:var(--fs-md)]" dir={currency?.symbol === "IRT" ? "rtl" : "ltr"}>
+                  <strong className="num text-[length:var(--fs-md)]" dir="rtl">
                     {currency?.symbol === "IRT"
                       ? formatMoney(qty.toFixed(0), "IRT")
-                      : `${qty.toString()} ${currencyLabel(currency?.symbol ?? "USD")}`}
+                      : `${toFaDigits(qty.toString())} ${currencyLabel(currency?.symbol ?? "USD")}`}
                   </strong>
                 </div>
                 <div className="min-w-0 text-end">
