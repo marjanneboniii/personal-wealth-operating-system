@@ -46,6 +46,7 @@ export default function BnplCreditLinesSection({
   const [providerName, setProviderName] = useState("اسنپ‌پی");
   const [title, setTitle] = useState("");
   const [creditLimitToman, setCreditLimitToman] = useState("20000000");
+  const [initialUsedToman, setInitialUsedToman] = useState("0");
   const [note, setNote] = useState("");
   const [lineError, setLineError] = useState<string | null>(null);
 
@@ -63,6 +64,7 @@ export default function BnplCreditLinesSection({
     setProviderName(BNPL_BRAND_CATALOG[0]!.name);
     setTitle("");
     setCreditLimitToman("20000000");
+    setInitialUsedToman("0");
     setNote("");
     setLineError(null);
     setLineSheetOpen(true);
@@ -74,6 +76,7 @@ export default function BnplCreditLinesSection({
     setProviderName(line.providerName);
     setTitle(line.title);
     setCreditLimitToman(line.creditLimitToman);
+    setInitialUsedToman(line.initialUsedToman || "0");
     setNote(line.note ?? "");
     setLineError(null);
     setLineSheetOpen(true);
@@ -94,6 +97,7 @@ export default function BnplCreditLinesSection({
         providerName,
         title: title.trim() || `اعتبار خرید ${providerName}`,
         creditLimitToman,
+        initialUsedToman: initialUsedToman.trim() || "0",
         note: note.trim() || null,
       });
       if (!res.ok) {
@@ -114,8 +118,10 @@ export default function BnplCreditLinesSection({
 
   return (
     <Section
+      id="bnpl"
       className="bnpl-section"
-      title="اعتبارهای خرید (اسنپ‌پی، دیجی‌پی، ترب‌پی و…)"
+      title="اعتبارهای خرید"
+      hint="اسنپ‌پی، دیجی‌پی، ترب‌پی و…"
       action={
         <div className="bnpl-head-actions">
           <button
@@ -151,7 +157,7 @@ export default function BnplCreditLinesSection({
               <span className="undated-summary-tag">خارج از دارایی خالص</span>
             </div>
             <p className="muted mt-1 text-[length:var(--fs-xs)] leading-relaxed">
-              اعتبارهای خرید به حساب بانکی واریز نمی‌شوند، اما می‌توانید سقف فعال هر پلتفرم و خریدهای ۴ قسطه (یا ترکیبی با پیش‌پرداخت نقدی) را اینجا مدیریت کنید.
+              ثبت این اعتبار فقط جهت نمایش سقف و اعتبار آزاد است و نیازی به ثبت خرید ندارید؛ هیچ مبلغی به حساب بانکی یا دارایی خالص اضافه نمی‌شود.
             </p>
           </div>
           <button type="button" className="btn btn-soft bnpl-empty-cta shrink-0" onClick={openNewLine}>
@@ -354,6 +360,29 @@ export default function BnplCreditLinesSection({
           </label>
 
           <label className="block">
+            <span className="label">مصرف‌شده قبلی (اختیاری)</span>
+            <AmountInput
+              value={initialUsedToman}
+              onValueChange={setInitialUsedToman}
+              className="field num"
+              unit="toman"
+              placeholder="۰"
+            />
+            <span className="muted mt-1.5 block text-[11px] leading-5">
+              اگر قبل از این بخشی از اعتبار را خرج کرده‌اید وارد کنید.
+              {Number(initialUsedToman) > 0 && Number(creditLimitToman) > 0 && Number(initialUsedToman) <= Number(creditLimitToman) && (
+                <>
+                  {" "}
+                  اعتبار آزاد:{" "}
+                  <b className="num" style={{ color: "var(--positive)" }}>
+                    {toman(Number(creditLimitToman) - Number(initialUsedToman))}
+                  </b>
+                </>
+              )}
+            </span>
+          </label>
+
+          <label className="block">
             <span className="label">عنوان نمایشی (اختیاری)</span>
             <input
               className="field"
@@ -375,7 +404,7 @@ export default function BnplCreditLinesSection({
 
           <div className="liq-done-box">
             <span>
-              این اعتبار در پلتفرم نگهداری می‌شود و وارد حساب بانکی یا دارایی خالص نمی‌شود؛ تنها هنگام خرید و به اندازه بخش اعتباری، بدهی اقساطی ثبت می‌گردد.
+              ثبت این اعتبار فقط جهت نمایش سقف و اعتبار آزاد است و نیازی به ثبت خرید ندارید؛ وارد حساب بانکی یا دارایی خالص نمی‌شود.
             </span>
           </div>
 

@@ -2,13 +2,17 @@
 import { getSetupReadyUser } from "@/lib/authGuard";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { commodityItems, commodityPriceRecords } from "@/db/schema";
 import { D } from "@/domain/decimal";
 import { authUsersExistCached } from "@/lib/tenantState";
-import { recordInflationPrice } from "@/features/inflation/service";
+import {
+  recordInflationPrice,
+  toggleInflationItemActive,
+  updateInflationItemWeight,
+} from "@/features/inflation/service";
 
 export type InflationResult = { ok: boolean; message: string };
 
@@ -60,6 +64,8 @@ const savePriceSchema = z.object({
   categoryId: z.string().uuid().optional().nullable(),
   newCategory: z.string().max(100).optional().nullable(),
   unit: z.string().max(50).optional(),
+  packSize: z.string().max(40).optional().nullable(),
+  packUnit: z.string().max(50).optional().nullable(),
   unitPrice: z.string().min(1, "قیمت هر واحد الزامی است."),
   recordedAt: z.string().optional(),
   merchantName: z.string().max(200).optional().nullable(),
@@ -69,7 +75,8 @@ const savePriceSchema = z.object({
 
 /**
  * «ثبت قیمت جدید کالا» — a market-price observation, NOT a purchase.
- * No quantity, no purchase date, no ledger/journal/account/asset effect.
+ * Supports optional packSize / packUnit for unit normalization.
+ * No ledger/journal/account/asset effect.
  */
 export async function saveInflationPriceAction(
   _previous: InflationResult | null,
@@ -84,6 +91,8 @@ export async function saveInflationPriceAction(
       categoryId: optional(form, "categoryId") || undefined,
       newCategory: optional(form, "newCategory") || undefined,
       unit: optional(form, "unit") || undefined,
+      packSize: numeric(form, "packSize") || undefined,
+      packUnit: optional(form, "packUnit") || undefined,
       unitPrice: numeric(form, "unitPrice"),
       recordedAt: optional(form, "recordedAt") || undefined,
       merchantName: optional(form, "merchant") || undefined,
@@ -101,6 +110,8 @@ export async function saveInflationPriceAction(
         categoryId: parsed.categoryId,
         newCategory: parsed.newCategory,
         unit: parsed.unit,
+        packSize: parsed.packSize,
+        packUnit: parsed.packUnit,
         unitPrice: parsed.unitPrice,
         recordedAt: parsed.recordedAt,
         merchantName: parsed.merchantName,
@@ -116,7 +127,7 @@ export async function saveInflationPriceAction(
   }
 }
 
-/** Rename an item / change its default unit (own or shared rows only). */
+/** Rename an item / change its default unit (own rows only). */
 export async function updateInflationItemAction(
   _previous: InflationResult | null,
   form: FormData,
@@ -145,6 +156,46 @@ export async function updateInflationItemAction(
     return { ok: true, message: "قلم کالا ویرایش شد." };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "ویرایش ناموفق بود." };
+  }
+}
+
+/** Enable or disable an item in the personal inflation basket without deleting price history. */
+export async function toggleInflationItemActiveAction(
+  commodityId: string,
+  isActive: boolean,
+): Promise<InflationResult> {
+  const denied = await guardInflation();
+  if (denied) return { ok: false, message: denied };
+  try {
+    const userId = await currentUserId();
+    await toggleInflationItemActive(commodityId, isActive, userId);
+    refresh();
+    return {
+      ok: true,
+      message: isActive ? "کالا در سبد تورم فعال شد." : "کالا غیرفعال شد؛ تاریخچه قیمت‌ها حفظ می‌شود.",
+    };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "تغییر وضعیت ناموفق بود." };
+  }
+}
+
+/** Update an item's household consumption/expenditure weight for weighted inflation math. */
+export async function updateInflationItemWeightAction(
+  _previous: InflationResult | null,
+  form: FormData,
+): Promise<InflationResult> {
+  const denied = await guardInflation();
+  if (denied) return { ok: false, message: denied };
+  try {
+    const id = val(form, "id");
+    const weight = numeric(form, "householdWeight") || null;
+    if (!id) throw new Error("شناسه کالا یافت نشد.");
+    const userId = await currentUserId();
+    await updateInflationItemWeight(id, weight, userId);
+    refresh();
+    return { ok: true, message: "وزن مصرف کالا ذخیره شد." };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "ذخیره وزن مصرف ناموفق بود." };
   }
 }
 

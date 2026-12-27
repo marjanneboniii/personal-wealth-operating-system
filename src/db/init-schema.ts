@@ -899,6 +899,9 @@ const STATEMENTS = [
     created_at timestamptz NOT NULL DEFAULT now()
   );`,
   `ALTER TABLE commodity_items ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES users(id) ON DELETE CASCADE;`,
+  `ALTER TABLE commodity_items ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;`,
+  `ALTER TABLE commodity_items ADD COLUMN IF NOT EXISTS household_weight numeric(38,18);`,
+  `ALTER TABLE commodity_items ADD COLUMN IF NOT EXISTS sort_order integer;`,
   `ALTER TABLE commodity_items DROP CONSTRAINT IF EXISTS commodity_items_name_unique;`,
   `ALTER TABLE commodity_items DROP CONSTRAINT IF EXISTS commodity_items_name_key;`,
   `DROP INDEX IF EXISTS commodity_items_name_unique;`,

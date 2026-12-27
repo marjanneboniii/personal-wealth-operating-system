@@ -34,6 +34,9 @@ import { db } from "@/db";
 const HEAL_STATEMENTS = [
   `ALTER TABLE commodity_categories ADD COLUMN IF NOT EXISTS user_id uuid`,
   `ALTER TABLE commodity_items ADD COLUMN IF NOT EXISTS user_id uuid`,
+  `ALTER TABLE commodity_items ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true`,
+  `ALTER TABLE commodity_items ADD COLUMN IF NOT EXISTS household_weight numeric(38,18)`,
+  `ALTER TABLE commodity_items ADD COLUMN IF NOT EXISTS sort_order integer`,
   `ALTER TABLE commodity_price_records ADD COLUMN IF NOT EXISTS user_id uuid`,
   `ALTER TABLE commodity_price_records ADD COLUMN IF NOT EXISTS region text`,
   `CREATE INDEX IF NOT EXISTS commodity_categories_user_idx ON commodity_categories(user_id)`,

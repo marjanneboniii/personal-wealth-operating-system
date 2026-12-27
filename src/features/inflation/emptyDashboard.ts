@@ -18,11 +18,15 @@ const windows: InflationBasketWindow[] = INFLATION_COMPARISON_WINDOWS.map((w) =>
   growthPercent: null,
   itemsWithBaseline: 0,
   itemsWithCurrent: 0,
+  weightingMode: "unknown",
+  weightedItemsCount: 0,
+  unweightedItemsCount: 0,
 }));
 
 export const EMPTY_INFLATION_DASHBOARD: InflationDashboard = {
   generatedAt: new Date(0).toISOString(),
   totalItems: 0,
+  activeItems: 0,
   totalObservations: 0,
   headline: windows.find((w) => w.key === "6m") ?? windows[0],
   windows,

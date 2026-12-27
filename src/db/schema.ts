@@ -1835,6 +1835,12 @@ export const commodityItems = pgTable(
     name: text("name").notNull(),
     categoryId: uuid("category_id").references(() => commodityCategories.id, { onDelete: "set null" }),
     defaultUnit: text("default_unit").notNull().default("piece"),
+    /** Whether the item is currently included in the user's personal inflation basket. Disabling never deletes history. */
+    isActive: boolean("is_active").notNull().default(true),
+    /** Optional household consumption quantity / expenditure weight (NULL = unknown; never silently defaulted to equal weight). */
+    householdWeight: money("household_weight"),
+    /** Optional fixed display order matching the standard catalog order. */
+    sortOrder: integer("sort_order"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

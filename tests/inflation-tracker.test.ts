@@ -209,7 +209,9 @@ test("growth math: 200,000 → 280,000 over six months is exactly +40.00%", asyn
   const dashboard = await getInflationDashboard(user.id);
   assert.equal(dashboard.totalItems, 2);
   assert.equal(dashboard.headline.key, "6m");
-  assert.equal(dashboard.headline.growthPercent, "40.00");
+  // When no consumption weight is set, basket headline must stay null (never silent equal-weight averaging).
+  assert.equal(dashboard.headline.weightingMode, "unknown");
+  assert.equal(dashboard.headline.growthPercent, null);
   assert.equal(dashboard.topRisers[0].name, "برنج ایرانی");
   assert.equal(dashboard.topRisers[0].growth["6m"], "40.00");
   const byName = Object.fromEntries(dashboard.items.map((x: any) => [x.name, x]));
@@ -328,4 +330,88 @@ test("«ردیاب تورم شخصی» renders its five sections and never the r
   assert.ok(!html.includes("املاک من"), "the real-asset workspace must not render here");
   assert.ok(!html.includes("تعداد / وزن"), "warehouse-style quantity must be gone from the form");
   assert.ok(!html.includes("تاریخ خرید"), "purchase-date semantics must be gone from the form");
+});
+
+
+test("food bank catalog: exact 8 categories, 114 items, exact order, independent rice varieties, and pack-size normalization", async () => {
+  const {
+    FOOD_BANK_CATEGORIES,
+    FOOD_BANK_ITEMS,
+    getCanonicalFoodName,
+    normalizeFoodName,
+    normalizePriceToBaseUnit,
+  } = await import("../src/features/inflation/foodCatalog");
+
+  assert.equal(FOOD_BANK_CATEGORIES.length, 8);
+  assert.deepEqual(
+    FOOD_BANK_CATEGORIES.map((c) => c.items.length),
+    [22, 20, 12, 10, 18, 10, 8, 14],
+  );
+  assert.equal(FOOD_BANK_ITEMS.length, 114);
+
+  // Duplicate normalization: عنبر بو == عنبربو, independent from برنج ایرانی / برنج خارجی
+  assert.equal(normalizeFoodName("عنبر بو"), normalizeFoodName("عنبربو"));
+  assert.equal(getCanonicalFoodName("برنج عنبر بو"), "برنج عنبربو");
+  assert.notEqual(normalizeFoodName("برنج عنبربو"), normalizeFoodName("برنج ایرانی درجه یک"));
+  assert.notEqual(normalizeFoodName("برنج پاکستانی"), normalizeFoodName("برنج خارجی"));
+
+  // Pack-size normalization: 500g at 100,000 => 200,000 per kg
+  const kgNorm = normalizePriceToBaseUnit({
+    rawPrice: "100000",
+    packSize: "500",
+    packUnit: "گرم",
+    baseUnit: "کیلوگرم",
+  });
+  assert.equal(kgNorm.baseUnit, "کیلوگرم");
+  assert.equal(kgNorm.normalizedUnitPrice, "200000");
+
+  // Egg tray normalization: 1 شانه (30 eggs) at 150,000 => 5,000 per egg
+  const eggNorm = normalizePriceToBaseUnit({
+    rawPrice: "150000",
+    packSize: "1",
+    packUnit: "شانه",
+    baseUnit: "عدد",
+  });
+  assert.equal(eggNorm.baseUnit, "عدد");
+  assert.equal(eggNorm.normalizedUnitPrice, "5000");
+});
+
+test("weighted basket inflation & active/inactive toggle preserving history", async () => {
+  await reset();
+  const { toggleInflationItemActive, updateInflationItemWeight } = await import("../src/features/inflation/service");
+  const user = await seedUser("کاربر وزن", "user-weighted");
+
+  // Item A: +40% with weight 2
+  const a = await recordInflationPrice(
+    { itemName: "برنج طارم", unit: "کیلوگرم", unitPrice: "200000", recordedAt: daysAgoIso(185) },
+    user.id,
+  );
+  await recordInflationPrice(
+    { commodityId: a.commodityId, unit: "کیلوگرم", unitPrice: "280000", recordedAt: new Date().toISOString() },
+    user.id,
+  );
+  await updateInflationItemWeight(a.commodityId, "2", user.id);
+
+  // Item B: +10% with weight 1
+  const b = await recordInflationPrice(
+    { itemName: "عدس", unit: "کیلوگرم", unitPrice: "100000", recordedAt: daysAgoIso(185) },
+    user.id,
+  );
+  await recordInflationPrice(
+    { commodityId: b.commodityId, unit: "کیلوگرم", unitPrice: "110000", recordedAt: new Date().toISOString() },
+    user.id,
+  );
+  await updateInflationItemWeight(b.commodityId, "1", user.id);
+
+  // Weighted average = (2*40 + 1*10) / 3 = 30.00% (NOT simple average 25.00%)
+  const dashWeighted = await getInflationDashboard(user.id);
+  assert.equal(dashWeighted.headline.weightingMode, "weighted");
+  assert.equal(dashWeighted.headline.growthPercent, "30.00");
+
+  // Disabling item B excludes it from basket inflation while keeping all price history intact
+  await toggleInflationItemActive(b.commodityId, false, user.id);
+  const historyB = await getInflationHistory(b.commodityId, user.id);
+  assert.equal(historyB.length, 2, "disabling an item must never delete its price history");
+  const dashAfterDisable = await getInflationDashboard(user.id);
+  assert.equal(dashAfterDisable.headline.growthPercent, "40.00");
 });
