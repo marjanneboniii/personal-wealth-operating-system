@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="بانک مسقط">
   <rect width="64" height="64" rx="16" fill="#B91C22"/>
-  <path d="M16 38c6-12 16-20 32-20-6 12-16 20-32 20z" fill="#fff"/>
-  <circle cx="42" cy="36" r="4.5" fill="#FDE68A"/>
-  <text x="32" y="53" text-anchor="middle" font-family="Vazirmatn,Tahoma,sans-serif" font-size="8.5" font-weight="700" fill="#fff">ریال عمان</text>
+  <g transform="translate(0,3)">
+    <path d="M15 39c6.5-13 17.5-21 34-21-6.5 13-17.5 21-34 21z" fill="#fff"/>
+    <circle cx="43" cy="36" r="5" fill="#FDE68A"/>
+  </g>
 </svg>
