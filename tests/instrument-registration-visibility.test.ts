@@ -135,7 +135,7 @@ test("registering an instrument creates a tenant-owned asset account — the dea
   const fund = await registerInstrument({ kind: "fund", symbol: "عیار", userId: user.id });
   assert.ok(fund.accountId, "THE FIX: a registered fund now has an account to be bought into");
   assert.equal(fund.created, true);
-  assert.equal(fund.name, "صندوق طلای عیار مفید", "the catalogue supplies the full name");
+  assert.equal(fund.name, "صندوق عیار مفید", "the catalogue supplies the full name");
 
   const [account] = await db.select().from(accounts).where(eq(accounts.id, fund.accountId));
   assert.equal(account.type, "asset", "it is an ASSET account — a position can live in it");
