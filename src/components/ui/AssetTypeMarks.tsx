@@ -195,22 +195,196 @@ export function RetirementFundMark({
   );
 }
 
-/** آتیه مفید — ascending chevrons on mint plate. */
-export function AtiehMofidMark({
+/** Shared rounded-square brand plate with centered Persian wordmark for Mofid funds. */
+function MofidFundWordmarkPlate({
+  wordmark,
+  plate,
+  plateEnd,
+  ink = "#ffffff",
+  fontSize = 13.5,
   size = 48,
-  plate = "var(--mark-mint, #c7ecda)",
-  ink = DEFAULT_INK,
   className = "",
-}: MarkProps) {
+  gradId,
+}: MarkProps & { wordmark: string; plate: string; plateEnd?: string; fontSize?: number; gradId?: string }) {
+  const fill = plateEnd && gradId ? `url(#${gradId})` : plate;
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true" focusable="false">
-      <Plate fill={plate} />
-      <path d="M14 29.5L24 18.5l10 11" stroke={ink} strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M17.5 33.5L24 26.5l6.5 7" stroke={ink} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="24" cy="13.5" r="2" fill={ink} />
+      {plateEnd && gradId && (
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor={plate} />
+            <stop offset="100%" stopColor={plateEnd} />
+          </linearGradient>
+        </defs>
+      )}
+      <Plate fill={fill} />
+      <text
+        x="24"
+        y="25.2"
+        direction="rtl"
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontFamily='var(--font-sans, "Vazirmatn", ui-sans-serif, system-ui, sans-serif)'
+        fontWeight="800"
+        fontSize={fontSize}
+        fill={ink}
+      >
+        {wordmark}
+      </text>
     </svg>
   );
 }
+
+/** آتیه مفید — deep teal rounded-square wordmark matching easytrader.ir. */
+export function AtiehMofidMark({
+  size = 48,
+  plate = "#0f6b6b",
+  ink = "#ffffff",
+  className = "",
+}: MarkProps) {
+  return <MofidFundWordmarkPlate wordmark="آتیه" plate={plate} ink={ink} fontSize={14} size={size} className={className} />;
+}
+
+/** ممتاز مفید — purple/indigo rounded-square wordmark. */
+export function MomtazMark({
+  size = 48,
+  plate = "#48329b",
+  ink = "#ffffff",
+  className = "",
+}: MarkProps) {
+  return <MofidFundWordmarkPlate wordmark="ممتاز" plate={plate} ink={ink} fontSize={12.5} size={size} className={className} />;
+}
+
+/** امید توسعه مفید — royal blue rounded-square wordmark. */
+export function OmidToseehMark({
+  size = 48,
+  plate = "#005fd1",
+  ink = "#ffffff",
+  className = "",
+}: MarkProps) {
+  return <MofidFundWordmarkPlate wordmark="امید" plate={plate} ink={ink} fontSize={13.5} size={size} className={className} />;
+}
+
+/** پیشرو مفید — emerald green rounded-square wordmark. */
+export function PishroMark({
+  size = 48,
+  plate = "#00a86b",
+  ink = "#ffffff",
+  className = "",
+}: MarkProps) {
+  return <MofidFundWordmarkPlate wordmark="پیشرو" plate={plate} ink={ink} fontSize={12} size={size} className={className} />;
+}
+
+/** پیشتاز مفید — crimson red rounded-square wordmark. */
+export function PishtazMark({
+  size = 48,
+  plate = "#e62436",
+  ink = "#ffffff",
+  className = "",
+}: MarkProps) {
+  return <MofidFundWordmarkPlate wordmark="پیشتاز" plate={plate} ink={ink} fontSize={11.5} size={size} className={className} />;
+}
+
+/** تضمین مفید — lime green rounded-square wordmark. */
+export function TazminMark({
+  size = 48,
+  plate = "#84c20d",
+  ink = "#ffffff",
+  className = "",
+}: MarkProps) {
+  return <MofidFundWordmarkPlate wordmark="تضمین" plate={plate} ink={ink} fontSize={11.5} size={size} className={className} />;
+}
+
+/** توان مفید — orange rounded-square wordmark. */
+export function TavanMark({
+  size = 48,
+  plate = "#ff7a00",
+  ink = "#ffffff",
+  className = "",
+}: MarkProps) {
+  return <MofidFundWordmarkPlate wordmark="توان" plate={plate} ink={ink} fontSize={13.5} size={size} className={className} />;
+}
+
+/** عیار مفید — golden rounded-square wordmark. */
+export function AyarMofidMark({
+  size = 48,
+  plate = "#e5a922",
+  ink = "#ffffff",
+  className = "",
+}: MarkProps) {
+  return (
+    <MofidFundWordmarkPlate
+      wordmark="عیار"
+      plate={plate}
+      plateEnd="#b87c0c"
+      gradId="ayar-mofid-gold-grad"
+      ink={ink}
+      fontSize={13.5}
+      size={size}
+      className={className}
+    />
+  );
+}
+
+
+/** Shared gold-ETF brand plate factory — unique colour palette per exchange fund. */
+function makeGoldFundMark(
+  id: string,
+  wordmark: string,
+  plate: string,
+  plateEnd: string,
+  ink = "#ffffff",
+  fontSize = 12.5,
+) {
+  const Mark = ({ size = 48, className = "" }: MarkProps) => (
+    <MofidFundWordmarkPlate
+      wordmark={wordmark}
+      plate={plate}
+      plateEnd={plateEnd}
+      gradId={`gold-etf-${id}`}
+      ink={ink}
+      fontSize={fontSize}
+      size={size}
+      className={className}
+    />
+  );
+  Mark.displayName = `GoldFundMark(${id})`;
+  return Mark;
+}
+
+export const KahrobaGoldMark = makeGoldFundMark("kahroba", "کهربا", "#d97706", "#92400e", "#fffbeb", 11.5);
+export const ZarGoldMark = makeGoldFundMark("zar", "زر", "#eab308", "#a16207", "#ffffff", 15);
+export const GoharGoldMark = makeGoldFundMark("gohar", "گوهر", "#0f766e", "#115e59", "#fef3c7", 12.5);
+export const GanjGoldMark = makeGoldFundMark("ganj", "گنج", "#b45309", "#78350f", "#fef08a", 13.5);
+export const MesghalGoldMark = makeGoldFundMark("mesghal", "مثقال", "#1e3a8a", "#172554", "#fde68a", 11.5);
+export const NafisGoldMark = makeGoldFundMark("nafis", "نفیس", "#7c2d12", "#431407", "#fed7aa", 12);
+export const TalaLotusGoldMark = makeGoldFundMark("tala", "طلا", "#f59e0b", "#b45309", "#ffffff", 14.5);
+export const TabeshGoldMark = makeGoldFundMark("tabesh", "تابش", "#ea580c", "#9a3412", "#ffedd5", 12.5);
+export const AltonGoldMark = makeGoldFundMark("alton", "آلتون", "#0284c7", "#0c4a6e", "#fef08a", 11.5);
+export const JavaherGoldMark = makeGoldFundMark("javaher", "جواهر", "#9d174d", "#500724", "#fde68a", 11.5);
+export const ZarfamGoldMark = makeGoldFundMark("zarfam", "زرفام", "#ca8a04", "#713f12", "#fefce8", 11.5);
+export const NabGoldMark = makeGoldFundMark("nab", "ناب", "#15803d", "#052e16", "#fde047", 13.5);
+export const ZarvanGoldMark = makeGoldFundMark("zarvan", "زروان", "#4338ca", "#1e1b4b", "#fde68a", 11.5);
+export const SimorghGoldMark = makeGoldFundMark("simorgh", "سیمرغ", "#be123c", "#4c0519", "#fef08a", 11);
+export const GoldisGoldMark = makeGoldFundMark("goldis", "گلدیس", "#d97706", "#78350f", "#fef9c3", 11);
+export const RhytonGoldMark = makeGoldFundMark("rhyton", "ریتون", "#0e7490", "#164e63", "#fef08a", 11.5);
+export const LianGoldMark = makeGoldFundMark("lian", "لیان", "#6d28d9", "#2e1065", "#fde68a", 13);
+export const DerakhshanGoldMark = makeGoldFundMark("derakhshan", "درخشان", "#b45309", "#451a03", "#fef08a", 9.8);
+export const GhiratGoldMark = makeGoldFundMark("ghirat", "قیراط", "#334155", "#0f172a", "#fbbf24", 11.5);
+export const ZomorodGoldMark = makeGoldFundMark("zomorod", "زمرد", "#047857", "#022c22", "#fde68a", 12.5);
+export const AtashGoldMark = makeGoldFundMark("atash", "آتش", "#dc2626", "#7f1d1d", "#fef08a", 13);
+export const EmeraldGoldMark = makeGoldFundMark("emerald", "امرالد", "#059669", "#064e3b", "#fef9c3", 11);
+export const DornaGoldMark = makeGoldFundMark("dorna", "درنا", "#2563eb", "#1e3a8a", "#fde68a", 13);
+export const GoldaGoldMark = makeGoldFundMark("golda", "گلدا", "#e11d48", "#881337", "#fef08a", 13);
+export const MehrgoldGoldMark = makeGoldFundMark("mehrgold", "مهرگلد", "#b45309", "#713f12", "#fef9c3", 10);
+export const ZariranGoldMark = makeGoldFundMark("zariran", "زریران", "#0f766e", "#134e4a", "#fde68a", 10.5);
+export const GholakGoldMark = makeGoldFundMark("gholak", "قلک گلد", "#7e22ce", "#3b0764", "#fef08a", 9.6);
+export const DafinehGoldMark = makeGoldFundMark("dafineh", "دفینه", "#92400e", "#451a03", "#fef08a", 11.5);
+export const MirasGoldMark = makeGoldFundMark("miras", "میراث", "#1d4ed8", "#1e3a8a", "#fde68a", 11.5);
+export const HamyanGoldMark = makeGoldFundMark("hamyan", "همیان", "#047857", "#064e3b", "#fef9c3", 11.5);
+export const NeginFarsGoldMark = makeGoldFundMark("neginfars", "نگین", "#0e7490", "#083344", "#fde68a", 12);
+export const JamGoldMark = makeGoldFundMark("jam", "جام", "#be123c", "#4c0519", "#fef08a", 13.5);
+export const RosegoldGoldMark = makeGoldFundMark("rosegold", "رزگلد", "#be185d", "#831843", "#ffe4e6", 11);
 
 /** اندوخته آگاه — foresight eye mark on sky plate. */
 export function AndookhtehAgahMark({
@@ -485,7 +659,56 @@ export const FUND_KIND_MARKS = {
 } as const;
 
 export const FUND_SYMBOL_MARKS: Record<string, (props: MarkProps) => React.JSX.Element> = {
+  "آتیه": AtiehMofidMark,
   "آتیه مفید": AtiehMofidMark,
+  "صندوق آتیه مفید": AtiehMofidMark,
+  "ممتاز": MomtazMark,
+  "صندوق ممتاز مفید": MomtazMark,
+  "امید توسعه": OmidToseehMark,
+  "صندوق امید توسعه مفید": OmidToseehMark,
+  "پیشرو": PishroMark,
+  "صندوق پیشرو مفید": PishroMark,
+  "پیشتاز": PishtazMark,
+  "صندوق پیشتاز مفید": PishtazMark,
+  "تضمین": TazminMark,
+  "صندوق تضمین مفید": TazminMark,
+  "توان": TavanMark,
+  "صندوق توان مفید": TavanMark,
+  "عیار": AyarMofidMark,
+  "صندوق عیار مفید": AyarMofidMark,
+  "کهربا": KahrobaGoldMark,
+  "زر": ZarGoldMark,
+  "گوهر": GoharGoldMark,
+  "گنج": GanjGoldMark,
+  "مثقال": MesghalGoldMark,
+  "نفیس": NafisGoldMark,
+  "طلا": TalaLotusGoldMark,
+  "تابش": TabeshGoldMark,
+  "آلتون": AltonGoldMark,
+  "جواهر": JavaherGoldMark,
+  "زرفام": ZarfamGoldMark,
+  "ناب": NabGoldMark,
+  "زروان": ZarvanGoldMark,
+  "سیمرغ": SimorghGoldMark,
+  "گلدیس": GoldisGoldMark,
+  "ریتون": RhytonGoldMark,
+  "لیان": LianGoldMark,
+  "درخشان": DerakhshanGoldMark,
+  "قیراط": GhiratGoldMark,
+  "زمرد": ZomorodGoldMark,
+  "آتش": AtashGoldMark,
+  "امرالد": EmeraldGoldMark,
+  "درنا": DornaGoldMark,
+  "گلدا": GoldaGoldMark,
+  "مهرگلد": MehrgoldGoldMark,
+  "زریران": ZariranGoldMark,
+  "قلک گلد": GholakGoldMark,
+  "دفینه": DafinehGoldMark,
+  "میراث": MirasGoldMark,
+  "همیان": HamyanGoldMark,
+  "نگین فارس": NeginFarsGoldMark,
+  "جام": JamGoldMark,
+  "رزگلد": RosegoldGoldMark,
   "اندوخته آگاه": AndookhtehAgahMark,
   "کاریز": KarizMark,
   "آینده‌ساز": AyandehSazFarabiMark,

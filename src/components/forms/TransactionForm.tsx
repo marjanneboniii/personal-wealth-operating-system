@@ -35,7 +35,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { parseTags } from "@/features/tags/normalize";
 import { createTransactionAction, createTransferDestinationAction, deleteCategoryAction, type ActionResult } from "@/app/actions";
 import { KNOWN_WALLETS } from "@/features/setup/holdingWallets";
-import { currencyLabel, faCount, formatMoney, formatMoneyWithSign, formatQty, formatQtyWithSign, getDualDate } from "@/lib/format";
+import { currencyLabel, faCount, formatMoney, formatMoneyWithSign, formatQty, formatQtyWithSign, getDualDate, persianAssetName } from "@/lib/format";
 import { useLatestRate } from "@/components/ui/SmartPreview";
 import AmountInput from "@/components/ui/AmountInput";
 import Icon from "@/components/ui/Icon";
@@ -531,7 +531,8 @@ export default function TransactionForm({
   }, [isTrade, type, market.size]);
 
   const marketRow = assetAccount?.symbol ? market.get(assetAccount.symbol.toUpperCase()) : undefined;
-  const assetName = marketRow?.displayName ?? assetAccount?.name ?? "";
+  const rawAssetName = marketRow?.displayName ?? assetAccount?.name ?? "";
+  const assetName = rawAssetName ? persianAssetName(assetAccount?.symbol, rawAssetName) : "";
   const assetSymbol = (assetAccount?.symbol ?? "").toUpperCase();
   const amountValue = irtAmount ? D(irtAmount) : null;
   const quantityValue = quantity ? D(quantity) : null;
@@ -1150,7 +1151,7 @@ export default function TransactionForm({
                 kind === "stock"
                   ? "سهام بورسی"
                   : fundKind === "retirement"
-                    ? "بازنشستگی تکمیلی · صدور و ابطال"
+                    ? "بازنشستگی تکمیلی"
                     : "صندوق بورسی",
               logoUrl: kind === "stock" ? "mark:stock" : `mark:fund-${fundKind ?? "etf"}`,
               priceTmn: null,

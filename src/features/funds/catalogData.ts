@@ -44,7 +44,7 @@ export const FUND_KIND_LABELS: Record<FundKind, string> = {
 /** Ordered so the picker groups gold first — the brief's headline example. */
 export const FUND_CATALOG: readonly FundSeed[] = [
   // ── صندوق‌های طلا — every name the brief lists, plus the common others ──
-  { symbol: "عیار", name: "صندوق طلای عیار مفید", kind: "gold" },
+  { symbol: "عیار", name: "صندوق عیار مفید", kind: "gold" },
   { symbol: "کهربا", name: "صندوق طلای کهربای کیان", kind: "gold" },
   { symbol: "زر", name: "صندوق طلای زرافشان امید ایرانیان", kind: "gold" },
   { symbol: "گوهر", name: "صندوق طلای گوهر شایگان", kind: "gold" },
@@ -59,6 +59,25 @@ export const FUND_CATALOG: readonly FundSeed[] = [
   { symbol: "ناب", name: "صندوق طلای ناب زرین", kind: "gold" },
   { symbol: "زروان", name: "صندوق طلای زروان", kind: "gold" },
   { symbol: "سیمرغ", name: "صندوق طلای سیمرغ", kind: "gold" },
+  { symbol: "گلدیس", name: "صندوق طلای گلدیس نوین", kind: "gold" },
+  { symbol: "ریتون", name: "صندوق طلای ریتون پاسارگاد", kind: "gold" },
+  { symbol: "لیان", name: "صندوق طلای لیان", kind: "gold" },
+  { symbol: "درخشان", name: "صندوق طلای درخشان آبان", kind: "gold" },
+  { symbol: "قیراط", name: "صندوق طلای قیراط", kind: "gold" },
+  { symbol: "زمرد", name: "صندوق طلای زمرد", kind: "gold" },
+  { symbol: "آتش", name: "صندوق طلای آتش", kind: "gold" },
+  { symbol: "امرالد", name: "صندوق طلای امرالد", kind: "gold" },
+  { symbol: "درنا", name: "صندوق طلای درنا", kind: "gold" },
+  { symbol: "گلدا", name: "صندوق طلای گلدا", kind: "gold" },
+  { symbol: "مهرگلد", name: "صندوق طلای مهرگلد", kind: "gold" },
+  { symbol: "زریران", name: "صندوق طلای زریران", kind: "gold" },
+  { symbol: "قلک گلد", name: "صندوق طلای قلک گلد", kind: "gold" },
+  { symbol: "دفینه", name: "صندوق طلای دفینه", kind: "gold" },
+  { symbol: "میراث", name: "صندوق طلای میراث", kind: "gold" },
+  { symbol: "همیان", name: "صندوق طلای همیان", kind: "gold" },
+  { symbol: "نگین فارس", name: "صندوق طلای نگین فارس", kind: "gold" },
+  { symbol: "جام", name: "صندوق طلای جام", kind: "gold" },
+  { symbol: "رزگلد", name: "صندوق طلای رزگلد", kind: "gold" },
 
   // ── صندوق‌های درآمد ثابت ──
   { symbol: "اعتماد", name: "صندوق اعتماد آفرین پارسیان", kind: "fixed_income" },
@@ -82,10 +101,15 @@ export const FUND_CATALOG: readonly FundSeed[] = [
   { symbol: "امین‌یکم", name: "صندوق امین یکم فردا", kind: "fixed_income" },
   { symbol: "دارا", name: "صندوق دارا الگوریتم", kind: "fixed_income" },
   { symbol: "صایند", name: "صندوق گنجینه آینده درخشان", kind: "fixed_income" },
+  { symbol: "تضمین", name: "صندوق تضمین مفید", kind: "fixed_income" },
 
   // ── صندوق‌های سهامی و قابل معامله ──
   { symbol: "اهرم", name: "صندوق اهرم کاریزما", kind: "etf" },
   { symbol: "توان", name: "صندوق توان مفید", kind: "etf" },
+  { symbol: "ممتاز", name: "صندوق ممتاز مفید", kind: "etf" },
+  { symbol: "امید توسعه", name: "صندوق امید توسعه مفید", kind: "etf" },
+  { symbol: "پیشرو", name: "صندوق پیشرو مفید", kind: "etf" },
+  { symbol: "پیشتاز", name: "صندوق پیشتاز مفید", kind: "etf" },
   { symbol: "شتاب", name: "صندوق شتاب آگاه", kind: "etf" },
   { symbol: "بیدار", name: "صندوق بیدار سرمایه", kind: "etf" },
   { symbol: "پالایش", name: "صندوق پالایشی یکم", kind: "etf" },
@@ -115,8 +139,8 @@ export const FUND_CATALOG: readonly FundSeed[] = [
   { symbol: "نهال", name: "صندوق کالایی زعفران نهال سرمایه", kind: "commodity" },
   { symbol: "نقره", name: "صندوق کالایی نقره", kind: "commodity" },
 
-  // ── صندوق‌های بازنشستگی تکمیلی (صدور و ابطال) ──
-  { symbol: "آتیه مفید", name: "صندوق بازنشستگی تکمیلی آتیه مفید", kind: "retirement" },
+  // ── صندوق‌های بازنشستگی تکمیلی ──
+  { symbol: "آتیه مفید", name: "صندوق آتیه مفید", kind: "retirement" },
   { symbol: "اندوخته آگاه", name: "صندوق بازنشستگی تکمیلی اندوخته آگاه", kind: "retirement" },
   { symbol: "کاریز", name: "صندوق بازنشستگی تکمیلی کاریز (کاریزما)", kind: "retirement" },
   { symbol: "آینده‌ساز", name: "صندوق بازنشستگی تکمیلی کارگزاری فارابی", kind: "retirement" },

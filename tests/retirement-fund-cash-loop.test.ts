@@ -70,12 +70,12 @@ test("Supplementary Retirement Fund (آتیه مفید) Cash Loop: register, buy
     } as any)
     .returning();
 
-  // 1) Verify all 6 retirement funds are listed in Market View rows with صدور و ابطال label
+  // 1) Verify retirement funds are listed in Market View rows without «صدور و ابطال» UI text
   const marketRows = tseMarketRows();
   const atiehMarket = marketRows.find((r) => r.symbol === "آتیه مفید");
   assert.ok(atiehMarket, "آتیه مفید must appear in Market View");
   assert.equal(atiehMarket.kind, "ir_fund");
-  assert.ok(atiehMarket.kindLabel.includes("صدور و ابطال"));
+  assert.equal(atiehMarket.kindLabel, "بازنشستگی تکمیلی");
 
   // 2) Seed 50,000,000 Toman ($500) in Bank
   await postEntry({
@@ -96,7 +96,7 @@ test("Supplementary Retirement Fund (آتیه مفید) Cash Loop: register, buy
     userId: user.id,
   });
   assert.ok(reg.accountId, "registerInstrument must create an asset account for آتیه مفید");
-  assert.equal(reg.name, "صندوق بازنشستگی تکمیلی آتیه مفید");
+  assert.equal(reg.name, "صندوق آتیه مفید");
 
   // 4) Cash Loop Step A: Buy 100 units of آتیه مفید at 250,000 Toman/unit = 25,000,000 Toman ($250)
   await postEntry({

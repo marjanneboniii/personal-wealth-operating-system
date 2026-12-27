@@ -68,7 +68,7 @@ function cleanDisplayName(value: string): string {
  */
 function walletSubtitleOf(wallet: { name: string | null; kind: string | null; institution: string | null; network: string | null } | undefined) {
   if (!wallet) return null;
-  const kindLabel = WALLET_KIND[wallet.kind ?? ""] ?? wallet.kind ?? "";
+  const kindLabel = wallet.kind === "broker" ? "" : (WALLET_KIND[wallet.kind ?? ""] ?? wallet.kind ?? "");
   const title = wallet.name ?? "";
   const detail = wallet.institution ?? wallet.network ?? "";
   const detailAddsAnything = !!detail && detail !== title && !title.includes(detail);
