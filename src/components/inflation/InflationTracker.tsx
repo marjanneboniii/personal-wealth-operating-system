@@ -19,7 +19,9 @@
 import { useActionState, useCallback, useEffect, useId, useMemo, useState } from "react";
 import {
   saveInflationPriceAction,
+  toggleInflationItemActiveAction,
   updateInflationItemAction,
+  updateInflationItemWeightAction,
   updateInflationPriceAction,
   type InflationResult,
 } from "@/app/actions/inflation";
@@ -43,6 +45,12 @@ import {
   INFLATION_NO_CATEGORY_LABEL,
   INFLATION_UNIT_SUGGESTIONS,
 } from "@/features/inflation/constants";
+import {
+  getFoodCategorySortOrder,
+  getPackUnitOptionsForBase,
+  isProduceCategory,
+  normalizePriceToBaseUnit,
+} from "@/features/inflation/foodCatalog";
 import type {
   InflationDashboard,
   InflationHistoryPoint,
@@ -241,6 +249,9 @@ function NewPriceForm({
   const [activeUsdRate, setActiveUsdRate] = useState<string>(usdRate && usdRate > 0 ? String(Math.round(usdRate)) : "");
   const [editingRate, setEditingRate] = useState(false);
 
+  const [packSize, setPackSize] = useState("");
+  const [packUnit, setPackUnit] = useState<string>("");
+
   const [recordedAt, setRecordedAt] = useState(today);
   const [pickingDate, setPickingDate] = useState(false);
 
@@ -277,7 +288,7 @@ function NewPriceForm({
     setSelectedEmblem(undefined);
     setBrandHint("");
     setQuery("");
-    if (item) setUnit(item.latestUnit || item.unit);
+    if (item) { const u = item.latestUnit || item.unit; setUnit(u); setPackUnit(u); setPackSize(""); }
   };
 
   const pickPreset = (preset: InflationCatalogPreset) => {
@@ -294,6 +305,8 @@ function NewPriceForm({
     setSelectedEmblem(preset.emblem);
     setBrandHint(preset.brandHint ?? "");
     setUnit(preset.unit);
+    setPackUnit(preset.unit);
+    setPackSize("");
     setCustomUnit(!(QUICK_UNITS as readonly string[]).includes(preset.unit));
     setQuery("");
 
@@ -335,10 +348,24 @@ function NewPriceForm({
     return canonicalTomanNum / rateNum;
   }, [hasValidRate, canonicalTomanNum, rateNum]);
 
+  const packUnitOptions = useMemo(() => getPackUnitOptionsForBase(unit), [unit]);
+  const effectivePackUnit = packUnit || unit;
+  const packConversion = useMemo(() => {
+    if (canonicalTomanNum <= 0) return null;
+    if (!packSize && effectivePackUnit === unit) return null;
+    return normalizePriceToBaseUnit({
+      rawPrice: canonicalTomanNum,
+      packSize: packSize || "1",
+      packUnit: effectivePackUnit,
+      baseUnit: unit,
+    });
+  }, [canonicalTomanNum, packSize, effectivePackUnit, unit]);
+  const effectivePriceForCompare = packConversion ? Number(packConversion.normalizedUnitPrice) : canonicalTomanNum;
+
   const lastPrice = selected?.latestPrice ? Number(selected.latestPrice) : null;
   const change =
-    lastPrice && lastPrice > 0 && canonicalTomanNum > 0
-      ? (((canonicalTomanNum - lastPrice) / lastPrice) * 100).toFixed(2)
+    lastPrice && lastPrice > 0 && effectivePriceForCompare > 0
+      ? (((effectivePriceForCompare - lastPrice) / lastPrice) * 100).toFixed(2)
       : null;
 
   const yesterday = shiftIso(today, -1);
@@ -364,6 +391,8 @@ function NewPriceForm({
         </>
       )}
       <input type="hidden" name="unit" value={unit} />
+      <input type="hidden" name="packSize" value={packSize} />
+      <input type="hidden" name="packUnit" value={packUnit || unit} />
       <input type="hidden" name="recordedAt" value={recordedAt} />
       <input type="hidden" name="unitPrice" value={canonicalTomanNum > 0 ? String(canonicalTomanNum) : ""} />
 
@@ -739,6 +768,50 @@ function NewPriceForm({
           aria-labelledby="infl-price-title"
         />
 
+        {/* Optional pack-size normalization for packaged goods */}
+        {packUnitOptions.length > 0 && (
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <div>
+              <label htmlFor="infl-pack-size" className="expense-sub mb-1 block">
+                وزن یا حجم بسته (اختیاری)
+              </label>
+              <input
+                id="infl-pack-size"
+                type="number"
+                step="any"
+                min="0"
+                className="field num"
+                value={packSize}
+                onChange={(e) => setPackSize(e.target.value)}
+                placeholder="مثلاً ۵۰۰"
+              />
+            </div>
+            <div>
+              <label htmlFor="infl-pack-unit" className="expense-sub mb-1 block">
+                واحد بسته
+              </label>
+              <select
+                id="infl-pack-unit"
+                className="field"
+                value={effectivePackUnit}
+                onChange={(e) => setPackUnit(e.target.value)}
+              >
+                {packUnitOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+        {packConversion && packConversion.converted && (
+          <p className="infl-pack-preview num" dir="rtl">
+            قیمت نرمال‌شده هر {packConversion.baseUnit}:{" "}
+            <b>{formatMoney(packConversion.normalizedUnitPrice, "IRT")}</b>
+          </p>
+        )}
+
         {/* Live Toman -> USD Equivalent Strip (no $ symbol) */}
         <div className="infl-fx-strip">
           <div className="infl-fx-equiv">
@@ -874,7 +947,7 @@ function NewPriceForm({
               id="infl-notes"
               name="notes"
               className="infl-detail-input"
-              placeholder={brandHint || "برند، مدل، کیفیت یا گارانتی"}
+              placeholder={isProduceCategory(selectedCatName) ? "کیفیت، فصل (مثلاً نوبرانه، درجه‌یک، گلخانه‌ای)" : (brandHint || "برند، مدل، کیفیت یا گارانتی")}
               maxLength={1000}
             />
           </div>
@@ -918,6 +991,64 @@ function ItemEdit({ item }: { item: InflationItemRow }) {
       </button>
       {state && <span className="expense-sub basis-full">{state.message}</span>}
     </form>
+  );
+}
+
+function ItemWeightEdit({ item }: { item: InflationItemRow }) {
+  const [mode, setMode] = useState(false);
+  const [state, action, pending] = useActionState(updateInflationItemWeightAction, null);
+  if (!mode)
+    return (
+      <button type="button" className="infl-action-pill is-subtle" onClick={() => setMode(true)}>
+        {item.householdWeight ? `وزن: ${faCount(Number(item.householdWeight))}` : "تنظیم وزن"}
+      </button>
+    );
+  return (
+    <form action={action} className="infl-inline-edit">
+      <input type="hidden" name="id" value={item.id} />
+      <input
+        name="householdWeight"
+        type="number"
+        step="any"
+        min="0"
+        defaultValue={item.householdWeight ?? ""}
+        className="field num"
+        placeholder="مثلاً ۱۰ (مقدار مصرف)"
+        aria-label="وزن یا مقدار مصرف در سبد خانوار"
+      />
+      <button className="btn btn-primary shrink-0" disabled={pending}>
+        ذخیره
+      </button>
+      <button type="button" className="btn btn-ghost shrink-0" onClick={() => setMode(false)}>
+        بستن
+      </button>
+      {state && <span className="expense-sub basis-full">{state.message}</span>}
+    </form>
+  );
+}
+
+function ItemActiveToggle({ item }: { item: InflationItemRow }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const onToggle = async () => {
+    setBusy(true);
+    setMsg(null);
+    const res = await toggleInflationItemActiveAction(item.id, !item.isActive);
+    setBusy(false);
+    if (!res.ok) setMsg(res.message);
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="infl-action-pill is-subtle"
+        disabled={busy}
+        onClick={onToggle}
+      >
+        {item.isActive ? "غیرفعال کردن" : "فعال کردن"}
+      </button>
+      {msg && <span className="expense-sub basis-full" style={{ color: "var(--negative)" }}>{msg}</span>}
+    </>
   );
 }
 
@@ -976,14 +1107,23 @@ function ItemRow({
   const g6 = comparison?.growth["6m"] ?? null;
   const intensity = growthIntensity(g6);
   return (
-    <li className={`infl-row ${open ? "is-open" : ""}`} data-intensity={intensity}>
+    <li className={`infl-row ${open ? "is-open" : ""} ${!item.isActive ? "infl-item-inactive" : ""}`} data-intensity={intensity}>
       <button type="button" className="infl-row-head" aria-expanded={open} onClick={onToggle}>
         <InflationItemMark name={item.name} categoryName={item.categoryName} size={36} />
         <span className="min-w-0 flex-1">
           <b className="block truncate text-[length:var(--fs-sm)]">{item.name}</b>
-          <span className="expense-sub block truncate">
-            {item.categoryName || INFLATION_NO_CATEGORY_LABEL} · {faCount(item.recordCount)} ثبت
-            {item.latestDate ? ` · ${formatJalaliIso(item.latestDate)}` : ""}
+          <span className="expense-sub flex flex-wrap items-center gap-1.5">
+            <span>{faCount(item.recordCount)} ثبت</span>
+            {item.latestDate && <span>· {formatJalaliIso(item.latestDate)}</span>}
+            {!item.isActive && <span className="infl-impact-chip">غیرفعال</span>}
+            <span className="infl-weight-badge" data-known={Boolean(item.householdWeight) || undefined}>
+              {item.householdWeight ? `وزن ${faCount(Number(item.householdWeight))}` : "وزن نامشخص"}
+            </span>
+            {comparison?.impact6m !== null && comparison?.impact6m !== undefined && (
+              <span className="infl-impact-chip num" dir="rtl">
+                اثر: {faGrowth(comparison.impact6m)}
+              </span>
+            )}
           </span>
         </span>
         <span className="shrink-0 text-left">
@@ -1021,6 +1161,8 @@ function ItemRow({
           <div className="infl-history-head">
             <h3>تاریخچه قیمت</h3>
             <div className="infl-history-actions">
+              <ItemWeightEdit item={item} />
+              <ItemActiveToggle item={item} />
               <ItemEdit item={item} />
               <button type="button" className="infl-action-pill is-primary" onClick={onAddPrice}>
                 <Icon name="plus" size={13} />
@@ -1100,6 +1242,26 @@ export default function InflationTracker({ items, histories, dashboard, categori
       (!q || norm(`${item.name} ${item.categoryName || ""} ${item.unit}`).includes(q)));
   }, [items, query, categoryFilter]);
   const [openId, setOpenId] = useState("");
+  const [collapsedCats, setCollapsedCats] = useState<Record<string, boolean>>({});
+  const toggleCategory = (catKey: string) =>
+    setCollapsedCats((prev) => ({ ...prev, [catKey]: !prev[catKey] }));
+
+  const groupedItems = useMemo(() => {
+    const map = new Map<string, { key: string; name: string; items: InflationItemRow[] }>();
+    for (const item of visibleItems) {
+      const catName = item.categoryName || INFLATION_NO_CATEGORY_LABEL;
+      const catKey = item.categoryId || catName;
+      let group = map.get(catKey);
+      if (!group) {
+        group = { key: catKey, name: catName, items: [] };
+        map.set(catKey, group);
+      }
+      group.items.push(item);
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => getFoodCategorySortOrder(a.name) - getFoodCategorySortOrder(b.name),
+    );
+  }, [visibleItems]);
   const [sheet, setSheet] = useState<{ open: boolean; itemId: string }>({ open: false, itemId: "" });
 
   const comparisons = useMemo(() => new Map(dashboard.items.map((r) => [r.itemId, r])), [dashboard.items]);
@@ -1132,9 +1294,11 @@ export default function InflationTracker({ items, histories, dashboard, categori
                 {faGrowth(headline)}
               </b>
               <span className="infl-hero-badge">
-                {dashboard.headline.itemsWithBaseline > 0
-                  ? `بر اساس ${faCount(dashboard.headline.itemsWithBaseline)} کالا`
-                  : "داده کافی نیست"}
+                {dashboard.headline.weightingMode === "weighted"
+                  ? `وزن‌دهی‌شده (${faCount(dashboard.headline.weightedItemsCount)} کالا)`
+                  : dashboard.headline.itemsWithBaseline > 0
+                    ? "وزن مصرف ثبت نشده"
+                    : "داده کافی نیست"}
               </span>
             </div>
           </div>
@@ -1212,19 +1376,44 @@ export default function InflationTracker({ items, histories, dashboard, categori
               <p className="expense-sub">{faCount(visibleItems.length)} کالا · برای تاریخچه قیمت و ثبت قیمت تازه، روی کالا بزنید.</p>
             </div>
             {visibleItems.length === 0 && <div className="card"><EmptyState icon="search" title="کالایی پیدا نشد" body="عبارت جستجو یا دسته را تغییر دهید." action={<button type="button" className="btn btn-soft" onClick={() => { setQuery(""); setCategoryFilter(""); }}>حذف فیلترها</button>} /></div>}
-            <ul className="card infl-list" hidden={visibleItems.length === 0}>
-              {visibleItems.map((x) => (
-                <ItemRow
-                  key={x.id}
-                  item={x}
-                  comparison={comparisons.get(x.id)}
-                  history={histories[x.id] ?? []}
-                  open={openId === x.id}
-                  onToggle={() => setOpenId((cur) => (cur === x.id ? "" : x.id))}
-                  onAddPrice={() => addPrice(x.id)}
-                />
-              ))}
-            </ul>
+            <div className="space-y-3" hidden={visibleItems.length === 0}>
+              {groupedItems.map((group) => {
+                const isOpen = !collapsedCats[group.key] || !!query.trim() || !!categoryFilter;
+                return (
+                  <section key={group.key} className="infl-cat-section">
+                    <button
+                      type="button"
+                      className="infl-cat-header"
+                      aria-expanded={isOpen}
+                      onClick={() => toggleCategory(group.key)}
+                    >
+                      <span>{group.name}</span>
+                      <span className="infl-cat-header-meta">
+                        <span className="num">{faCount(group.items.length)} کالا</span>
+                        <span className={`infl-cat-chev ${isOpen ? "is-open" : ""}`} aria-hidden="true">
+                          <Icon name="chevron-down" size={16} />
+                        </span>
+                      </span>
+                    </button>
+                    {isOpen && (
+                      <ul className="infl-list infl-cat-body">
+                        {group.items.map((x) => (
+                          <ItemRow
+                            key={x.id}
+                            item={x}
+                            comparison={comparisons.get(x.id)}
+                            history={histories[x.id] ?? []}
+                            open={openId === x.id}
+                            onToggle={() => setOpenId((cur) => (cur === x.id ? "" : x.id))}
+                            onAddPrice={() => addPrice(x.id)}
+                          />
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
           </section>
         ))}
 

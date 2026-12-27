@@ -861,7 +861,7 @@
 }
 
 /* ── Kashi 2.0 Colourful Advanced Filter (Web & PWA, Light & Dark) ── */
-.mny-tx-toolbar .advanced-filter {
+.advanced-filter {
   --af-tone: #0f8a7c;
   display: grid;
   gap: 0.7rem;
@@ -875,30 +875,36 @@
   box-shadow: var(--card-lift);
 }
 
-.mny-tx-toolbar .advanced-filter-row {
+.advanced-filter-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  width: 100%;
 }
-.mny-tx-toolbar .advanced-filter-search {
+.advanced-filter-search {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1 1 13rem;
+  flex: 1 1 12rem;
   min-width: 0;
 }
-.mny-tx-toolbar .advanced-filter-search-icon {
+.advanced-filter-search-icon {
   position: absolute;
   inset-inline-start: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: #0f8a7c;
   pointer-events: none;
+  z-index: 1;
 }
-.mny-tx-toolbar .advanced-filter-search-input {
+.advanced-filter-search-input {
   width: 100%;
-  height: 42px;
-  min-height: 42px;
+  height: 44px;
+  min-height: 44px;
   padding-inline: 2.35rem 2.2rem;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, #0f8a7c 22%, var(--border));
@@ -907,15 +913,18 @@
   color: var(--text);
   transition: border-color var(--motion-micro) var(--ease), background var(--motion-micro) var(--ease), box-shadow var(--motion-micro) var(--ease);
 }
-.mny-tx-toolbar .advanced-filter-search-input:focus {
+.advanced-filter-search-input:focus {
   outline: none;
   background: var(--surface);
   border-color: #0f8a7c;
   box-shadow: 0 0 0 3px color-mix(in srgb, #0f8a7c 15%, transparent);
 }
-.mny-tx-toolbar .advanced-filter-search-clear {
+.advanced-filter-search-clear {
   position: absolute;
   inset-inline-end: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
   display: inline-grid;
   place-items: center;
   width: 1.65rem;
@@ -926,15 +935,18 @@
   border: 1px solid var(--border);
   cursor: pointer;
 }
-.mny-tx-toolbar .advanced-filter-search-clear:hover {
+.advanced-filter-search-clear:hover {
   color: var(--text);
 }
 
-.mny-tx-toolbar .advanced-filter-trigger {
+.advanced-filter-trigger {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
+  justify-content: center;
   gap: 0.42rem;
-  height: 42px;
+  height: 44px;
+  min-height: 44px;
   padding-inline: 0.95rem;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, #2d64b3 26%, var(--border));
@@ -947,19 +959,19 @@
   touch-action: manipulation;
   transition: all var(--motion-micro) var(--ease);
 }
-.dark .mny-tx-toolbar .advanced-filter-trigger {
+.dark .advanced-filter-trigger {
   color: #93c5fd;
 }
-.mny-tx-toolbar .advanced-filter-trigger:hover {
+.advanced-filter-trigger:hover {
   border-color: #2d64b3;
 }
-.mny-tx-toolbar .advanced-filter-trigger.is-active {
+.advanced-filter-trigger.is-active {
   border-color: transparent;
   background: linear-gradient(135deg, #0f8a7c 0%, #0f889e 55%, #2d64b3 100%);
   color: #ffffff;
   box-shadow: 0 6px 16px -6px rgba(15, 136, 158, 0.5);
 }
-.mny-tx-toolbar .advanced-filter-badge {
+.advanced-filter-badge {
   display: inline-grid;
   place-items: center;
   min-width: 1.3rem;
@@ -971,19 +983,20 @@
   font-size: 11px;
   font-weight: 800;
 }
-.mny-tx-toolbar .advanced-filter-trigger-chev {
+.advanced-filter-trigger-chev {
   display: inline-flex;
   transition: transform var(--motion-micro) var(--ease);
 }
-.mny-tx-toolbar .advanced-filter-trigger-chev.is-open {
+.advanced-filter-trigger-chev.is-open {
   transform: rotate(180deg);
 }
 
-.mny-tx-toolbar .advanced-filter-clear-btn {
+.advanced-filter-clear-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  height: 42px;
+  height: 44px;
+  min-height: 44px;
   padding-inline: 0.85rem;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--negative) 28%, var(--border));
@@ -995,7 +1008,7 @@
   cursor: pointer;
 }
 
-.mny-tx-toolbar .advanced-filter-panel {
+.advanced-filter-panel {
   position: relative;
   display: grid;
   gap: 0.85rem;
@@ -1005,23 +1018,23 @@
   background: color-mix(in srgb, var(--sunken) 55%, var(--surface));
 }
 
-.mny-tx-toolbar .advanced-filter-selects {
+.advanced-filter-selects {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.55rem;
 }
 @media (min-width: 760px) {
-  .mny-tx-toolbar .advanced-filter-selects {
+  .advanced-filter-selects {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 420px) {
-  .mny-tx-toolbar .advanced-filter-selects {
+  .advanced-filter-selects {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-.mny-tx-toolbar .advanced-filter-field {
+.advanced-filter-field {
   --ff-tone: #2d64b3;
   display: grid;
   gap: 0.28rem;
@@ -1033,32 +1046,32 @@
   background: var(--surface);
   transition: border-color var(--motion-micro) var(--ease), box-shadow var(--motion-micro) var(--ease);
 }
-.mny-tx-toolbar .advanced-filter-field[data-key="type"] { --ff-tone: #e11d48; }
-.mny-tx-toolbar .advanced-filter-field[data-key="range"] { --ff-tone: #0f8a7c; }
-.mny-tx-toolbar .advanced-filter-field[data-key="account"] { --ff-tone: #2d64b3; }
-.mny-tx-toolbar .advanced-filter-field[data-key="category"] { --ff-tone: #7c3aed; }
-.mny-tx-toolbar .advanced-filter-field[data-key="tag"] { --ff-tone: #b87a1a; }
-.mny-tx-toolbar .advanced-filter-field[data-key="sort"] { --ff-tone: #0f889e; }
-.mny-tx-toolbar .advanced-filter-field[data-active="true"] {
+.advanced-filter-field[data-key="type"] { --ff-tone: #e11d48; }
+.advanced-filter-field[data-key="range"] { --ff-tone: #0f8a7c; }
+.advanced-filter-field[data-key="account"] { --ff-tone: #2d64b3; }
+.advanced-filter-field[data-key="category"] { --ff-tone: #7c3aed; }
+.advanced-filter-field[data-key="tag"] { --ff-tone: #b87a1a; }
+.advanced-filter-field[data-key="sort"] { --ff-tone: #0f889e; }
+.advanced-filter-field[data-active="true"] {
   border-color: var(--ff-tone);
   background: color-mix(in srgb, var(--ff-tone) 8%, var(--surface));
   box-shadow: 0 4px 12px -8px var(--ff-tone);
 }
-.mny-tx-toolbar .advanced-filter-field-label {
+.advanced-filter-field-label {
   font-size: 10.5px;
   font-weight: 800;
   color: color-mix(in srgb, var(--ff-tone) 82%, var(--text));
   line-height: 1.3;
 }
-.dark .mny-tx-toolbar .advanced-filter-field-label {
+.dark .advanced-filter-field-label {
   color: color-mix(in srgb, var(--ff-tone) 45%, #ffffff);
 }
-.mny-tx-toolbar .advanced-filter-select-wrap {
+.advanced-filter-select-wrap {
   position: relative;
   display: flex;
   align-items: center;
 }
-.mny-tx-toolbar .advanced-filter-select {
+.advanced-filter-select {
   width: 100%;
   min-width: 0;
   height: 30px;
@@ -1072,10 +1085,10 @@
   -webkit-appearance: none;
   cursor: pointer;
 }
-.mny-tx-toolbar .advanced-filter-select:focus {
+.advanced-filter-select:focus {
   outline: none;
 }
-.mny-tx-toolbar .advanced-filter-select-chevron {
+.advanced-filter-select-chevron {
   position: absolute;
   inset-inline-end: 0.1rem;
   display: inline-flex;
@@ -1084,7 +1097,7 @@
 }
 
 /* Custom Jalali Date Range Card */
-.mny-tx-toolbar .advanced-filter-date-card {
+.advanced-filter-date-card {
   display: grid;
   gap: 0.6rem;
   padding: 0.78rem 0.85rem;
@@ -1094,18 +1107,18 @@
     radial-gradient(90% 90% at 100% 0%, color-mix(in srgb, #0f8a7c 8%, transparent), transparent 62%),
     var(--surface);
 }
-.mny-tx-toolbar .advanced-filter-date-card[data-active="true"] {
+.advanced-filter-date-card[data-active="true"] {
   border-color: #0f8a7c;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, #0f8a7c 35%, transparent);
 }
-.mny-tx-toolbar .advanced-filter-date-head {
+.advanced-filter-date-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.4rem;
 }
-.mny-tx-toolbar .advanced-filter-date-title {
+.advanced-filter-date-title {
   display: inline-flex;
   align-items: center;
   gap: 0.42rem;
@@ -1113,10 +1126,10 @@
   font-weight: 800;
   color: #0f8a7c;
 }
-.dark .mny-tx-toolbar .advanced-filter-date-title {
+.dark .advanced-filter-date-title {
   color: #5eead4;
 }
-.mny-tx-toolbar .advanced-filter-date-clear {
+.advanced-filter-date-clear {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -1129,29 +1142,29 @@
   font-weight: 700;
   cursor: pointer;
 }
-.mny-tx-toolbar .advanced-filter-date-grid {
+.advanced-filter-date-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.65rem;
 }
 @media (min-width: 640px) {
-  .mny-tx-toolbar .advanced-filter-date-grid {
+  .advanced-filter-date-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.mny-tx-toolbar .advanced-filter-date-field {
+.advanced-filter-date-field {
   display: grid;
   gap: 0.28rem;
   min-width: 0;
 }
-.mny-tx-toolbar .advanced-filter-date-label {
+.advanced-filter-date-label {
   font-size: 11px;
   font-weight: 700;
   color: var(--text-2);
 }
 
 /* Bottom Row: Quick Chips + AmountRange */
-.mny-tx-toolbar .advanced-filter-bottom {
+.advanced-filter-bottom {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1159,12 +1172,12 @@
   gap: 0.65rem;
   padding-top: 0.2rem;
 }
-.mny-tx-toolbar .advanced-filter-chips {
+.advanced-filter-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
 }
-.mny-tx-toolbar .advanced-filter-chip {
+.advanced-filter-chip {
   display: inline-flex;
   align-items: center;
   min-height: 38px;
@@ -1177,17 +1190,30 @@
   font-weight: 700;
   cursor: pointer;
 }
-.mny-tx-toolbar .advanced-filter-chip.is-active {
+.advanced-filter-chip.is-active {
   border-color: #b87a1a;
   background: color-mix(in srgb, #b87a1a 16%, var(--surface));
   color: color-mix(in srgb, #b87a1a 86%, var(--text));
 }
-.dark .mny-tx-toolbar .advanced-filter-chip.is-active {
+.dark .advanced-filter-chip.is-active {
   color: #fde68a;
 }
-.mny-tx-toolbar .advanced-filter-amount {
+.advanced-filter-amount {
   flex: 1 1 16rem;
   min-width: 0;
+}
+
+
+@media (max-width: 520px) {
+  .advanced-filter-row {
+    gap: 0.45rem;
+  }
+  .advanced-filter-search {
+    flex: 1 1 9.5rem;
+  }
+  .advanced-filter-trigger {
+    padding-inline: 0.8rem;
+  }
 }
 
 /* Selection summary bar. */
