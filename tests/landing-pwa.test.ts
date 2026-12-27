@@ -473,8 +473,8 @@ test("Application currency system is unchanged — تومان، دلار، تت�
   assert.match(format, /export function irtToUsd/);
   assert.match(format, /export function usdToIrt/);
 
-  // Units of account are unchanged; dollar stablecoins are only places' coins.
-  assert.match(moneyForm, /bank: \["IRT", "USD"\]/);
+  // Units of account include Iranian Toman, USD, and the supported foreign bank currencies.
+  assert.match(moneyForm, /bank: \["IRT", "USD", "OMR", "AED", "SAR", "TRY", "EUR", "GBP"\]/);
   assert.match(moneyForm, /STABLES = \["USDT"/);
   assert.match(moneyForm, /تومان/);
   assert.match(moneyForm, /دلار/);

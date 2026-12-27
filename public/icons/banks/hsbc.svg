@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="اچ‌اس‌بی‌سی">
+  <rect width="64" height="64" rx="16" fill="#fff" stroke="#E5E7EB" stroke-width="2"/>
+  <polygon points="32,14 20,26 32,38" fill="#DB0011"/>
+  <polygon points="32,14 44,26 32,38" fill="#DB0011"/>
+  <polygon points="20,26 12,26 20,18" fill="#DB0011"/>
+  <polygon points="44,26 52,26 44,34" fill="#DB0011"/>
+  <text x="32" y="53" text-anchor="middle" font-family="Vazirmatn,Tahoma,sans-serif" font-size="9.5" font-weight="700" fill="#111827">پوند</text>
+</svg>

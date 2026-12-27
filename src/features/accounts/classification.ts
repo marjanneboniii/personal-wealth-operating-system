@@ -38,6 +38,9 @@ export const LIQUID_SYMBOLS: ReadonlySet<string> = new Set([
   "AED",
   "TRY",
   "GBP",
+  "OMR",
+  "SAR",
+  "KWD",
 ]);
 
 /** Asset-class codes that denote money containers, not tradable positions. */

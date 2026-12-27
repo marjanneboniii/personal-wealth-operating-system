@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="دویچه بانک">
+  <rect width="64" height="64" rx="16" fill="#0018A8"/>
+  <rect x="19" y="13" width="26" height="26" fill="none" stroke="#fff" stroke-width="3.5"/>
+  <path d="M24 34l16-16" stroke="#fff" stroke-width="4" stroke-linecap="square"/>
+  <text x="32" y="53" text-anchor="middle" font-family="Vazirmatn,Tahoma,sans-serif" font-size="9.5" font-weight="700" fill="#fff">یورو</text>
+</svg>

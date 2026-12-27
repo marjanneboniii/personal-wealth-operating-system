@@ -3,6 +3,7 @@ import { ensureAuth } from "@/lib/authGuard";
 import { seedIfEmpty } from "@/db/seed";
 import { getPortfolioValuation, listRegisteredWithoutHoldings } from "@/features/portfolio/service";
 import { getRealizedPnl } from "@/features/ledger/queries";
+import { listUserCryptoHoldingOptions } from "@/app/actions/cryptoAdjust";
 import { EmptyState, Section, SectionLink } from "@/components/ui/Card";
 import FormattedMoney from "@/components/ui/FormattedMoney";
 import Icon from "@/components/ui/Icon";
@@ -11,6 +12,7 @@ import ModuleHeader from "@/components/money/ModuleHeader";
 import HoldingsTable from "@/components/assets/HoldingsTable";
 import AllocationBar from "@/components/assets/AllocationBar";
 import UnheldRegistrations from "@/components/assets/UnheldRegistrations";
+import CryptoBalanceAdjustSheet from "@/components/assets/CryptoBalanceAdjustSheet";
 import AssetValuationSummary, { valuationTotalsOf } from "@/components/assets/AssetValuationSummary";
 import { splitAssetFamilies } from "@/features/portfolio/assetFamilies";
 import { D, Decimal } from "@/domain/decimal";
@@ -59,13 +61,14 @@ export default async function FinancialAssetsPage() {
   await ensureAuth();
   await seedIfEmpty();
 
-  const [valuation, pnl, fx, unheld] = await Promise.all([
+  const [valuation, pnl, fx, unheld, cryptoAdjustOptions] = await Promise.all([
     getPortfolioValuation(),
     getRealizedPnl(),
     getLatestUsdIrtRate(),
     // Registered identities with no position yet. They are OUTSIDE the
     // valuation (a registration is not a holding) and get their own list.
     listRegisteredWithoutHoldings(),
+    listUserCryptoHoldingOptions(),
   ]);
   const toIrt = (usd: string | number) => toIrtMoney(usd, fx.rate);
 
@@ -186,7 +189,10 @@ export default async function FinancialAssetsPage() {
               title={b.name}
               action={
                 b.name === "رمزارز" ? (
-                  <SectionLink href="/crypto" label="کیف‌های رمزارز" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CryptoBalanceAdjustSheet options={cryptoAdjustOptions} />
+                    <SectionLink href="/crypto" label="کیف‌های رمزارز" />
+                  </div>
                 ) : (
                   <span className="muted num text-[length:var(--fs-xs)] money-nowrap" dir="rtl">
                     <FormattedMoney value={b.toman} />

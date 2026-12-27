@@ -222,7 +222,7 @@ export async function createWalletAction(input: { name: string; kind: string; no
     return { ok: false, message: "خطای احراز هویت: دسترسی رد شد" };
   }
 
-  const allowed = ["bank", "exchange", "hot", "cold", "cash", "fund"];
+  const allowed = ["bank", "exchange", "broker", "hot", "cold", "cash", "fund"];
   const name = input.name.trim();
   if (!name || !allowed.includes(input.kind)) return { ok: false, message: "نام و نوع حساب را بررسی کنید." };
   await db.insert(wallets).values({ name, kind: input.kind, note: input.note?.trim() || null, userId: user?.id ?? null } as any);
@@ -2869,3 +2869,4 @@ export async function fetchAnalyticsSummaryAction() {
   }
   return summary;
 }
+

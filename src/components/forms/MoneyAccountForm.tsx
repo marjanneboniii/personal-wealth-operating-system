@@ -1,31 +1,37 @@
 "use client";
 
 /**
- * افزودن حساب — Kashi 2.0 Section-by-Section Redesign:
+ * افزودن حساب یا کیف پول — Kashi 2.0 Redesigned Flow (Web & PWA):
  *
- *   ۱. نوع حساب        Colorful kind cards (بانک، نقد، صرافی، کارگزاری، کیف پول، کیف سرد)
- *   ۲. بانک / پلتفرم   Institution or venue picker + colorful currency pills (تومان، دلار، تتر)
- *   ۳. نام و موجودی    Account name + opening balance + optional FX unit cost
- *   ۴. تاریخ و یادداشت  Jalali opening date + optional note
- *   ۵. پیش‌نمایش کارت   Live Kashi 2.0 account card preview before final creation
- *
- * Foreign exchanges are never offered for Toman; `moneyPlaceError` enforces
- * the same rules on the server.
+ *   پیش‌نمایش زنده  A live colorful account card reflecting kind, brand logo,
+ *                   currency, name and balance as you fill the form.
+ *   ۱. نوع حساب     Vibrant kind cards (بانک، نقد، صرافی، کارگزاری، کیف پول، کیف سرد)
+ *   ۲. برند و ارز   Quick-pick grids with dedicated brand logos + searchable picker
+ *                   + currency pills (foreign banks/cards lock to USD automatically)
+ *   ۳. نام و موجودی Clean automatic display name («خودکار» pill + 1-tap reset)
+ *                   + opening balance + optional FX unit cost
+ *   ۴. تاریخ/یادداشت Optional Jalali opening date and note
+ *   ۵. تأیید نهایی  Summary card using the exact selected brand logo
  */
 import { useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import CatalogPicker from "@/components/ui/CatalogPicker";
 import SetupBankPicker from "@/components/setup/SetupBankPicker";
-import { isForeignSetupBank } from "@/features/setup/bankCatalog";
+import { foreignBankCurrency, isForeignSetupBank, SETUP_BANKS, type SetupBankOption } from "@/features/setup/bankCatalog";
 import { createMoneyAccountAction } from "@/app/actions";
 import { D } from "@/domain/decimal";
 import { currencyLabel, formatMoney, toFaDigits } from "@/lib/format";
 import AmountInput from "@/components/ui/AmountInput";
 import AssetLogo from "@/components/ui/AssetLogo";
 import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
-import { BankLogo } from "@/components/ui/IranLogo";
 import Icon, { type IconName } from "@/components/ui/Icon";
-import { holdingAccountName, isIranianExchange, KNOWN_WALLETS, moneyPlaceError } from "@/features/setup/holdingWallets";
+import {
+  holdingAccountName,
+  isIranianExchange,
+  KNOWN_WALLETS,
+  moneyPlaceError,
+  type KnownWallet,
+} from "@/features/setup/holdingWallets";
 
 export type MoneyCurrencyOption = {
   id: string;
@@ -42,19 +48,122 @@ const KIND_META: Array<{
   desc: string;
   icon: IconName;
   tone: string;
+  cardFrom: string;
+  cardTo: string;
 }> = [
-  { value: "bank", label: "حساب بانکی", desc: "کارت و حساب ریالی یا ارزی", icon: "card", tone: "#2d64b3" },
-  { value: "cash", label: "نقد / صندوق", desc: "پول نقد یا صندوق خانگی", icon: "coins", tone: "#b87a1a" },
-  { value: "exchange", label: "صرافی", desc: "تومان یا استیبل‌کوین در صرافی", icon: "swap", tone: "#0f889e" },
-  { value: "broker", label: "کارگزاری", desc: "حساب معاملاتی بورس", icon: "briefcase", tone: "#0e7490" },
-  { value: "hot", label: "کیف پول", desc: "کیف پول نرم‌افزاری رمزارز", icon: "wallet", tone: "#0f8a7c" },
-  { value: "cold", label: "کیف پول سرد", desc: "کیف پول سخت‌افزاری و امن", icon: "shield", tone: "#3b5998" },
+  {
+    value: "bank",
+    label: "حساب بانکی",
+    desc: "کارت ایرانی یا بین‌المللی",
+    icon: "card",
+    tone: "#2563eb",
+    cardFrom: "#1e40af",
+    cardTo: "#3b82f6",
+  },
+  {
+    value: "cash",
+    label: "نقد / صندوق",
+    desc: "پول نقد یا صندوق خانگی",
+    icon: "coins",
+    tone: "#c27803",
+    cardFrom: "#92400e",
+    cardTo: "#d97706",
+  },
+  {
+    value: "exchange",
+    label: "صرافی",
+    desc: "تومان یا استیبل‌کوین",
+    icon: "swap",
+    tone: "#0891b2",
+    cardFrom: "#155e75",
+    cardTo: "#06b6d4",
+  },
+  {
+    value: "broker",
+    label: "کارگزاری",
+    desc: "حساب معاملاتی بورس",
+    icon: "briefcase",
+    tone: "#0d9488",
+    cardFrom: "#115e59",
+    cardTo: "#14b8a6",
+  },
+  {
+    value: "hot",
+    label: "کیف پول",
+    desc: "کیف پول نرم‌افزاری رمزارز",
+    icon: "wallet",
+    tone: "#7c3aed",
+    cardFrom: "#5b21b6",
+    cardTo: "#8b5cf6",
+  },
+  {
+    value: "cold",
+    label: "کیف پول سرد",
+    desc: "سخت‌افزاری و امن",
+    icon: "shield",
+    tone: "#334155",
+    cardFrom: "#0f172a",
+    cardTo: "#475569",
+  },
 ];
+
+/** Curated quick-pick institutions with local brand logos. */
+const QUICK_IR_BANKS = [
+  "بانک ملت",
+  "بانک سامان",
+  "بانک پاسارگاد",
+  "بلوبانک",
+  "بانک ملی ایران",
+  "بانک تجارت",
+] as const;
+
+const QUICK_FOREIGN_BANKS = [
+  "ویزا",
+  "مستر کارت",
+  "پی پال",
+  "وایز",
+  "رولوت",
+  "پایونیر",
+  "بانک مسقط",
+  "امارات ان‌بی‌دی",
+  "بانک الراجحی",
+  "زراعت بانک",
+  "دویچه بانک",
+  "اچ‌اس‌بی‌سی",
+] as const;
+
+const QUICK_IR_EXCHANGES = [
+  "نوبیتکس",
+  "بیت‌پین",
+  "والکس",
+  "تبدیل",
+  "آبان‌تتر",
+  "رمزینکس",
+] as const;
+
+const QUICK_MIXED_EXCHANGES = [
+  "نوبیتکس",
+  "بیت‌پین",
+  "بایننس",
+  "بای‌بیت",
+  "او‌کی‌ایکس",
+  "کوکوین",
+  "هایپرلیکوئید",
+] as const;
+
+const QUICK_HOT_WALLETS = [
+  "تراست والت",
+  "متامسک",
+  "ربی والت",
+  "فانتوم",
+  "سیف",
+  "او‌کی‌ایکس والت",
+] as const;
 
 /** The units each kind of container holds. */
 const STABLES = ["USDT", "USDC", "USDE", "USDS", "USDG", "PYUSD"];
 const KIND_SYMBOLS: Record<Kind, ReadonlyArray<string>> = {
-  bank: ["IRT", "USD"],
+  bank: ["IRT", "USD", "OMR", "AED", "SAR", "TRY", "EUR", "GBP"],
   cash: ["IRT", "USD"],
   exchange: ["IRT", ...STABLES],
   broker: ["IRT"],
@@ -71,6 +180,81 @@ function placesFor(kind: Kind, symbol: string | undefined) {
     if (kind === "hot" || kind === "cold") return w.kind === kind;
     return false;
   });
+}
+
+function quickBanksByName(names: readonly string[]): SetupBankOption[] {
+  return names
+    .map((n) => SETUP_BANKS.find((b) => b.name === n))
+    .filter((b): b is SetupBankOption => Boolean(b));
+}
+
+function quickWallets(kind: Kind, symbol: string | undefined, available: KnownWallet[]): KnownWallet[] {
+  if (kind === "broker" || kind === "cold") return available;
+  const target =
+    kind === "exchange"
+      ? symbol === "IRT"
+        ? QUICK_IR_EXCHANGES
+        : QUICK_MIXED_EXCHANGES
+      : QUICK_HOT_WALLETS;
+  const picked = target
+    .map((n) => available.find((w) => w.name === n))
+    .filter((w): w is KnownWallet => Boolean(w));
+  return picked.length > 0 ? picked : available.slice(0, 6);
+}
+
+function cardGradientFor(kindMeta: (typeof KIND_META)[number], selectedBank: SetupBankOption | null) {
+  if (selectedBank?.name === "ویزا") {
+    return { from: "#dc2626", to: "#991b1b" };
+  }
+  if (selectedBank?.name === "مستر کارت") {
+    return { from: "#1e293b", to: "#ea580c" };
+  }
+  if (selectedBank?.name === "پی پال") {
+    return { from: "#003087", to: "#0070ba" };
+  }
+  if (selectedBank?.name === "وایز") {
+    return { from: "#163300", to: "#3d7a00" };
+  }
+  if (selectedBank?.name === "رولوت") {
+    return { from: "#0f172a", to: "#334155" };
+  }
+  if (selectedBank?.foreign) {
+    return { from: "#1e3a8a", to: "#4f46e5" };
+  }
+  return { from: kindMeta.cardFrom, to: kindMeta.cardTo };
+}
+
+function BrandMark({
+  bank,
+  place,
+  kindMeta,
+  size = 38,
+}: {
+  bank: SetupBankOption | null;
+  place: KnownWallet | null;
+  kindMeta: (typeof KIND_META)[number];
+  size?: number;
+}) {
+  if (bank?.logo) {
+    return (
+      <span className="maf-logo-plate" style={{ width: size, height: size }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={bank.logo} alt={bank.name} width={size - 10} height={size - 10} loading="lazy" decoding="async" />
+      </span>
+    );
+  }
+  if (place?.logo) {
+    return (
+      <span className="maf-logo-plate" style={{ width: size, height: size }}>
+        <AssetLogo userLogoUrl={place.logo} name={place.name} size={size - 8} radius={8} />
+      </span>
+    );
+  }
+  return (
+    <span className="maf-logo-plate is-icon" style={{ width: size, height: size }}>
+      <Icon name={kindMeta.icon} size={Math.round(size * 0.48)} />
+    </span>
+  );
 }
 
 export default function MoneyAccountForm({
@@ -97,28 +281,75 @@ export default function MoneyAccountForm({
   const [pending, startTransition] = useTransition();
 
   // A bank account's currency follows the institution: foreign → dollar, Iranian → Toman.
-  const bankSymbol = kind === "bank" && bankName ? (isForeignSetupBank(bankName) ? "USD" : "IRT") : null;
+  const selectedBank = kind === "bank" && bankName ? (SETUP_BANKS.find((b) => b.value === bankName) ?? null) : null;
+  const bankSymbol = kind === "bank" && bankName ? (foreignBankCurrency(bankName) ?? (isForeignSetupBank(bankName) ? "USD" : "IRT")) : null;
   const allowed = currencies.filter((c) => KIND_SYMBOLS[kind].includes(c.symbol) && (!bankSymbol || c.symbol === bankSymbol));
   const currency = allowed.find((c) => c.id === assetId) ?? (allowed.length === 1 ? allowed[0] : null);
   const needsPlace = PLACE_KINDS.has(kind);
   const places = needsPlace ? placesFor(kind, currency?.symbol) : [];
   const placeInfo = places.find((w) => w.name === place) ?? null;
-  const autoName = needsPlace && placeInfo && currency ? holdingAccountName(currencyLabel(currency.symbol), placeInfo.name) : "";
+
+  // Clean automatic display name: bank/card name directly (e.g. «ویزا»), or «<ارز> - <محل>».
+  const autoName =
+    kind === "bank" && selectedBank
+      ? selectedBank.name
+      : needsPlace && placeInfo && currency
+        ? holdingAccountName(currencyLabel(currency.symbol), placeInfo.name)
+        : "";
+  const isAutoNameActive = !nameTouched && Boolean(autoName);
   const accountName = nameTouched ? name : autoName || name;
+
   const ruleError = currency ? moneyPlaceError(kind, currency.symbol, needsPlace ? place : undefined) : null;
-  const canPreview = accountName.trim().length >= 2 && !!currency && (!needsPlace || !!placeInfo) && !ruleError && (kind !== "bank" || !!bankName);
+  const canPreview =
+    accountName.trim().length >= 2 &&
+    !!currency &&
+    (!needsPlace || !!placeInfo) &&
+    !ruleError &&
+    (kind !== "bank" || !!bankName);
 
   const activeKind = KIND_META.find((k) => k.value === kind) ?? KIND_META[0];
+  const cardGradient = cardGradientFor(activeKind, selectedBank);
   const openingUnit =
-    currency?.symbol === "IRT" ? "toman" : currency?.symbol === "USD" ? "usd" : currency?.symbol === "USDT" ? "usdt" : (currency?.symbol ?? "none");
+    currency?.symbol === "IRT"
+      ? "toman"
+      : currency?.symbol === "USD"
+        ? "usd"
+        : currency?.symbol === "USDT"
+          ? "usdt"
+          : (currency?.symbol ?? "none");
+  const isNonUsdForeignFiat = !!currency && ["OMR", "AED", "SAR", "TRY", "EUR", "GBP"].includes(currency.symbol);
   const askPrice = !!currency && currency.symbol !== "IRT";
   const qty = openingQty ? D(openingQty) : D("0");
   const rate = D(usdIrtRate || "0");
-  const previewBaseUsd = currency?.symbol === "IRT" ? (rate.gt(0) && qty.gt(0) ? qty.div(rate) : D("0")) : qty;
+  const unitTomanDec = purchasePrice ? D(purchasePrice) : D("0");
+  const previewBaseUsd =
+    currency?.symbol === "IRT"
+      ? (rate.gt(0) && qty.gt(0) ? qty.div(rate) : D("0"))
+      : isNonUsdForeignFiat
+        ? (rate.gt(0) && qty.gt(0) && unitTomanDec.gt(0) ? qty.mul(unitTomanDec).div(rate) : D("0"))
+        : qty;
+  const previewToman =
+    currency?.symbol !== "IRT" && qty.gt(0)
+      ? isNonUsdForeignFiat
+        ? (unitTomanDec.gt(0) ? qty.mul(unitTomanDec) : D("0"))
+        : (rate.gt(0) ? qty.mul(rate) : D("0"))
+      : D("0");
+
+  const quickIrBanks = quickBanksByName(QUICK_IR_BANKS);
+  const quickForeignBanks = quickBanksByName(QUICK_FOREIGN_BANKS);
+  const quickPlaceList = needsPlace ? quickWallets(kind, currency?.symbol, places) : [];
+
+  const selectBank = (bank: SetupBankOption) => {
+    setBankName(bank.value);
+    setAssetId("");
+    setPreview(false);
+    setMessage("");
+  };
 
   const pickKind = (next: Kind) => {
     setKind(next);
     setPlace("");
+    if (next !== "bank") setBankName("");
     setPreview(false);
     setMessage("");
     if (!currencies.some((c) => c.id === assetId && KIND_SYMBOLS[next].includes(c.symbol))) setAssetId("");
@@ -129,6 +360,11 @@ export default function MoneyAccountForm({
     setPreview(false);
     const symbol = currencies.find((c) => c.id === id)?.symbol;
     if (place && !placesFor(kind, symbol).some((w) => w.name === place)) setPlace("");
+  };
+
+  const resetToAutoName = () => {
+    setNameTouched(false);
+    setName("");
   };
 
   function confirm() {
@@ -163,17 +399,81 @@ export default function MoneyAccountForm({
     });
   }
 
-  const formStyle = { ["--maf-tone" as string]: activeKind.tone } as CSSProperties;
+  const formStyle = {
+    ["--maf-tone" as string]: activeKind.tone,
+    ["--maf-card-from" as string]: cardGradient.from,
+    ["--maf-card-to" as string]: cardGradient.to,
+  } as CSSProperties;
+
+  const liveBalanceLabel =
+    qty.gt(0) && currency
+      ? currency.symbol === "IRT"
+        ? formatMoney(qty.toFixed(0), "IRT")
+        : `${qty.toString()} ${currency.symbol}`
+      : currency?.symbol === "IRT"
+        ? `${toFaDigits("0")} تومان`
+        : currency
+          ? `${toFaDigits("0")} ${currency.symbol}`
+          : `${toFaDigits("0")}`;
+
+  const liveSubLabel =
+    qty.gt(0) && currency
+      ? currency.symbol === "IRT" && previewBaseUsd.gt(0)
+        ? `≈ ${formatMoney(previewBaseUsd.toString())} دلار`
+        : currency.symbol !== "IRT" && previewToman.gt(0)
+          ? `≈ ${formatMoney(previewToman.toFixed(0), "IRT")}`
+          : ""
+      : selectedBank?.foreign
+        ? "کارت یا حساب بین‌المللی (USD)"
+        : activeKind.desc;
 
   return (
     <div className="maf-root" style={formStyle} dir="rtl">
+      {/* ── پیش‌نمایش زنده کارت حساب ── */}
+      <div className="maf-live-card" aria-label="پیش‌نمایش زنده کارت حساب">
+        <span className="maf-live-glow" aria-hidden="true" />
+        <div className="maf-live-top">
+          <div className="maf-live-brand">
+            <BrandMark bank={selectedBank} place={placeInfo} kindMeta={activeKind} size={42} />
+            <div className="maf-live-copy">
+              <strong className="maf-live-name">
+                {accountName.trim() || (kind === "bank" ? "نام بانک یا کارت را انتخاب کنید" : activeKind.label)}
+              </strong>
+              <span className="maf-live-meta">
+                <span>{activeKind.label}</span>
+                {selectedBank?.foreign && <span className="maf-live-chip" dir="ltr">{selectedBank.currency ?? "USD"}</span>}
+                {currency && !selectedBank?.foreign && (
+                  <span className="maf-live-chip" dir="ltr">
+                    {currency.symbol}
+                  </span>
+                )}
+              </span>
+            </div>
+          </div>
+          <span className="maf-live-tag">{preview ? "آماده ثبت" : "پیش‌نمایش زنده"}</span>
+        </div>
+
+        <div className="maf-live-bottom">
+          <div className="maf-live-bal-block">
+            <span className="maf-live-bal-label">موجودی افتتاحیه</span>
+            <strong
+              className="maf-live-bal num"
+              dir={currency?.symbol === "IRT" ? "rtl" : "ltr"}
+            >
+              {liveBalanceLabel}
+            </strong>
+          </div>
+          {liveSubLabel && <span className="maf-live-eq num">{liveSubLabel}</span>}
+        </div>
+      </div>
+
       {/* ── بخش ۱: انتخاب نوع حساب ── */}
       <section className="maf-section" aria-label="نوع حساب">
         <header className="maf-sec-head">
           <span className="maf-step num">{toFaDigits("1")}</span>
-          <div>
+          <div className="min-w-0">
             <h3 className="maf-sec-title">نوع حساب یا کیف پول</h3>
-            <p className="maf-sec-sub">نوع حساب رنگ و قوانین ارزی مراحل بعد را تنظیم می‌کند</p>
+            <p className="maf-sec-sub">نوع حساب، رنگ کارت و قوانین ارزی مراحل بعد را تنظیم می‌کند</p>
           </div>
         </header>
 
@@ -191,7 +491,7 @@ export default function MoneyAccountForm({
                 onClick={() => pickKind(item.value)}
               >
                 <span className="maf-kind-icon" aria-hidden="true">
-                  <Icon name={item.icon} size={17} />
+                  <Icon name={item.icon} size={18} />
                 </span>
                 <span className="maf-kind-copy">
                   <b>{item.label}</b>
@@ -208,17 +508,17 @@ export default function MoneyAccountForm({
         </div>
       </section>
 
-      {/* ── بخش ۲: بانک / پلتفرم و واحد حساب ── */}
+      {/* ── بخش ۲: انتخاب سریع با لوگو + جستجو + واحد پول ── */}
       <section className="maf-section maf-section-tinted" aria-label="بانک و واحد حساب">
         <header className="maf-sec-head">
           <span className="maf-step num">{toFaDigits("2")}</span>
-          <div>
+          <div className="min-w-0">
             <h3 className="maf-sec-title">
-              {kind === "bank" ? "انتخاب بانک و واحد پول" : needsPlace ? "انتخاب پلتفرم و واحد پول" : "انتخاب واحد پول"}
+              {kind === "bank" ? "انتخاب بانک یا کارت و واحد پول" : needsPlace ? "انتخاب پلتفرم و واحد پول" : "انتخاب واحد پول"}
             </h3>
             <p className="maf-sec-sub">
               {kind === "bank"
-                ? "بانک‌های ایرانی با تومان و حساب‌های بین‌المللی با دلار ثبت می‌شوند"
+                ? "روی لوگو بزنید تا نام و ارز به‌صورت خودکار تنظیم شود"
                 : needsPlace
                   ? "پلتفرم نگهداری و ارز دقیق حساب را انتخاب کنید"
                   : "واحد پولی صندوق یا پول نقد را مشخص کنید"}
@@ -227,34 +527,128 @@ export default function MoneyAccountForm({
         </header>
 
         {kind === "bank" && (
-          <div className="maf-picker-wrap">
-            <SetupBankPicker
-              value={bankName}
-              onSelect={(bank) => {
-                setBankName(bank.value);
-                setAssetId("");
-                if (!nameTouched) setName(`${bank.name} — حساب من`);
-                setPreview(false);
-              }}
-            />
+          <div className="maf-quick-stack">
+            <div className="maf-quick-block">
+              <span className="maf-quick-label">بانک‌های پرکاربرد ایران</span>
+              <div className="maf-quick-grid">
+                {quickIrBanks.map((bank) => {
+                  const on = bankName === bank.value;
+                  return (
+                    <button
+                      key={bank.value}
+                      type="button"
+                      className="maf-quick-chip"
+                      data-on={on || undefined}
+                      aria-pressed={on}
+                      onClick={() => selectBank(bank)}
+                    >
+                      <span className="maf-quick-logo">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={bank.logo} alt="" width={24} height={24} loading="lazy" decoding="async" />
+                      </span>
+                      <span className="maf-quick-name">{bank.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="maf-quick-block">
+              <span className="maf-quick-label">
+                کارت و حساب بین‌المللی
+                <small className="maf-quick-badge" dir="ltr">FX</small>
+              </span>
+              <div className="maf-quick-grid">
+                {quickForeignBanks.map((bank) => {
+                  const on = bankName === bank.value;
+                  return (
+                    <button
+                      key={bank.value}
+                      type="button"
+                      className="maf-quick-chip is-foreign"
+                      data-on={on || undefined}
+                      aria-pressed={on}
+                      onClick={() => selectBank(bank)}
+                    >
+                      <span className="maf-quick-logo">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={bank.logo} alt="" width={24} height={24} loading="lazy" decoding="async" />
+                      </span>
+                      <span className="maf-quick-name">{bank.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="maf-picker-wrap">
+              <span className="maf-quick-label">یا جستجو بین تمام بانک‌ها</span>
+              <SetupBankPicker value={bankName} onSelect={selectBank} />
+            </div>
           </div>
         )}
 
         {needsPlace && (
-          <div className="maf-picker-wrap">
-            <CatalogPicker
-              label={kind === "broker" ? "انتخاب کارگزاری" : kind === "exchange" ? "انتخاب صرافی" : "انتخاب کیف پول"}
-              value={place}
-              options={places.map((w) => ({
-                id: w.name,
-                label: w.name,
-                mark: w.logo ? <AssetLogo userLogoUrl={w.logo} name={w.name} size={26} /> : undefined,
-              }))}
-              onSelect={(value) => {
-                setPlace(value);
-                setPreview(false);
-              }}
-            />
+          <div className="maf-quick-stack">
+            {quickPlaceList.length > 0 && (
+              <div className="maf-quick-block">
+                <span className="maf-quick-label">
+                  {kind === "broker"
+                    ? "کارگزاری‌های بورس"
+                    : kind === "exchange"
+                      ? "صرافی‌های پرکاربرد"
+                      : kind === "cold"
+                        ? "کیف پول‌های سخت‌افزاری"
+                        : "کیف پول‌های پرکاربرد"}
+                </span>
+                <div className="maf-quick-grid">
+                  {quickPlaceList.map((w) => {
+                    const on = place === w.name;
+                    return (
+                      <button
+                        key={w.name}
+                        type="button"
+                        className="maf-quick-chip"
+                        data-on={on || undefined}
+                        aria-pressed={on}
+                        onClick={() => {
+                          setPlace(w.name);
+                          setPreview(false);
+                          setMessage("");
+                        }}
+                      >
+                        {w.logo ? (
+                          <span className="maf-quick-logo">
+                            <AssetLogo userLogoUrl={w.logo} name={w.name} size={22} radius={6} />
+                          </span>
+                        ) : null}
+                        <span className="maf-quick-name">{w.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {kind !== "broker" && kind !== "cold" && (
+              <div className="maf-picker-wrap">
+                <span className="maf-quick-label">یا انتخاب از فهرست کامل</span>
+                <CatalogPicker
+                  label={kind === "exchange" ? "انتخاب صرافی" : "انتخاب کیف پول"}
+                  value={place}
+                  options={places.map((w) => ({
+                    id: w.name,
+                    label: w.name,
+                    mark: w.logo ? <AssetLogo userLogoUrl={w.logo} name={w.name} size={26} /> : undefined,
+                  }))}
+                  onSelect={(value) => {
+                    setPlace(value);
+                    setPreview(false);
+                    setMessage("");
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -282,9 +676,9 @@ export default function MoneyAccountForm({
           </div>
           {bankSymbol && (
             <p className="maf-hint">
-              {bankSymbol === "USD"
-                ? "حساب‌ها و کارت‌های ارزی به دلار ثبت می‌شوند و معادل تومانی آن‌ها روی کارت نمایش داده می‌شود."
-                : "حساب بانک ایرانی به‌صورت خودکار به تومان ثبت می‌شود."}
+              {bankSymbol === "IRT"
+                ? "حساب بانک ایرانی به‌صورت خودکار به تومان ثبت می‌شود."
+                : `این حساب به‌صورت خودکار با واحد اختصاصی (${bankSymbol}) ثبت می‌شود و بدون نیاز به نرخ ارز هم با موجودی صفر قابل افتتاح است.`}
             </p>
           )}
           {kind === "exchange" && currency?.symbol === "IRT" && (
@@ -293,19 +687,27 @@ export default function MoneyAccountForm({
         </div>
       </section>
 
-      {/* ── بخش ۳: نام و موجودی اولیه ── */}
+      {/* ── بخش ۳: نام نمایشی و موجودی اولیه ── */}
       <section className="maf-section" aria-label="نام و موجودی اولیه">
         <header className="maf-sec-head">
           <span className="maf-step num">{toFaDigits("3")}</span>
-          <div>
+          <div className="min-w-0">
             <h3 className="maf-sec-title">نام و موجودی اولیه</h3>
-            <p className="maf-sec-sub">موجودی فعلی حساب را وارد کنید؛ برای حساب خالی می‌توانید صفر بگذارید</p>
+            <p className="maf-sec-sub">نام حساب خودکار پر می‌شود؛ فقط در صورت تمایل ویرایشش کنید</p>
           </div>
         </header>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1.5">
-            <span className="label">نام نمایشی حساب</span>
+        <div className="maf-fields-grid">
+          <label className="maf-field-wrap">
+            <span className="maf-label-row">
+              <span className="label">نام نمایشی حساب</span>
+              {isAutoNameActive && <span className="maf-auto-pill">خودکار</span>}
+              {nameTouched && autoName && (
+                <button type="button" className="maf-reset-name" onClick={resetToAutoName}>
+                  بازگشت به «{autoName}»
+                </button>
+              )}
+            </span>
             <input
               className="field"
               value={accountName}
@@ -313,10 +715,10 @@ export default function MoneyAccountForm({
                 setName(e.target.value);
                 setNameTouched(true);
               }}
-              placeholder={needsPlace ? "تومان - نوبیتکس" : "مثلاً بانک ملت — حساب جاری"}
+              placeholder={needsPlace ? "مثلاً تومان - نوبیتکس" : kind === "bank" ? "مثلاً ویزا یا بانک ملت" : "مثلاً صندوق نقدی"}
             />
           </label>
-          <label className="space-y-1.5">
+          <label className="maf-field-wrap">
             <span className="label">موجودی اولیه{currency ? ` (${currencyLabel(currency.symbol)})` : ""}</span>
             <AmountInput
               className="field num"
@@ -325,7 +727,7 @@ export default function MoneyAccountForm({
               value={openingQty}
               onChange={(e) => setOpeningQty(e.target.value.replace(/[^0-9.]/g, ""))}
               unit={openingUnit}
-              placeholder="۰"
+              placeholder="0"
             />
           </label>
         </div>
@@ -333,7 +735,11 @@ export default function MoneyAccountForm({
         {askPrice && qty.gt(0) && (
           <div className="maf-cost-box">
             <label className="block space-y-1.5">
-              <span className="label">قیمت خرید هر واحد به تومان (اختیاری)</span>
+              <span className="label">
+                {isNonUsdForeignFiat
+                  ? `نرخ هر واحد ${currencyLabel(currency.symbol)} به تومان (برای موجودی اولیه الزامی)`
+                  : "قیمت خرید هر واحد به تومان (اختیاری)"}
+              </span>
               <AmountInput
                 className="field num"
                 inputMode="numeric"
@@ -354,20 +760,25 @@ export default function MoneyAccountForm({
       <section className="maf-section" aria-label="تاریخ و یادداشت">
         <header className="maf-sec-head">
           <span className="maf-step num">{toFaDigits("4")}</span>
-          <div>
+          <div className="min-w-0">
             <h3 className="maf-sec-title">تاریخ افتتاحیه و یادداشت (اختیاری)</h3>
             <p className="maf-sec-sub">در صورت خالی ماندن، تاریخ امروز ثبت می‌شود</p>
           </div>
         </header>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
+        <div className="maf-fields-grid">
+          <div className="maf-field-wrap">
             <span className="label">تاریخ افتتاحیه</span>
             <JalaliDatePicker value={openingDate} onChange={setOpeningDate} ariaLabel="تاریخ افتتاحیه" />
           </div>
-          <label className="space-y-1.5">
+          <label className="maf-field-wrap">
             <span className="label">یادداشت</span>
-            <input className="field" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثلاً حساب پس‌انداز یا کارت حقوق" />
+            <input
+              className="field"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="مثلاً کارت مجازی خرید آنلاین یا حساب حقوق"
+            />
           </label>
         </div>
       </section>
@@ -383,29 +794,19 @@ export default function MoneyAccountForm({
         <div className="maf-actions">
           <button className="btn btn-primary w-full" type="button" disabled={!canPreview} onClick={() => setPreview(true)}>
             <Icon name="check" size={16} />
-            پیش‌نمایش و تأیید حساب
+            بررسی نهایی و ثبت حساب
           </button>
         </div>
       ) : (
-        <section className="maf-preview-card" aria-label="پیش‌نمایش حساب">
+        <section className="maf-preview-card" aria-label="بررسی نهایی حساب">
           <div className="maf-preview-banner">
-            <span>پیش‌نمایش کارت حساب</span>
+            <span>بررسی نهایی قبل از ثبت</span>
             <span className="maf-preview-badge">هنوز ثبت نشده</span>
           </div>
 
           <div className="maf-preview-body">
             <div className="maf-preview-id">
-              <span className="acct-logo-frame">
-                {kind === "bank" ? (
-                  <BankLogo name={accountName} size={40} />
-                ) : placeInfo?.logo ? (
-                  <AssetLogo userLogoUrl={placeInfo.logo} name={placeInfo.name} size={40} radius={12} />
-                ) : (
-                  <span className="maf-kind-icon" style={{ ["--kind-tone" as string]: activeKind.tone } as CSSProperties}>
-                    <Icon name={activeKind.icon} size={18} />
-                  </span>
-                )}
-              </span>
+              <BrandMark bank={selectedBank} place={placeInfo} kindMeta={activeKind} size={46} />
               <div className="min-w-0 flex-1">
                 <b className="maf-preview-name">{accountName}</b>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -424,15 +825,15 @@ export default function MoneyAccountForm({
 
             {qty.gt(0) && (
               <div className="maf-preview-balance">
-                <div>
+                <div className="min-w-0">
                   <span className="muted block text-[length:var(--fs-micro)]">موجودی افتتاحیه</span>
-                  <strong className="num text-[length:var(--fs-md)]" dir="rtl">
+                  <strong className="num text-[length:var(--fs-md)]" dir={currency?.symbol === "IRT" ? "rtl" : "ltr"}>
                     {currency?.symbol === "IRT"
                       ? formatMoney(qty.toFixed(0), "IRT")
                       : `${qty.toString()} ${currencyLabel(currency?.symbol ?? "USD")}`}
                   </strong>
                 </div>
-                <div className="text-end">
+                <div className="min-w-0 text-end">
                   <span className="muted block text-[length:var(--fs-micro)]">ارزش پایه دلاری</span>
                   <strong className="num text-[length:var(--fs-sm)]" dir="rtl">
                     {formatMoney(previewBaseUsd.toString())}
@@ -459,10 +860,7 @@ export default function MoneyAccountForm({
       )}
 
       {message && (
-        <p
-          role="status"
-          className={`maf-status ${messageOk ? "is-ok" : ""}`}
-        >
+        <p role="status" className={`maf-status ${messageOk ? "is-ok" : ""}`}>
           {message}
         </p>
       )}

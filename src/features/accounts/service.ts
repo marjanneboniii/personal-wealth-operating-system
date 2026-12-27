@@ -24,7 +24,7 @@
  *     are user-scoped. (This is the isolated interpretation of "don't store the
  *     bank name globally".)
  */
-import { isForeignSetupBank } from "@/features/setup/bankCatalog";
+import { foreignBankCurrency, isForeignSetupBank } from "@/features/setup/bankCatalog";
 import { normalizeBankName } from "@/features/bankImport/matching";
 import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -58,7 +58,32 @@ export type WalletKind = (typeof WALLET_KINDS)[number];
  * their dedicated modules / transaction asset picker, never as the currency
  * denomination of a bank account or cash box.
  */
-export const MONEY_ACCOUNT_CURRENCY_SYMBOLS = ["IRT", "USD", "USDT", "USDC", "USDE", "USDS", "USDG", "PYUSD"] as const;
+export const FOREIGN_FIAT_BANKS_CURRENCIES = [
+  { code: "OMR", name: "ریال عمان", symbol: "OMR", decimals: 3 },
+  { code: "AED", name: "درهم امارات", symbol: "AED", decimals: 2 },
+  { code: "SAR", name: "ریال عربستان", symbol: "SAR", decimals: 2 },
+  { code: "TRY", name: "لیر ترکیه", symbol: "TRY", decimals: 2 },
+  { code: "EUR", name: "یورو", symbol: "€", decimals: 2 },
+  { code: "GBP", name: "پوند انگلیس", symbol: "£", decimals: 2 },
+] as const;
+const FOREIGN_FIAT_CODE_SET = new Set<string>(FOREIGN_FIAT_BANKS_CURRENCIES.map((c) => c.code));
+
+export const MONEY_ACCOUNT_CURRENCY_SYMBOLS = [
+  "IRT",
+  "USD",
+  "USDT",
+  "USDC",
+  "USDE",
+  "USDS",
+  "USDG",
+  "PYUSD",
+  "OMR",
+  "AED",
+  "SAR",
+  "TRY",
+  "EUR",
+  "GBP",
+] as const;
 export type MoneyAccountCurrencySymbol = (typeof MONEY_ACCOUNT_CURRENCY_SYMBOLS)[number];
 const MONEY_ACCOUNT_USDT = requireSupportedCryptoBySymbol("USDT");
 const MONEY_ACCOUNT_CURRENCY_SET = new Set<string>(MONEY_ACCOUNT_CURRENCY_SYMBOLS);
@@ -67,7 +92,7 @@ const MONEY_ACCOUNT_CURRENCY_SET = new Set<string>(MONEY_ACCOUNT_CURRENCY_SYMBOL
  * often lands in one of these, so an exchange or a wallet can hold them; a bank
  * account, a cash box or a brokerage never does.
  */
-const OTHER_STABLECOINS = MONEY_ACCOUNT_CURRENCY_SYMBOLS.filter((s) => s !== "IRT" && s !== "USD" && s !== "USDT").map(
+const OTHER_STABLECOINS = (["USDC", "USDE", "USDS", "USDG", "PYUSD"] as const).map(
   (symbol) => requireSupportedCryptoBySymbol(symbol),
 );
 const PLACE_ONLY_STABLECOINS = new Set<string>(OTHER_STABLECOINS.map((c) => c.symbol));
@@ -131,6 +156,13 @@ export async function ensureMoneyAccountCurrencyCatalog(txClient?: any): Promise
       .values([
         { code: "USD", name: "دلار آمریکا", symbol: "$", decimals: 2, isFiat: true },
         { code: "IRT", name: "تومان", symbol: "تومان", decimals: 0, isFiat: true },
+        ...FOREIGN_FIAT_BANKS_CURRENCIES.map((c) => ({
+          code: c.code,
+          name: c.name,
+          symbol: c.symbol,
+          decimals: c.decimals,
+          isFiat: true,
+        })),
       ])
       .onConflictDoNothing();
     await tx
@@ -228,6 +260,26 @@ export async function ensureMoneyAccountCurrencyCatalog(txClient?: any): Promise
         })
         .onConflictDoNothing();
     }
+    for (const fiat of FOREIGN_FIAT_BANKS_CURRENCIES) {
+      const [existing] = await tx
+        .select({ id: assets.id })
+        .from(assets)
+        .where(and(eq(assets.symbol, fiat.code), isNull(assets.deletedAt)))
+        .limit(1);
+      if (existing) continue;
+      if (!currencyByCode[fiat.code]) continue;
+      await tx
+        .insert(assets)
+        .values({
+          symbol: fiat.code,
+          name: fiat.name,
+          classId: classByCode.cash,
+          currencyId: currencyByCode[fiat.code],
+          decimals: fiat.decimals,
+          pricingMethod: "manual",
+        })
+        .onConflictDoNothing();
+    }
   };
 
   if (txClient) return run(txClient);
@@ -256,6 +308,7 @@ export async function listMoneyAccountCurrencies(): Promise<MoneyAccountCurrency
     USD: "دلار آمریکا",
     USDT: "تتر",
     ...Object.fromEntries(OTHER_STABLECOINS.map((c) => [c.symbol, c.displayName])),
+    ...Object.fromEntries(FOREIGN_FIAT_BANKS_CURRENCIES.map((c) => [c.code, c.name])),
   };
   return rows.map((row) => ({
     ...row,
@@ -397,30 +450,38 @@ export async function registerMoneyAccount(
     const bankName = input.kind === "bank" ? normalizeBankName(input.bankName ?? "") : "";
     if (input.kind === "bank" && (bankName || asset.symbol !== "IRT")) {
       const foreign = isForeignSetupBank(bankName);
-      if (!bankName) throw new Error("برای حساب دلاری، کارت یا سرویس پرداخت خارجی را انتخاب کنید.");
-      if (foreign && asset.symbol !== "USD") throw new Error("حساب‌ها و کارت‌های ارزی به دلار ثبت می‌شوند.");
+      const expectedCurrency = foreignBankCurrency(bankName);
+      if (!bankName) throw new Error("برای حساب ارزی، کارت یا بانک خارجی را انتخاب کنید.");
+      if (foreign && expectedCurrency && asset.symbol !== expectedCurrency) {
+        throw new Error(`حساب «${bankName}» باید با واحد ${expectedCurrency} ثبت شود.`);
+      }
       if (!foreign && asset.symbol !== "IRT") throw new Error("حساب بانک ایرانی به تومان ثبت می‌شود.");
     }
 
     // 2. Historical USD value is deterministic and not client-editable:
-    // Opening book value: USD/USDT = 1 USD; IRT uses the tenant FX rate.
-    // This accounting input does not replace USDT's live CoinGecko valuation.
+    // Opening book value: USD/stables = 1 USD; IRT uses tenant FX rate;
+    // non-USD foreign fiat (OMR/AED/SAR/TRY/EUR/GBP) NEVER falls back to 1:1 USD.
     let unitPriceUsd = D("1");
     const hasOpening = !!input.openingQty && !D(input.openingQty).isZero();
-    // The Toman side of the opening, frozen next to the entry (entry_fx_snapshots):
-    // without it a coin opened here had no Toman cost at all.
+    const price = input.purchasePriceToman ? D(input.purchasePriceToman) : null;
     let openingFx: { rate: string; source: string; effectiveDate: string } | null = null;
     if (hasOpening && asset.symbol === "IRT") {
-      // The opening balance freezes this rate: never the placeholder. An
-      // account opened at zero freezes nothing and needs no rate.
       const fx = assertRealUsdIrtRate(await getLatestUsdIrtRateForUser(input.userId, tx));
       const usdIrtRate = D(fx.rate);
       if (usdIrtRate.lte(0)) throw new Error("نرخ تبدیل دلار به تومان معتبر نیست.");
       unitPriceUsd = D("1").div(usdIrtRate);
       openingFx = { rate: fx.rate, source: fx.source, effectiveDate: fx.effectiveDate };
+    } else if (hasOpening && FOREIGN_FIAT_CODE_SET.has(asset.symbol)) {
+      const fx = assertRealUsdIrtRate(await getLatestUsdIrtRateForUser(input.userId, tx));
+      const usdIrtRate = D(fx.rate);
+      if (usdIrtRate.lte(0)) throw new Error("نرخ تبدیل دلار به تومان معتبر نیست.");
+      if (price && price.gt(0)) {
+        unitPriceUsd = price.div(usdIrtRate);
+        openingFx = { rate: fx.rate, source: "manual", effectiveDate: input.openingDate || fx.effectiveDate };
+      } else {
+        throw new Error(`برای ثبت موجودی اولیه ${asset.name}، نرخ هر واحد به تومان را وارد کنید (نرخ ۱:۱ با دلار مجاز نیست).`);
+      }
     } else if (hasOpening) {
-      // A dollar or stablecoin opening is booked at face and needs no rate;
-      // the rate is frozen only when one is available (Toman cost, display).
       try {
         const fx = assertRealUsdIrtRate(await getLatestUsdIrtRateForUser(input.userId, tx));
         if (D(fx.rate).gt(0)) openingFx = { rate: fx.rate, source: fx.source, effectiveDate: fx.effectiveDate };
@@ -428,7 +489,6 @@ export async function registerMoneyAccount(
         openingFx = null;
       }
     }
-    const price = input.purchasePriceToman ? D(input.purchasePriceToman) : null;
     if (price && (price.lte(0) || asset.symbol === "IRT")) {
       throw new Error("قیمت خرید فقط برای دلار و استیبل‌کوین و بزرگ‌تر از صفر وارد می‌شود.");
     }
