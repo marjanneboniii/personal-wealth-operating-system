@@ -9,7 +9,7 @@ import AssetLogo from "@/components/ui/AssetLogo";
 import Icon from "@/components/ui/Icon";
 import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import { D } from "@/domain/decimal";
-import { formatMoney, todayIso } from "@/lib/format";
+import { currencyLabel, formatMoney, todayIso } from "@/lib/format";
 
 /** Deterministic subtle accent tint per ticker for crisp visual separation. */
 const SYMBOL_ACCENT: Record<string, { bg: string; ring: string; text: string }> = {
@@ -29,6 +29,12 @@ const DEFAULT_ACCENT = {
 
 function accentFor(symbol: string) {
   return SYMBOL_ACCENT[symbol.toUpperCase()] ?? DEFAULT_ACCENT;
+}
+
+/** Tokenized gold tickers are never exposed in Latin inside asset forms. */
+function isHiddenLatinTicker(symbol: string): boolean {
+  const code = symbol.trim().toUpperCase();
+  return code === "XAUT" || code === "PAXG";
 }
 
 export default function CryptoBalanceAdjustSheet({
@@ -267,13 +273,15 @@ export default function CryptoBalanceAdjustSheet({
                           <span className="truncate text-[length:var(--fs-sm)] font-bold">
                             {selected.name}
                           </span>
-                          <span
-                            className="shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold"
-                            dir="ltr"
-                            style={{ background: tone.bg, color: tone.text }}
-                          >
-                            {selected.symbol}
-                          </span>
+                          {!isHiddenLatinTicker(selected.symbol) && (
+                            <span
+                              className="shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold"
+                              dir="ltr"
+                              style={{ background: tone.bg, color: tone.text }}
+                            >
+                              {selected.symbol}
+                            </span>
+                          )}
                         </div>
                         <div className="muted mt-0.5 truncate text-[length:var(--fs-xs)]">
                           {selected.walletName ? `کیف پول / محل نگهداری: ${selected.walletName}` : "برای تغییر رمزارز لمس کنید"}
@@ -362,13 +370,15 @@ export default function CryptoBalanceAdjustSheet({
                                       <span className="truncate text-[length:var(--fs-sm)] font-semibold">
                                         {opt.name}
                                       </span>
-                                      <span
-                                        className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold"
-                                        dir="ltr"
-                                        style={{ background: optTone.bg, color: optTone.text }}
-                                      >
-                                        {opt.symbol}
-                                      </span>
+                                      {!isHiddenLatinTicker(opt.symbol) && (
+                                        <span
+                                          className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold"
+                                          dir="ltr"
+                                          style={{ background: optTone.bg, color: optTone.text }}
+                                        >
+                                          {opt.symbol}
+                                        </span>
+                                      )}
                                     </div>
                                     {opt.walletName && (
                                       <div className="muted truncate text-[11px]">
@@ -404,11 +414,11 @@ export default function CryptoBalanceAdjustSheet({
                     <span className="flex items-center justify-between text-[length:var(--fs-xs)] font-semibold">
                       <span>مقدار اضافی</span>
                       <span
-                        className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold"
-                        dir="ltr"
+                        className={isHiddenLatinTicker(selected.symbol) ? "rounded px-1.5 py-0.5 text-[10px] font-bold" : "rounded px-1.5 py-0.5 font-mono text-[10px] font-bold"}
+                        dir={isHiddenLatinTicker(selected.symbol) ? "rtl" : "ltr"}
                         style={{ background: tone.bg, color: tone.text }}
                       >
-                        {selected.symbol}
+                        {isHiddenLatinTicker(selected.symbol) ? currencyLabel(selected.symbol) : selected.symbol}
                       </span>
                     </span>
                     <AmountInput

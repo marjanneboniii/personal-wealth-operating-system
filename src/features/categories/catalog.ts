@@ -282,9 +282,9 @@ export const EXPENSE_CATEGORY_CATALOG: CatalogNode[] = [
   },
   {
     code: "COM",
-    name: "موبایل، اینترنت و اشتراک‌ها",
-    nameEn: "Mobile, Internet & Subscriptions",
-    description: "تلفن همراه، اینترنت گوشی و اشتراک‌های دیجیتال؛ اینترنت ثابت منزل در «قبوض» و خرید دستگاه در «لوازم الکتریکی و دیجیتال» است.",
+    name: "اشتراک‌ها و خدمات دیجیتال",
+    nameEn: "Subscriptions & Digital Services",
+    description: "اشتراک سرویس‌های هوش مصنوعی، فیلم و موسیقی، نرم‌افزار، فضای ابری، تلفن همراه و اینترنت گوشی؛ اینترنت ثابت منزل در «قبوض» و خرید دستگاه در «لوازم الکتریکی و دیجیتال» است.",
     children: [
       { code: "COM-MOBILE", name: "قبض و شارژ تلفن همراه", nameEn: "Mobile Bill & Top-up" },
       { code: "COM-INTERNET", name: "بستهٔ اینترنت موبایل", nameEn: "Mobile Data" },

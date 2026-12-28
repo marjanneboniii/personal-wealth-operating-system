@@ -1655,55 +1655,58 @@ function buildExtendedReportSections(args: {
       };
 
   // ── 11. Executive Summary ──
+  const faNum = (v: number | string) => toFaDigits(String(v)).replace(/\./g, "٫");
   const highlights: string[] = [];
   const alerts: string[] = [];
 
   if (curNet.gt(0)) {
     highlights.push(
-      `تراز نقدی دوره مثبت است و نرخ پس‌انداز ${aggregate.savingsRate != null ? toFaDigits(String(Math.round(aggregate.savingsRate * 100))) + "٪" : "قابل محاسبه"} ثبت شد.`,
+      aggregate.savingsRate != null
+        ? `تراز نقدی مثبت با نرخ پس‌انداز ${faNum(Math.round(aggregate.savingsRate * 100))}٪.`
+        : "تراز نقدی دوره مثبت است.",
     );
   } else if (curNet.lt(0)) {
-    alerts.push("مخارج جاری در این دوره از درآمد ثبت‌شده بیشتر بوده و تراز نقدی منفی است.");
+    alerts.push("مخارج جاری از درآمد بیشتر و تراز نقدی منفی است.");
   }
 
   if (hasPrevData && expDeltaPct !== null) {
     if (expDeltaPct <= -5) {
-      highlights.push(`هزینه‌های جاری نسبت به دوره قبل ${toFaDigits(String(Math.abs(expDeltaPct)))}٪ کاهش یافته است.`);
+      highlights.push(`کاهش ${faNum(Math.abs(expDeltaPct))}٪ هزینه جاری نسبت به دوره قبل.`);
     } else if (expDeltaPct >= 8) {
-      alerts.push(`هزینه‌های جاری نسبت به دوره قبل ${toFaDigits(String(expDeltaPct))}٪ افزایش یافته است.`);
+      alerts.push(`افزایش ${faNum(expDeltaPct)}٪ هزینه جاری نسبت به دوره قبل.`);
     }
   }
 
   if (periodMonths > 1 && direction === "increasing" && halfShiftPct !== null) {
-    alerts.push(`روند هزینه‌ها در نیمه دوم دوره افزایشی بوده است (+${toFaDigits(String(Math.abs(halfShiftPct)))}٪).`);
+    alerts.push(`روند هزینه‌ها در نیمه دوم: افزایش ${faNum(Math.abs(halfShiftPct))}٪.`);
   } else if (periodMonths > 1 && direction === "decreasing" && halfShiftPct !== null) {
-    highlights.push(`مسیر هزینه‌ها در نیمه دوم دوره کاهشی بوده است (−${toFaDigits(String(Math.abs(halfShiftPct)))}٪).`);
+    highlights.push(`روند هزینه‌ها در نیمه دوم: کاهش ${faNum(Math.abs(halfShiftPct))}٪.`);
   }
 
   if (fundingDependencyPct !== null && fundingDependencyPct >= 40) {
-    alerts.push(`وابستگی نقدینگی به فروش استیبل‌کوین بالا است (${toFaDigits(String(fundingDependencyPct))}٪ از نیازهای نقدی).`);
+    alerts.push(`تأمین ${faNum(fundingDependencyPct)}٪ نیاز نقدی از محل فروش استیبل‌کوین.`);
   }
 
   if (runwayMonths !== null && runwayMonths < 3) {
-    alerts.push(`دوام نقدینگی بدون درآمد جدید حدود ${toFaDigits(String(runwayMonths))} ماه برآورد می‌شود.`);
+    alerts.push(`دوام نقدینگی بدون درآمد جدید: حدود ${faNum(runwayMonths)} ماه.`);
   } else if (runwayMonths !== null && runwayMonths >= 6) {
-    highlights.push(`حاشیه امنیت نقدینگی مناسب است (حدود ${toFaDigits(String(runwayMonths))} ماه بدون درآمد جدید).`);
+    highlights.push(`دوام نقدینگی کل بدون درآمد جدید: حدود ${faNum(runwayMonths)} ماه.`);
   }
 
   if (budgetReport.overCount > 0) {
-    alerts.push(`${toFaDigits(String(budgetReport.overCount))} ردیف بودجه از سقف تعیین‌شده فراتر رفته است.`);
+    alerts.push(`تجاوز از سقف در ${toFaDigits(String(budgetReport.overCount))} ردیف بودجه.`);
   }
 
   if (upcomingReport?.hasFreeBalanceWarning) {
-    alerts.push("موجودی آزاد بانکی برای پوشش تعهدات ۳۰ روز آینده کمبود دارد.");
+    alerts.push("کمبود موجودی آزاد بانکی برای تعهدات ۳۰ روز آینده.");
   }
 
   if (dataQuality.mayBeTruncated) {
-    alerts.push("تعداد تراکنش‌ها به سقف دریافت رسیده؛ ممکن است برخی تراکنش‌های قدیمی‌تر محاسبه نشده باشند.");
+    alerts.push("تعداد تراکنش‌ها به سقف دریافت رسیده است.");
   }
 
   const status: ExecutiveSummary["status"] =
-    alerts.length >= 2 || curNet.lt(0) && (runwayMonths === null || runwayMonths < 3)
+    alerts.length >= 2 || (curNet.lt(0) && (runwayMonths === null || runwayMonths < 3))
       ? "negative"
       : alerts.length > 0
         ? "warning"
@@ -1711,10 +1714,10 @@ function buildExtendedReportSections(args: {
 
   const headline =
     status === "positive"
-      ? "وضعیت مالی دوره متعادل و با کنترل مطلوب جریان نقدی ارزیابی می‌شود."
+      ? "وضعیت مالی متعادل و جریان نقدی تحت کنترل است."
       : status === "warning"
-        ? "تراز مالی دوره در حال حرکت است اما چند نشانه نیازمند بازبینی وجود دارد."
-        : "فشار جریان نقدی یا تعهدات پیش‌رو نیازمند مدیریت فوری نقدینگی است.";
+        ? "تراز دوره قابل قبول است، اما چند شاخص نیاز به بازبینی دارد."
+        : "تراز نقدی یا تعهدات پیش‌رو نیازمند مدیریت فعال نقدینگی است.";
 
   return {
     executiveSummary: { headline, status, highlights, alerts },

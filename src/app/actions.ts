@@ -28,10 +28,22 @@ import {
   postings,
   snapshotLines,
   snapshots,
+  subscriptionPayments,
   vehicleAssets,
   wallets,
   wallexAssetCatalog,
 } from "@/db/schema";
+import {
+  canUseSunrateForTransaction,
+  findPresetServiceBySlug,
+  isSubscriptionCategoryCode,
+  isSunrateAccount,
+  SUNRATE_RESTRICTION_MESSAGE,
+  type SubscriptionCycle,
+  type SubscriptionPaymentKind,
+} from "@/features/subscriptions/catalog";
+import { ensureSubscriptionsSchema } from "@/features/subscriptions/ensureSchema";
+import { createSubscription, resolveOrCreateIntermediary } from "@/features/subscriptions/service";
 import {
   isTomanOnlyInstrument,
   isExchangeListedInstrument,
@@ -491,6 +503,8 @@ function refreshAll() {
     "/installments",
     "/notifications",
     "/reports",
+    "/periodic-reports",
+    "/recurring",
     "/audit",
     "/accounts",
     "/settings",
@@ -843,6 +857,17 @@ const txSchema = z.object({
    */
   feeMode: z.enum(["irt", "native"]).optional(),
   feeDeducted: z.enum(["0", "1"]).optional(),
+  /** Expense: optional native currency unit when paying with a USD virtual card (e.g., Sunrate). */
+  expenseUnit: z.enum(["IRT", "USD"]).optional(),
+  expenseNativeAmount: z.string().optional(),
+  /** Subscription & intermediary metadata (attached only to subscription expenses). */
+  subServiceSlug: z.string().optional(),
+  subCustomServiceName: z.string().optional(),
+  subPaymentKind: z.enum(["new", "renewal"]).optional(),
+  subIntermediaryId: z.string().optional(),
+  subCustomIntermediaryName: z.string().optional(),
+  subSync: z.enum(["0", "1"]).optional(),
+  subCycle: z.enum(["monthly", "quarterly", "annual"]).optional(),
 });
 
 /**
@@ -911,12 +936,12 @@ export async function createTransactionAction(_prev: ActionResult | null, fd: Fo
     for (const key of ["irtAmount", "amount", "quantity", "fee", "fxRate"]) {
       if (typeof raw[key] === "string") raw[key] = normalizeNumericInput(raw[key], { decimal: true });
     }
-    for (const key of ["settleQuantity", "unitPrice", "nativeAmount"]) {
+    for (const key of ["settleQuantity", "unitPrice", "nativeAmount", "expenseNativeAmount"]) {
       if (typeof raw[key] === "string") raw[key] = normalizeNumericInput(raw[key], { decimal: true });
     }
     // An empty hidden field (e.g. priceMode on a non-trade form) means "not
     // set" — never an invalid enum value that blocks every expense/transfer.
-    for (const key of ["priceMode", "registryKind", "recurring", "feeMode", "feeDeducted"]) {
+    for (const key of ["priceMode", "registryKind", "recurring", "feeMode", "feeDeducted", "expenseUnit", "subPaymentKind", "subSync", "subCycle"]) {
       if (raw[key] === "") delete raw[key];
     }
     const idempotencyKey = String(raw.idempotencyKey || fd.get("idempotencyKey") || "").trim() || undefined;
@@ -1145,7 +1170,7 @@ export async function createTransactionAction(_prev: ActionResult | null, fd: Fo
     // Expense category resolution (reporting dimension, never touches the
     // double-entry balance). Missing category falls back to «متفرقه» — the
     // designated last-resort category — so legacy callers keep working.
-    let category: { id: string; nature: string } | null = null;
+    let category: { id: string; nature: string; code?: string | null; parentCode?: string | null } | null = null;
     if (input.type === "expense") {
       await ensureCategoryCatalog();
       if (input.categoryId && isUuid(input.categoryId)) {
@@ -1191,6 +1216,46 @@ export async function createTransactionAction(_prev: ActionResult | null, fd: Fo
       const incomeAccount = await resolveIncomeCounterAccount(authUser?.id ?? null);
       if (!incomeAccount) throw new Error("حساب سیستمی درآمد در دسترس نیست");
       resolvedIncomeAccountId = incomeAccount.id;
+    }
+
+    // Server-side app-level Sunrate virtual card restriction:
+    // Allowed ONLY for digital subscriptions/services expenses and balance transfers.
+    let paymentAccountIsSunrate = false;
+    if (isUuid(input.primaryAccountId) && input.type !== "transfer") {
+      const [payAcct] = await db
+        .select({ name: accounts.name, bankName: accounts.bankName, walletName: wallets.name })
+        .from(accounts)
+        .leftJoin(wallets, eq(wallets.id, accounts.walletId))
+        .where(eq(accounts.id, input.primaryAccountId))
+        .limit(1);
+      if (payAcct && isSunrateAccount(payAcct)) {
+        paymentAccountIsSunrate = true;
+        if (!canUseSunrateForTransaction({
+          type: input.type,
+          categoryCode: category?.code,
+          parentCategoryCode: category?.parentCode,
+        })) {
+          throw new Error(SUNRATE_RESTRICTION_MESSAGE);
+        }
+      }
+    }
+    if (isUuid(input.counterAccountId) && input.type !== "transfer") {
+      const [cntAcct] = await db
+        .select({ name: accounts.name, bankName: accounts.bankName, walletName: wallets.name })
+        .from(accounts)
+        .leftJoin(wallets, eq(wallets.id, accounts.walletId))
+        .where(eq(accounts.id, input.counterAccountId))
+        .limit(1);
+      if (cntAcct && isSunrateAccount(cntAcct)) {
+        throw new Error(SUNRATE_RESTRICTION_MESSAGE);
+      }
+    }
+
+    const isSubExpense =
+      input.type === "expense" && !!category && isSubscriptionCategoryCode(category.code, category.parentCode);
+    const hasSubService = isSubExpense && !!(input.subServiceSlug?.trim() || input.subCustomServiceName?.trim());
+    if (hasSubService) {
+      await ensureSubscriptionsSchema();
     }
 
     // Wrap ledger write + FX snapshot + debt linkage in one atomic transaction
@@ -1876,6 +1941,74 @@ export async function createTransactionAction(_prev: ActionResult | null, fd: Fo
         if ((pending[0]?.c ?? 0) === 0) {
           // If no installments, check if payment amount >= principal? For simplicity, if user explicitly paid debt via explorer and it has no installments, mark settled when they pay
           // We don't auto-settle based on amount; rely on installments
+        }
+      }
+
+      // Subscription & intermediary metadata — attached to the single expense entry
+      // (never creates a second accounting expense).
+      if (hasSubService && authUser?.id && input.type === "expense") {
+        const preset = input.subServiceSlug?.trim() ? findPresetServiceBySlug(input.subServiceSlug.trim()) : undefined;
+        const serviceName = (input.subCustomServiceName?.trim() || preset?.nameFa || "").slice(0, 100);
+        if (serviceName) {
+          const serviceSlug = preset?.slug ?? null;
+          const paymentKind: SubscriptionPaymentKind = input.subPaymentKind === "new" ? "new" : "renewal";
+          const cycle: SubscriptionCycle =
+            input.subCycle === "quarterly" || input.subCycle === "annual" ? input.subCycle : "monthly";
+          const resolvedIntermediary = paymentAccountIsSunrate
+            ? null
+            : await resolveOrCreateIntermediary(
+                authUser.id,
+                {
+                  intermediaryId: input.subIntermediaryId?.trim() || null,
+                  customName: input.subCustomIntermediaryName?.trim() || null,
+                },
+                tx,
+              );
+          const isUsdNative =
+            input.expenseUnit === "USD" && !!input.expenseNativeAmount && D(input.expenseNativeAmount).gt(0);
+          const nativeCurrency: "USD" | "IRT" = isUsdNative ? "USD" : "IRT";
+          const tomanAmount = D(irtAmountStr).toFixed(0);
+          const nativeAmount = isUsdNative ? D(input.expenseNativeAmount!).toString() : tomanAmount;
+
+          let subscriptionId: string | null = null;
+          if (input.subSync === "1") {
+            subscriptionId = await createSubscription(
+              authUser.id,
+              {
+                serviceSlug,
+                serviceName,
+                logoUrl: preset?.logoUrl ?? null,
+                amount: nativeAmount,
+                currency: nativeCurrency,
+                cycle,
+                startDate: input.entryDate,
+                paymentAccountId: isUuid(input.primaryAccountId) ? input.primaryAccountId : null,
+                intermediaryId: resolvedIntermediary?.id ?? null,
+                isActive: true,
+              },
+              tx,
+            );
+          }
+
+          await tx
+            .insert(subscriptionPayments)
+            .values({
+              userId: authUser.id,
+              entryId: entry.id,
+              subscriptionId,
+              serviceSlug,
+              serviceName,
+              paymentKind,
+              intermediaryId: resolvedIntermediary?.id ?? null,
+              intermediaryName: resolvedIntermediary?.nameFa ?? null,
+              paymentAccountId: isUuid(input.primaryAccountId) ? input.primaryAccountId : null,
+              isSunrate: paymentAccountIsSunrate,
+              nativeAmount,
+              nativeCurrency,
+              tomanAmount,
+              paymentDate: input.entryDate,
+            })
+            .onConflictDoNothing();
         }
       }
 

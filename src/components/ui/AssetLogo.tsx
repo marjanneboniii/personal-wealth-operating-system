@@ -138,7 +138,15 @@ export default function AssetLogo({
    * user choice.
    */
   const marketLogo = input.userLogoUrl ? null : marketLogoFor(input.symbol);
-  const primarySrc = marketLogo ?? resolved.src;
+  const trimmedSymbolPre = (input.symbol ?? "").trim();
+  const upperSymbolPre = trimmedSymbolPre.toUpperCase();
+  const goldLocalLogo =
+    !input.userLogoUrl && (upperSymbolPre === "GOLD18" || upperSymbolPre === "GOLD24")
+      ? /آب[\s‌]*شده/.test(input.name ?? "")
+        ? "/icons/gold/melted-gold18.svg"
+        : "/icons/gold/gold18.svg"
+      : null;
+  const primarySrc = goldLocalLogo ?? marketLogo ?? resolved.src;
   const src = failed ? localFallback(resolved.assetType) : primarySrc;
 
   const alt = title ?? input.name ?? input.symbol ?? "";

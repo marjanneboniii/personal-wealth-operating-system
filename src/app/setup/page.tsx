@@ -52,7 +52,7 @@ const LAST_STEP = STEPS.length;
 
 /** Places that hold Toman: Iranian exchanges (crypto) and brokerages (Tehran market). */
 const TOMAN_PLACE_GROUPS: Array<[string, typeof KNOWN_WALLETS]> = [
-  ["صرافی داخلی", KNOWN_WALLETS.filter((w) => w.region === "ir")],
+  ["صرافی داخلی", KNOWN_WALLETS.filter((w) => w.kind === "exchange" && w.region === "ir")],
   ["کارگزاری", KNOWN_WALLETS.filter((w) => w.kind === "broker")],
 ];
 const PROPERTIES_STEP = 5;
@@ -765,7 +765,7 @@ export default function SetupWizardPage() {
           />
         )}
 
-        {step === 3 && answers.holdings === "yes" && amountOf(goldGrams).gt(0) && <div className="space-y-3"><label className="label">محل نگهداری طلا (اجباری)</label><select className="field" value={goldHoldingPlace} onChange={e => setGoldHoldingPlace(e.target.value)}><option value="">انتخاب کنید</option>{["نگهداری شخصی","میلی","ملی‌گلد","طلاسی","گلدیکا","طلاین"].map(place => <option key={place}>{place}</option>)}</select><label className="label">تاریخ خرید طلای آب‌شده (اجباری)</label><JalaliDatePicker value={goldPurchaseDate || undefined} onChange={setGoldPurchaseDate} /><PurchaseUsd currentRate={rate} dateIso={goldPurchaseDate} priceToman={lineValue(goldGrams,goldPrice).toString()} /></div>}
+        {step === 3 && answers.holdings === "yes" && amountOf(goldGrams).gt(0) && <div className="space-y-3"><label className="label">محل نگهداری طلا (اجباری)</label><select className="field" value={goldHoldingPlace} onChange={e => setGoldHoldingPlace(e.target.value)}><option value="">انتخاب کنید</option>{["نگهداری شخصی","طلاسی","ملی‌گلد","میلی‌گلد","تکنوگلد","همراه گلد","دیجی‌کالا گلد"].map(place => <option key={place}>{place}</option>)}</select><label className="label">تاریخ خرید آب‌شده ۱۸ عیار (اجباری)</label><JalaliDatePicker value={goldPurchaseDate || undefined} onChange={setGoldPurchaseDate} /><PurchaseUsd currentRate={rate} dateIso={goldPurchaseDate} priceToman={lineValue(goldGrams,goldPrice).toString()} /></div>}
         {step === 4 && answers.instruments === "yes" && <SetupInstrumentsStep rows={instrumentRows} onChange={setInstrumentRows} rate={rate} />}
 
         </fieldset>

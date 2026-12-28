@@ -26,7 +26,7 @@ import { setupBankLogoFor, setupBankNetworkLogoFor } from "@/features/setup/bank
 import AssetLogo from "@/components/ui/AssetLogo";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
-import { currencyLabel, faCount, formatNumber, formatQty } from "@/lib/format";
+import { currencyLabel, faCount, formatNumber, formatQty, hasPersianCurrencyLabel } from "@/lib/format";
 
 export type PickerAccount = {
   id: string;
@@ -76,17 +76,31 @@ function groupOf(a: PickerAccount): GroupKey {
   return LIQUID_SYMBOLS.has(unit) ? "fx" : "crypto";
 }
 
+const PURE_LATIN_UNIT = /^[A-Za-z0-9.\-]+$/;
+
+/** Unit word in Persian; never falls back to a raw Latin ticker for balance quantities or subtitles. */
+function persianUnitOf(a: PickerAccount): string {
+  const unit = unitOf(a);
+  if (TOMAN.has(unit)) return "تومان";
+  if (hasPersianCurrencyLabel(unit)) return currencyLabel(unit);
+  if (!PURE_LATIN_UNIT.test(unit)) return unit;
+  const cleanName = displayAccountName(a.name).split(/\s*[-–—]\s*/)[0].trim();
+  return cleanName && !PURE_LATIN_UNIT.test(cleanName) ? cleanName : "";
+}
+
 /** The place, then the unit — whatever the name does not already say. */
 export function subtitleOf(a: PickerAccount): string {
   const unit = unitOf(a);
-  const unitText = unit && !TOMAN.has(unit) ? currencyLabel(unit) : "تومان";
+  const unitText = persianUnitOf(a);
   const parts: string[] = [];
   if (a.walletName && !a.name.includes(a.walletName)) parts.push(a.walletName);
-  if (!a.name.includes(unitText) && !(unit && a.name.toUpperCase().includes(unit))) parts.push(unitText);
+  if (unitText && !a.name.includes(unitText) && !(unit && hasPersianCurrencyLabel(unit) && a.name.toUpperCase().includes(unit))) {
+    parts.push(unitText);
+  }
   return parts.join(" · ");
 }
 
-/** A balance in the account's own unit. */
+/** A balance in the account's own unit (Persian only, no raw Latin ticker). */
 export function balanceText(a: PickerAccount, raw: string | undefined): ReactNode {
   if (raw === undefined) return null;
   const unit = unitOf(a);
@@ -98,9 +112,11 @@ export function balanceText(a: PickerAccount, raw: string | undefined): ReactNod
       </>
     );
   }
+  const unitLabel = persianUnitOf(a);
   return (
     <>
-      <span className="num">{formatQty(raw, Math.min(Math.max(a.decimals ?? 2, 0), 6))}</span> {currencyLabel(unit)}
+      <span className="num">{formatQty(raw, Math.min(Math.max(a.decimals ?? 2, 0), 6))}</span>
+      {unitLabel ? ` ${unitLabel}` : ""}
     </>
   );
 }

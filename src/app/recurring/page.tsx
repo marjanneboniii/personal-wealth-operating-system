@@ -2,6 +2,11 @@ import Link from "next/link";
 import { ensureAuth } from "@/lib/authGuard";
 import { listRecurringPayments } from "@/features/recurring/service";
 import { getCashflow } from "@/features/ledger/queries";
+import { listIntermediaries, listSubscriptions } from "@/features/subscriptions/service";
+import SubscriptionsManager from "@/components/subscriptions/SubscriptionsManager";
+import { db } from "@/db";
+import { accounts, assets } from "@/db/schema";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { EmptyState, PageHeader, Progress, Section } from "@/components/ui/Card";
 import MoneyHeader from "@/components/money/MoneyHeader";
 import FormattedMoney from "@/components/ui/FormattedMoney";
@@ -99,10 +104,19 @@ export default async function RecurringPage() {
       </div>
     );
   }
-  const [data, flow, fx] = await Promise.all([
+  const [data, flow, fx, managedSubs, intermediaries, userAccounts] = await Promise.all([
     listRecurringPayments(userId, today),
     getCashflow(3, userId),
     getLatestUsdIrtRateForUser(userId),
+    listSubscriptions(userId, today).catch(() => []),
+    listIntermediaries(userId).catch(() => []),
+    db
+      .select({ id: accounts.id, name: accounts.name, symbol: assets.symbol })
+      .from(accounts)
+      .leftJoin(assets, eq(assets.id, accounts.assetId))
+      .where(and(eq(accounts.userId, userId), eq(accounts.type, "asset"), isNull(accounts.deletedAt)))
+      .orderBy(asc(accounts.name))
+      .catch(() => []),
   ]);
   const [thisMonth, nextMonth] = data.months;
   // Share of an average month's income that THIS month's payments already take.
@@ -110,7 +124,7 @@ export default async function RecurringPage() {
   const avgIncome = incomes.length ? incomes.reduce((s, v) => s.add(v), D("0")).div(incomes.length) : null;
   const share = avgIncome && avgIncome.gt(0) ? D(thisMonth.totalToman).mul(100).div(avgIncome) : null;
   const delta = D(nextMonth.totalToman).sub(thisMonth.totalToman);
-  const empty = !data.detected.length && !data.premiums.length && !data.installments.length;
+  const empty = !data.detected.length && !data.premiums.length && !data.installments.length && !managedSubs.length;
   const why = [
     data.endingThisMonth.length ? `${data.endingThisMonth.map((t) => `«${t}»`).join("، ")} این ماه تمام می‌شود` : null,
     data.startingNextMonth.length ? `${data.startingNextMonth.map((t) => `«${t}»`).join("، ")} در ${nextMonth.label} شروع می‌شود` : null,
@@ -245,6 +259,14 @@ export default async function RecurringPage() {
               </ul>
             </Section>
           )}
+          <Section title="مدیریت اشتراک‌ها">
+            <SubscriptionsManager
+              initialSubscriptions={managedSubs}
+              intermediaries={intermediaries}
+              accounts={userAccounts}
+              today={today}
+            />
+          </Section>
           {data.detected.length > 0 && (
             <Section title="اشتراک‌ها و قبض‌ها">
               <ul className="card list-card" role="list">

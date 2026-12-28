@@ -12,7 +12,7 @@ import HoldingsTable from "@/components/assets/HoldingsTable";
 import AllocationBar from "@/components/assets/AllocationBar";
 import AssetValuationSummary from "@/components/assets/AssetValuationSummary";
 import { D, Decimal } from "@/domain/decimal";
-import { faCount, formatMoney, formatSignedMoney, toneColor, trendTone, usdToIrt } from "@/lib/format";
+import { faCount, formatMoney, formatSignedMoney, persianAssetName, toneColor, trendTone, usdToIrt } from "@/lib/format";
 import { getLatestUsdIrtRate } from "@/lib/fx";
 
 export const dynamic = "force-dynamic";
@@ -138,7 +138,7 @@ export default async function PortfolioPage() {
                       dir="rtl"
                       style={{ color: toneColor(trendTone(p.pnlToman)) }}
                     >
-                      {p.symbol}: {formatSignedMoney(p.pnlToman, "IRT")}{" "}
+                      {persianAssetName(p.symbol, p.symbol)}: {formatSignedMoney(p.pnlToman, "IRT")}{" "}
                       <span className="muted font-normal">({formatSignedMoney(p.pnl, "USD")})</span>
                     </span>
                   ))}

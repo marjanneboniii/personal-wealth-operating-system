@@ -10495,21 +10495,23 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   color: var(--st-border, #fde68a);
 }
 
+/* Mobile / PWA: single clean full-width row per option (no wrapping or truncation) */
 .sayad-tile-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+  align-items: stretch;
 }
 
-@media (min-width: 640px) {
+/* Web / wider screens: 2 aligned columns, odd last item spans full width */
+@media (min-width: 560px) {
   .sayad-tile-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
   }
-}
 
-@media (max-width: 379px) {
-  .sayad-tile-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .sayad-tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 
@@ -10519,9 +10521,10 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   align-items: center;
   gap: 0.55rem;
   min-width: 0;
-  min-height: 3.45rem;
-  padding: 0.55rem 0.65rem;
-  border-radius: 0.9rem;
+  height: 100%;
+  min-height: 3.15rem;
+  padding: 0.5rem 0.68rem;
+  border-radius: 0.85rem;
   border: 1px solid color-mix(in srgb, var(--st-border, var(--border)) 72%, var(--border));
   background: linear-gradient(155deg, var(--st-bg, var(--surface)) 0%, var(--surface) 78%);
   color: var(--text);
@@ -10546,7 +10549,7 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 }
 
 .sayad-tile:active {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 
 .sayad-tile[data-on] {
@@ -10565,9 +10568,9 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.65rem;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 0.6rem;
   background: var(--st-soft, var(--sunken));
   border: 1px solid color-mix(in srgb, var(--st-border, var(--border)) 80%, transparent);
   color: var(--st-ink, var(--text-2));
@@ -10587,18 +10590,20 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 }
 
 .sayad-tile-copy {
-  display: grid;
-  gap: 0.1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.12rem;
   min-width: 0;
   flex: 1;
 }
 
 .sayad-tile-copy b {
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   font-weight: 800;
-  line-height: 1.38;
+  line-height: 1.35;
   color: var(--text);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .sayad-tile[data-on] .sayad-tile-copy b {
@@ -10610,12 +10615,10 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 }
 
 .sayad-tile-copy small {
-  font-size: 0.65rem;
+  font-size: 0.67rem;
   line-height: 1.35;
   color: var(--text-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .sayad-tile-check {

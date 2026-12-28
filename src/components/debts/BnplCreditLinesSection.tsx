@@ -164,10 +164,6 @@ export default function BnplCreditLinesSection({
               اسنپ‌پی، دیجی‌پی، ترب‌پی یا تارا
             </span>
           </div>
-          <button type="button" className="btn btn-soft bnpl-empty-cta shrink-0" onClick={openNewLine}>
-            <Icon name="plus" size={15} />
-            ثبت اعتبار
-          </button>
         </div>
       ) : (
         <div className="bnpl-board">
