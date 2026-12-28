@@ -493,7 +493,7 @@ export default function ExpenseFields({
                           style={{ "--tile": vis.color } as React.CSSProperties}
                           className="exp-cat-group-btn"
                         >
-                          <ExpenseLogo groupCode={g.code} categoryName={g.name} customColor={lookOf(g).color} size={32} />
+                          <ExpenseLogo categoryCode={g.code} groupCode={g.code} categoryName={g.name} customColor={lookOf(g).color} size={28} />
                           <span className="exp-cat-group-copy">
                             <b>{g.name}</b>
                             <small className="num">{g.children.length.toLocaleString("fa-IR")} زیرمجموعه</small>
