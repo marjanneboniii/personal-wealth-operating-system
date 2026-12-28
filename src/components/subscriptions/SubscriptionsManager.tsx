@@ -15,6 +15,7 @@ import {
 import type { IntermediaryRow, SubscriptionRow } from "@/features/subscriptions/service";
 import { IntermediaryLogo, SubscriptionServiceLogo } from "./SubscriptionLogos";
 import Icon from "@/components/ui/Icon";
+import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import { faCount, formatJalaliIso, formatMoney } from "@/lib/format";
 
 type AccountSimple = {
@@ -266,15 +267,15 @@ export default function SubscriptionsManager({
               </select>
             </label>
 
-            <label className="space-y-1 text-xs">
+            <div className="space-y-1 text-xs">
               <span className="muted">تاریخ تمدید بعدی</span>
-              <input
-                type="date"
-                className="field num"
+              <JalaliDatePicker
+                name="nextRenewalDate"
+                ariaLabel="تاریخ تمدید بعدی"
                 value={nextRenewalDate}
-                onChange={(e) => setNextRenewalDate(e.target.value)}
+                onChange={setNextRenewalDate}
               />
-            </label>
+            </div>
 
             <label className="space-y-1 text-xs">
               <span className="muted">روش پرداخت</span>
