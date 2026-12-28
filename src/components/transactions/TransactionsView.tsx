@@ -7,6 +7,7 @@ import Icon from "@/components/ui/Icon";
 import RowAction from "@/components/RowAction";
 import AdvancedFilter from "@/components/ui/AdvancedFilter";
 import ReceiptAccountLogo from "@/components/transactions/ReceiptAccountLogo";
+import AssetLogo from "@/components/ui/AssetLogo";
 import SwipeRow from "@/components/money/SwipeRow";
 import { markManyReviewedAction, markReviewedAction, setEntryTagsAction, tagEntriesAction } from "@/app/actions";
 import { saveTemplateAction } from "@/app/actions/templates";
@@ -316,7 +317,7 @@ export default function TransactionsView({
     const flow = moneyFlowLabel(h.from, h.to);
     const category = e.categoryName ?? null;
     const rowTitle = compactRowTitle(e.description, e.type, h.from, h.to);
-    const bankAccount = e.type === "income" ? (h.to ?? h.from ?? null) : (h.from ?? h.to ?? null);
+    const bankAccount = e.type === "income" || e.type === "opening" ? (h.to ?? h.from ?? null) : (h.from ?? h.to ?? null);
     const bankName = bankAccount ? plainAccountName(bankAccount) : null;
     const bankLine = bankAccount ? e.lines.find((l) => l.account === bankAccount) ?? null : null;
     const isGenericOpeningBank =
@@ -396,11 +397,24 @@ export default function TransactionsView({
                 {tradeQty && <span className="mny-tx-chip num">{tradeQty}</span>}
               </span>
               <span className="mny-tx-amt-wrap">
-                {rowLogoName && (
-                  <span className="mny-tx-bank" title={rowLogoName}>
-                    <ReceiptAccountLogo accountName={rowLogoName} symbol={rowLogoName === bankName ? bankLine?.symbol : undefined} size={32} entryType={e.type} />
-                  </span>
-                )}
+                {(() => {
+                  const isPropertyRow =
+                    /تملک\s+تاریخی.*ملک|تملک\s+ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(e.description) ||
+                    /تملک\s+ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(rowTitle);
+                  if (isPropertyRow) {
+                    return (
+                      <span className="mny-tx-bank" title="ملک">
+                        <AssetLogo userLogoUrl="/icons/property.svg" name="ملک" size={32} title="ملک" fill />
+                      </span>
+                    );
+                  }
+                  if (!rowLogoName) return null;
+                  return (
+                    <span className="mny-tx-bank" title={rowLogoName}>
+                      <ReceiptAccountLogo accountName={rowLogoName} symbol={rowLogoName === bankName ? bankLine?.symbol : undefined} size={32} entryType={e.type} />
+                    </span>
+                  );
+                })()}
                 <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={h.sign}>
                   {amount}
                 </span>

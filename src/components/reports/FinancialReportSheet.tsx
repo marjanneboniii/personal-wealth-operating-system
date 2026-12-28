@@ -62,8 +62,9 @@ function compactToman(v: string) {
   return toFaDigits(n.toFixed(0));
 }
 
-function rowTone(row: ReportRow): "income" | "expense" | "planned" | "debt" | "transfer" | "noncash" | "asset" {
+function rowTone(row: ReportRow): "income" | "expense" | "planned" | "debt" | "transfer" | "noncash" | "asset" | "opening" {
   if (row.nonCash) return "noncash";
+  if (isOpeningRow(row)) return "opening";
   if (row.isPlannedPurchase) return "planned";
   if (row.type === "income") return "income";
   if (row.type === "expense") return "expense";
@@ -112,19 +113,13 @@ function ReportTxLogo({
   const isProperty = /تملک\s+تاریخی.*ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(desc);
   if (isProperty) {
     return (
-      <span
-        className="acct-special-mark"
-        style={{ width: size, height: size, background: "#eff6ff", color: "#1d4ed8" }}
-        role="img"
-        aria-label="ملک"
+      <AssetLogo
+        userLogoUrl="/icons/property.svg"
+        name="ملک"
+        size={size}
         title="ملک"
-      >
-        <svg width={svgSize} height={svgSize} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3.5 11 12 4l8.5 7" />
-          <path d="M6 9.5V19h12V9.5" />
-          <path d="M10 19v-5h4v5" />
-        </svg>
-      </span>
+        fill
+      />
     );
   }
   const isVehicle = /تملک\s+تاریخی.*خودرو|(^|\s)خودرو\s*[۰-۹\d]+/.test(desc);
@@ -2159,7 +2154,6 @@ export default function FinancialReportSheet({
             const tone = rowTone(row);
             const bankName = row.accountName ? plainAccountName(row.accountName) : null;
             const j = toJalali(row.entryDate);
-            const hideTypeBadge = isOpeningRow(row);
             const descText = formatReportTxDescription(row.description);
             const typeText = row.nonCash
               ? "غیرنقدی"
@@ -2172,11 +2166,9 @@ export default function FinancialReportSheet({
                   <span className="mrep-tx-mdesc">{descText}</span>
                   <div className="mrep-tx-mmeta">
                     <span className="mrep-tx-mdate num">{toFaDigits(`${row.day} ${JALALI_MONTHS[j.m - 1]}`)}</span>
-                    {!hideTypeBadge && (
-                      <span className="mrep-type" data-tone={tone} data-type={row.type}>
-                        {typeText}
-                      </span>
-                    )}
+                    <span className="mrep-type" data-tone={tone} data-type={row.type}>
+                      {typeText}
+                    </span>
                   </div>
                 </div>
                 <div className="mrep-tx-mend">
@@ -2210,8 +2202,7 @@ export default function FinancialReportSheet({
               const tone = rowTone(row);
               const bankName = row.accountName ? plainAccountName(row.accountName) : null;
               const j = toJalali(row.entryDate);
-              const hideTypeBadge = isOpeningRow(row);
-              const descText = formatReportTxDescription(row.description);
+                const descText = formatReportTxDescription(row.description);
               const typeText = row.nonCash
                 ? "غیرنقدی"
                 : row.isPlannedPurchase
@@ -2224,13 +2215,11 @@ export default function FinancialReportSheet({
                     <div className="mrep-row-main">
                       <span className="mrep-row-desc">{descText}</span>
                     </div>
-                    {!hideTypeBadge && (
-                      <div className="mrep-row-badges">
-                        <span className="mrep-type" data-tone={tone} data-type={row.type}>
-                          {typeText}
-                        </span>
-                      </div>
-                    )}
+                    <div className="mrep-row-badges">
+                      <span className="mrep-type" data-tone={tone} data-type={row.type}>
+                        {typeText}
+                      </span>
+                    </div>
                   </td>
                   <td>
                     <span className="mrep-tbl-acct">

@@ -5671,6 +5671,7 @@ a.month-picker-cell:hover { background: var(--hover); }
 .mrep-type[data-tone="transfer"] { background: var(--p-cyan-soft); color: var(--p-cyan); }
 .mrep-type[data-tone="noncash"] { background: #f1f5f9; color: #475569; }
 .mrep-type[data-tone="asset"] { background: #eef6ff; color: #1d4ed8; }
+.mrep-type[data-tone="opening"] { background: #eef2f6; color: #475569; }
 
 .mrep-foot {
   display: grid;

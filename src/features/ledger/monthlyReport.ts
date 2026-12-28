@@ -660,7 +660,7 @@ export function buildMonthlyReport(
 
     const localizedDescription = formatConciseTxDescription(tx.description, h.from, h.to);
     const conciseFlow = tx.type === "expense" ? null : moneyFlowLabel(h.from, h.to);
-    const accountName = tx.type === "income" ? (h.to ?? h.from ?? null) : (h.from ?? h.to ?? null);
+    const accountName = tx.type === "income" || tx.type === "opening" ? (h.to ?? h.from ?? null) : (h.from ?? h.to ?? null);
     let qtyLabel = h.qtyLabel;
     if (!qtyLabel && (tx.type === "sell" || tx.type === "fx" || tx.type === "fx_convert" || tx.type === "expense")) {
       const outAssetLeg = tx.lines.find((l) => {
