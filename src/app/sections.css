@@ -5123,6 +5123,480 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
 .txr-receipt-amount[data-tone="in"] { color: var(--positive); }
 .txr-receipt-amount[data-tone="out"] { color: var(--negative); }
 
+/* ── Liquid Glass Redesign (All 6 types + Review, PWA & Web) ──
+   Preserves 100% of existing --kind-* / --tx semantic colours, logos, and fields.
+   Open translucent frosted surfaces with crisp razor-thin white hairlines. */
+.txr {
+  --txr-glass-bg: rgba(255, 255, 255, 0.58);
+  --txr-glass-bg-strong: rgba(255, 255, 255, 0.72);
+  --txr-glass-bg-soft: rgba(255, 255, 255, 0.42);
+  --txr-glass-border: rgba(255, 255, 255, 0.88);
+  --txr-glass-border-subtle: rgba(255, 255, 255, 0.68);
+  --txr-glass-divider: rgba(255, 255, 255, 0.74);
+  --txr-glass-spec: inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(255, 255, 255, 0.36);
+  --txr-glass-shadow: 0 10px 30px -18px rgba(15, 23, 42, 0.18), 0 1px 0 rgba(255, 255, 255, 0.7);
+  --txr-glass-blur: blur(22px) saturate(175%);
+  position: relative;
+  padding: 0.65rem;
+  border-radius: calc(var(--r-lg) + 0.5rem);
+  background:
+    radial-gradient(68% 42% at 88% 4%, color-mix(in srgb, var(--tx) 16%, transparent), transparent 68%),
+    radial-gradient(62% 38% at 10% 34%, color-mix(in srgb, var(--tx) 11%, transparent), transparent 72%),
+    radial-gradient(70% 48% at 50% 96%, color-mix(in srgb, var(--tx) 12%, transparent), transparent 70%),
+    linear-gradient(160deg, color-mix(in srgb, var(--tx) 4%, #f4f7fc), #eef3fa 52%, color-mix(in srgb, var(--tx) 5%, #f5f7fb));
+  border: 1px solid var(--txr-glass-border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+@media (min-width: 640px) {
+  .txr {
+    padding: 1rem;
+    border-radius: calc(var(--r-lg) + 0.75rem);
+  }
+}
+
+/* Type switcher strip — translucent frosted pills preserving each type's exact hue */
+.txr-types {
+  padding: 0.35rem;
+  border-radius: calc(var(--r-lg) + 0.25rem);
+  border: 1px solid var(--txr-glass-border);
+  background: var(--txr-glass-bg-soft);
+  backdrop-filter: var(--txr-glass-blur);
+  -webkit-backdrop-filter: var(--txr-glass-blur);
+  box-shadow: var(--txr-glass-spec), 0 8px 24px -18px rgba(15, 23, 42, 0.16);
+}
+.txr-type {
+  border-color: var(--txr-glass-border-subtle);
+  background: rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+.txr-type:hover {
+  background: rgba(255, 255, 255, 0.68);
+  border-color: var(--txr-glass-border);
+}
+.txr-type-icon {
+  background: color-mix(in srgb, var(--tx) 12%, rgba(255, 255, 255, 0.72));
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.txr-type[data-on] {
+  border-color: rgba(255, 255, 255, 0.95);
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--tx) 18%, rgba(255, 255, 255, 0.82)),
+    color-mix(in srgb, var(--tx) 9%, rgba(255, 255, 255, 0.64))
+  );
+  box-shadow:
+    0 10px 24px -12px color-mix(in srgb, var(--tx) 62%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 0 0 1px color-mix(in srgb, var(--tx) 42%, rgba(255, 255, 255, 0.8));
+}
+.txr-type[data-on] .txr-type-icon {
+  border-color: rgba(255, 255, 255, 0.48);
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--tx) 65%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+/* Main open Liquid Glass section surfaces (tile-free translucent panes with crisp white hairlines) */
+.txr .txr-card {
+  border: 1px solid var(--txr-glass-border);
+  border-radius: calc(var(--r-lg) + 0.15rem);
+  background: linear-gradient(165deg, var(--txr-glass-bg-strong), var(--txr-glass-bg) 56%, var(--txr-glass-bg-soft));
+  backdrop-filter: var(--txr-glass-blur);
+  -webkit-backdrop-filter: var(--txr-glass-blur);
+  box-shadow: var(--txr-glass-spec), var(--txr-glass-shadow);
+}
+.txr .txr-badge {
+  background: color-mix(in srgb, var(--tx) 13%, rgba(255, 255, 255, 0.72));
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Hero amount input — open frosted underline */
+.txr .txr-hero-unit {
+  background: color-mix(in srgb, var(--tx) 12%, rgba(255, 255, 255, 0.68));
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.txr .txr-amount {
+  border-bottom: 1.5px solid color-mix(in srgb, var(--tx) 36%, rgba(255, 255, 255, 0.88));
+}
+.txr .txr-preset,
+.txr .txr-tag {
+  border: 1px solid var(--txr-glass-border);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+.txr .txr-preset:hover,
+.txr .txr-tag:hover {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(255, 255, 255, 0.96);
+}
+.txr .txr-preset[data-on] {
+  border-color: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--tx) 68%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.txr .txr-tag[data-on] {
+  border-color: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--tx) 15%, rgba(255, 255, 255, 0.74));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+/* Form inputs inside Liquid Glass */
+.txr input:not(.txr-amount):not([type="checkbox"]):not([type="radio"]),
+.txr select,
+.txr textarea {
+  border: 1px solid var(--txr-glass-border);
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.txr input:not(.txr-amount):not([type="checkbox"]):not([type="radio"]):focus,
+.txr select:focus,
+.txr textarea:focus {
+  background: rgba(255, 255, 255, 0.84);
+  border-color: color-mix(in srgb, var(--tx) 52%, rgba(255, 255, 255, 0.95));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tx) 18%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+/* Tiles, picked rows, accounts, debts, expense categories — crisp translucent glass */
+.txr .txr-tile {
+  border: 1px solid var(--txr-glass-border);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tile-c) 11%, rgba(255, 255, 255, 0.72)),
+    rgba(255, 255, 255, 0.5) 75%
+  );
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 6px 18px -14px rgba(15, 23, 42, 0.16);
+}
+.txr .txr-tile:hover {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tile-c) 15%, rgba(255, 255, 255, 0.84)),
+    rgba(255, 255, 255, 0.66) 75%
+  );
+  border-color: rgba(255, 255, 255, 0.96);
+}
+.txr .txr-tile[data-on] {
+  border-color: rgba(255, 255, 255, 0.96);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tile-c) 20%, rgba(255, 255, 255, 0.84)),
+    color-mix(in srgb, var(--tile-c) 9%, rgba(255, 255, 255, 0.66))
+  );
+  box-shadow:
+    0 10px 22px -12px color-mix(in srgb, var(--tile-c) 65%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 0 0 1px color-mix(in srgb, var(--tile-c) 48%, rgba(255, 255, 255, 0.8));
+}
+
+.txr .txr-picked,
+.txr .exp-cat-picked,
+.txr .exp-cat-group-bar {
+  border: 1px solid var(--txr-glass-border);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tile, var(--tx)) 12%, rgba(255, 255, 255, 0.76)),
+    rgba(255, 255, 255, 0.56)
+  );
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  box-shadow: var(--txr-glass-spec), 0 8px 20px -14px color-mix(in srgb, var(--tile, var(--tx)) 35%, rgba(15, 23, 42, 0.14));
+}
+.txr .exp-cat-sublist {
+  border: 1px solid var(--txr-glass-border);
+  background: rgba(255, 255, 255, 0.52);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  box-shadow: var(--txr-glass-spec);
+}
+.txr .exp-cat-row {
+  border-bottom-color: var(--txr-glass-divider);
+}
+@media (min-width: 640px) {
+  .txr .exp-cat-row:nth-child(odd) { border-inline-end-color: var(--txr-glass-divider); }
+}
+.txr .exp-cat-chip {
+  border-color: var(--txr-glass-border);
+  background: color-mix(in srgb, var(--tile-c) 8%, rgba(255, 255, 255, 0.6));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.txr .exp-cat-back-btn {
+  border-color: var(--txr-glass-border);
+  background: rgba(255, 255, 255, 0.68);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+/* Accounts & Debts — clean frosted rows */
+.txr .txr-acct,
+.txr .txr-debt {
+  border: 1px solid var(--txr-glass-border);
+  background: rgba(255, 255, 255, 0.54);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 4px 14px -12px rgba(15, 23, 42, 0.14);
+}
+.txr .txr-acct:hover,
+.txr .txr-debt:hover {
+  background: rgba(255, 255, 255, 0.74);
+  border-color: rgba(255, 255, 255, 0.96);
+}
+.txr .txr-acct[data-on] {
+  border-color: rgba(255, 255, 255, 0.96);
+  background: color-mix(in srgb, var(--tx) 12%, rgba(255, 255, 255, 0.78));
+  box-shadow:
+    0 8px 18px -12px color-mix(in srgb, var(--tx) 55%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 0 0 1px color-mix(in srgb, var(--tx) 45%, rgba(255, 255, 255, 0.8));
+}
+
+/* Segmented controls, day grid, notes, trade quote */
+.txr .txr-seg {
+  border: 1px solid var(--txr-glass-border-subtle);
+  background: rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05), inset 0 -1px 0 rgba(255, 255, 255, 0.82);
+}
+.txr .txr-seg > button[data-on],
+.txr .txr-days > button[data-on] {
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--tx) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.txr .txr-days > button {
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--txr-glass-border-subtle);
+}
+.txr .txr-note {
+  border: 1px solid var(--txr-glass-border-subtle);
+  background: color-mix(in srgb, var(--tx) 9%, rgba(255, 255, 255, 0.58));
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+}
+.txr .txr-note-warn {
+  border-color: color-mix(in srgb, var(--warning) 28%, rgba(255, 255, 255, 0.85));
+  background: color-mix(in srgb, var(--warning) 10%, rgba(255, 255, 255, 0.68));
+}
+.txr .txr-quote {
+  border: 1px solid var(--txr-glass-border);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tx) 11%, rgba(255, 255, 255, 0.66)), rgba(255, 255, 255, 0.48));
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  box-shadow: var(--txr-glass-spec);
+}
+
+/* ── Liquid Glass Review Receipt («بررسی قبل از ثبت») — open, tile-free ── */
+.txr .txr-receipt {
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: calc(var(--r-lg) + 0.35rem);
+  background:
+    radial-gradient(88% 150px at 50% 0%, color-mix(in srgb, var(--tx) 19%, transparent), transparent 72%),
+    linear-gradient(170deg, rgba(255, 255, 255, 0.76), rgba(255, 255, 255, 0.54) 55%, rgba(255, 255, 255, 0.66));
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.45),
+    0 18px 42px -24px color-mix(in srgb, var(--tx) 42%, rgba(15, 23, 42, 0.24));
+}
+.txr .txr-rv-kind-pill {
+  background: color-mix(in srgb, var(--tx) 13%, rgba(255, 255, 255, 0.72));
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+}
+.txr .txr-rv-flow {
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0.28));
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+.txr .txr-rv-node {
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.68);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 6px 16px -12px rgba(15, 23, 42, 0.16);
+}
+.txr .txr-rv-bridge {
+  background: color-mix(in srgb, var(--tx) 14%, rgba(255, 255, 255, 0.78));
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 12px -6px color-mix(in srgb, var(--tx) 45%, transparent);
+}
+.txr .txr-rv-impact {
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+.txr .txr-rv-impact.is-out {
+  background: color-mix(in srgb, var(--negative) 9%, rgba(255, 255, 255, 0.58));
+  border-color: rgba(255, 255, 255, 0.86);
+  border-inline-start: 3px solid var(--negative);
+}
+.txr .txr-rv-impact.is-in {
+  background: color-mix(in srgb, var(--positive) 9%, rgba(255, 255, 255, 0.58));
+  border-color: rgba(255, 255, 255, 0.86);
+  border-inline-start: 3px solid var(--positive);
+}
+.txr .txr-receipt-rows {
+  border-top: 1px solid var(--txr-glass-divider);
+}
+.txr .txr-receipt-rows > div {
+  border-bottom: 1px solid var(--txr-glass-divider);
+}
+
+/* Luminous glass primary action preserving exact --tx-solid & --tx-on */
+.txr .txr-cta {
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  border-radius: calc(var(--r-md) + 0.15rem);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tx-solid) 92%, #ffffff), var(--tx-solid));
+  box-shadow:
+    0 12px 26px -12px color-mix(in srgb, var(--tx) 78%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+/* Dark mode Liquid Glass — preserves lifted .dark --kind-* hues */
+.dark .txr {
+  --txr-glass-bg: rgba(15, 23, 42, 0.56);
+  --txr-glass-bg-strong: rgba(23, 33, 56, 0.68);
+  --txr-glass-bg-soft: rgba(15, 23, 42, 0.4);
+  --txr-glass-border: rgba(255, 255, 255, 0.16);
+  --txr-glass-border-subtle: rgba(255, 255, 255, 0.11);
+  --txr-glass-divider: rgba(255, 255, 255, 0.12);
+  --txr-glass-spec: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --txr-glass-shadow: 0 14px 36px -20px rgba(0, 0, 0, 0.55);
+  background:
+    radial-gradient(68% 42% at 88% 4%, color-mix(in srgb, var(--tx) 20%, transparent), transparent 68%),
+    radial-gradient(62% 38% at 10% 34%, color-mix(in srgb, var(--tx) 12%, transparent), transparent 72%),
+    radial-gradient(70% 48% at 50% 96%, color-mix(in srgb, var(--tx) 14%, transparent), transparent 70%),
+    linear-gradient(160deg, rgba(13, 21, 38, 0.92), rgba(10, 16, 30, 0.96));
+  border-color: var(--txr-glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.dark .txr .txr-type,
+.dark .txr .txr-preset,
+.dark .txr .txr-tag,
+.dark .txr .txr-acct,
+.dark .txr .txr-debt,
+.dark .txr .txr-days > button,
+.dark .txr .exp-cat-sublist,
+.dark .txr .exp-cat-back-btn,
+.dark .txr input:not(.txr-amount):not([type="checkbox"]):not([type="radio"]),
+.dark .txr select,
+.dark .txr textarea {
+  background: rgba(20, 30, 52, 0.56);
+  border-color: var(--txr-glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.dark .txr .txr-type[data-on],
+.dark .txr .txr-acct[data-on] {
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--tx) 22%, rgba(20, 30, 52, 0.8)),
+    color-mix(in srgb, var(--tx) 10%, rgba(15, 23, 42, 0.72))
+  );
+  border-color: color-mix(in srgb, var(--tx) 60%, rgba(255, 255, 255, 0.28));
+}
+.dark .txr .txr-type-icon,
+.dark .txr .txr-badge,
+.dark .txr .txr-hero-unit,
+.dark .txr .txr-rv-kind-pill,
+.dark .txr .txr-rv-bridge {
+  background: color-mix(in srgb, var(--tx) 20%, rgba(15, 23, 42, 0.72));
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.dark .txr .txr-tile {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tile-c) 14%, rgba(20, 30, 52, 0.68)),
+    rgba(15, 23, 42, 0.52) 75%
+  );
+  border-color: var(--txr-glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.dark .txr .txr-tile[data-on] {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tile-c) 24%, rgba(20, 30, 52, 0.82)),
+    color-mix(in srgb, var(--tile-c) 11%, rgba(15, 23, 42, 0.7))
+  );
+  border-color: color-mix(in srgb, var(--tile-c) 62%, rgba(255, 255, 255, 0.26));
+}
+.dark .txr .txr-picked,
+.dark .txr .exp-cat-picked,
+.dark .txr .exp-cat-group-bar,
+.dark .txr .txr-quote,
+.dark .txr .txr-note {
+  background: color-mix(in srgb, var(--tile, var(--tx)) 14%, rgba(20, 30, 52, 0.68));
+  border-color: var(--txr-glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.dark .txr .txr-seg {
+  background: rgba(10, 16, 30, 0.52);
+  border-color: var(--txr-glass-border-subtle);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.dark .txr .txr-receipt {
+  background:
+    radial-gradient(88% 150px at 50% 0%, color-mix(in srgb, var(--tx) 22%, transparent), transparent 72%),
+    linear-gradient(170deg, rgba(20, 30, 52, 0.78), rgba(15, 23, 42, 0.64));
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 18px 42px -20px rgba(0, 0, 0, 0.65);
+}
+.dark .txr .txr-rv-flow {
+  background: rgba(10, 16, 30, 0.42);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.dark .txr .txr-rv-node {
+  background: rgba(23, 33, 56, 0.72);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.dark .txr .txr-rv-impact.is-out {
+  background: color-mix(in srgb, var(--negative) 14%, rgba(15, 23, 42, 0.64));
+  border-color: rgba(255, 255, 255, 0.14);
+  border-inline-start: 3px solid var(--negative);
+}
+.dark .txr .txr-rv-impact.is-in {
+  background: color-mix(in srgb, var(--positive) 14%, rgba(15, 23, 42, 0.64));
+  border-color: rgba(255, 255, 255, 0.14);
+  border-inline-start: 3px solid var(--positive);
+}
+
+/* Reduced transparency & no-backdrop-filter fallbacks */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .txr .txr-card,
+  .txr .txr-types,
+  .txr .txr-receipt,
+  .txr .txr-tile,
+  .txr .txr-acct,
+  .txr .txr-debt,
+  .txr .txr-picked {
+    background: var(--surface);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .txr,
+  .txr .txr-card,
+  .txr .txr-types,
+  .txr .txr-type,
+  .txr .txr-tile,
+  .txr .txr-acct,
+  .txr .txr-debt,
+  .txr .txr-picked,
+  .txr .txr-receipt,
+  .txr .txr-rv-flow,
+  .txr .txr-rv-node {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--surface);
+  }
+}
+
 /* «دسته جدید» — dashed tile in the grid, and its sheet (rendered outside
    .txr, so the sheet carries its own hue from the group's colour). */
 .txr-tile-new { border-style: dashed; border-color: var(--border-strong); background: transparent; }
