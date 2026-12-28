@@ -69,6 +69,15 @@ import { jalaliDayOf } from "@/features/income/recurring";
 import { IncomeLogo, resolveIncomeVisual } from "./IncomeLogo";
 import { resolveExpenseVisual } from "./ExpenseLogo";
 import { TxReviewEntityLogo, TxReviewTypeLogo } from "./TransactionReviewLogos";
+import {
+  isSubscriptionCategoryCode,
+  isSunrateAccount,
+  PRESET_SUBSCRIPTION_SERVICES,
+  SUBSCRIPTION_PAYMENT_KIND_LABELS,
+  type SubscriptionCycle,
+  type SubscriptionPaymentKind,
+} from "@/features/subscriptions/catalog";
+import type { IntermediaryRow } from "@/features/subscriptions/service";
 
 /** A property or vehicle the user owns, sellable from «فروش دارایی». */
 export type RegistrySaleOption = {
@@ -84,6 +93,7 @@ export type AccountOption = {
   id: string;
   code: string;
   name: string;
+  bankName?: string | null;
   type: string;
   symbol: string | null;
   decimals: number;
@@ -171,6 +181,8 @@ type Props = {
   categories?: CategoryGroupOption[];
   /** Expense categories the user reaches for most, most used first. */
   expenseRecentCategoryIds?: string[];
+  /** Payment intermediaries for bank-paid subscriptions. */
+  intermediaries?: IntermediaryRow[];
   /** The user's hashtags, most used first. */
   tagSuggestions?: string[];
   /** Recording this pending cheque as cleared (دفتر چک). */
@@ -218,6 +230,7 @@ export default function TransactionForm({
   initialIncome = null,
   categories = [],
   expenseRecentCategoryIds = [],
+  intermediaries = [],
   tagSuggestions = [],
   cheque = null,
   lastExpenseAccountId = null,
@@ -282,6 +295,15 @@ export default function TransactionForm({
   const [categoryParentId, setCategoryParentId] = useState(defaultType === "expense" ? (prefill?.parentId ?? "") : "");
   const [categoryId, setCategoryId] = useState(defaultType === "expense" ? (prefill?.categoryId ?? "") : "");
 
+  // Subscription & payment intermediary metadata (only active for subscription expenses).
+  const [subServiceSlug, setSubServiceSlug] = useState("");
+  const [subCustomServiceName, setSubCustomServiceName] = useState("");
+  const [subPaymentKind, setSubPaymentKind] = useState<SubscriptionPaymentKind>("new");
+  const [subIntermediaryId, setSubIntermediaryId] = useState("");
+  const [subCustomIntermediaryName, setSubCustomIntermediaryName] = useState("");
+  const [subSync, setSubSync] = useState(false);
+  const [subCycle, setSubCycle] = useState<SubscriptionCycle>("monthly");
+
   const [selectedDebt, setSelectedDebt] = useState<DebtOption | null>(null);
   const [selectedInst, setSelectedInst] = useState<DebtOption["installments"][number] | null>(null);
 
@@ -319,6 +341,11 @@ export default function TransactionForm({
       setDescription("");
       setSelectedDebt(null);
       setSelectedInst(null);
+      setSubServiceSlug("");
+      setSubCustomServiceName("");
+      setSubIntermediaryId("");
+      setSubCustomIntermediaryName("");
+      setSubSync(false);
     }
   }
 
@@ -332,7 +359,9 @@ export default function TransactionForm({
       !(isBareUnhostedStablecoin(a) && (!balances[a.id] || D(balances[a.id]).isZero())),
   );
   // Daily money — bank, cash box, stablecoin wallets (audit F-11).
-  const moneyOptions = assetAccounts.filter((a) => isLiquidAccount(a));
+  // Sunrate virtual card is excluded here (app-level rule): it is strictly
+  // reserved for digital subscriptions/services and balance transfers into it.
+  const moneyOptions = assetAccounts.filter((a) => isLiquidAccount(a) && !isSunrateAccount(a));
   // A debt is paid from a Toman bank account — never a cash box, fund or Tether.
   const debtOptions = assetAccounts.filter((a) => isTomanBankAccount(a));
   // What can be bought or sold: any position that is not plain fiat.
@@ -445,15 +474,27 @@ export default function TransactionForm({
     : isTomanOnlyInstrument(assetInstrument)
       ? "موجودی تومانی در کارگزاری ندارید؛ مثلاً «تومان - کارگزاری مفید» را در حساب‌ها اضافه کنید."
       : "موجودی تومان در صرافی داخلی یا تتر در همان صرافی یا کیف پول ندارید؛ مثلاً «تومان - نوبیتکس» یا «تتر - بیت‌پین».";
+  /* ── Expense category ─────────────────────────────────────────────── */
+  const selectedParent = categoryGroups.find((g) => g.id === categoryParentId) ?? null;
+  const selectedCategory = selectedParent?.children.find((c) => c.id === categoryId) ?? null;
+  const isNonCash = type === "expense" && selectedCategory?.nature === "non_cash";
+  const isSubscriptionExpense =
+    type === "expense" && !!selectedCategory && isSubscriptionCategoryCode(selectedCategory.code, selectedParent?.code);
+
   // Everyday spending leaves a Toman bank account or the cash box — never a
-  // stablecoin wallet, a fund or an exchange. Banks first.
-  const expenseOptions = moneyOptions
-    .filter((a) => {
-      const unit = (a.symbol ?? "").toUpperCase();
-      const kind = (a.walletKind ?? "").toLowerCase();
-      return (unit === "IRT" || unit === "IRR") && (!kind || kind === "bank" || kind === "cash");
-    })
-    .sort((a, b) => Number(a.walletKind === "cash") - Number(b.walletKind === "cash"));
+  // stablecoin wallet, a fund or an exchange. Sunrate virtual card is added
+  // ONLY when a digital subscription/service category is selected (app-level rule).
+  const sunrateAccounts = isSubscriptionExpense ? assetAccounts.filter((a) => isSunrateAccount(a)) : [];
+  const expenseOptions = [
+    ...moneyOptions
+      .filter((a) => {
+        const unit = (a.symbol ?? "").toUpperCase();
+        const kind = (a.walletKind ?? "").toLowerCase();
+        return (unit === "IRT" || unit === "IRR") && (!kind || kind === "bank" || kind === "cash");
+      })
+      .sort((a, b) => Number(a.walletKind === "cash") - Number(b.walletKind === "cash")),
+    ...sunrateAccounts,
+  ];
   // The expense account is chosen for the user: their pick, else the one that
   // paid the last expense, else the first bank account.
   const moneyId =
@@ -466,11 +507,8 @@ export default function TransactionForm({
   const moneyAccount = byId(moneyId);
   const fromAccount = byId(fromId);
   const toAccount = byId(toId);
-
-  /* ── Expense category ─────────────────────────────────────────────── */
-  const selectedParent = categoryGroups.find((g) => g.id === categoryParentId) ?? null;
-  const selectedCategory = selectedParent?.children.find((c) => c.id === categoryId) ?? null;
-  const isNonCash = type === "expense" && selectedCategory?.nature === "non_cash";
+  const isSunrateExpenseUsd =
+    type === "expense" && isSunrateAccount(moneyAccount) && (moneyAccount?.symbol ?? "").toUpperCase() === "USD";
 
   /**
    * Counter for a repayment of a PLANNING-ONLY debt (no ledger liability
@@ -605,6 +643,10 @@ export default function TransactionForm({
           : effectiveRate
             ? incomeValue.mul(effectiveRate).toFixed(0)
             : "";
+  const expenseUsdToman =
+    isSunrateExpenseUsd && amountValue && amountValue.gt(0) && effectiveRate
+      ? amountValue.mul(effectiveRate).toFixed(0)
+      : "";
   const postedIrt = isRegistrySale
     ? salePrice
     : isTrade
@@ -615,7 +657,9 @@ export default function TransactionForm({
         ? incomeToman
         : type === "transfer" && transferQuantityToman
           ? transferQuantityToman
-          : irtAmount;
+          : isSunrateExpenseUsd
+            ? expenseUsdToman
+            : irtAmount;
   const hasAmount = isRegistrySale
     ? !!salePriceValue && salePriceValue.gt(0)
     : isTrade
@@ -624,7 +668,9 @@ export default function TransactionForm({
         ? !!incomeToman
         : type === "transfer" && transferQuantityToman
           ? true
-          : !!amountValue && amountValue.gt(0);
+          : isSunrateExpenseUsd
+            ? !!expenseUsdToman
+            : !!amountValue && amountValue.gt(0);
   const qtyUnitLabel = currencyLabel(assetSymbol) !== assetSymbol ? currencyLabel(assetSymbol) : assetName;
   const signedQtyLabel = (sign: "+" | "−") =>
     hasQuantity ? formatQtyWithSign(sign, quantity, qtyUnitLabel, qtyDecimals) : "—";
@@ -817,6 +863,17 @@ export default function TransactionForm({
   }
   if (type === "expense") {
     summary.push(["دسته", selectedParent && selectedCategory ? `${selectedParent.name} › ${selectedCategory.name}` : "—"]);
+    if (isSubscriptionExpense && (subServiceSlug || subCustomServiceName.trim())) {
+      const svcPreset = PRESET_SUBSCRIPTION_SERVICES.find((s) => s.slug === subServiceSlug);
+      const svcLabel = subServiceSlug === "custom" ? subCustomServiceName.trim() : (svcPreset?.nameFa ?? "");
+      if (svcLabel) summary.push(["سرویس اشتراکی", svcLabel]);
+      summary.push(["نوع اشتراک", SUBSCRIPTION_PAYMENT_KIND_LABELS[subPaymentKind]]);
+      if (!isSunrateExpenseUsd) {
+        const pickedIntermediary = intermediaries.find((i) => i.id === subIntermediaryId);
+        const interLabel = subIntermediaryId === "custom" ? subCustomIntermediaryName.trim() : (pickedIntermediary?.nameFa ?? "");
+        if (interLabel) summary.push(["واسطه پرداخت", interLabel]);
+      }
+    }
   }
   if (type === "income") {
     summary.push(["منبع درآمد", incomeParent && incomeCategory ? `${incomeParent.name} › ${incomeCategory.name}` : "—"]);
@@ -948,6 +1005,15 @@ export default function TransactionForm({
       <input type="hidden" name="description" value={finalDescription} />
       <input type="hidden" name="tags" value={tagsText} />
       <input type="hidden" name="chequeId" value={cheque && chequeOpen ? cheque.id : ""} />
+      <input type="hidden" name="expenseUnit" value={isSunrateExpenseUsd ? "USD" : "IRT"} />
+      <input type="hidden" name="expenseNativeAmount" value={isSunrateExpenseUsd ? irtAmount : ""} />
+      <input type="hidden" name="subServiceSlug" value={isSubscriptionExpense && subServiceSlug !== "custom" ? subServiceSlug : ""} />
+      <input type="hidden" name="subCustomServiceName" value={isSubscriptionExpense && subServiceSlug === "custom" ? subCustomServiceName : ""} />
+      <input type="hidden" name="subPaymentKind" value={isSubscriptionExpense ? subPaymentKind : ""} />
+      <input type="hidden" name="subIntermediaryId" value={isSubscriptionExpense && !isSunrateExpenseUsd && subIntermediaryId !== "custom" ? subIntermediaryId : ""} />
+      <input type="hidden" name="subCustomIntermediaryName" value={isSubscriptionExpense && !isSunrateExpenseUsd && subIntermediaryId === "custom" ? subCustomIntermediaryName : ""} />
+      <input type="hidden" name="subSync" value={isSubscriptionExpense && subSync ? "1" : "0"} />
+      <input type="hidden" name="subCycle" value={isSubscriptionExpense ? subCycle : ""} />
 
       {cheque && chequeOpen && (
         <div className="card flex items-start gap-2 p-3 text-[length:var(--fs-sm)]" style={{ borderColor: "var(--action)" }} role="note">
@@ -1019,7 +1085,9 @@ export default function TransactionForm({
           recentCategoryIds={expenseRecentCategoryIds}
           amount={irtAmount}
           setAmount={setIrtAmount}
-          previewUsd={previewUsd}
+          previewUsd={isSunrateExpenseUsd ? irtAmount : previewUsd}
+          amountUnit={isSunrateExpenseUsd ? "USD" : "IRT"}
+          previewToman={isSunrateExpenseUsd ? expenseUsdToman : ""}
           accounts={expenseOptions}
           balances={balances}
           accountId={moneyId}
@@ -1030,6 +1098,21 @@ export default function TransactionForm({
           description={description}
           setDescription={setDescription}
           autoDescription={autoDescription}
+          intermediaries={intermediaries}
+          subServiceSlug={subServiceSlug}
+          setSubServiceSlug={setSubServiceSlug}
+          subCustomServiceName={subCustomServiceName}
+          setSubCustomServiceName={setSubCustomServiceName}
+          subPaymentKind={subPaymentKind}
+          setSubPaymentKind={setSubPaymentKind}
+          subIntermediaryId={subIntermediaryId}
+          setSubIntermediaryId={setSubIntermediaryId}
+          subCustomIntermediaryName={subCustomIntermediaryName}
+          setSubCustomIntermediaryName={setSubCustomIntermediaryName}
+          subSync={subSync}
+          setSubSync={setSubSync}
+          subCycle={subCycle}
+          setSubCycle={setSubCycle}
         />
       ) : type === "debt_repayment" ? (
         <DebtRepaymentFields

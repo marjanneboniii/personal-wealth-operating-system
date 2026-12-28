@@ -15,6 +15,7 @@ import type { TagCount, TagSummary } from "@/features/tags/service";
 import { formatConciseTxDescription, humanizeEntry, localizeStablecoinsInText, moneyFlowLabel, txAmountLabel, plainAccountName } from "@/lib/tx";
 import type { TxRow } from "@/features/ledger/queries";
 import type { EntryFxSnapshot } from "@/features/ledger/fxSnapshots";
+import { setupBankLogoFor } from "@/features/setup/bankCatalog";
 import {
   currencyLabel,
   faCount,
@@ -318,6 +319,13 @@ export default function TransactionsView({
     const bankAccount = e.type === "income" ? (h.to ?? h.from ?? null) : (h.from ?? h.to ?? null);
     const bankName = bankAccount ? plainAccountName(bankAccount) : null;
     const bankLine = bankAccount ? e.lines.find((l) => l.account === bankAccount) ?? null : null;
+    const isGenericOpeningBank =
+      !bankName || /^(موجودی\s*آغازین|افتتاحیه|سرمایه)/.test(bankName.trim());
+    const cleanDescForLogo = e.description.replace(/^افتتاحیه\s*[—–-]\s*/, "").trim();
+    const rowLogoName =
+      isGenericOpeningBank && setupBankLogoFor(cleanDescForLogo)
+        ? cleanDescForLogo
+        : bankName;
     // A buy / sell / swap is recorded with its frozen quantity and unit prices.
     const trade = e.fx?.trade ?? null;
     // A property or vehicle sale is one whole asset: its label («ملک ۱») is the quantity.
@@ -386,9 +394,9 @@ export default function TransactionsView({
                 {tradeQty && <span className="mny-tx-chip num">{tradeQty}</span>}
               </span>
               <span className="mny-tx-amt-wrap">
-                {bankName && (
-                  <span className="mny-tx-bank" title={bankName}>
-                    <ReceiptAccountLogo accountName={bankName} symbol={bankLine?.symbol} size={32} entryType={e.type} />
+                {rowLogoName && (
+                  <span className="mny-tx-bank" title={rowLogoName}>
+                    <ReceiptAccountLogo accountName={rowLogoName} symbol={rowLogoName === bankName ? bankLine?.symbol : undefined} size={32} entryType={e.type} />
                   </span>
                 )}
                 <span className="mny-tx-amount num money-nowrap" dir="rtl" data-sign={h.sign}>

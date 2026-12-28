@@ -27,6 +27,8 @@ import { getCurrentNetWorth } from "@/features/portfolio/service";
 import { listBudgets, listGoals } from "@/features/planning/service";
 import { listRecurringPayments } from "@/features/recurring/service";
 import { getBudgetObligationsOverview } from "@/features/budgets/purchaseCaseService";
+import { getSubscriptionPeriodReport } from "@/features/subscriptions/service";
+import SubscriptionReportSection from "@/components/subscriptions/SubscriptionReportSection";
 
 export const dynamic = "force-dynamic";
 
@@ -90,7 +92,9 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
     });
   };
 
-  const [nw, pnl, fx, fxHistory, fetchedTxs, rawPrevFetchedTxs, rawBudgets, rawGoals, rawRecurring] = await Promise.all([
+  const annualWin = reportPeriodWindow(month, 12);
+
+  const [nw, pnl, fx, fxHistory, fetchedTxs, rawPrevFetchedTxs, rawBudgets, rawGoals, rawRecurring, subPeriodReport, subAnnualReport] = await Promise.all([
     getCurrentNetWorth(),
     ledgerQueries.getRealizedPnl(),
     getLatestUsdIrtRate(),
@@ -100,6 +104,8 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
     listBudgets(userId).catch(() => []),
     listGoals(userId).catch(() => []),
     userId ? listRecurringPayments(userId, today).catch(() => null) : Promise.resolve(null),
+    userId ? getSubscriptionPeriodReport(userId, periodWin.from, periodWin.to).catch(() => null) : Promise.resolve(null),
+    userId ? getSubscriptionPeriodReport(userId, annualWin.from, annualWin.to).catch(() => null) : Promise.resolve(null),
   ]);
 
   const prevFetchedTxs =
@@ -340,6 +346,13 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
           allRows={allRows}
           viewMode={viewMode}
         />
+        {subPeriodReport && (
+          <SubscriptionReportSection
+            report={subPeriodReport}
+            annualTotalToman={subAnnualReport?.totalToman ?? "0"}
+            periodLabel={periodReport.periodLabel}
+          />
+        )}
       </section>
     </div>
   );

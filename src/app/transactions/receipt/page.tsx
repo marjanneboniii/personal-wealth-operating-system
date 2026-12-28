@@ -15,6 +15,9 @@ import { D } from "@/domain/decimal";
 import { formatJalaliIso, formatMoney, jalaliWeekdayName, toFaDigits } from "@/lib/format";
 import { iranHoliday } from "@/lib/iranHolidays";
 import { getLatestUsdIrtRate } from "@/lib/fx";
+import { getSubscriptionPaymentByEntryId } from "@/features/subscriptions/service";
+import { SUBSCRIPTION_PAYMENT_KIND_LABELS } from "@/features/subscriptions/catalog";
+import { IntermediaryLogo, SubscriptionServiceLogo } from "@/components/subscriptions/SubscriptionLogos";
 
 export const dynamic = "force-dynamic";
 
@@ -95,7 +98,11 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
     );
   }
 
-  const [fxBy, fx] = await Promise.all([getEntryFxSnapshots([entry.id]), getLatestUsdIrtRate()]);
+  const [fxBy, fx, subPayment] = await Promise.all([
+    getEntryFxSnapshots([entry.id]),
+    getLatestUsdIrtRate(),
+    getSubscriptionPaymentByEntryId(entry.id, userId).catch(() => null),
+  ]);
   const snap = fxBy.get(entry.id) ?? null;
   const h = humanizeEntry(entry);
   const rate = fx.rate && D(fx.rate).gt(0) ? String(fx.rate) : null;
@@ -154,6 +161,30 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
   if (entry.type === "expense" || entry.type === "installment" || entry.type === "debt_repayment") {
     add("بابت", localizeStablecoinsInText(entry.description) || entry.categoryName || null);
     if (entry.categoryName) add("دسته", entry.categoryName);
+    if (subPayment) {
+      add(
+        "سرویس اشتراکی",
+        <span className="receipt-account">
+          <SubscriptionServiceLogo slug={subPayment.serviceSlug} name={subPayment.serviceName} size={22} />
+          <span className="receipt-account-name">{subPayment.serviceName}</span>
+        </span>,
+      );
+      add("نوع اشتراک", SUBSCRIPTION_PAYMENT_KIND_LABELS[subPayment.paymentKind]);
+      if (subPayment.intermediaryName) {
+        add(
+          "واسطه پرداخت",
+          <span className="receipt-account">
+            <IntermediaryLogo
+              slug={subPayment.intermediarySlug}
+              name={subPayment.intermediaryName}
+              logoUrl={subPayment.intermediaryLogoUrl}
+              size={22}
+            />
+            <span className="receipt-account-name">{subPayment.intermediaryName}</span>
+          </span>,
+        );
+      }
+    }
   } else {
     if (h.to) {
       const toName = plainAccountName(h.to);

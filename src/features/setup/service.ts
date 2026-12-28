@@ -612,7 +612,7 @@ export async function completeSetup(
         assetId: assetMap.IRT,
         walletId: walletIdByKey.get(walletKeyOf(walletName)) ?? null,
       })),
-      { code: "1300", name: input.goldHoldingPlace && input.goldHoldingPlace !== "نگهداری شخصی" ? `طلای آب‌شده - ${input.goldHoldingPlace}` : "طلای ۱۸ عیار", type: "asset", assetId: assetMap.GOLD18, walletId: goldWalletId },
+      { code: "1300", name: input.goldHoldingPlace && input.goldHoldingPlace !== "نگهداری شخصی" ? `طلای دیجیتال - ${input.goldHoldingPlace}` : "آب‌شده ۱۸ عیار", type: "asset", assetId: assetMap.GOLD18, walletId: goldWalletId },
       { code: "2000", name: "بدهی‌ها", type: "liability" },
       { code: "2010", name: "وام / بدهی عمومی", type: "liability", assetId: bookAssetId },
       { code: "3000", name: "سرمایه", type: "equity" },

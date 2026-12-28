@@ -35,7 +35,7 @@ export function holdingKeyOf(symbol: string, walletName: string | null | undefin
   return `${symbol.trim().toUpperCase()}@${walletKeyOf(canonicalWalletName(walletName))}`;
 }
 
-export type WalletKind = "exchange" | "hot" | "cold" | "broker";
+export type WalletKind = "exchange" | "hot" | "cold" | "broker" | "online_gold";
 
 export type KnownWallet = {
   /** Persian display name — what is stored and shown. */
@@ -50,8 +50,9 @@ export type KnownWallet = {
 };
 
 const L = "/icons/wallets";
+const G = "/icons/gold";
 
-/** The pick list, in display order: Iranian exchanges, global exchanges, then wallets. */
+/** The pick list, in display order: Iranian exchanges, global exchanges, brokerages, gold platforms, then wallets. */
 export const KNOWN_WALLETS: KnownWallet[] = [
   { name: "نوبیتکس", kind: "exchange", region: "ir", logo: "/ir-icons/brands/nobitex.svg", aliases: ["nobitex"] },
   { name: "بیت‌پین", kind: "exchange", region: "ir", logo: `${L}/bitpin.png`, aliases: ["bitpin", "بیت پین"] },
@@ -89,6 +90,16 @@ export const KNOWN_WALLETS: KnownWallet[] = [
   { name: "کارگزاری فارابی", kind: "broker", logo: "/icons/brokers/farabi.png", aliases: ["farabi", "farabixo", "فارابی"] },
   { name: "کارگزاری کاریزما", kind: "broker", logo: "/icons/brokers/charisma.png", aliases: ["charisma", "کاریزما"] },
 
+  // Iranian digital gold platforms (18K online gold, stored in grams).
+  { name: "طلاسی", kind: "online_gold", region: "ir", logo: `${G}/talasea.svg`, aliases: ["talasea", "talasea.ir", "طلا سی"] },
+  { name: "ملی‌گلد", kind: "online_gold", region: "ir", logo: `${G}/melligold.svg`, aliases: ["melligold", "melli gold", "ملی گلد"] },
+  { name: "میلی‌گلد", kind: "online_gold", region: "ir", logo: `${G}/milli.svg`, aliases: ["milli", "milli.gold", "milli gold", "میلی", "میلی گلد"] },
+  { name: "تکنوگلد", kind: "online_gold", region: "ir", logo: `${G}/technogold.svg`, aliases: ["technogold", "techno gold", "تکنو گلد"] },
+  { name: "همراه گلد", kind: "online_gold", region: "ir", logo: `${G}/hamrahgold.svg`, aliases: ["hamrahgold", "hamrah gold", "همراه‌گلد"] },
+  { name: "دیجی‌کالا گلد", kind: "online_gold", region: "ir", logo: `${G}/digikala-gold.svg`, aliases: ["digikala gold", "digikalagold", "دیجی کالا گلد", "دیجیکالا گلد"] },
+  { name: "طلاین", kind: "online_gold", region: "ir", logo: `${G}/talaein.svg`, aliases: ["talaein", "talaein.ir", "talain", "طلا این"] },
+  { name: "طلاین", kind: "online_gold", region: "ir", logo: `${G}/talaein.svg`, aliases: ["talaein", "talain", "طلا این", "طلای‌این"] },
+
   { name: "لجر", kind: "cold", logo: `${L}/ledger.png`, aliases: ["ledger", "ledger nano", "ledger live"] },
   // Safe (app.safe.global) — a multisig smart-contract wallet.
   { name: "سیف", kind: "hot", logo: `${L}/safe.png`, aliases: ["safe", "safe wallet", "safe global", "safe{wallet}", "gnosis safe", "سیف والت"] },
@@ -119,11 +130,12 @@ export function canonicalWalletName(name: string | null | undefined): string {
 }
 
 /** Iranian exchanges — the only exchanges with a Toman account. */
-export const IRANIAN_EXCHANGE_NAMES: readonly string[] = KNOWN_WALLETS.filter((w) => w.region === "ir").map((w) => w.name);
+export const IRANIAN_EXCHANGE_NAMES: readonly string[] = KNOWN_WALLETS.filter((w) => w.kind === "exchange" && w.region === "ir").map((w) => w.name);
 export const BROKERAGE_NAMES: readonly string[] = KNOWN_WALLETS.filter((w) => w.kind === "broker").map((w) => w.name);
 
 export function isIranianExchange(name: string | null | undefined): boolean {
-  return knownWalletOf(name)?.region === "ir";
+  const w = knownWalletOf(name);
+  return w?.kind === "exchange" && w.region === "ir";
 }
 
 export function isBrokerage(name: string | null | undefined): boolean {

@@ -9,18 +9,11 @@
  *               tiles in the same colour. Recent picks first. The last tile,
  *               «+ دسته جدید», opens NewCategorySheet. No tile shows an
  *               amount — a category says what, never how much.
- *   پرداخت از   the Toman bank and cash accounts, as logo tiles with balance
+ *   پرداخت از   the Toman bank/cash accounts — plus Sunrate virtual card ONLY
+ *               when a subscription/digital-service category is selected.
  *   کی؟         امروز · دیروز · پریروز · تقویم
  *   شرح هزینه   optional; left empty, the description is filled in from the
  *               chosen category
- *
- * Only Toman bank and cash accounts are offered to pay: stablecoin wallets,
- * funds and exchanges are investment or savings places, not where daily
- * spending comes from. The account is chosen for the user — the one that paid
- * the last expense, else the first bank account — and stays one tap to change.
- *
- * PRESENTATION ONLY: every value is owned by TransactionForm, which posts the
- * same fields to `createTransactionAction` as before.
  */
 import { useMemo, useState } from "react";
 import { formatMoney } from "@/lib/format";
@@ -31,6 +24,14 @@ import NewCategorySheet, { NewExpenseGroupSheet, norm } from "./NewCategorySheet
 import { ExpenseLogo, resolveExpenseVisual } from "./ExpenseLogo";
 import { AccountTiles, AmountHero, DateChips, Presets, resolveExpenseGroupLook, TxCard } from "./txKit";
 import type { AccountOption, CategoryGroupOption } from "./TransactionForm";
+import {
+  isSubscriptionCategoryCode,
+  PRESET_SUBSCRIPTION_SERVICES,
+  type SubscriptionCycle,
+  type SubscriptionPaymentKind,
+} from "@/features/subscriptions/catalog";
+import type { IntermediaryRow } from "@/features/subscriptions/service";
+import { IntermediaryLogo, SubscriptionServiceLogo } from "@/components/subscriptions/SubscriptionLogos";
 
 const PRESET_AMOUNTS = [
   { label: "۱۰۰ هزار", value: "100000" },
@@ -39,6 +40,13 @@ const PRESET_AMOUNTS = [
   { label: "۲ میلیون", value: "2000000" },
   { label: "۵ میلیون", value: "5000000" },
   { label: "۱۰ میلیون", value: "10000000" },
+];
+
+const USD_PRESET_AMOUNTS = [
+  { label: "۱۰ دلار", value: "10" },
+  { label: "۲۰ دلار", value: "20" },
+  { label: "۵۰ دلار", value: "50" },
+  { label: "۱۰۰ دلار", value: "100" },
 ];
 
 /** Recent picks fill at most one row of tiles on a phone. */
@@ -63,6 +71,8 @@ type Props = {
   amount: string;
   setAmount: (value: string) => void;
   previewUsd: string;
+  amountUnit?: "IRT" | "USD";
+  previewToman?: string;
   accounts: AccountOption[];
   balances: Record<string, string>;
   accountId: string;
@@ -73,6 +83,21 @@ type Props = {
   description: string;
   setDescription: (value: string) => void;
   autoDescription: string;
+  intermediaries?: IntermediaryRow[];
+  subServiceSlug: string;
+  setSubServiceSlug: (v: string) => void;
+  subCustomServiceName: string;
+  setSubCustomServiceName: (v: string) => void;
+  subPaymentKind: SubscriptionPaymentKind;
+  setSubPaymentKind: (v: SubscriptionPaymentKind) => void;
+  subIntermediaryId: string;
+  setSubIntermediaryId: (v: string) => void;
+  subCustomIntermediaryName: string;
+  setSubCustomIntermediaryName: (v: string) => void;
+  subSync: boolean;
+  setSubSync: (v: boolean) => void;
+  subCycle: SubscriptionCycle;
+  setSubCycle: (v: SubscriptionCycle) => void;
 };
 
 export default function ExpenseFields({
@@ -87,6 +112,8 @@ export default function ExpenseFields({
   amount,
   setAmount,
   previewUsd,
+  amountUnit = "IRT",
+  previewToman = "",
   accounts,
   balances,
   accountId,
@@ -97,6 +124,21 @@ export default function ExpenseFields({
   description,
   setDescription,
   autoDescription,
+  intermediaries = [],
+  subServiceSlug,
+  setSubServiceSlug,
+  subCustomServiceName,
+  setSubCustomServiceName,
+  subPaymentKind,
+  setSubPaymentKind,
+  subIntermediaryId,
+  setSubIntermediaryId,
+  subCustomIntermediaryName,
+  setSubCustomIntermediaryName,
+  subSync,
+  setSubSync,
+  subCycle,
+  setSubCycle,
 }: Props) {
   const [browsing, setBrowsing] = useState(!categoryId);
   const [openGroupId, setOpenGroupId] = useState(parentId);
@@ -114,8 +156,6 @@ export default function ExpenseFields({
     .filter((l): l is Leaf => !!l)
     .slice(0, RECENT_LIMIT);
   const openGroup = groups.find((g) => g.id === openGroupId) ?? null;
-  // A leaf matches on its own name first, then on its group or its note
-  // («شامپو» finds «بهداشت شخصی و شوینده‌ها»).
   const q = norm(query);
   const matches = q
     ? leaves
@@ -137,6 +177,9 @@ export default function ExpenseFields({
   const balanceRaw = accountId ? balances[accountId] : undefined;
   const overBalance = !!amountValue && !!balanceRaw && amountValue.gt(0) && amountValue.gt(D(balanceRaw));
   const isNonCash = selected?.nature === "non_cash";
+  const isSubscriptionCat = !!selected && isSubscriptionCategoryCode(selected.code, selected.group.code);
+  const isUsdInput = amountUnit === "USD";
+  const selectedIntermediary = intermediaries.find((i) => i.id === subIntermediaryId) ?? null;
 
   return (
     <div className="txr-stack">
@@ -144,12 +187,28 @@ export default function ExpenseFields({
       <section className="txr-card">
         <AmountHero
           label="مبلغ هزینه"
-          unit="تومان"
-          foot={previewUsd ? <p className="txr-sub">≈ <span className="num">{formatMoney(previewUsd, "USD")}</span></p> : null}
+          unit={isUsdInput ? "دلار" : "تومان"}
+          foot={
+            isUsdInput ? (
+              previewToman ? <p className="txr-sub">≈ <span className="num">{formatMoney(previewToman, "IRT")}</span></p> : null
+            ) : (
+              previewUsd ? <p className="txr-sub">≈ <span className="num">{formatMoney(previewUsd, "USD")}</span></p> : null
+            )
+          }
         >
-          <AmountInput id="expense-amount" value={amount} onValueChange={setAmount} placeholder="۰" className="txr-amount num" unit="toman" aria-label="مبلغ هزینه" />
+          <AmountInput
+            id="expense-amount"
+            value={amount}
+            onValueChange={setAmount}
+            placeholder="۰"
+            className="txr-amount num"
+            unit={isUsdInput ? "USD" : "toman"}
+            inputMode={isUsdInput ? "decimal" : "numeric"}
+            maxDecimals={isUsdInput ? 2 : 0}
+            aria-label="مبلغ هزینه"
+          />
         </AmountHero>
-        <Presets items={PRESET_AMOUNTS} current={amount} onPick={setAmount} label="مبلغ‌های آماده" />
+        <Presets items={isUsdInput ? USD_PRESET_AMOUNTS : PRESET_AMOUNTS} current={amount} onPick={setAmount} label="مبلغ‌های آماده" />
       </section>
 
       {/* ── Category ── */}
@@ -492,6 +551,130 @@ export default function ExpenseFields({
           </p>
         )}
       </TxCard>
+
+      {/* ── Subscription & Intermediary details (compact, shown only for subscription categories) ── */}
+      {isSubscriptionCat && (
+        <TxCard icon="layers" title="اشتراک و واسطه پرداخت" aside="اختیاری">
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="نوع پرداخت اشتراک">
+              <button
+                type="button"
+                className="btn btn-soft !min-h-8 !px-3 text-xs"
+                data-active={subPaymentKind === "new" ? "true" : undefined}
+                onClick={() => setSubPaymentKind("new")}
+              >
+                خرید اشتراک جدید
+              </button>
+              <button
+                type="button"
+                className="btn btn-soft !min-h-8 !px-3 text-xs"
+                data-active={subPaymentKind === "renewal" ? "true" : undefined}
+                onClick={() => setSubPaymentKind("renewal")}
+              >
+                تمدید اشتراک موجود
+              </button>
+            </div>
+
+            <label className="block space-y-1 text-xs">
+              <span className="muted">سرویس اشتراکی</span>
+              <div className="flex items-center gap-2">
+                <SubscriptionServiceLogo
+                  slug={subServiceSlug === "custom" || !subServiceSlug ? null : subServiceSlug}
+                  name={subServiceSlug === "custom" ? subCustomServiceName : undefined}
+                  size={28}
+                />
+                <select
+                  className="field flex-1"
+                  value={subServiceSlug}
+                  onChange={(e) => setSubServiceSlug(e.target.value)}
+                >
+                  <option value="">انتخاب سرویس…</option>
+                  {PRESET_SUBSCRIPTION_SERVICES.map((s) => (
+                    <option key={s.slug} value={s.slug}>
+                      {s.nameFa}
+                    </option>
+                  ))}
+                  <option value="custom">سرویس دلخواه…</option>
+                </select>
+              </div>
+            </label>
+
+            {subServiceSlug === "custom" && (
+              <input
+                className="field text-xs"
+                value={subCustomServiceName}
+                onChange={(e) => setSubCustomServiceName(e.target.value)}
+                placeholder="نام سرویس (فارسی)"
+                maxLength={100}
+              />
+            )}
+
+            {!isUsdInput && (
+              <div className="space-y-2">
+                <label className="block space-y-1 text-xs">
+                  <span className="muted">واسطه پرداخت</span>
+                  <div className="flex items-center gap-2">
+                    {selectedIntermediary && (
+                      <IntermediaryLogo
+                        slug={selectedIntermediary.slug}
+                        name={selectedIntermediary.nameFa}
+                        logoUrl={selectedIntermediary.logoUrl}
+                        size={26}
+                      />
+                    )}
+                    <select
+                      className="field flex-1"
+                      value={subIntermediaryId}
+                      onChange={(e) => setSubIntermediaryId(e.target.value)}
+                    >
+                      <option value="">پرداخت مستقیم (بدون واسطه)</option>
+                      {intermediaries.map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {i.nameFa}
+                        </option>
+                      ))}
+                      <option value="custom">واسطه جدید…</option>
+                    </select>
+                  </div>
+                </label>
+                {subIntermediaryId === "custom" && (
+                  <input
+                    className="field text-xs"
+                    value={subCustomIntermediaryName}
+                    onChange={(e) => setSubCustomIntermediaryName(e.target.value)}
+                    placeholder="نام فروشگاه واسطه (فارسی)"
+                    maxLength={80}
+                  />
+                )}
+              </div>
+            )}
+
+            {subServiceSlug && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={subSync}
+                    onChange={(e) => setSubSync(e.target.checked)}
+                  />
+                  <span>افزودن به مدیریت اشتراک‌ها</span>
+                </label>
+                {subSync && (
+                  <select
+                    className="field !w-auto !min-h-8 text-xs"
+                    value={subCycle}
+                    onChange={(e) => setSubCycle(e.target.value as SubscriptionCycle)}
+                  >
+                    <option value="monthly">ماهانه</option>
+                    <option value="quarterly">سه‌ماهه</option>
+                    <option value="annual">سالانه</option>
+                  </select>
+                )}
+              </div>
+            )}
+          </div>
+        </TxCard>
+      )}
 
       {/* ── Paying account ── */}
       {!isNonCash && (

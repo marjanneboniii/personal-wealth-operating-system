@@ -6,6 +6,7 @@ import ReceiptAccountLogo from "@/components/transactions/ReceiptAccountLogo";
 import { TxReviewExpenseLogo, TxReviewIncomeLogo } from "@/components/forms/TransactionReviewLogos";
 import { resolveCreditLogo, type CategoryShare, type ReportRow } from "@/features/ledger/monthlyReport";
 import type { PeriodFinancialReport } from "@/features/ledger/periodReport";
+import { setupBankLogoFor } from "@/features/setup/bankCatalog";
 import { D } from "@/domain/decimal";
 import {
   faCount,
@@ -69,6 +70,96 @@ function rowTone(row: ReportRow): "income" | "expense" | "planned" | "debt" | "t
   if (row.type === "debt_repayment" || row.type === "installment") return "debt";
   if (row.type === "transfer" || row.type === "fx") return "transfer";
   return "asset";
+}
+
+function isOpeningRow(row: ReportRow): boolean {
+  return row.type === "opening" || row.typeLabel.trim() === "افتتاحیه";
+}
+
+function formatReportTxDescription(desc: string): string {
+  const clean = desc.trim();
+  const acqMatch = /^تملک\s+تاریخی\s*[—–-]\s*([^—–|]+)/.exec(clean);
+  if (acqMatch) {
+    return `تملک ${acqMatch[1].trim()}`;
+  }
+  const openMatch = /^افتتاحیه\s*[—–-]\s*(.+)$/.exec(clean);
+  if (openMatch) {
+    return openMatch[1].trim();
+  }
+  return clean;
+}
+
+function extractAssetNameFromQtyLabel(qtyLabel?: string | null): string | null {
+  if (!qtyLabel) return null;
+  const rest = qtyLabel
+    .trim()
+    .replace(/^[+\-−]?\s*[0-9۰-۹٠-٩.,٫٬/]+\s*/, "")
+    .trim();
+  return rest || null;
+}
+
+function ReportTxLogo({
+  row,
+  bankName,
+  size,
+}: {
+  row: ReportRow;
+  bankName: string | null;
+  size: number;
+}) {
+  const desc = row.description.trim();
+  const svgSize = Math.round(size * 0.56);
+  const isProperty = /تملک\s+تاریخی.*ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(desc);
+  if (isProperty) {
+    return (
+      <span
+        className="acct-special-mark"
+        style={{ width: size, height: size, background: "#eff6ff", color: "#1d4ed8" }}
+        role="img"
+        aria-label="ملک"
+        title="ملک"
+      >
+        <svg width={svgSize} height={svgSize} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3.5 11 12 4l8.5 7" />
+          <path d="M6 9.5V19h12V9.5" />
+          <path d="M10 19v-5h4v5" />
+        </svg>
+      </span>
+    );
+  }
+  const isVehicle = /تملک\s+تاریخی.*خودرو|(^|\s)خودرو\s*[۰-۹\d]+/.test(desc);
+  if (isVehicle) {
+    return (
+      <span
+        className="acct-special-mark"
+        style={{ width: size, height: size, background: "#f5f3ff", color: "#6d28d9" }}
+        role="img"
+        aria-label="خودرو"
+        title="خودرو"
+      >
+        <svg width={svgSize} height={svgSize} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 11l1.6-4.4A2 2 0 0 1 8.5 5.3h7a2 2 0 0 1 1.9 1.3L19 11" />
+          <rect x="3" y="11" width="18" height="6" rx="2" />
+          <circle cx="7.5" cy="17.5" r="1.5" />
+          <circle cx="16.5" cy="17.5" r="1.5" />
+        </svg>
+      </span>
+    );
+  }
+  const isGenericOpening =
+    !bankName || /^(موجودی\s*آغازین|افتتاحیه|سرمایه)/.test(bankName.trim());
+  if (isGenericOpening) {
+    const descText = formatReportTxDescription(row.description);
+    if (setupBankLogoFor(descText)) {
+      return <ReceiptAccountLogo accountName={descText} size={size} />;
+    }
+    const qtyAsset = extractAssetNameFromQtyLabel(row.qtyLabel);
+    if (qtyAsset) {
+      return <ReceiptAccountLogo accountName={qtyAsset} size={size} />;
+    }
+  }
+  if (!bankName) return null;
+  return <ReceiptAccountLogo accountName={bankName} size={size} />;
 }
 
 function SectionTitle({
@@ -299,25 +390,32 @@ export default function FinancialReportSheet({
                       ? "clock"
                       : "shield"
                 }
-                size={16}
+                size={15}
               />
             </span>
             <div className="mrep-exec-title-copy">
               <b>خلاصه مدیریتی دوره</b>
-              <small>
-                {report.executiveSummary.status === "negative"
-                  ? "وضعیت کلی: نیازمند اقدام فوری نقدینگی"
-                  : report.executiveSummary.status === "warning"
-                    ? "وضعیت کلی: نیازمند بررسی و احتیاط"
-                    : "وضعیت کلی: پایدار و متوازن"}
-              </small>
+              <span className="mrep-exec-meta-row">
+                <span className="mrep-exec-status-chip" data-status={report.executiveSummary.status}>
+                  {report.executiveSummary.status === "negative"
+                    ? "نیازمند اقدام فوری"
+                    : report.executiveSummary.status === "warning"
+                      ? "نیازمند بازبینی"
+                      : "پایدار و متوازن"}
+                </span>
+                <span
+                  className="mrep-dq-badge"
+                  data-warn={report.dataQuality.mayBeTruncated || report.dataQuality.missingFxCount > 5 ? "true" : undefined}
+                >
+                  {report.dataQuality.scoreLabel} · <span className="num">{faCount(report.dataQuality.inWindowCount)}</span> تراکنش
+                </span>
+              </span>
             </div>
           </div>
-          <span className="mrep-dq-badge" data-warn={report.dataQuality.mayBeTruncated || report.dataQuality.missingFxCount > 5 ? "true" : undefined}>
-            پوشش داده: {report.dataQuality.scoreLabel} ({faCount(report.dataQuality.inWindowCount)} تراکنش)
-          </span>
         </div>
+
         <p className="mrep-exec-headline">{report.executiveSummary.headline}</p>
+
         {(report.executiveSummary.highlights.length > 0 || report.executiveSummary.alerts.length > 0) && (
           <div className="mrep-exec-lists">
             {report.executiveSummary.highlights.length > 0 && (
@@ -325,7 +423,7 @@ export default function FinancialReportSheet({
                 <div className="mrep-exec-panel-head">
                   <span className="mrep-exec-panel-label">
                     <Icon name="check" size={13} />
-                    نقاط قوت دوره
+                    نقاط قوت
                   </span>
                   <span className="mrep-exec-panel-count num">{faCount(report.executiveSummary.highlights.length)}</span>
                 </div>
@@ -2061,6 +2159,8 @@ export default function FinancialReportSheet({
             const tone = rowTone(row);
             const bankName = row.accountName ? plainAccountName(row.accountName) : null;
             const j = toJalali(row.entryDate);
+            const hideTypeBadge = isOpeningRow(row);
+            const descText = formatReportTxDescription(row.description);
             const typeText = row.nonCash
               ? "غیرنقدی"
               : row.isPlannedPurchase
@@ -2069,20 +2169,20 @@ export default function FinancialReportSheet({
             return (
               <li key={row.id} className="mrep-tx-mcard" data-tone={tone}>
                 <div className="mrep-tx-mbody">
-                  <span className="mrep-tx-mdesc">{row.description}</span>
+                  <span className="mrep-tx-mdesc">{descText}</span>
                   <div className="mrep-tx-mmeta">
                     <span className="mrep-tx-mdate num">{toFaDigits(`${row.day} ${JALALI_MONTHS[j.m - 1]}`)}</span>
-                    <span className="mrep-type" data-tone={tone} data-type={row.type}>
-                      {typeText}
-                    </span>
+                    {!hideTypeBadge && (
+                      <span className="mrep-type" data-tone={tone} data-type={row.type}>
+                        {typeText}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className="mrep-tx-mend">
-                  {bankName && (
-                    <span className="mrep-tx-mbank" title={bankName}>
-                      <ReceiptAccountLogo accountName={bankName} size={24} />
-                    </span>
-                  )}
+                  <span className="mrep-tx-mbank" title={bankName ?? descText}>
+                    <ReportTxLogo row={row} bankName={bankName} size={24} />
+                  </span>
                   <div className="mrep-tx-mamt-wrap">
                     <span className="mrep-tx-mamt num money-nowrap" data-sign={row.sign}>
                       {row.toman ? signedTomanWithSign(row.sign, row.toman, row.approx) : (row.qtyLabel ?? <span className="mrep-muted">—</span>)}
@@ -2110,6 +2210,8 @@ export default function FinancialReportSheet({
               const tone = rowTone(row);
               const bankName = row.accountName ? plainAccountName(row.accountName) : null;
               const j = toJalali(row.entryDate);
+              const hideTypeBadge = isOpeningRow(row);
+              const descText = formatReportTxDescription(row.description);
               const typeText = row.nonCash
                 ? "غیرنقدی"
                 : row.isPlannedPurchase
@@ -2120,21 +2222,21 @@ export default function FinancialReportSheet({
                   <td className="num">{toFaDigits(`${row.day} ${JALALI_MONTHS[j.m - 1]}`)}</td>
                   <td>
                     <div className="mrep-row-main">
-                      <span className="mrep-row-desc">{row.description}</span>
+                      <span className="mrep-row-desc">{descText}</span>
                     </div>
-                    <div className="mrep-row-badges">
-                      <span className="mrep-type" data-tone={tone} data-type={row.type}>
-                        {typeText}
-                      </span>
-                    </div>
+                    {!hideTypeBadge && (
+                      <div className="mrep-row-badges">
+                        <span className="mrep-type" data-tone={tone} data-type={row.type}>
+                          {typeText}
+                        </span>
+                      </div>
+                    )}
                   </td>
                   <td>
                     <span className="mrep-tbl-acct">
-                      {bankName && (
-                        <span title={bankName} className="mrep-tbl-bank-logo">
-                          <ReceiptAccountLogo accountName={bankName} size={25} />
-                        </span>
-                      )}
+                      <span title={bankName ?? descText} className="mrep-tbl-bank-logo">
+                        <ReportTxLogo row={row} bankName={bankName} size={25} />
+                      </span>
                       <span>{bankName ?? "—"}</span>
                     </span>
                   </td>

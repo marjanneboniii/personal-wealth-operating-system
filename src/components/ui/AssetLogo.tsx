@@ -183,6 +183,24 @@ export default function AssetLogo({
    */
   const trimmedSymbol = (input.symbol ?? "").trim();
   const upperSymbol = trimmedSymbol.toUpperCase();
+  // Dedicated local logos for 18K/24K gold and melted 18K gold (replacing the generic cube placeholder).
+  if (!input.userLogoUrl && (upperSymbol === "GOLD18" || upperSymbol === "GOLD24")) {
+    const isMelted = /آب[\s‌]*شده/.test(input.name ?? "");
+    const goldSrc = isMelted ? "/icons/gold/melted-gold18.svg" : "/icons/gold/gold18.svg";
+    return plate(
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={goldSrc}
+        alt=""
+        aria-hidden="true"
+        width={size}
+        height={size}
+        loading="eager"
+        decoding="async"
+        style={{ display: "block", width: size, height: size, objectFit: "cover" }}
+      />,
+    );
+  }
   const brandLabel = `${input.name ?? ""} ${trimmedSymbol}`;
   const namedStockMark =
     /anthropic|آنتروپیک/i.test(brandLabel)

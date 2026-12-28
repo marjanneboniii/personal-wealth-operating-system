@@ -170,7 +170,53 @@ export default function ReceiptAccountLogo({
   const effectiveSymbol = explicitSymbol || inferSymbolFromName(assetPart);
   const isToman = effectiveSymbol === "IRT" || effectiveSymbol === "IRR";
   const isCrypto = Boolean(effectiveSymbol && getCryptoLogo(effectiveSymbol));
+  const isMeltedGold = /آب[\s‌]*شده/.test(assetPart) || /آب[\s‌]*شده/.test(trimmed);
+  const isGold18 =
+    effectiveSymbol === "GOLD18" ||
+    effectiveSymbol === "GOLD24" ||
+    /طلای\s*(دیجیتال|۱۸|18|۲۴|24)/.test(assetPart) ||
+    isMeltedGold;
   const subSize = Math.max(12, Math.round(size * 0.46));
+
+  // 0) Digital Gold Platform + 18K Gold badge (e.g. «طلای دیجیتال - طلاسی», «طلای دیجیتال - تکنوگلد»):
+  //    Platform logo as base, dedicated 18K gold emblem nested inside its corner.
+  if (isGold18 && placeLogo) {
+    return (
+      <span className="acct-composed-mark" style={{ width: size, height: size }}>
+        <AssetLogo
+          userLogoUrl={placeLogo}
+          brandName={placeLabel}
+          name={placeLabel}
+          size={size}
+          title={placeLabel}
+          fill
+        />
+        <span className="acct-composed-sub">
+          <AssetLogo
+            userLogoUrl="/icons/gold/gold18.svg"
+            name="طلای ۱۸ عیار"
+            size={subSize}
+            title="طلای ۱۸ عیار"
+            fill
+          />
+        </span>
+      </span>
+    );
+  }
+
+  // 0b) Standalone melted 18K gold («آب‌شده ۱۸ عیار») or generic 18K gold («طلای ۱۸ عیار»)
+  if (isGold18) {
+    const goldLogo = isMeltedGold ? "/icons/gold/melted-gold18.svg" : "/icons/gold/gold18.svg";
+    return (
+      <AssetLogo
+        userLogoUrl={goldLogo}
+        name={isMeltedGold ? "آب‌شده ۱۸ عیار" : "طلای ۱۸ عیار"}
+        size={size}
+        title={isMeltedGold ? "آب‌شده ۱۸ عیار" : "طلای ۱۸ عیار"}
+        fill
+      />
+    );
+  }
 
   // 1) Exchange/Wallet + Cryptocurrency (e.g. «یو اس دی کوین - بیت‌پین»):
   //    Exchange logo as base, currency logo nested inside its corner.

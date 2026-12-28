@@ -2568,3 +2568,83 @@ export const agentActionProposals = pgTable(
       .where(sql`idempotency_key IS NOT NULL`),
   ],
 );
+
+/* ------------------------------------------------------------------ */
+/* Subscriptions & Payment Intermediaries (metadata only)             */
+/* Strictly separated from ledger postings: creating/editing/toggling */
+/* a subscription NEVER posts a financial transaction. Real expenses  */
+/* live exclusively in `journal_entries` and are linked 1-to-1 via    */
+/* `subscription_payments.entry_id`.                                  */
+/* ------------------------------------------------------------------ */
+
+export const subscriptionIntermediaries = pgTable(
+  "subscription_intermediaries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    slug: text("slug"),
+    nameFa: text("name_fa").notNull(),
+    logoUrl: text("logo_url"),
+    isActive: boolean("is_active").notNull().default(true),
+  },
+  (t) => [index("subscription_intermediaries_user_idx").on(t.userId)],
+);
+
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    serviceSlug: text("service_slug"),
+    serviceName: text("service_name").notNull(),
+    logoUrl: text("logo_url"),
+    amount: money("amount").notNull(),
+    currency: text("currency").notNull().default("USD"), // USD | IRT
+    cycle: text("cycle").notNull().default("monthly"), // monthly | quarterly | annual
+    startDate: date("start_date"),
+    endDate: date("end_date"),
+    nextRenewalDate: date("next_renewal_date"),
+    paymentAccountId: uuid("payment_account_id").references(() => accounts.id, { onDelete: "set null" }),
+    intermediaryId: uuid("intermediary_id").references(() => subscriptionIntermediaries.id, { onDelete: "set null" }),
+    isActive: boolean("is_active").notNull().default(true),
+    note: text("note"),
+  },
+  (t) => [index("subscriptions_user_active_idx").on(t.userId, t.isActive)],
+);
+
+export const subscriptionPayments = pgTable(
+  "subscription_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    entryId: uuid("entry_id")
+      .notNull()
+      .unique()
+      .references(() => journalEntries.id, { onDelete: "cascade" }),
+    subscriptionId: uuid("subscription_id").references(() => subscriptions.id, { onDelete: "set null" }),
+    serviceSlug: text("service_slug"),
+    serviceName: text("service_name").notNull(),
+    paymentKind: text("payment_kind").notNull().default("new"), // new | renewal
+    intermediaryId: uuid("intermediary_id").references(() => subscriptionIntermediaries.id, { onDelete: "set null" }),
+    intermediaryName: text("intermediary_name"),
+    paymentAccountId: uuid("payment_account_id").references(() => accounts.id, { onDelete: "set null" }),
+    isSunrate: boolean("is_sunrate").notNull().default(false),
+    nativeAmount: money("native_amount"),
+    nativeCurrency: text("native_currency"),
+    tomanAmount: money("toman_amount").notNull(),
+    paymentDate: date("payment_date").notNull(),
+  },
+  (t) => [
+    index("subscription_payments_user_date_idx").on(t.userId, t.paymentDate),
+    index("subscription_payments_sub_idx").on(t.subscriptionId),
+  ],
+);

@@ -94,9 +94,9 @@ export const CURRENCY_LABELS: Record<string, string> = {
   KWD: "دینار کویت",
   TRY: "لیر ترکیه",
   ETH: "اتریوم",
-  // Gold is held in grams: «۱۲۰ گرم طلای ۱۸ عیار», never «۱۲۰ GOLD18».
-  GOLD18: "گرم طلای ۱۸ عیار",
-  GOLD24: "گرم طلای ۲۴ عیار",
+  // Gold is held in grams: «۱۲۰ گرم», never «۱۲۰ GOLD18» or cluttered labels.
+  GOLD18: "گرم",
+  GOLD24: "گرم",
 };
 
 /**
@@ -125,6 +125,8 @@ const PERSIAN_LETTER = /[؀-ۿ]/;
 
 const ASSET_NAME_ALIASES: Record<string, string> = {
   "TETHER GOLD": "تتر گلد",
+  "PAX GOLD": "پکس گلد",
+  "تترگلد": "تتر گلد",
   "صندوق بازنشستگی تکمیلی آتیه مفید (آتیه مفید)": "صندوق آتیه مفید",
   "صندوق بازنشستگی تکمیلی آتیه مفید": "صندوق آتیه مفید",
   "آتیه مفید": "صندوق آتیه مفید",
