@@ -1688,11 +1688,6 @@ export default function TransactionForm({
                 </div>
               )}
 
-              {isTrade && (
-                <p className="txr-sub">
-                  پس از تأیید، موجودی‌ها مطابق ردیف‌های زیر تغییر می‌کنند و مقدار، قیمت تومانی و تتری در تاریخچه فریز می‌شود.
-                </p>
-              )}
               <dl className="txr-receipt-rows">
                 {summary.map(([label, value]) => (
                   <div key={label}>

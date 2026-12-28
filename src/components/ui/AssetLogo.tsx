@@ -35,6 +35,7 @@ import {
 } from "@/features/branding/persianIcons";
 import TomanIcon from "@/components/ui/TomanIcon";
 import { marketLogoFor } from "@/features/branding/marketLogos";
+import { findOnlineGoldPlatform } from "@/features/setup/holdingWallets";
 import {
   AirbnbMark,
   AnthropicMark,
@@ -140,9 +141,40 @@ export default function AssetLogo({
   const marketLogo = input.userLogoUrl ? null : marketLogoFor(input.symbol);
   const trimmedSymbolPre = (input.symbol ?? "").trim();
   const upperSymbolPre = trimmedSymbolPre.toUpperCase();
+  const rawAssetName = input.name ?? "";
+  const isMeltedGoldName = /آب[\s‌]*شده/.test(rawAssetName);
+  const isDigitalGoldPlatformAsset =
+    !input.userLogoUrl &&
+    !isMeltedGoldName &&
+    (upperSymbolPre === "GOLD18" || upperSymbolPre === "GOLD24" || /طلای\s*دیجیتال/.test(rawAssetName));
+  const onlineGoldPlatform = isDigitalGoldPlatformAsset ? findOnlineGoldPlatform(rawAssetName) : null;
+  if (onlineGoldPlatform?.logo) {
+    const subSize = Math.max(12, Math.round(size * 0.46));
+    return (
+      <span className={`acct-composed-mark${className ? ` ${className}` : ""}`} style={{ width: size, height: size }}>
+        <AssetLogo
+          userLogoUrl={onlineGoldPlatform.logo}
+          brandName={onlineGoldPlatform.name}
+          name={onlineGoldPlatform.name}
+          size={size}
+          title={title ?? onlineGoldPlatform.name}
+          fill
+        />
+        <span className="acct-composed-sub">
+          <AssetLogo
+            userLogoUrl="/icons/gold/gold18.svg"
+            name="طلای ۱۸ عیار"
+            size={subSize}
+            title="طلای ۱۸ عیار"
+            fill
+          />
+        </span>
+      </span>
+    );
+  }
   const goldLocalLogo =
     !input.userLogoUrl && (upperSymbolPre === "GOLD18" || upperSymbolPre === "GOLD24")
-      ? /آب[\s‌]*شده/.test(input.name ?? "")
+      ? isMeltedGoldName
         ? "/icons/gold/melted-gold18.svg"
         : "/icons/gold/gold18.svg"
       : null;
