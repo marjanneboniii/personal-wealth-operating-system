@@ -3,15 +3,17 @@
 import { useState } from "react";
 import InstrumentRegistrar from "@/components/funds/InstrumentRegistrar";
 import WallexAssetPicker from "@/components/assets/WallexAssetPicker";
+import OnlineGoldRegistrar from "@/components/gold/OnlineGoldRegistrar";
 import Icon from "@/components/ui/Icon";
 
-type Source = "instrument" | "market";
+type Source = "instrument" | "market" | "gold";
 
 /**
- * The two registration SOURCES, kept visibly apart.
+ * The three registration SOURCES, kept visibly apart.
  *
  *   صندوق و سهام بورسی — a hand-maintained Tehran-exchange catalogue.
  *   رمزارز، سهام، شاخص و کامودیتی توکنیزه — the والکس feed with live quotes.
+ *   طلای دیجیتال و آب‌شده — 7 Iranian online gold platforms + melted 18K gold.
  */
 export default function AssetRegistrarTabs() {
   const [source, setSource] = useState<Source>("instrument");
@@ -62,10 +64,35 @@ export default function AssetRegistrarTabs() {
             </span>
           )}
         </button>
+
+        <button
+          type="button"
+          aria-pressed={source === "gold"}
+          data-on={source === "gold" ? "true" : undefined}
+          className="reg-source-card"
+          style={{ ["--rs-tone" as string]: "#b87a1a" }}
+          onClick={() => setSource("gold")}
+        >
+          <span className="reg-source-icon" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icons/gold/gold18.svg" alt="" width={20} height={20} style={{ display: "block", borderRadius: 6 }} />
+          </span>
+          <span className="reg-source-copy">
+            <b>طلای دیجیتال و آب‌شده</b>
+            <small>طلاسی، ملی‌گلد، میلی‌گلد، تکنوگلد، همراه گلد، دیجی‌کالا گلد و طلاین</small>
+          </span>
+          {source === "gold" && (
+            <span className="reg-source-check" aria-hidden="true">
+              <Icon name="check" size={12} />
+            </span>
+          )}
+        </button>
       </div>
 
       {source === "instrument" ? (
         <InstrumentRegistrar />
+      ) : source === "gold" ? (
+        <OnlineGoldRegistrar />
       ) : (
         <div className="reg-market-panel space-y-3">
           <div>

@@ -27,6 +27,7 @@ import Icon from "@/components/ui/Icon";
 import { AutomobileLogo, RealEstateLogo } from "@/components/ui/IranLogo";
 import WallexAssetPicker from "@/components/assets/WallexAssetPicker";
 import InstrumentRegistrar, { type InstrumentRegistrarProps } from "@/components/funds/InstrumentRegistrar";
+import OnlineGoldRegistrar, { type OnlineGoldRegistrarProps } from "@/components/gold/OnlineGoldRegistrar";
 import type { MarketRow } from "@/features/pricing/marketSearch";
 import type { PriceUnit, quoteTrade } from "@/features/trade/rules";
 import { AccountTiles, AmountHero, DateChips, FeeToggle, Presets, Tile, TxCard } from "./txKit";
@@ -72,10 +73,11 @@ type Props = {
   onClearAsset: () => void;
   pickerOpen: boolean;
   setPickerOpen: (open: boolean) => void;
-  pickerTab: "market" | "instrument";
-  setPickerTab: (tab: "market" | "instrument") => void;
+  pickerTab: "market" | "instrument" | "gold";
+  setPickerTab: (tab: "market" | "instrument" | "gold") => void;
   onRegistered: ComponentProps<typeof WallexAssetPicker>["onRegistered"];
   onInstrumentRegistered: NonNullable<InstrumentRegistrarProps["onRegistered"]>;
+  onGoldRegistered: NonNullable<OnlineGoldRegistrarProps["onRegistered"]>;
   /* settlement */
   settleOptions: AccountOption[];
   moneyId: string;
@@ -180,7 +182,7 @@ export default function TradeFields(p: Props) {
           </div>
         ) : p.pickerOpen || (buy && p.ownedAssets.length === 0) ? (
           <>
-            <div className="txr-seg txr-seg-2" role="group" aria-label="منبع انتخاب دارایی">
+            <div className="txr-seg txr-seg-3" role="group" aria-label="منبع انتخاب دارایی" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
               <button
                 type="button"
                 data-on={p.pickerTab === "market" || undefined}
@@ -197,9 +199,19 @@ export default function TradeFields(p: Props) {
               >
                 صندوق و سهام بورسی
               </button>
+              <button
+                type="button"
+                data-on={p.pickerTab === "gold" || undefined}
+                aria-pressed={p.pickerTab === "gold"}
+                onClick={() => p.setPickerTab("gold")}
+              >
+                طلای دیجیتال
+              </button>
             </div>
             {p.pickerTab === "market" ? (
               <WallexAssetPicker actionLabel="انتخاب" hideFootnote onRegistered={p.onRegistered} />
+            ) : p.pickerTab === "gold" ? (
+              <OnlineGoldRegistrar onRegistered={p.onGoldRegistered} />
             ) : (
               <InstrumentRegistrar onRegistered={p.onInstrumentRegistered} />
             )}
@@ -274,6 +286,17 @@ export default function TradeFields(p: Props) {
                     meta="از جمله بازنشستگی تکمیلی"
                     icon="briefcase"
                     color="#0f889e"
+                  />
+                  <Tile
+                    role="button"
+                    onClick={() => {
+                      p.setPickerTab("gold");
+                      p.setPickerOpen(true);
+                    }}
+                    label="طلای دیجیتال و آب‌شده"
+                    meta="طلاسی، میلی‌گلد، طلاین و..."
+                    mark={<img src="/icons/gold/gold18.svg" alt="" width={30} height={30} style={{ display: "block", borderRadius: 8 }} />}
+                    color="#b87a1a"
                   />
                   <a href="/asset-registry#real-estate" className="txr-tile" style={{ "--tile": "#3e63dd" } as React.CSSProperties}>
                     <RealEstateLogo size={30} />
