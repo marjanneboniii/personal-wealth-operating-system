@@ -219,6 +219,10 @@ const CARD_OR_PAYMENT_VALUES = new Set(
 export function findSetupBankByName(name: string | null | undefined): SetupBankOption | null {
   if (!name?.trim()) return null;
   const exact = normalizeBankName(name);
+  // Explicit resilient match for Sunrate across spelling variants (سان‌رایت / سان رایت / سانرایت / sunrate).
+  if (/sunrate|سان[\s‌]*رایت/i.test(exact)) {
+    return SETUP_BANKS.find((bank) => bank.logo.endsWith("/sunrate.svg")) ?? null;
+  }
   const direct = SETUP_BANKS.find(
     (bank) =>
       bank.value === exact ||

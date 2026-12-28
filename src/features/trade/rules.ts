@@ -125,7 +125,11 @@ export function isTomanBrokerAccount(settle: SettlementAccount | string | null |
   return (account.walletKind ?? "").trim().toLowerCase() === "broker" || isBrokerage(account.walletName);
 }
 
-/** Iranian-market instruments that settle through Toman at a brokerage only. */
+export function isDomesticGold(asset: TradeInstrument): boolean {
+  return DOMESTIC_GOLD_SYMBOLS.has(sym(asset.symbol));
+}
+
+/** Iranian-market instruments that settle through Toman at a brokerage only (domestic gold settles via bank or brokerage). */
 export function isTomanOnlyInstrument(asset: TradeInstrument): boolean {
   if (asset.kind && TOMAN_ONLY_KINDS.has(asset.kind)) return true;
   if (DOMESTIC_GOLD_SYMBOLS.has(sym(asset.symbol))) return true;
@@ -140,7 +144,8 @@ export function tradeRouteFor(asset: TradeInstrument): "conversion" | "trade" {
   return STABLECOIN_SYMBOLS.has(s) || s === "USD" ? "conversion" : "trade";
 }
 
-export const TOMAN_ONLY_MESSAGE = "سهام بورسی، صندوق‌ها و طلای آنلاین فقط با موجودی تومانی در کارگزاری خرید و فروش می‌شوند.";
+export const TOMAN_ONLY_MESSAGE = "سهام بورسی و صندوق‌ها فقط با موجودی تومانی در کارگزاری خرید و فروش می‌شوند.";
+export const DOMESTIC_GOLD_MESSAGE = "طلای دیجیتال و آب‌شده فقط با حساب بانکی تومانی یا موجودی کارگزاری خرید و فروش می‌شوند.";
 
 export const MARKET_TOMAN_MESSAGE =
   "رمزارز و دارایی توکنیزه با تومان فقط از موجودی تومانی در صرافی داخلی خرید و فروش می‌شود؛ حساب بانکی، صندوق یا طلای آنلاین قابل استفاده نیست.";
@@ -162,6 +167,9 @@ export function tradePairError(
       : "وجه فروش فقط به حساب تومانی یا کیف پول استیبل‌کوین واریز می‌شود.";
   }
   if (sym(account.symbol) === assetSymbol) return "دارایی و حساب پرداخت/دریافت نمی‌توانند یکی باشند.";
+  if (isDomesticGold(asset)) {
+    return isTomanBankAccount(account) || isTomanBrokerAccount(account) ? null : DOMESTIC_GOLD_MESSAGE;
+  }
   if (isTomanOnlyInstrument(asset)) return isTomanBrokerAccount(account) ? null : TOMAN_ONLY_MESSAGE;
   if (unit === "toman" && !isTomanExchangeAccount(account)) return MARKET_TOMAN_MESSAGE;
   if (unit === "usd" && !isStablecoin(assetSymbol)) return "رمزارز و دارایی توکنیزه با تومانِ صرافی یا استیبل‌کوین خرید و فروش می‌شود.";

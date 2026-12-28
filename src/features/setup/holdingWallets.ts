@@ -97,8 +97,7 @@ export const KNOWN_WALLETS: KnownWallet[] = [
   { name: "تکنوگلد", kind: "online_gold", region: "ir", logo: `${G}/technogold.svg`, aliases: ["technogold", "techno gold", "تکنو گلد"] },
   { name: "همراه گلد", kind: "online_gold", region: "ir", logo: `${G}/hamrahgold.svg`, aliases: ["hamrahgold", "hamrah gold", "همراه‌گلد"] },
   { name: "دیجی‌کالا گلد", kind: "online_gold", region: "ir", logo: `${G}/digikala-gold.svg`, aliases: ["digikala gold", "digikalagold", "دیجی کالا گلد", "دیجیکالا گلد"] },
-  { name: "طلاین", kind: "online_gold", region: "ir", logo: `${G}/talaein.svg`, aliases: ["talaein", "talaein.ir", "talain", "طلا این"] },
-  { name: "طلاین", kind: "online_gold", region: "ir", logo: `${G}/talaein.svg`, aliases: ["talaein", "talain", "طلا این", "طلای‌این"] },
+  { name: "طلاین", kind: "online_gold", region: "ir", logo: `${G}/talaein.svg`, aliases: ["talaein", "talaein.ir", "talain", "طلا این", "طلای‌این"] },
 
   { name: "لجر", kind: "cold", logo: `${L}/ledger.png`, aliases: ["ledger", "ledger nano", "ledger live"] },
   // Safe (app.safe.global) — a multisig smart-contract wallet.

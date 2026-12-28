@@ -322,8 +322,10 @@ export default function TransactionsView({
     const isGenericOpeningBank =
       !bankName || /^(موجودی\s*آغازین|افتتاحیه|سرمایه)/.test(bankName.trim());
     const cleanDescForLogo = e.description.replace(/^افتتاحیه\s*[—–-]\s*/, "").trim();
+    const isGenericUsdBank =
+      !!bankName && /^(دلار|دلار\s*آمریکا|usd)$/i.test(bankName.trim());
     const rowLogoName =
-      isGenericOpeningBank && setupBankLogoFor(cleanDescForLogo)
+      (isGenericOpeningBank || isGenericUsdBank) && setupBankLogoFor(cleanDescForLogo)
         ? cleanDescForLogo
         : bankName;
     // A buy / sell / swap is recorded with its frozen quantity and unit prices.

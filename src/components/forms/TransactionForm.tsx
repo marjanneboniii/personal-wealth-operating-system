@@ -309,7 +309,7 @@ export default function TransactionForm({
 
   const [accountOptions, setAccountOptions] = useState(accounts);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerTab, setPickerTab] = useState<"market" | "instrument">("market");
+  const [pickerTab, setPickerTab] = useState<"market" | "instrument" | "gold">("market");
   const [market, setMarket] = useState<Map<string, MarketRow>>(() => new Map());
   const [confirming, setConfirming] = useState(false);
 
@@ -471,9 +471,11 @@ export default function TransactionForm({
       : moneyOptions;
   const settleHint = isRegistrySale
     ? "حساب بانکی تومانی ثبت نشده است."
-    : isTomanOnlyInstrument(assetInstrument)
-      ? "موجودی تومانی در کارگزاری ندارید؛ مثلاً «تومان - کارگزاری مفید» را در حساب‌ها اضافه کنید."
-      : "موجودی تومان در صرافی داخلی یا تتر در همان صرافی یا کیف پول ندارید؛ مثلاً «تومان - نوبیتکس» یا «تتر - بیت‌پین».";
+    : (assetAccount?.symbol ?? "").toUpperCase() === "GOLD18" || (assetAccount?.symbol ?? "").toUpperCase() === "GOLD24"
+      ? "حساب بانکی تومانی ثبت نشده است."
+      : isTomanOnlyInstrument(assetInstrument)
+        ? "موجودی تومانی در کارگزاری ندارید؛ مثلاً «تومان - کارگزاری مفید» را در حساب‌ها اضافه کنید."
+        : "موجودی تومان در صرافی داخلی یا تتر در همان صرافی یا کیف پول ندارید؛ مثلاً «تومان - نوبیتکس» یا «تتر - بیت‌پین».";
   /* ── Expense category ─────────────────────────────────────────────── */
   const selectedParent = categoryGroups.find((g) => g.id === categoryParentId) ?? null;
   const selectedCategory = selectedParent?.children.find((c) => c.id === categoryId) ?? null;
@@ -1245,6 +1247,11 @@ export default function TransactionForm({
               next.set(symbol.toUpperCase(), row);
               return next;
             });
+            setPickerOpen(false);
+          }}
+          onGoldRegistered={({ account }) => {
+            setAccountOptions((current) => (current.some((a) => a.id === account.id) ? current : [...current, account]));
+            setAssetAccountId(account.id);
             setPickerOpen(false);
           }}
           settleOptions={settleOptions}

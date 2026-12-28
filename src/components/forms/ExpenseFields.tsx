@@ -26,12 +26,11 @@ import { AccountTiles, AmountHero, DateChips, Presets, resolveExpenseGroupLook, 
 import type { AccountOption, CategoryGroupOption } from "./TransactionForm";
 import {
   isSubscriptionCategoryCode,
-  PRESET_SUBSCRIPTION_SERVICES,
   type SubscriptionCycle,
   type SubscriptionPaymentKind,
 } from "@/features/subscriptions/catalog";
 import type { IntermediaryRow } from "@/features/subscriptions/service";
-import { IntermediaryLogo, SubscriptionServiceLogo } from "@/components/subscriptions/SubscriptionLogos";
+import { SubscriptionExpenseSection } from "@/components/subscriptions/SubscriptionExpensePickers";
 
 const PRESET_AMOUNTS = [
   { label: "۱۰۰ هزار", value: "100000" },
@@ -179,7 +178,6 @@ export default function ExpenseFields({
   const isNonCash = selected?.nature === "non_cash";
   const isSubscriptionCat = !!selected && isSubscriptionCategoryCode(selected.code, selected.group.code);
   const isUsdInput = amountUnit === "USD";
-  const selectedIntermediary = intermediaries.find((i) => i.id === subIntermediaryId) ?? null;
 
   return (
     <div className="txr-stack">
@@ -552,127 +550,27 @@ export default function ExpenseFields({
         )}
       </TxCard>
 
-      {/* ── Subscription & Intermediary details (compact, shown only for subscription categories) ── */}
+      {/* ── Subscription & Intermediary details (colorful visual pickers, shown only for subscription categories) ── */}
       {isSubscriptionCat && (
         <TxCard icon="layers" title="اشتراک و واسطه پرداخت" aside="اختیاری">
-          <div className="space-y-3">
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="نوع پرداخت اشتراک">
-              <button
-                type="button"
-                className="btn btn-soft !min-h-8 !px-3 text-xs"
-                data-active={subPaymentKind === "new" ? "true" : undefined}
-                onClick={() => setSubPaymentKind("new")}
-              >
-                خرید اشتراک جدید
-              </button>
-              <button
-                type="button"
-                className="btn btn-soft !min-h-8 !px-3 text-xs"
-                data-active={subPaymentKind === "renewal" ? "true" : undefined}
-                onClick={() => setSubPaymentKind("renewal")}
-              >
-                تمدید اشتراک موجود
-              </button>
-            </div>
-
-            <label className="block space-y-1 text-xs">
-              <span className="muted">سرویس اشتراکی</span>
-              <div className="flex items-center gap-2">
-                <SubscriptionServiceLogo
-                  slug={subServiceSlug === "custom" || !subServiceSlug ? null : subServiceSlug}
-                  name={subServiceSlug === "custom" ? subCustomServiceName : undefined}
-                  size={28}
-                />
-                <select
-                  className="field flex-1"
-                  value={subServiceSlug}
-                  onChange={(e) => setSubServiceSlug(e.target.value)}
-                >
-                  <option value="">انتخاب سرویس…</option>
-                  {PRESET_SUBSCRIPTION_SERVICES.map((s) => (
-                    <option key={s.slug} value={s.slug}>
-                      {s.nameFa}
-                    </option>
-                  ))}
-                  <option value="custom">سرویس دلخواه…</option>
-                </select>
-              </div>
-            </label>
-
-            {subServiceSlug === "custom" && (
-              <input
-                className="field text-xs"
-                value={subCustomServiceName}
-                onChange={(e) => setSubCustomServiceName(e.target.value)}
-                placeholder="نام سرویس (فارسی)"
-                maxLength={100}
-              />
-            )}
-
-            {!isUsdInput && (
-              <div className="space-y-2">
-                <label className="block space-y-1 text-xs">
-                  <span className="muted">واسطه پرداخت</span>
-                  <div className="flex items-center gap-2">
-                    {selectedIntermediary && (
-                      <IntermediaryLogo
-                        slug={selectedIntermediary.slug}
-                        name={selectedIntermediary.nameFa}
-                        logoUrl={selectedIntermediary.logoUrl}
-                        size={26}
-                      />
-                    )}
-                    <select
-                      className="field flex-1"
-                      value={subIntermediaryId}
-                      onChange={(e) => setSubIntermediaryId(e.target.value)}
-                    >
-                      <option value="">پرداخت مستقیم (بدون واسطه)</option>
-                      {intermediaries.map((i) => (
-                        <option key={i.id} value={i.id}>
-                          {i.nameFa}
-                        </option>
-                      ))}
-                      <option value="custom">واسطه جدید…</option>
-                    </select>
-                  </div>
-                </label>
-                {subIntermediaryId === "custom" && (
-                  <input
-                    className="field text-xs"
-                    value={subCustomIntermediaryName}
-                    onChange={(e) => setSubCustomIntermediaryName(e.target.value)}
-                    placeholder="نام فروشگاه واسطه (فارسی)"
-                    maxLength={80}
-                  />
-                )}
-              </div>
-            )}
-
-            {subServiceSlug && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={subSync}
-                    onChange={(e) => setSubSync(e.target.checked)}
-                  />
-                  <span>افزودن به مدیریت اشتراک‌ها</span>
-                </label>
-                {subSync && (
-                  <select
-                    className="field !w-auto !min-h-8 text-xs"
-                    value={subCycle}
-                    onChange={(e) => setSubCycle(e.target.value as SubscriptionCycle)}
-                  >
-                    <option value="monthly">ماهانه</option>
-                    <option value="quarterly">سه‌ماهه</option>
-                    <option value="annual">سالانه</option>
-                  </select>
-                )}
-              </div>
-            )}
-          </div>
+          <SubscriptionExpenseSection
+            isUsdInput={isUsdInput}
+            intermediaries={intermediaries}
+            subServiceSlug={subServiceSlug}
+            setSubServiceSlug={setSubServiceSlug}
+            subCustomServiceName={subCustomServiceName}
+            setSubCustomServiceName={setSubCustomServiceName}
+            subPaymentKind={subPaymentKind}
+            setSubPaymentKind={setSubPaymentKind}
+            subIntermediaryId={subIntermediaryId}
+            setSubIntermediaryId={setSubIntermediaryId}
+            subCustomIntermediaryName={subCustomIntermediaryName}
+            setSubCustomIntermediaryName={setSubCustomIntermediaryName}
+            subSync={subSync}
+            setSubSync={setSubSync}
+            subCycle={subCycle}
+            setSubCycle={setSubCycle}
+          />
         </TxCard>
       )}
 
