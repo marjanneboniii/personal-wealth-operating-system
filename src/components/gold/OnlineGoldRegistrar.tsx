@@ -17,6 +17,7 @@ type GoldChoice = {
   name: string;
   subtitle: string;
   logo: string;
+  isMelted?: boolean;
 };
 
 const GOLD_CHOICES: GoldChoice[] = [
@@ -29,6 +30,7 @@ const GOLD_CHOICES: GoldChoice[] = [
     name: "آب‌شده ۱۸ عیار",
     subtitle: "طلای آب‌شده · نگهداری شخصی",
     logo: "/icons/gold/melted-gold18.svg",
+    isMelted: true,
   },
 ];
 
@@ -99,15 +101,40 @@ export default function OnlineGoldRegistrar({ onRegistered }: OnlineGoldRegistra
         <div className="reg-preview-card space-y-3">
           <span className="reg-preview-kicker">پیش‌نمایش پیش از ثبت</span>
           <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={selected.logo}
-              alt={selected.name}
-              width={42}
-              height={42}
-              className="shrink-0 rounded-[12px] border"
-              style={{ borderColor: "var(--border)" }}
-            />
+            {selected.isMelted ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={selected.logo}
+                alt={selected.name}
+                width={42}
+                height={42}
+                className="shrink-0 rounded-[12px] border"
+                style={{ borderColor: "var(--border)" }}
+              />
+            ) : (
+              <span className="acct-composed-mark" style={{ width: 42, height: 42 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={selected.logo}
+                  alt={selected.name}
+                  width={42}
+                  height={42}
+                  className="shrink-0 rounded-[12px] border"
+                  style={{ borderColor: "var(--border)", display: "block", objectFit: "cover" }}
+                />
+                <span className="acct-composed-sub">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/icons/gold/gold18.svg"
+                    alt=""
+                    aria-hidden="true"
+                    width={18}
+                    height={18}
+                    style={{ display: "block", borderRadius: 5 }}
+                  />
+                </span>
+              </span>
+            )}
             <div className="min-w-0">
               <p className="text-[length:var(--fs-md)] font-bold">{selected.name}</p>
               <p className="muted mt-0.5 text-[length:var(--fs-xs)]">{selected.subtitle} · واحد: گرم</p>
@@ -159,16 +186,42 @@ export default function OnlineGoldRegistrar({ onRegistered }: OnlineGoldRegistra
                   else setSelected(choice);
                 }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={choice.logo}
-                  alt=""
-                  aria-hidden="true"
-                  width={34}
-                  height={34}
-                  className="shrink-0 rounded-[10px]"
-                  style={{ display: "block", objectFit: "cover" }}
-                />
+                {choice.isMelted ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={choice.logo}
+                    alt=""
+                    aria-hidden="true"
+                    width={34}
+                    height={34}
+                    className="shrink-0 rounded-[10px]"
+                    style={{ display: "block", objectFit: "cover" }}
+                  />
+                ) : (
+                  <span className="acct-composed-mark" style={{ width: 34, height: 34 }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={choice.logo}
+                      alt=""
+                      aria-hidden="true"
+                      width={34}
+                      height={34}
+                      className="shrink-0 rounded-[10px]"
+                      style={{ display: "block", objectFit: "cover" }}
+                    />
+                    <span className="acct-composed-sub">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/icons/gold/gold18.svg"
+                        alt=""
+                        aria-hidden="true"
+                        width={16}
+                        height={16}
+                        style={{ display: "block", borderRadius: 4 }}
+                      />
+                    </span>
+                  </span>
+                )}
                 <span className="txr-tile-label">{choice.name}</span>
               </button>
             ))}

@@ -123,6 +123,29 @@ export function knownWalletOf(name: string | null | undefined): KnownWallet | nu
   return key ? KNOWN_BY_KEY.get(key) ?? null : null;
 }
 
+/**
+ * Find an Iranian online-gold platform inside any display name or account label
+ * (e.g. «طلای دیجیتال - دیجی‌کالا گلد», «طلای دیجیتال تکنوگلد», «طلاسی»).
+ */
+export function findOnlineGoldPlatform(name: string | null | undefined): KnownWallet | null {
+  if (!name) return null;
+  const direct = knownWalletOf(name);
+  if (direct?.kind === "online_gold") return direct;
+  const parts = name.trim().split(/\s+[-—–]\s+/);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const match = knownWalletOf(parts[i]);
+    if (match?.kind === "online_gold") return match;
+  }
+  const folded = walletKeyOf(name);
+  if (!folded) return null;
+  for (const w of KNOWN_WALLETS) {
+    if (w.kind !== "online_gold") continue;
+    const keys = [w.name, ...(w.aliases ?? [])].map(walletKeyOf).filter(Boolean);
+    if (keys.some((k) => folded.includes(k))) return w;
+  }
+  return null;
+}
+
 /** «metamask» → «متامسک»; an unknown place keeps its own spelling (tidied). */
 export function canonicalWalletName(name: string | null | undefined): string {
   return knownWalletOf(name)?.name ?? (name ?? "").replace(/\s+/g, " ").trim();

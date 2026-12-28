@@ -1,7 +1,7 @@
 import AssetLogo from "@/components/ui/AssetLogo";
 import { getBankLogo, getCryptoLogo, normalizeBrandKey } from "@/features/branding/persianIcons";
 import { SUPPORTED_CRYPTO_ASSETS } from "@/features/pricing/supportedAssets";
-import { knownWalletOf, walletLogoFor } from "@/features/setup/holdingWallets";
+import { findOnlineGoldPlatform, knownWalletOf, walletLogoFor } from "@/features/setup/holdingWallets";
 import { setupBankLogoFor, setupBankNetworkLogoFor } from "@/features/setup/bankCatalog";
 
 const CRYPTO_SYMBOL_BY_NAME = new Map<string, string>();
@@ -180,15 +180,18 @@ export default function ReceiptAccountLogo({
 
   // 0) Digital Gold Platform + 18K Gold badge (e.g. «طلای دیجیتال - طلاسی», «طلای دیجیتال - تکنوگلد»):
   //    Platform logo as base, dedicated 18K gold emblem nested inside its corner.
-  if (isGold18 && placeLogo) {
+  const goldPlatformMatch = isGold18 && !isMeltedGold ? findOnlineGoldPlatform(trimmed) : null;
+  const effectiveGoldPlaceLogo = placeLogo ?? goldPlatformMatch?.logo ?? null;
+  const effectiveGoldPlaceLabel = placeWallet?.name ?? goldPlatformMatch?.name ?? placeLabel;
+  if (isGold18 && !isMeltedGold && effectiveGoldPlaceLogo) {
     return (
       <span className="acct-composed-mark" style={{ width: size, height: size }}>
         <AssetLogo
-          userLogoUrl={placeLogo}
-          brandName={placeLabel}
-          name={placeLabel}
+          userLogoUrl={effectiveGoldPlaceLogo}
+          brandName={effectiveGoldPlaceLabel}
+          name={effectiveGoldPlaceLabel}
           size={size}
-          title={placeLabel}
+          title={effectiveGoldPlaceLabel}
           fill
         />
         <span className="acct-composed-sub">
