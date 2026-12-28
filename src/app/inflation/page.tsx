@@ -24,13 +24,20 @@ export const metadata = { title: "ردیاب تورم شخصی" };
  * here, and nothing on this page feeds Portfolio, Net Worth or P&L.
  * Consumable prices are observations, not wealth.
  */
-export default async function InflationPage() {
+export default async function InflationPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ baseMonth?: string | string[] }>;
+}) {
   // Cold start safety (same pattern as /asset-registry): schema first, then
   // the auth guard — otherwise a fresh database fails closed.
   await ensureSchemaOnce();
 
   const user = await ensureAuth();
   const userId = (user as { id?: string } | null)?.id ?? null;
+
+  const sp = searchParams ? await searchParams : undefined;
+  const rawBase = Array.isArray(sp?.baseMonth) ? sp.baseMonth[0] : sp?.baseMonth;
 
   // Idempotent additive schema self-heal + shared-catalog seed (suggested
   // Persian categories). Never destructive; production PostgreSQL is seeded by
@@ -52,7 +59,7 @@ export default async function InflationPage() {
       console.error("[inflation] listInflationItems failed:", err);
       return [] as Awaited<ReturnType<typeof listInflationItems>>;
     }),
-    getInflationDashboard(userId).catch((err) => {
+    getInflationDashboard(userId, { baseMonth: rawBase, referenceIso: today }).catch((err) => {
       console.error("[inflation] getInflationDashboard failed:", err);
       return null;
     }),

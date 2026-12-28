@@ -17,6 +17,7 @@
  *   جزئیات      store, region, brand/quality note
  */
 import { useActionState, useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   saveInflationPriceAction,
   toggleInflationItemActiveAction,
@@ -56,6 +57,7 @@ import type {
   InflationHistoryPoint,
   InflationItemComparison,
   InflationItemRow,
+  InflationJalaliIndex,
 } from "@/features/inflation/service";
 
 type Props = {
@@ -117,6 +119,21 @@ function growthTone(g: string | null): "neutral" | "up" | "down" {
   const n = g === null ? 0 : Number(g);
   if (!Number.isFinite(n) || n === 0) return "neutral";
   return n > 0 ? "down" : "up";
+}
+
+function methodLabel(idx: InflationJalaliIndex): string {
+  if (idx.method === "weighted_basket") {
+    return `تورم وزنی سبد (${faCount(idx.weightedItemsCount)} کالا)`;
+  }
+  if (idx.method === "simple_average") {
+    return "میانگین ساده رشد قیمت اقلام";
+  }
+  return "اطلاعات کافی نیست";
+}
+
+function coverageLabel(idx: InflationJalaliIndex): string {
+  if (idx.totalActiveItems <= 0) return "کالایی فعال نیست";
+  return `${faCount(idx.coveredItems)} از ${faCount(idx.totalActiveItems)} کالا · ${formatPct(idx.coveragePercent, 1)} پوشش`;
 }
 
 function GrowthBadge({ value, pill = false }: { value: string | null; pill?: boolean }) {
@@ -1000,7 +1017,7 @@ function ItemWeightEdit({ item }: { item: InflationItemRow }) {
   if (!mode)
     return (
       <button type="button" className="infl-action-pill is-subtle" onClick={() => setMode(true)}>
-        {item.householdWeight ? `وزن: ${faCount(Number(item.householdWeight))}` : "تنظیم وزن"}
+        {item.householdWeight ? `مصرف ماهانه: ${faCount(Number(item.householdWeight))} ${item.unit}` : "مقدار مصرف ماهانه"}
       </button>
     );
   return (
@@ -1013,8 +1030,8 @@ function ItemWeightEdit({ item }: { item: InflationItemRow }) {
         min="0"
         defaultValue={item.householdWeight ?? ""}
         className="field num"
-        placeholder="مثلاً ۱۰ (مقدار مصرف)"
-        aria-label="وزن یا مقدار مصرف در سبد خانوار"
+        placeholder={`مصرف ماهانه (${item.unit})`}
+        aria-label="مقدار مصرف ماهانه در سبد خانوار"
       />
       <button className="btn btn-primary shrink-0" disabled={pending}>
         ذخیره
@@ -1232,6 +1249,7 @@ function RiserList({ rows, variant }: { rows: InflationItemComparison[]; variant
 }
 
 export default function InflationTracker({ items, histories, dashboard, categories, today, usdRate = null }: Props) {
+  const router = useRouter();
   const [view, setView] = useState<View>("items");
   const tabId = useId();
   const [query, setQuery] = useState("");
@@ -1268,9 +1286,11 @@ export default function InflationTracker({ items, histories, dashboard, categori
   const addPrice = (itemId = "") => setSheet({ open: true, itemId });
   const closeSheet = useCallback(() => setSheet((s) => ({ ...s, open: false })), []);
 
-  const month = dashboard.windows.find((w) => w.key === "1m")?.growthPercent ?? null;
-  const year = dashboard.windows.find((w) => w.key === "12m")?.growthPercent ?? null;
-  const headline = dashboard.headline.growthPercent;
+  const { mom, yoy, cumulative } = dashboard.indices;
+  const handleBaseMonthChange = (nextKey: string) => {
+    const slug = nextKey.replace(/\//g, "-");
+    router.replace(`/inflation?baseMonth=${encodeURIComponent(slug)}`, { scroll: false });
+  };
 
   return (
     <div className="finance-page inflation-page space-y-5">
@@ -1285,43 +1305,46 @@ export default function InflationTracker({ items, histories, dashboard, categori
         }
       />
 
-      <section className="card ink-stage infl-hero" aria-label="خلاصه تورم سبد شخصی">
-        <div className="infl-hero-main">
-          <div className="min-w-0 space-y-1.5">
-            <span className="infl-hero-kicker block">تورم سبد کالا · ۶ ماه اخیر</span>
-            <div className="flex flex-wrap items-baseline gap-2.5">
-              <b className="num infl-hero-value" dir="rtl" data-tone={growthTone(headline)}>
-                {faGrowth(headline)}
-              </b>
-              <span className="infl-hero-badge">
-                {dashboard.headline.weightingMode === "weighted"
-                  ? `وزن‌دهی‌شده (${faCount(dashboard.headline.weightedItemsCount)} کالا)`
-                  : dashboard.headline.itemsWithBaseline > 0
-                    ? "وزن مصرف ثبت نشده"
-                    : "داده کافی نیست"}
-              </span>
-            </div>
-          </div>
+      <section className="card ink-stage infl-hero" aria-label="شاخص‌های اصلی تورم شخصی">
+        <div className="infl-indices-header">
+          <span className="infl-hero-kicker">تورم سبد کالا · {dashboard.currentMonthLabel}</span>
+          {dashboard.availableBaseMonths.length > 0 && (
+            <label className="infl-base-select-wrap">
+              <span>ماه پایه:</span>
+              <select
+                className="infl-base-select"
+                value={dashboard.selectedBaseMonth}
+                onChange={(e) => handleBaseMonthChange(e.target.value)}
+                aria-label="انتخاب ماه پایه برای تورم تجمعی"
+              >
+                {dashboard.availableBaseMonths.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
 
-          <div className="infl-hero-meta">
-            <div className="infl-hero-kpi">
-              <span>یک ماهه</span>
-              <b className="num" dir="rtl" data-tone={growthTone(month)}>
-                {faGrowth(month)}
+        <div className="infl-indices-grid">
+          {[mom, yoy, cumulative].map((idx) => (
+            <article key={idx.key} className="infl-index-card">
+              <div className="infl-index-top">
+                <span className="infl-index-label">{idx.label}</span>
+                <small className="infl-index-period">نسبت به {idx.baseMonthLabel}</small>
+              </div>
+              <b className="num infl-index-val" dir="rtl" data-tone={growthTone(idx.growthPercent)}>
+                {faGrowth(idx.growthPercent)}
               </b>
-            </div>
-            <div className="infl-hero-kpi">
-              <span>یک ساله</span>
-              <b className="num" dir="rtl" data-tone={growthTone(year)}>
-                {faGrowth(year)}
-              </b>
-            </div>
-            <div className="infl-hero-kpi">
-              <span>کالاهای من</span>
-              <b className="num">{faCount(dashboard.totalItems)}</b>
-              <small>{faCount(dashboard.totalObservations)} ثبت قیمت</small>
-            </div>
-          </div>
+              <div className="infl-index-meta">
+                <span className="infl-hero-badge" data-method={idx.method}>
+                  {methodLabel(idx)}
+                </span>
+                <small className="infl-index-cov">{coverageLabel(idx)}</small>
+              </div>
+            </article>
+          ))}
         </div>
       </section>
 
@@ -1418,21 +1441,45 @@ export default function InflationTracker({ items, histories, dashboard, categori
         ))}
 
       {view === "analysis" && (
-        <div className="grid items-start gap-3 lg:grid-cols-2">
-          <section className="card expense-card infl-risers-hot">
-            <header className="expense-head">
-              <h2>بیشترین افزایش قیمت</h2>
-              <span className="infl-riser-tag is-hot">۶ ماه اخیر</span>
-            </header>
-            <RiserList rows={dashboard.topRisers} variant="hot" />
-          </section>
-          <section className="card expense-card infl-risers-cool">
-            <header className="expense-head">
-              <h2>کمترین افزایش قیمت</h2>
-              <span className="infl-riser-tag is-cool">۶ ماه اخیر</span>
-            </header>
-            <RiserList rows={dashboard.leastRisers} variant="cool" />
-          </section>
+        <div className="space-y-3">
+          {cumulative.method === "weighted_basket" && cumulative.baseBasketCost && cumulative.currentBasketCost && (
+            <section className="card expense-card">
+              <div className="infl-basket-summary">
+                <div>
+                  <span className="expense-sub block">هزینه سبد ثابت در {cumulative.baseMonthLabel}</span>
+                  <b className="num text-[length:var(--fs-sm)]" dir="rtl">
+                    {formatMoney(cumulative.baseBasketCost, "IRT")}
+                  </b>
+                </div>
+                <div>
+                  <span className="expense-sub block">هزینه همان سبد در {cumulative.currentMonthLabel}</span>
+                  <b className="num text-[length:var(--fs-sm)]" dir="rtl">
+                    {formatMoney(cumulative.currentBasketCost, "IRT")}
+                  </b>
+                </div>
+                <div>
+                  <span className="expense-sub block">تغییر هزینه سبد</span>
+                  <GrowthBadge value={cumulative.growthPercent} pill />
+                </div>
+              </div>
+            </section>
+          )}
+          <div className="grid items-start gap-3 lg:grid-cols-2">
+            <section className="card expense-card infl-risers-hot">
+              <header className="expense-head">
+                <h2>بیشترین افزایش قیمت</h2>
+                <span className="infl-riser-tag is-hot">۶ ماه اخیر</span>
+              </header>
+              <RiserList rows={dashboard.topRisers} variant="hot" />
+            </section>
+            <section className="card expense-card infl-risers-cool">
+              <header className="expense-head">
+                <h2>کمترین افزایش قیمت</h2>
+                <span className="infl-riser-tag is-cool">۶ ماه اخیر</span>
+              </header>
+              <RiserList rows={dashboard.leastRisers} variant="cool" />
+            </section>
+          </div>
         </div>
       )}
 

@@ -415,3 +415,152 @@ test("weighted basket inflation & active/inactive toggle preserving history", as
   const dashAfterDisable = await getInflationDashboard(user.id);
   assert.equal(dashAfterDisable.headline.growthPercent, "40.00");
 });
+
+test("jalali indices: MoM, YoY, cumulative, fixed-basket Laspeyres cost ratio, missing data & immutability", async () => {
+  await reset();
+  const { jalaliToIso } = await import("../src/lib/format");
+  const { updateInflationItemWeight } = await import("../src/features/inflation/service");
+  const user = await seedUser("کاربر شمسی", "user-jalali-indices");
+
+  // Anchor: 15 Azar 1405 (current Jalali month = 1405/09)
+  const refIso = jalaliToIso(1405, 9, 15);
+  const d1404_09 = `${jalaliToIso(1404, 9, 10)}T12:00:00Z`; // YoY base: 1404/09
+  const d1405_01 = `${jalaliToIso(1405, 1, 10)}T12:00:00Z`; // Cumulative base: 1405/01
+  const d1405_08 = `${jalaliToIso(1405, 8, 20)}T12:00:00Z`; // MoM base: 1405/08
+  const d1405_09 = `${jalaliToIso(1405, 9, 10)}T12:00:00Z`; // Current: 1405/09
+
+  // Item A: Rice (qty 10 kg/month)
+  const rice = await recordInflationPrice(
+    { itemName: "برنج هاشمی", unit: "کیلوگرم", unitPrice: "100000", recordedAt: d1404_09 },
+    user.id,
+  );
+  await recordInflationPrice({ commodityId: rice.commodityId, unit: "کیلوگرم", unitPrice: "120000", recordedAt: d1405_01 }, user.id);
+  await recordInflationPrice({ commodityId: rice.commodityId, unit: "کیلوگرم", unitPrice: "150000", recordedAt: d1405_08 }, user.id);
+  await recordInflationPrice({ commodityId: rice.commodityId, unit: "کیلوگرم", unitPrice: "180000", recordedAt: d1405_09 }, user.id);
+
+  // Item B: Lentils (qty 2 kg/month) — missing 1404/09 (excluded from YoY!)
+  const lentil = await recordInflationPrice(
+    { itemName: "عدس", unit: "کیلوگرم", unitPrice: "50000", recordedAt: d1405_01 },
+    user.id,
+  );
+  await recordInflationPrice({ commodityId: lentil.commodityId, unit: "کیلوگرم", unitPrice: "50000", recordedAt: d1405_08 }, user.id);
+  await recordInflationPrice({ commodityId: lentil.commodityId, unit: "کیلوگرم", unitPrice: "50000", recordedAt: d1405_09 }, user.id);
+
+  // Item C: Only in 1405/09 — missing all bases (excluded from every index, reduces coverage)
+  await recordInflationPrice({ itemName: "زعفران", unit: "گرم", unitPrice: "90000", recordedAt: d1405_09 }, user.id);
+
+  // 1. WITHOUT consumption weights -> simple_average (distinct from weighted_basket!)
+  const dashUnweighted = await getInflationDashboard(user.id, { referenceIso: refIso, baseMonth: "1405/01" });
+  assert.equal(dashUnweighted.indices.mom.method, "simple_average");
+  // Rice MoM: +20%, Lentil MoM: 0% => simple avg = +10.00%
+  assert.equal(dashUnweighted.indices.mom.growthPercent, "10.00");
+  assert.equal(dashUnweighted.indices.mom.coveredItems, 2);
+  assert.equal(dashUnweighted.indices.mom.totalActiveItems, 3);
+  assert.equal(dashUnweighted.indices.mom.coveragePercent, "66.7");
+
+  // YoY: only Rice has 1404/09 (100k -> 180k = +80.00%), coverage 1/3 = 33.3%
+  assert.equal(dashUnweighted.indices.yoy.growthPercent, "80.00");
+  assert.equal(dashUnweighted.indices.yoy.coveredItems, 1);
+  assert.equal(dashUnweighted.indices.yoy.coveragePercent, "33.3");
+
+  // 2. WITH monthly consumption weights -> Laspeyres fixed-quantity basket cost ratio!
+  await updateInflationItemWeight(rice.commodityId, "10", user.id);
+  await updateInflationItemWeight(lentil.commodityId, "2", user.id);
+
+  const dashWeighted = await getInflationDashboard(user.id, { referenceIso: refIso, baseMonth: "1405/01" });
+  assert.equal(dashWeighted.indices.mom.method, "weighted_basket");
+  // MoM base basket: 10*150,000 + 2*50,000 = 1,600,000
+  // MoM curr basket: 10*180,000 + 2*50,000 = 1,900,000
+  // Cost ratio growth = (1,900,000 - 1,600,000) / 1,600,000 * 100 = 18.75% (NOT 10.00% simple avg!)
+  assert.equal(dashWeighted.indices.mom.baseBasketCost, "1600000");
+  assert.equal(dashWeighted.indices.mom.currentBasketCost, "1900000");
+  assert.equal(dashWeighted.indices.mom.growthPercent, "18.75");
+
+  // Cumulative vs 1405/01: base = 10*120k + 2*50k = 1,300,000; curr = 1,900,000
+  assert.equal(dashWeighted.indices.cumulative.baseMonth, "1405/01");
+  assert.equal(dashWeighted.indices.cumulative.baseBasketCost, "1300000");
+  assert.equal(dashWeighted.indices.cumulative.currentBasketCost, "1900000");
+  assert.equal(dashWeighted.indices.cumulative.growthPercent, "46.15");
+
+  // Changing baseMonth never mutates historical price records
+  const dashBase08 = await getInflationDashboard(user.id, { referenceIso: refIso, baseMonth: "1405/08" });
+  assert.equal(dashBase08.indices.cumulative.growthPercent, "18.75");
+  const riceHistoryAfter = await getInflationHistory(rice.commodityId, user.id);
+  assert.equal(riceHistoryAfter.length, 4, "changing base month must never delete historical prices");
+
+  // Insufficient data when baseMonth has no observations
+  const dashMissing = await getInflationDashboard(user.id, { referenceIso: refIso, baseMonth: "1403/01" });
+  assert.equal(dashMissing.indices.cumulative.method, "insufficient_data");
+  assert.equal(dashMissing.indices.cumulative.growthPercent, null);
+  assert.equal(dashMissing.indices.cumulative.coveredItems, 0);
+});
+
+test("catalog isolation: ensureInflationModuleReady never populates «کالاهای من», and user selection owns the item", async () => {
+  await reset();
+  await ensureInflationModuleReady();
+  await ensureInflationModuleReady();
+
+  const a = await seedUser("کاربر الف", "catalog-iso-a");
+  const b = await seedUser("کاربر ب", "catalog-iso-b");
+
+  // Neither user sees any pre-seeded food bank items in «کالاهای من»
+  assert.deepEqual(await listInflationItems(a.id), []);
+  assert.deepEqual(await listInflationItems(b.id), []);
+  const dashEmpty = await getInflationDashboard(a.id);
+  assert.equal(dashEmpty.totalItems, 0);
+  assert.equal(dashEmpty.activeItems, 0);
+
+  // Even if an older DB already contains an unrecorded shared food-bank seed row, hide it
+  await db.insert(schema.commodityItems).values({
+    userId: null,
+    name: "برنج عنبربو",
+    defaultUnit: "کیلوگرم",
+    sortOrder: 505,
+    isActive: true,
+  });
+  assert.deepEqual(await listInflationItems(a.id), []);
+  assert.equal((await getInflationDashboard(a.id)).totalItems, 0);
+
+  // User A explicitly records a price from catalog -> creates user-owned row ONLY for A
+  const created = await recordInflationPrice(
+    { itemName: "برنج عنبربو", unit: "کیلوگرم", unitPrice: "180000" },
+    a.id,
+  );
+  const itemsA = await listInflationItems(a.id);
+  const itemsB = await listInflationItems(b.id);
+  assert.equal(itemsA.length, 1);
+  assert.equal(itemsA[0].name, "برنج عنبربو");
+  assert.equal(itemsA[0].id, created.commodityId);
+  assert.deepEqual(itemsB, []);
+});
+
+test("item marks: every catalog item (114 food + non-food presets) has a unique, non-generic, accurate logo", async () => {
+  const { FOOD_BANK_ITEMS } = await import("../src/features/inflation/foodCatalog");
+  const { INFLATION_CATALOG_PRESETS, detectInflationEmblem } = await import(
+    "../src/components/inflation/InflationItemMark"
+  );
+
+  const seenFood = new Set<string>();
+  for (const item of FOOD_BANK_ITEMS) {
+    const key = detectInflationEmblem(item.name, item.categoryName);
+    assert.notEqual(key, "generic", `food item «${item.name}» must not use generic logo`);
+    assert.ok(!seenFood.has(key), `duplicate logo key «${key}» on food item «${item.name}»`);
+    seenFood.add(key);
+  }
+  assert.equal(seenFood.size, 114);
+
+  const seenPresets = new Set<string>();
+  for (const preset of INFLATION_CATALOG_PRESETS) {
+    assert.notEqual(preset.emblem, "generic", `preset «${preset.name}» must not use generic logo`);
+    assert.ok(!seenPresets.has(preset.emblem), `duplicate logo key «${preset.emblem}» on preset «${preset.name}»`);
+    seenPresets.add(preset.emblem);
+  }
+
+  // Spot-check critical accuracy pairs
+  assert.notEqual(detectInflationEmblem("سیر", "سبزیجات و صیفی‌جات"), detectInflationEmblem("سیب", "میوه‌ها"));
+  assert.notEqual(detectInflationEmblem("پیاز", "سبزیجات و صیفی‌جات"), detectInflationEmblem("گوجه‌فرنگی", "سبزیجات و صیفی‌جات"));
+  assert.notEqual(detectInflationEmblem("روغن موتور", "سوخت و نگهداری خودرو"), detectInflationEmblem("روغن مایع", "روغن، قند، شکر و سایر مواد غذایی"));
+  assert.notEqual(detectInflationEmblem("برنج عنبربو", "برنج، غلات و نان"), detectInflationEmblem("برنج پاکستانی", "برنج، غلات و نان"));
+  assert.notEqual(detectInflationEmblem("مرغ کامل", "گوشت و محصولات پروتئینی"), detectInflationEmblem("ران مرغ", "گوشت و محصولات پروتئینی"));
+  assert.notEqual(detectInflationEmblem("ران مرغ", "گوشت و محصولات پروتئینی"), detectInflationEmblem("سینه مرغ", "گوشت و محصولات پروتئینی"));
+});

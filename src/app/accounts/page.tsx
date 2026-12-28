@@ -34,7 +34,7 @@ import { getUserProMode } from "@/features/preferences/service";
 import AccountListItem from "@/components/accounts/AccountListItem";
 import DeleteAccountButton from "@/components/accounts/DeleteAccountButton";
 import { walletLogoFor } from "@/features/setup/holdingWallets";
-import { isCardOrPaymentService, setupBankLogoFor } from "@/features/setup/bankCatalog";
+import { isCardOrPaymentService, setupBankLogoFor, setupBankNetworkLogoFor } from "@/features/setup/bankCatalog";
 import { listReconciliation } from "@/features/reconcile/service";
 import { listTradingAccounts, TRADING_STALE_DAYS } from "@/features/trading/service";
 import TradingAccountCard from "@/components/accounts/TradingAccountCard";
@@ -449,16 +449,25 @@ export default async function AccountsPage() {
                 setupBankLogoFor(w.meta?.institution) ??
                 setupBankLogoFor(w.name) ??
                 setupBankLogoFor(first.name);
+              const bankNetworkLogo =
+                setupBankNetworkLogoFor(w.meta?.institution) ??
+                setupBankNetworkLogoFor(w.name) ??
+                setupBankNetworkLogoFor(first.name);
               const useWalletMark =
                 !!walletLogo || resolveAssetLogoDetailed({ assetType: logoType, brandName, name: w.name }).source === "persianlabs";
               // A single account at an exchange/wallet nests its currency/asset badge inside the venue logo.
-              const showCryptoBadge = single && useWalletMark && !isIrt(first) && (!!firstMeta?.logoUrl || !!firstMeta?.coingeckoId || !!first.symbol);
-              const showVenueTomanBadge = single && !!walletLogo && isIrt(first) && (w.meta?.kind === "exchange" || w.meta?.kind === "broker");
-              const showAssetBadge = showCryptoBadge || showVenueTomanBadge;
+              // Payment-institution cards (e.g. Sunrate) nest their network badge (Visa) instead.
+              const showNetworkBadge = single && !!bankNetworkLogo;
+              const showCryptoBadge = single && !showNetworkBadge && useWalletMark && !isIrt(first) && (!!firstMeta?.logoUrl || !!firstMeta?.coingeckoId || !!first.symbol);
+              const showVenueTomanBadge = single && !showNetworkBadge && !!walletLogo && isIrt(first) && (w.meta?.kind === "exchange" || w.meta?.kind === "broker");
+              const showAssetBadge = showNetworkBadge || showCryptoBadge || showVenueTomanBadge;
 
               let primary: string;
               let secondary: string | null;
-              if (single) {
+              if (single && showNetworkBadge) {
+                primary = canonicalBalance(first);
+                secondary = null;
+              } else if (single) {
                 const valuation = valuationToman(first);
                 primary = valuation ?? canonicalBalance(first);
                 secondary = valuation
@@ -472,7 +481,7 @@ export default async function AccountsPage() {
               }
 
               const tail = single ? cardTail.get(first.accountId) : null;
-              const subtitle = [w.subtitle, tail].filter(Boolean).join(" · ");
+              const subtitle = showNetworkBadge ? null : [w.subtitle, tail].filter(Boolean).join(" · ");
               const head = (
                 <>
                   {useWalletMark ? (
@@ -488,7 +497,9 @@ export default async function AccountsPage() {
                       />
                       {showAssetBadge && (
                         <span className="acct-composed-sub">
-                          {showVenueTomanBadge ? (
+                          {showNetworkBadge && bankNetworkLogo ? (
+                            <AssetLogo userLogoUrl={bankNetworkLogo} name="ویزا" size={16} fill />
+                          ) : showVenueTomanBadge ? (
                             <AssetLogo symbol="IRT" name="تومان" size={16} fill />
                           ) : (
                             <AssetLogo
@@ -604,7 +615,7 @@ export default async function AccountsPage() {
 
       <Section
         title="اعتبارهای خرید"
-        hint="جدا از دارایی"
+        hint="خارج از دارایی خالص"
         className="acct-bnpl-section"
         action={<SectionLink href="/debts#bnpl" label={bnplLines.length > 0 ? "مدیریت" : "افزودن"} />}
       >
@@ -618,7 +629,6 @@ export default async function AccountsPage() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[length:var(--fs-sm)] font-bold">اسنپ‌پی، دیجی‌پی، ترب‌پی و…</p>
-              <p className="muted text-[length:var(--fs-xs)]">فقط جهت نمایش اعتبار آزاد؛ بدون افزودن به دارایی خالص</p>
             </div>
             <span className="acct-bnpl-empty-cta">
               ثبت اعتبار
@@ -630,7 +640,6 @@ export default async function AccountsPage() {
             <div className="acct-bnpl-summary">
               <div className="acct-bnpl-summary-meta">
                 <span>{faCount(bnplLines.length)} اعتبار فعال</span>
-                <span className="acct-bnpl-pill">جدا از دارایی</span>
               </div>
               <div className="acct-bnpl-summary-nums num" dir="rtl">
                 <div className="acct-bnpl-summary-item">
@@ -667,7 +676,7 @@ export default async function AccountsPage() {
                             {line.providerName}
                             {line.activePurchasesCount > 0
                               ? ` · ${faCount(line.activePurchasesCount)} خرید فعال`
-                              : " · فقط نمایش"}
+                              : ""}
                           </p>
                         </div>
                       </div>

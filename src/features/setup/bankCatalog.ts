@@ -1,11 +1,23 @@
 import { normalizeBankName } from "@/features/bankImport/matching";
 import { normalizeBankText } from "@/features/bankImport/parser";
 
+export type SetupBankCategory =
+  | "ir_bank"
+  | "intl_bank"
+  | "payment_institution"
+  | "intl_card"
+  | "intl_service";
+
 /** `foreign`: a foreign account, card or payment service — held in its own currency (default USD). */
 export type SetupBankOption = {
   name: string;
+  /** Label shown inside the bank/payment picker when different from the account list name. */
+  optionLabel?: string;
   value: string;
   logo: string;
+  /** Optional smaller payment-network badge logo (e.g. Visa badge on Sunrate virtual card). */
+  networkLogo?: string;
+  category: SetupBankCategory;
   foreign: boolean;
   currency?: string;
 };
@@ -48,6 +60,7 @@ const entries = [
   ["پی پال", "paypal"],
   ["تو بانک", "tobank"],
   ["زرین پال", "zarrinpal"],
+  ["سان‌رایت", "sunrate"],
   ["فردا بانک", "farda"],
   ["مستر کارت", "mastercard"],
   ["موسسه اعتباری کاسپین", "caspian"],
@@ -68,6 +81,7 @@ const FOREIGN_CURRENCY: Record<string, string> = {
   "american-express": "USD",
   mastercard: "USD",
   paypal: "USD",
+  sunrate: "USD",
   visa: "USD",
   payoneer: "USD",
   wise: "USD",
@@ -80,8 +94,40 @@ const FOREIGN_CURRENCY: Record<string, string> = {
   hsbc: "GBP",
 };
 
+const OPTION_LABEL: Record<string, string> = {
+  sunrate: "کارت مجازی سان‌رایت",
+};
+
+const NETWORK_LOGO: Record<string, string> = {
+  sunrate: "/icons/banks/visa.svg",
+};
+
+const INTL_BANK_SLUGS = new Set([
+  "bank-muscat",
+  "emirates-nbd",
+  "al-rajhi",
+  "ziraat-bank",
+  "deutsche-bank",
+  "hsbc",
+]);
+
+const PAYMENT_INSTITUTION_SLUGS = new Set(["sunrate"]);
+
+const INTL_CARD_SLUGS = new Set(["visa", "mastercard", "american-express"]);
+
+const INTL_SERVICE_SLUGS = new Set(["paypal", "payoneer", "wise", "revolut", "zarrinpal"]);
+
+function categoryForSlug(slug: string): SetupBankCategory {
+  if (PAYMENT_INSTITUTION_SLUGS.has(slug)) return "payment_institution";
+  if (INTL_CARD_SLUGS.has(slug)) return "intl_card";
+  if (INTL_SERVICE_SLUGS.has(slug)) return "intl_service";
+  if (INTL_BANK_SLUGS.has(slug)) return "intl_bank";
+  return "ir_bank";
+}
+
 const referenceLogos = new Set(["abank", "american-express", "paypal", "tobank", "farda", "mastercard"]);
 const brandLogos = new Set([
+  "sunrate",
   "visa",
   "payoneer",
   "wise",
@@ -93,15 +139,22 @@ const brandLogos = new Set([
   "deutsche-bank",
   "hsbc",
 ]);
+
 export const SETUP_BANKS: readonly SetupBankOption[] = entries.map(([name, slug]) => ({
   name,
+  optionLabel: OPTION_LABEL[slug],
   value: normalizeBankName(name),
   foreign: slug in FOREIGN_CURRENCY,
   currency: FOREIGN_CURRENCY[slug] ?? "IRT",
-  logo: referenceLogos.has(slug) ? `/icons/banks/${slug}.png`
-    : brandLogos.has(slug) ? `/icons/banks/${slug}.svg`
-    : slug === "zarrinpal" ? `/ir-icons/payment-gateways/${slug}.svg`
-    : `/ir-icons/banks/${slug}.svg`,
+  category: categoryForSlug(slug),
+  logo: referenceLogos.has(slug)
+    ? `/icons/banks/${slug}.png`
+    : brandLogos.has(slug)
+      ? `/icons/banks/${slug}.svg`
+      : slug === "zarrinpal"
+        ? `/ir-icons/payment-gateways/${slug}.svg`
+        : `/ir-icons/banks/${slug}.svg`,
+  networkLogo: NETWORK_LOGO[slug],
 }));
 
 /** True when the institution is a foreign account/card/payment service. */
@@ -119,7 +172,14 @@ export function foreignBankCurrency(bankName: string): string | null {
 
 export function searchSetupBanks(query: string) {
   const normalized = normalizeBankText(query).replace(/\s/g, "").toLowerCase();
-  return SETUP_BANKS.filter((bank) => normalizeBankText(bank.name).replace(/\s/g, "").toLowerCase().includes(normalized));
+  if (!normalized) return [...SETUP_BANKS];
+  return SETUP_BANKS.filter((bank) => {
+    const baseMatch = normalizeBankText(bank.name).replace(/\s/g, "").toLowerCase().includes(normalized);
+    const labelMatch = bank.optionLabel
+      ? normalizeBankText(bank.optionLabel).replace(/\s/g, "").toLowerCase().includes(normalized)
+      : false;
+    return baseMatch || labelMatch;
+  });
 }
 
 export function suggestedBankAccountName(bank: SetupBankOption, otherNames: string[]) {
@@ -141,6 +201,7 @@ const CARD_OR_PAYMENT_SLUGS = new Set([
   "american-express",
   "mastercard",
   "paypal",
+  "sunrate",
   "visa",
   "payoneer",
   "wise",
@@ -154,15 +215,25 @@ const CARD_OR_PAYMENT_VALUES = new Set(
     .map(([name]) => normalizeBankName(name)),
 );
 
-/** Match a bank, card, or payment service by name (tolerates trailing number suffixes like «ویزا ۲»). */
+/** Match a bank, card, or payment service by name (tolerates trailing number suffixes like «ویزا ۲» or «کارت مجازی سان‌رایت»). */
 export function findSetupBankByName(name: string | null | undefined): SetupBankOption | null {
   if (!name?.trim()) return null;
   const exact = normalizeBankName(name);
-  const direct = SETUP_BANKS.find((bank) => bank.value === exact);
+  const direct = SETUP_BANKS.find(
+    (bank) =>
+      bank.value === exact ||
+      (bank.optionLabel ? normalizeBankName(bank.optionLabel) === exact : false),
+  );
   if (direct) return direct;
   const stripped = exact.replace(/\s+[0-9۰-۹]+$/, "").trim();
   if (stripped && stripped !== exact) {
-    return SETUP_BANKS.find((bank) => bank.value === stripped) ?? null;
+    return (
+      SETUP_BANKS.find(
+        (bank) =>
+          bank.value === stripped ||
+          (bank.optionLabel ? normalizeBankName(bank.optionLabel) === stripped : false),
+      ) ?? null
+    );
   }
   return null;
 }
@@ -172,7 +243,12 @@ export function setupBankLogoFor(name: string | null | undefined): string | null
   return findSetupBankByName(name)?.logo ?? null;
 }
 
-/** True for cards and payment services (Visa, Mastercard, PayPal, Wise, Revolut, Payoneer, Zarrinpal). */
+/** Smaller payment-network logo badge (e.g. Visa logo on Sunrate virtual card). */
+export function setupBankNetworkLogoFor(name: string | null | undefined): string | null {
+  return findSetupBankByName(name)?.networkLogo ?? null;
+}
+
+/** True for cards, payment institutions, and payment services (Sunrate, Visa, Mastercard, PayPal, Wise, Revolut, Payoneer, Zarrinpal). */
 export function isCardOrPaymentService(name: string | null | undefined): boolean {
   const found = findSetupBankByName(name);
   return found ? CARD_OR_PAYMENT_VALUES.has(found.value) : false;
