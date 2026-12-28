@@ -1362,13 +1362,12 @@ export default function InflationItemMark({
 }) {
   const kind = emblem ?? detectInflationEmblem(name, categoryName);
   const spec = MARK_SPECS[kind] ?? MARK_SPECS.generic;
-  const iconPx = Math.round(size * (spec.badge ? 0.48 : 0.54));
+  const iconPx = Math.round(size * 0.56);
 
   return (
     <span
       className="infl-item-mark"
       style={{
-        position: "relative",
         width: size,
         height: size,
         backgroundColor: spec.bg,
@@ -1390,29 +1389,6 @@ export default function InflationItemMark({
       >
         {renderGlyph(spec.glyph)}
       </svg>
-      {spec.badge && (
-        <span
-          style={{
-            position: "absolute",
-            bottom: -2,
-            left: -2,
-            minWidth: 15,
-            height: 14,
-            padding: "0 3px",
-            borderRadius: 999,
-            backgroundColor: spec.ink,
-            color: "#ffffff",
-            fontSize: 8.5,
-            fontWeight: 700,
-            lineHeight: "14px",
-            textAlign: "center",
-            boxShadow: "0 0 0 1.5px var(--surface, #ffffff)",
-            letterSpacing: "-0.02em",
-          }}
-        >
-          {spec.badge}
-        </span>
-      )}
     </span>
   );
 }
