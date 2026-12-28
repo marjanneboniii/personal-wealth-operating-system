@@ -374,6 +374,12 @@ export function resolveExpenseVisual(
   customColor?: string | null,
 ): ExpenseVisualSpec {
   const c = (categoryCode ?? "").trim().toUpperCase();
+  const gNorm = (groupCode ?? "").trim().toUpperCase();
+  // When rendering a parent group tile directly (no subcategory code or code === groupCode),
+  // ALWAYS return its dedicated non-duplicated grp_* visual without keyword-regex hijacking.
+  if (gNorm && EXPENSE_BY_CODE[gNorm] && (!c || c === gNorm)) {
+    return EXPENSE_BY_CODE[gNorm];
+  }
   const exactByCode = c ? EXPENSE_BY_CODE[c] : undefined;
   const isGenericOrGroupCode = !exactByCode || exactByCode.key.startsWith("grp_") || c.endsWith("-OTHER");
 

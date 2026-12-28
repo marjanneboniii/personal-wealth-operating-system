@@ -162,7 +162,7 @@ export default function AssetLogo({
         />
         <span className="acct-composed-sub">
           <AssetLogo
-            userLogoUrl="/icons/gold/gold18.svg"
+            userLogoUrl="/icons/gold/gold18.svg?v=2"
             name="طلای ۱۸ عیار"
             size={subSize}
             title="طلای ۱۸ عیار"
@@ -175,8 +175,8 @@ export default function AssetLogo({
   const goldLocalLogo =
     !input.userLogoUrl && (upperSymbolPre === "GOLD18" || upperSymbolPre === "GOLD24")
       ? isMeltedGoldName
-        ? "/icons/gold/melted-gold18.svg"
-        : "/icons/gold/gold18.svg"
+        ? "/icons/gold/melted-gold18.svg?v=2"
+        : "/icons/gold/gold18.svg?v=2"
       : null;
   const primarySrc = goldLocalLogo ?? marketLogo ?? resolved.src;
   const src = failed ? localFallback(resolved.assetType) : primarySrc;

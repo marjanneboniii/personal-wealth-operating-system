@@ -75,7 +75,7 @@ export default function AssetRegistrarTabs() {
         >
           <span className="reg-source-icon" aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/gold/gold18.svg" alt="" width={20} height={20} style={{ display: "block", borderRadius: 6 }} />
+            <img src="/icons/gold/gold18.svg?v=2" alt="" width={20} height={20} style={{ display: "block", borderRadius: 6 }} />
           </span>
           <span className="reg-source-copy">
             <b>طلای دیجیتال و آب‌شده</b>

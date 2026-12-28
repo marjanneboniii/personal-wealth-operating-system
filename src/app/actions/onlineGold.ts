@@ -142,7 +142,7 @@ export async function registerOnlineGoldAction(platformName: string): Promise<Re
     const accountName = matchedPlatform
       ? `طلای دیجیتال - ${matchedPlatform.name}`
       : PERSONAL_GOLD_LABEL;
-    const logoUrl = matchedPlatform?.logo ?? "/icons/gold/melted-gold18.svg";
+    const logoUrl = matchedPlatform?.logo ?? "/icons/gold/melted-gold18.svg?v=2";
 
     const [existingAccount] = await db
       .select({

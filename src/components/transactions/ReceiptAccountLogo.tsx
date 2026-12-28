@@ -196,7 +196,7 @@ export default function ReceiptAccountLogo({
         />
         <span className="acct-composed-sub">
           <AssetLogo
-            userLogoUrl="/icons/gold/gold18.svg"
+            userLogoUrl="/icons/gold/gold18.svg?v=2"
             name="طلای ۱۸ عیار"
             size={subSize}
             title="طلای ۱۸ عیار"
@@ -209,7 +209,7 @@ export default function ReceiptAccountLogo({
 
   // 0b) Standalone melted 18K gold («آب‌شده ۱۸ عیار») or generic 18K gold («طلای ۱۸ عیار»)
   if (isGold18) {
-    const goldLogo = isMeltedGold ? "/icons/gold/melted-gold18.svg" : "/icons/gold/gold18.svg";
+    const goldLogo = isMeltedGold ? "/icons/gold/melted-gold18.svg?v=2" : "/icons/gold/gold18.svg?v=2";
     return (
       <AssetLogo
         userLogoUrl={goldLogo}

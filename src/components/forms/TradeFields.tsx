@@ -295,7 +295,7 @@ export default function TradeFields(p: Props) {
                     }}
                     label="طلای دیجیتال و آب‌شده"
                     meta="طلاسی، میلی‌گلد، طلاین و..."
-                    mark={<img src="/icons/gold/gold18.svg" alt="" width={30} height={30} style={{ display: "block", borderRadius: 8 }} />}
+                    mark={<img src="/icons/gold/gold18.svg?v=2" alt="" width={30} height={30} style={{ display: "block", borderRadius: 8 }} />}
                     color="#b87a1a"
                   />
                   <a href="/asset-registry#real-estate" className="txr-tile" style={{ "--tile": "#3e63dd" } as React.CSSProperties}>

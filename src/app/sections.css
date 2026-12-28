@@ -5457,6 +5457,31 @@ a.pf-source-link:hover { border-color: #0f8a7c; color: #0f8a7c; }
     inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
+/* Roomier PWA mobile expense group grid: wider text area, compact crisp font, harmonious chevron */
+@media (max-width: 639px) {
+  .txr { padding: 0.375rem; }
+  .txr .txr-card { padding: 0.85rem 0.72rem; }
+  .txr .exp-cat-groups { gap: 0.45rem; }
+  .txr .exp-cat-group-btn {
+    gap: 0.35rem;
+    min-height: 3.6rem;
+    padding: 0.5rem 0.44rem;
+  }
+  .txr .exp-cat-group-copy > b {
+    font-size: 0.7rem;
+    line-height: 1.38;
+    letter-spacing: -0.005em;
+  }
+  .txr .exp-cat-group-copy > small {
+    font-size: 0.625rem;
+    line-height: 1.25;
+  }
+  .txr .exp-cat-group-chev {
+    color: color-mix(in srgb, var(--tile-c) 58%, var(--text-3));
+    opacity: 0.85;
+  }
+}
+
 /* Category group tiles, search bar, add rows, and dashed new-category tile */
 .txr .exp-cat-group-btn {
   border: 1px solid var(--txr-glass-border);

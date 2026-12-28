@@ -24,12 +24,12 @@ const GOLD_CHOICES: GoldChoice[] = [
   ...KNOWN_WALLETS.filter((w) => w.kind === "online_gold").map((w) => ({
     name: w.name,
     subtitle: "پلتفرم طلای دیجیتال · ۱۸ عیار",
-    logo: w.logo ?? "/icons/gold/gold18.svg",
+    logo: w.logo ?? "/icons/gold/gold18.svg?v=2",
   })),
   {
     name: "آب‌شده ۱۸ عیار",
     subtitle: "طلای آب‌شده · نگهداری شخصی",
-    logo: "/icons/gold/melted-gold18.svg",
+    logo: "/icons/gold/melted-gold18.svg?v=2",
     isMelted: true,
   },
 ];
@@ -125,7 +125,7 @@ export default function OnlineGoldRegistrar({ onRegistered }: OnlineGoldRegistra
                 <span className="acct-composed-sub">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/icons/gold/gold18.svg"
+                    src="/icons/gold/gold18.svg?v=2"
                     alt=""
                     aria-hidden="true"
                     width={18}
@@ -212,7 +212,7 @@ export default function OnlineGoldRegistrar({ onRegistered }: OnlineGoldRegistra
                     <span className="acct-composed-sub">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src="/icons/gold/gold18.svg"
+                        src="/icons/gold/gold18.svg?v=2"
                         alt=""
                         aria-hidden="true"
                         width={16}
