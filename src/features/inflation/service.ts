@@ -1,14 +1,23 @@
 /**
  * Personal-Inflation Tracker («ردیاب تورم شخصی») — independent analytical module.
  *
+ * SINGLE AUTHORITATIVE CALCULATION ENGINE for `/inflation`:
+ *   • Real Jalali calendar months (never rolling 30/90/180/365-day offsets)
+ *     for the 3 main indices: MoM (تورم ماهانه), YoY (تورم نقطه‌به‌نقطه), and
+ *     Cumulative (تورم تجمعی vs user-selectable base month).
+ *   • Fixed-quantity Laspeyres basket cost ratio for weighted baskets:
+ *       Σ(qty_i × price_curr_i) / Σ(qty_i × price_base_i) − 1
+ *   • Distinctly-labeled simple average of per-item growth percentages when
+ *     no item has an explicit monthly consumption quantity (`household_weight`).
+ *   • Unit compatibility guard reusing `foodCatalog.ts` normalization so
+ *     incompatible units are never combined.
+ *
  * SCOPE CONTRACT (never violate):
  *   • Price Tracking + Inflation Analysis ONLY.
  *   • Reads/writes ONLY the isolated `commodity_*` tables.
  *   • NEVER imports accounting / ledger / portfolio / valuation / transaction
  *     code, NEVER creates a journal entry, posting, lot, account or asset, and
- *     NEVER feeds Net Worth, Portfolio or P&L. The dashboard is read-only with
- *     respect to every other domain: the only writes here land in the
- *     module's own tables.
+ *     NEVER feeds Net Worth, Portfolio or P&L.
  *
  * TENANCY: rows with `user_id = NULL` are shared/global (legacy data + the
  * suggested catalog) and readable by every tenant; rows with `user_id` set
@@ -21,6 +30,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { commodityCategories, commodityItems, commodityPriceRecords } from "@/features/commodities/schema";
 import { D, Decimal } from "@/domain/decimal";
+import { jalaliMonthKey, jalaliMonthLabel, todayIso } from "@/lib/format";
 import {
   INFLATION_CATEGORY_SUGGESTIONS,
   INFLATION_COMPARISON_WINDOWS,
@@ -28,7 +38,7 @@ import {
   type InflationComparisonWindowKey,
 } from "./constants";
 import {
-  FOOD_BANK_CATEGORIES,
+  findFoodCatalogItem,
   getCanonicalFoodName,
   getFoodCategorySortOrder,
   getFoodItemSortOrder,
@@ -95,12 +105,43 @@ export type InflationBasketWindow = {
   unweightedItemsCount: number;
 };
 
+export type InflationIndexMethod = "weighted_basket" | "simple_average" | "insufficient_data";
+
+export type InflationJalaliIndex = {
+  key: "mom" | "yoy" | "cumulative";
+  label: string;
+  currentMonth: string; // e.g. "1405/09"
+  currentMonthLabel: string; // e.g. "آذر ۱۴۰۵"
+  baseMonth: string; // e.g. "1405/08"
+  baseMonthLabel: string; // e.g. "آبان ۱۴۰۵"
+  growthPercent: string | null;
+  method: InflationIndexMethod;
+  coveredItems: number;
+  totalActiveItems: number;
+  coveragePercent: string; // e.g. "62.5"
+  weightedItemsCount: number;
+  unweightedItemsCount: number;
+  /** Total fixed-quantity basket cost in base & current months (only when method === "weighted_basket"). */
+  baseBasketCost: string | null;
+  currentBasketCost: string | null;
+};
+
 export type InflationDashboard = {
   generatedAt: string;
   totalItems: number;
   activeItems: number;
   totalObservations: number;
-  headline: InflationBasketWindow; // 6-month basket — «تورم کل سبد کالا»
+  currentMonth: string;
+  currentMonthLabel: string;
+  selectedBaseMonth: string;
+  selectedBaseMonthLabel: string;
+  availableBaseMonths: { key: string; label: string }[];
+  indices: {
+    mom: InflationJalaliIndex;
+    yoy: InflationJalaliIndex;
+    cumulative: InflationJalaliIndex;
+  };
+  headline: InflationBasketWindow; // 6-month rolling window (legacy compatibility)
   windows: InflationBasketWindow[];
   topRisers: InflationItemComparison[]; // بیشترین افزایش قیمت (۶ ماهه)
   leastRisers: InflationItemComparison[]; // کمترین افزایش قیمت (۶ ماهه)
@@ -126,6 +167,13 @@ export type RecordInflationPriceInput = {
   notes?: string | null;
 };
 
+export type InflationDashboardOptions = {
+  /** User-selected Jalali base month ("YYYY/MM" or "YYYY-MM") for cumulative inflation. */
+  baseMonth?: string | null;
+  /** Optional Gregorian ISO date anchor (defaults to today in Tehran). */
+  referenceIso?: string | null;
+};
+
 function visibleTo(userIdColumn: AnyPgColumn, userId: TenantId) {
   return userId ? or(eq(userIdColumn, userId), isNull(userIdColumn)) : isNull(userIdColumn);
 }
@@ -145,112 +193,100 @@ function compareItemsStable(
   return a.name.localeCompare(b.name, "fa");
 }
 
+/* ── Jalali calendar month helpers ── */
+
+/** Normalize "YYYY-MM" or "YYYY/MM" to canonical "YYYY/MM", or return null if invalid. */
+export function normalizeJalaliMonthKey(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().replace(/-/g, "/");
+  const m = /^(\d{4})\/(\d{1,2})$/.exec(cleaned);
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  if (!Number.isInteger(y) || y < 1300 || y > 1550) return null;
+  if (!Number.isInteger(mo) || mo < 1 || mo > 12) return null;
+  return `${String(y).padStart(4, "0")}/${String(mo).padStart(2, "0")}`;
+}
+
+/** Shift a canonical Jalali month key "YYYY/MM" by `delta` calendar months. */
+export function shiftJalaliMonthKey(key: string, delta: number): string {
+  const [yRaw, mRaw] = key.split("/").map(Number);
+  const total = yRaw * 12 + (mRaw - 1) + delta;
+  const y = Math.floor(total / 12);
+  const m = (total % 12) + 1;
+  return `${String(y).padStart(4, "0")}/${String(m).padStart(2, "0")}`;
+}
+
+/* ── Unit compatibility guard (never mix incompatible units) ── */
+
+const UNIT_FAMILY_WEIGHT = new Set(["کیلوگرم", "کیلو", "kg", "گرم", "g"]);
+const UNIT_FAMILY_VOLUME = new Set(["لیتر", "l", "liter", "میلیلیتر", "ml", "سیسی"]);
+const UNIT_FAMILY_COUNT = new Set(["عدد", "قرص", "شانه"]);
+const UNIT_FAMILY_SAFFRON = new Set(["گرم", "g", "مثقال", "میلیگرم"]);
+
+function normalizeObservationUnitPrice(
+  unitPrice: string | number,
+  obsUnit: string | null | undefined,
+  baseUnit: string,
+): Decimal | null {
+  const normObs = normalizeFoodName(obsUnit || baseUnit);
+  const normBase = normalizeFoodName(baseUnit);
+  if (!normObs || normObs === normBase) {
+    return D(unitPrice);
+  }
+
+  const sameFamily =
+    (UNIT_FAMILY_WEIGHT.has(normBase) && UNIT_FAMILY_WEIGHT.has(normObs)) ||
+    (UNIT_FAMILY_VOLUME.has(normBase) && UNIT_FAMILY_VOLUME.has(normObs)) ||
+    (UNIT_FAMILY_COUNT.has(normBase) && UNIT_FAMILY_COUNT.has(normObs)) ||
+    (UNIT_FAMILY_SAFFRON.has(normBase) && UNIT_FAMILY_SAFFRON.has(normObs));
+
+  if (!sameFamily) return null;
+
+  const converted = normalizePriceToBaseUnit({
+    rawPrice: unitPrice,
+    packSize: "1",
+    packUnit: obsUnit || baseUnit,
+    baseUnit,
+  });
+  return D(converted.normalizedUnitPrice);
+}
+
+/**
+ * Hide legacy shared (`user_id IS NULL`) food-bank catalog rows that were seeded
+ * by an older bootstrap and have zero price observations. Users must explicitly
+ * add catalog items from «ثبت قیمت جدید» / «جستجوی کالاها» before they appear
+ * in «کالاهای من» or affect coverage metrics.
+ */
+function isUnrecordedCatalogSeedRow(
+  item: { userId: string | null; name: string; sortOrder: number | null },
+  recordCount: number,
+): boolean {
+  if (item.userId !== null || recordCount > 0) return false;
+  return (item.sortOrder !== null && item.sortOrder >= 100) || findFoodCatalogItem(item.name) !== null;
+}
+
 /**
  * Idempotent module bootstrap (memory-DB / dev path; production PostgreSQL is
- * seeded by migration 0012). Inserts the suggested Persian categories and the
- * 8-category / 114-item Iranian food bank as shared rows only when missing —
- * never destructive, never deletes non-listed items, never duplicated.
+ * seeded by migration 0012). Inserts ONLY the suggested Persian categories as
+ * shared rows — NEVER inserts the 114 food-bank items into «کالاهای من».
+ * Catalog items stay strictly in «ثبت قیمت جدید» / «جستجوی کالاها» until a
+ * user explicitly adds them by recording a price.
  */
 export async function ensureInflationModuleReady(): Promise<void> {
-  // Additive self-heal FIRST: on a database where migration 0012 has not run
-  // yet, every read below filters on `user_id` and would throw, blanking the
-  // whole «ردیاب تورم شخصی» page. See ./ensureSchema.ts for the safety contract.
   await ensureInflationSchema();
 
-  const categoryIdByName = new Map<string, string>();
   for (const name of INFLATION_CATEGORY_SUGGESTIONS) {
     const [existing] = await db
       .select({ id: commodityCategories.id })
       .from(commodityCategories)
       .where(and(eq(commodityCategories.name, name), isNull(commodityCategories.userId)))
       .limit(1);
-    if (existing) {
-      categoryIdByName.set(name, existing.id);
-      continue;
-    }
+    if (existing) continue;
     try {
-      const [created] = await db
-        .insert(commodityCategories)
-        .values({ name, userId: null })
-        .returning({ id: commodityCategories.id });
-      if (created) categoryIdByName.set(name, created.id);
+      await db.insert(commodityCategories).values({ name, userId: null });
     } catch {
-      const [raced] = await db
-        .select({ id: commodityCategories.id })
-        .from(commodityCategories)
-        .where(and(eq(commodityCategories.name, name), isNull(commodityCategories.userId)))
-        .limit(1);
-      if (raced) categoryIdByName.set(name, raced.id);
-    }
-  }
-
-  // Seed/complete the 8 categories & 114 standard food items as shared rows
-  // without deleting or duplicating any existing item.
-  const existingSharedItems = await db
-    .select({
-      id: commodityItems.id,
-      name: commodityItems.name,
-      categoryId: commodityItems.categoryId,
-      defaultUnit: commodityItems.defaultUnit,
-      sortOrder: commodityItems.sortOrder,
-    })
-    .from(commodityItems)
-    .where(isNull(commodityItems.userId));
-
-  const sharedByNorm = new Map<string, (typeof existingSharedItems)[number]>();
-  for (const row of existingSharedItems) {
-    sharedByNorm.set(normalizeFoodName(row.name), row);
-  }
-
-  for (const cat of FOOD_BANK_CATEGORIES) {
-    const catId = categoryIdByName.get(cat.name) ?? null;
-    for (const item of cat.items) {
-      const normKey = normalizeFoodName(item.name);
-      const existing = sharedByNorm.get(normKey);
-      if (existing) {
-        if (
-          existing.categoryId !== catId ||
-          existing.defaultUnit !== item.unit ||
-          existing.sortOrder !== item.sortOrder
-        ) {
-          try {
-            await db
-              .update(commodityItems)
-              .set({
-                categoryId: catId,
-                defaultUnit: item.unit,
-                sortOrder: item.sortOrder,
-              })
-              .where(and(eq(commodityItems.id, existing.id), isNull(commodityItems.userId)));
-          } catch {
-            // Best-effort update for concurrent bootstrap.
-          }
-        }
-        continue;
-      }
-
-      try {
-        const [inserted] = await db
-          .insert(commodityItems)
-          .values({
-            userId: null,
-            name: item.name,
-            categoryId: catId,
-            defaultUnit: item.unit,
-            isActive: true,
-            sortOrder: item.sortOrder,
-          })
-          .returning({
-            id: commodityItems.id,
-            name: commodityItems.name,
-            categoryId: commodityItems.categoryId,
-            defaultUnit: commodityItems.defaultUnit,
-            sortOrder: commodityItems.sortOrder,
-          });
-        if (inserted) sharedByNorm.set(normKey, inserted);
-      } catch {
-        // Concurrent bootstrap race — safe to ignore.
-      }
+      // Concurrent bootstrap race — safe to ignore.
     }
   }
 }
@@ -262,6 +298,7 @@ export async function listInflationItems(userId?: TenantId): Promise<InflationIt
   const items = await db
     .select({
       id: commodityItems.id,
+      userId: commodityItems.userId,
       name: commodityItems.name,
       categoryId: commodityItems.categoryId,
       categoryName: commodityCategories.name,
@@ -302,6 +339,7 @@ export async function listInflationItems(userId?: TenantId): Promise<InflationIt
         ),
       );
     const count = countRes[0]?.count ?? 0;
+    if (isUnrecordedCatalogSeedRow(item, count)) continue;
     rows.push({
       id: item.id,
       name: item.name,
@@ -347,8 +385,6 @@ export async function recordInflationPrice(
     const canonicalName = getCanonicalFoodName(rawName);
     const targetNorm = normalizeFoodName(canonicalName);
 
-    // Duplicate prevention: reuse any existing visible item whose normalized name matches
-    // (e.g. «عنبر بو» matches «برنج عنبربو», while «برنج پاکستانی» stays independent).
     const existingVisible = await db
       .select({
         id: commodityItems.id,
@@ -357,7 +393,7 @@ export async function recordInflationPrice(
         userId: commodityItems.userId,
       })
       .from(commodityItems)
-      .where(visibleTo(commodityItems.userId, owner));
+      .where(owner ? eq(commodityItems.userId, owner) : isNull(commodityItems.userId));
 
     const matched = existingVisible.find((row) => normalizeFoodName(row.name) === targetNorm);
     if (matched) {
@@ -450,7 +486,7 @@ export async function toggleInflationItemActive(
     .where(and(eq(commodityItems.id, commodityId), eq(commodityItems.userId, owner)));
 }
 
-/** Update household consumption/expenditure weight of an item. */
+/** Update monthly household consumption quantity of an item (stored on item, never on price rows). */
 export async function updateInflationItemWeight(
   commodityId: string,
   householdWeight: string | null,
@@ -458,7 +494,7 @@ export async function updateInflationItemWeight(
 ): Promise<void> {
   await ensureInflationSchema();
   const owner = userId ?? null;
-  if (!owner) throw new Error("برای ویرایش وزن مصرف ابتدا وارد شوید.");
+  if (!owner) throw new Error("برای ویرایش مقدار مصرف ابتدا وارد شوید.");
   const [existing] = await db
     .select({ id: commodityItems.id, userId: commodityItems.userId })
     .from(commodityItems)
@@ -471,7 +507,7 @@ export async function updateInflationItemWeight(
   const cleanWeight = householdWeight?.trim();
   const weightValue = cleanWeight ? D(cleanWeight) : null;
   if (weightValue && weightValue.lt(0)) {
-    throw new Error("وزن مصرف نمی‌تواند منفی باشد.");
+    throw new Error("مقدار مصرف نمی‌تواند منفی باشد.");
   }
   await db
     .update(commodityItems)
@@ -524,6 +560,13 @@ export async function getInflationHistory(
 
 type Observation = { price: Decimal; at: number };
 
+type ActiveMonthlySeries = {
+  itemId: string;
+  isActive: boolean;
+  weight: Decimal | null;
+  monthlyPrices: Map<string, Decimal>; // Jalali "YYYY/MM" -> latest compatible normalized price
+};
+
 /** Growth % of `current` vs `baseline` via D(), two decimals. Null-safe. */
 function growthOf(current: Decimal, baseline: Decimal): string | null {
   if (baseline.isZero()) return null;
@@ -531,23 +574,114 @@ function growthOf(current: Decimal, baseline: Decimal): string | null {
 }
 
 /**
- * Dashboard («تحلیل تورم» + «مقایسه رشد کالاها»).
- * Per item: latest observation vs the nearest observation on/before
- * (now − N days) for N ∈ {30, 90, 180, 365}.
+ * Compute one Jalali-month inflation index across active items.
  *
- * Basket growth per window is strictly WEIGHTED by household consumption/expenditure
- * weights: Σ(weight × growth) / Σ(weight). When no active item with baseline data
- * has an explicit weight, `growthPercent` is `null` and `weightingMode` is `"unknown"`
- * — equal weights are never silently assumed.
+ * Rules:
+ *   1. An item is included ONLY if it has a valid unit-compatible price in BOTH
+ *      `baseMonth` and `currentMonth`. Missing items are excluded and reflected
+ *      in `coveredItems` / `coveragePercent`.
+ *   2. If at least one covered item has an explicit monthly consumption quantity
+ *      (`weight > 0`), compute the Laspeyres fixed-quantity basket cost ratio:
+ *        growth = (Σ(qty_i × p_curr_i) − Σ(qty_i × p_base_i)) / Σ(qty_i × p_base_i) × 100
+ *      (`method = "weighted_basket"`).
+ *   3. Otherwise, if at least one active item is covered without consumption weights,
+ *      compute the simple average of item price growth percentages
+ *      (`method = "simple_average"`), clearly distinct from weighted basket inflation.
+ *   4. Otherwise return `growthPercent: null`, `method: "insufficient_data"`.
  */
-export async function getInflationDashboard(userId?: TenantId): Promise<InflationDashboard> {
+function computeJalaliBasketIndex(params: {
+  key: "mom" | "yoy" | "cumulative";
+  label: string;
+  series: ActiveMonthlySeries[];
+  totalActiveItems: number;
+  currentMonth: string;
+  baseMonth: string;
+}): InflationJalaliIndex {
+  const { key, label, series, totalActiveItems, currentMonth, baseMonth } = params;
+
+  let coveredItems = 0;
+  let weightedItemsCount = 0;
+  let unweightedItemsCount = 0;
+
+  let baseBasketCost = Decimal.zero();
+  let currentBasketCost = Decimal.zero();
+  let simpleGrowthSum = Decimal.zero();
+
+  for (const s of series) {
+    if (!s.isActive) continue;
+    const basePrice = s.monthlyPrices.get(baseMonth);
+    const currPrice = s.monthlyPrices.get(currentMonth);
+    if (!basePrice || !currPrice || basePrice.lte(0) || currPrice.lte(0)) continue;
+
+    coveredItems += 1;
+    const itemGrowth = currPrice.sub(basePrice).div(basePrice).mul("100");
+    simpleGrowthSum = simpleGrowthSum.add(itemGrowth);
+
+    if (s.weight && s.weight.gt(0)) {
+      baseBasketCost = baseBasketCost.add(s.weight.mul(basePrice));
+      currentBasketCost = currentBasketCost.add(s.weight.mul(currPrice));
+      weightedItemsCount += 1;
+    } else {
+      unweightedItemsCount += 1;
+    }
+  }
+
+  const coveragePercent =
+    totalActiveItems > 0 ? ((coveredItems / totalActiveItems) * 100).toFixed(1) : "0.0";
+
+  let method: InflationIndexMethod = "insufficient_data";
+  let growthPercent: string | null = null;
+  let outBaseCost: string | null = null;
+  let outCurrCost: string | null = null;
+
+  if (weightedItemsCount > 0 && baseBasketCost.gt(0)) {
+    method = "weighted_basket";
+    growthPercent = currentBasketCost.sub(baseBasketCost).div(baseBasketCost).mul("100").toFixed(2);
+    outBaseCost = baseBasketCost.toFixed(0);
+    outCurrCost = currentBasketCost.toFixed(0);
+  } else if (coveredItems > 0) {
+    method = "simple_average";
+    growthPercent = simpleGrowthSum.div(String(coveredItems)).toFixed(2);
+  }
+
+  return {
+    key,
+    label,
+    currentMonth,
+    currentMonthLabel: jalaliMonthLabel(currentMonth),
+    baseMonth,
+    baseMonthLabel: jalaliMonthLabel(baseMonth),
+    growthPercent,
+    method,
+    coveredItems,
+    totalActiveItems,
+    coveragePercent,
+    weightedItemsCount,
+    unweightedItemsCount,
+    baseBasketCost: outBaseCost,
+    currentBasketCost: outCurrCost,
+  };
+}
+
+/**
+ * Dashboard («تحلیل تورم» + «مقایسه رشد کالاها»).
+ * Single authoritative calculation engine for `/inflation`.
+ */
+export async function getInflationDashboard(
+  userId?: TenantId,
+  options?: InflationDashboardOptions,
+): Promise<InflationDashboard> {
   await ensureInflationSchema();
   const owner = userId ?? null;
-  const now = Date.now();
+  const refIso = options?.referenceIso?.slice(0, 10) || todayIso();
+  const refDateMs = Date.parse(`${refIso}T23:59:59.999Z`);
+  const now = Number.isFinite(refDateMs) ? refDateMs : Date.now();
+  const currentMonth = jalaliMonthKey(refIso);
 
   const items = await db
     .select({
       id: commodityItems.id,
+      userId: commodityItems.userId,
       name: commodityItems.name,
       categoryName: commodityCategories.name,
       unit: commodityItems.defaultUnit,
@@ -560,6 +694,8 @@ export async function getInflationDashboard(userId?: TenantId): Promise<Inflatio
     .where(visibleTo(commodityItems.userId, owner));
 
   const comparisons: InflationItemComparison[] = [];
+  const monthlySeries: ActiveMonthlySeries[] = [];
+  const availableMonthSet = new Set<string>();
   let totalObservations = 0;
 
   const weightedSums: Record<InflationComparisonWindowKey, Decimal> = {
@@ -587,6 +723,7 @@ export async function getInflationDashboard(userId?: TenantId): Promise<Inflatio
     const records = await db
       .select({
         unitPrice: commodityPriceRecords.unitPrice,
+        unit: commodityPriceRecords.unit,
         purchasedAt: commodityPriceRecords.purchasedAt,
       })
       .from(commodityPriceRecords)
@@ -596,6 +733,13 @@ export async function getInflationDashboard(userId?: TenantId): Promise<Inflatio
       .orderBy(asc(commodityPriceRecords.purchasedAt));
 
     if (records.length === 0) {
+      if (isUnrecordedCatalogSeedRow(item, 0)) continue;
+      monthlySeries.push({
+        itemId: item.id,
+        isActive: active,
+        weight: hasPositiveWeight ? weightDec : null,
+        monthlyPrices: new Map(),
+      });
       comparisons.push({
         itemId: item.id,
         name: item.name,
@@ -613,15 +757,40 @@ export async function getInflationDashboard(userId?: TenantId): Promise<Inflatio
     }
 
     totalObservations += records.length;
-    const obs: Observation[] = records.map((r) => ({
-      price: D(r.unitPrice),
-      at: r.purchasedAt ? r.purchasedAt.getTime() : now,
-    }));
-    const latest = obs[obs.length - 1];
+
+    const obs: Observation[] = [];
+    const monthlyPrices = new Map<string, Decimal>();
+
+    for (const r of records) {
+      const normalizedPrice = normalizeObservationUnitPrice(r.unitPrice.toString(), r.unit, item.unit);
+      if (!normalizedPrice || normalizedPrice.lte(0)) continue;
+
+      const atDate = r.purchasedAt ?? new Date(now);
+      obs.push({ price: normalizedPrice, at: atDate.getTime() });
+
+      // Records are ordered ascending by purchasedAt, so setting overwrites with the latest
+      // observation inside each real Jalali calendar month (without mutating stored rows).
+      const mKey = jalaliMonthKey(atDate.toISOString().slice(0, 10));
+      monthlyPrices.set(mKey, normalizedPrice);
+      if (active) availableMonthSet.add(mKey);
+    }
+
+    monthlySeries.push({
+      itemId: item.id,
+      isActive: active,
+      weight: hasPositiveWeight ? weightDec : null,
+      monthlyPrices,
+    });
+
     const latestRec = records[records.length - 1];
+    const latest = obs.length > 0 ? obs[obs.length - 1] : null;
 
     const growth = {} as Record<InflationComparisonWindowKey, string | null>;
     for (const w of INFLATION_COMPARISON_WINDOWS) {
+      if (!latest) {
+        growth[w.key] = null;
+        continue;
+      }
       const cutoff = now - w.days * 24 * 60 * 60 * 1000;
       let baseline: Observation | null = null;
       for (const o of obs) {
@@ -661,6 +830,43 @@ export async function getInflationDashboard(userId?: TenantId): Promise<Inflatio
     });
   }
 
+  // Build available Jalali months for base-month selector (oldest -> newest).
+  const availableKeys = Array.from(availableMonthSet).sort();
+  const availableBaseMonths = availableKeys.map((key) => ({ key, label: jalaliMonthLabel(key) }));
+
+  const requestedBase = normalizeJalaliMonthKey(options?.baseMonth);
+  const selectedBaseMonth =
+    requestedBase ?? (availableKeys.length > 0 ? availableKeys[0] : shiftJalaliMonthKey(currentMonth, -1));
+
+  const activeItems = comparisons.filter((i) => i.isActive).length;
+
+  const indices = {
+    mom: computeJalaliBasketIndex({
+      key: "mom",
+      label: "تورم ماهانه",
+      series: monthlySeries,
+      totalActiveItems: activeItems,
+      currentMonth,
+      baseMonth: shiftJalaliMonthKey(currentMonth, -1),
+    }),
+    yoy: computeJalaliBasketIndex({
+      key: "yoy",
+      label: "تورم نقطه‌به‌نقطه",
+      series: monthlySeries,
+      totalActiveItems: activeItems,
+      currentMonth,
+      baseMonth: shiftJalaliMonthKey(currentMonth, -12),
+    }),
+    cumulative: computeJalaliBasketIndex({
+      key: "cumulative",
+      label: "تورم تجمعی",
+      series: monthlySeries,
+      totalActiveItems: activeItems,
+      currentMonth,
+      baseMonth: selectedBaseMonth,
+    }),
+  };
+
   // Compute each active item's contribution (percentage points) to 6m weighted basket inflation.
   const totalWeight6m = weightTotals["6m"];
   if (totalWeight6m.gt(0)) {
@@ -674,7 +880,6 @@ export async function getInflationDashboard(userId?: TenantId): Promise<Inflatio
     }
   }
 
-  const activeItems = items.filter((i) => i.isActive ?? true).length;
   const itemsWithCurrent = comparisons.filter((c) => c.isActive && c.latestPrice !== null).length;
 
   const windows: InflationBasketWindow[] = INFLATION_COMPARISON_WINDOWS.map((w) => {
@@ -709,9 +914,15 @@ export async function getInflationDashboard(userId?: TenantId): Promise<Inflatio
 
   return {
     generatedAt: new Date().toISOString(),
-    totalItems: items.length,
+    totalItems: comparisons.length,
     activeItems,
     totalObservations,
+    currentMonth,
+    currentMonthLabel: jalaliMonthLabel(currentMonth),
+    selectedBaseMonth,
+    selectedBaseMonthLabel: jalaliMonthLabel(selectedBaseMonth),
+    availableBaseMonths,
+    indices,
     headline,
     windows,
     topRisers,

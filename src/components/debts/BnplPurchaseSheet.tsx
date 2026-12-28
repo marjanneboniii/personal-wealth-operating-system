@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type CSSProperties } from "react";
+import { useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import Sheet from "@/components/ui/Sheet";
 import AmountInput from "@/components/ui/AmountInput";
@@ -12,7 +12,7 @@ import { recordBnplPurchaseAction } from "@/app/actions/bnpl";
 import { addJalaliMonths } from "@/features/income/recurring";
 import type { BnplCreditLineView } from "@/features/planning/bnplCreditService";
 import { displayAccountName } from "@/lib/assetDisplay";
-import { faCount, formatDate, formatMoney, toFaDigits } from "@/lib/format";
+import { faCount, formatMoney, toFaDigits } from "@/lib/format";
 
 export type BnplBankAccountOption = {
   id: string;
@@ -77,7 +77,7 @@ export default function BnplPurchaseSheet({
   const activeLine = creditLines.find((l) => l.id === selectedLineId) ?? null;
   const effectiveProvider = activeLine ? activeLine.providerName : customProvider;
   const brandMeta = resolveBnplBrand(effectiveProvider);
-  const brandTone = brandMeta?.tone ?? "#2d64b3";
+  const brandTone = brandMeta?.tone ?? "var(--accent, #0f8a7c)";
 
   const totalNum = Math.max(0, Number(totalAmountToman) || 0);
   const downNum = Math.min(totalNum, Math.max(0, Number(downPaymentToman) || 0));
@@ -111,22 +111,19 @@ export default function BnplPurchaseSheet({
     e.preventDefault();
     setFeedback(null);
     if (!title.trim()) {
-      setFeedback({ ok: false, text: "عنوان خرید یا کالا را وارد کنید." });
+      setFeedback({ ok: false, text: "عنوان خرید را وارد کنید." });
       return;
     }
     if (totalNum <= 0) {
-      setFeedback({ ok: false, text: "مبلغ کل خرید باید بیشتر از صفر باشد." });
+      setFeedback({ ok: false, text: "مبلغ کل باید بیشتر از صفر باشد." });
       return;
     }
     if (downNum >= totalNum) {
-      setFeedback({
-        ok: false,
-        text: "پیش‌پرداخت نقدی باید کمتر از کل مبلغ خرید باشد؛ بخش اعتباری نمی‌تواند صفر شود.",
-      });
+      setFeedback({ ok: false, text: "پیش‌پرداخت باید کمتر از مبلغ کل باشد." });
       return;
     }
     if (downNum > 0 && !bankAccountId) {
-      setFeedback({ ok: false, text: "برای پرداخت بخش نقدی، حساب بانکی را انتخاب کنید." });
+      setFeedback({ ok: false, text: "حساب بانکی را انتخاب کنید." });
       return;
     }
 
@@ -160,42 +157,42 @@ export default function BnplPurchaseSheet({
   if (!open) return null;
 
   return (
-    <Sheet open={open} onClose={onClose} title="ثبت خرید با اعتبار اقساطی و ترکیبی" wide>
+    <Sheet open={open} onClose={onClose} title="ثبت خرید اعتباری" wide>
       <form
         onSubmit={handleSubmit}
-        className="liq-sheet bnpl-sheet"
-        style={{ ["--bnpl-tone" as string]: brandTone } as CSSProperties}
+        className="bnpl-form bnpl-sheet"
+        style={{ ["--bnpl-tone" as string]: brandTone, ["--tone" as string]: brandTone } as CSSProperties}
       >
-        {/* Colorful Branded Split Hero */}
+        {/* Compact Branded Summary */}
         <section className="bnpl-sheet-hero">
           <div className="bnpl-sheet-hero-top">
             <div className="flex items-center gap-2.5 min-w-0">
-              <BnplLogo name={effectiveProvider} size={38} />
+              <BnplLogo name={effectiveProvider} size={36} />
               <div className="min-w-0">
-                <span className="bnpl-sheet-eyebrow">خرید با اعتبار {effectiveProvider}</span>
+                <span className="bnpl-sheet-eyebrow">{effectiveProvider}</span>
                 <h3 className="bnpl-sheet-title truncate">
-                  {title.trim() || "خرید اقساطی بدون واریز بانکی"}
+                  {title.trim() || "خرید اقساطی"}
                 </h3>
               </div>
             </div>
             {lineAvailNum !== null && (
               <span className="bnpl-avail-pill num" dir="rtl">
-                اعتبار آزاد: {toman(lineAvailNum)}
+                آزاد: {toman(lineAvailNum)}
               </span>
             )}
           </div>
 
           <div className="liq-hero-grid">
             <div className="liq-hero-tile">
-              <span>مبلغ کل خرید</span>
+              <span>مبلغ کل</span>
               <b className="num" dir="rtl">{toman(totalNum)}</b>
             </div>
             <div className="liq-hero-tile" data-tone="pos">
-              <span>پرداخت نقدی ({faCount(downPct)}٪)</span>
+              <span>نقدی ({faCount(downPct)}٪)</span>
               <b className="num" dir="rtl">{toman(downNum)}</b>
             </div>
             <div className="liq-hero-tile" data-tone="warn">
-              <span>اعتباری ({faCount(countNum)} قسط · {faCount(creditPct)}٪)</span>
+              <span>اعتباری ({faCount(countNum)} قسط)</span>
               <b className="num" dir="rtl">{toman(creditNum)}</b>
             </div>
           </div>
@@ -208,11 +205,10 @@ export default function BnplPurchaseSheet({
               </div>
               <div className="bnpl-split-legend">
                 <span>
-                  <i className="bnpl-dot is-cash" /> پیش‌پرداخت نقدی از کارت: <b className="num">{toman(downNum)}</b>
+                  <i className="bnpl-dot is-cash" /> نقدی: <b className="num">{toman(downNum)}</b>
                 </span>
                 <span>
-                  <i className="bnpl-dot is-credit" /> هر قسط حدود{" "}
-                  <b className="num">{toman(perInstallment)}</b>
+                  <i className="bnpl-dot is-credit" /> هر قسط: <b className="num">{toman(perInstallment)}</b>
                 </span>
               </div>
             </div>
@@ -226,10 +222,10 @@ export default function BnplPurchaseSheet({
           </div>
         )}
 
-        {/* Step 1: Select Credit Line or Platform */}
-        <section className="liq-card liq-card-colorful" style={{ ["--liq-tone" as string]: brandTone }}>
-          <div className="liq-card-head">
-            <span className="liq-card-title">۱. پلتفرم یا خط اعتبار</span>
+        {/* Platform */}
+        <section className="bnpl-form-card">
+          <div className="bnpl-form-label-row">
+            <span className="bnpl-form-label">پلتفرم</span>
             <div className="bnpl-mode-pills" role="radiogroup" aria-label="شیوه خرید">
               <button
                 type="button"
@@ -238,7 +234,7 @@ export default function BnplPurchaseSheet({
                 data-on={purchaseMode === "online" || undefined}
                 onClick={() => setPurchaseMode("online")}
               >
-                خرید آنلاین
+                آنلاین
               </button>
               <button
                 type="button"
@@ -247,13 +243,13 @@ export default function BnplPurchaseSheet({
                 data-on={purchaseMode === "in_person" || undefined}
                 onClick={() => setPurchaseMode("in_person")}
               >
-                خرید حضوری (فروشگاه)
+                حضوری
               </button>
             </div>
           </div>
 
           {creditLines.length > 0 && (
-            <div className="bnpl-line-picker" role="radiogroup" aria-label="خطوط اعتبار ثبت‌شده شما">
+            <div className="bnpl-line-picker" role="radiogroup" aria-label="اعتبارهای ثبت‌شده">
               {creditLines.map((line) => {
                 const on = selectedLineId === line.id;
                 const b = resolveBnplBrand(line.providerName);
@@ -290,15 +286,14 @@ export default function BnplPurchaseSheet({
                   <Icon name="plus" size={14} />
                 </span>
                 <span className="min-w-0 text-start">
-                  <b className="block text-[length:var(--fs-xs)]">سایر / بدون خط ثبت‌شده</b>
-                  <small className="block text-[10px] text-[var(--text-3)]">انتخاب آزاد پلتفرم</small>
+                  <b className="block text-[length:var(--fs-xs)]">سایر</b>
                 </span>
               </button>
             </div>
           )}
 
           {(!selectedLineId || creditLines.length === 0) && (
-            <div className="pf-bnpl-grid" role="radiogroup" aria-label="انتخاب پلتفرم اعتباری">
+            <div className="pf-bnpl-grid" role="radiogroup" aria-label="انتخاب پلتفرم">
               {BNPL_BRAND_CATALOG.map((brand) => {
                 const on = customProvider === brand.name;
                 return (
@@ -324,98 +319,96 @@ export default function BnplPurchaseSheet({
           )}
         </section>
 
-        {/* Step 2: Purchase Details & Cash/Credit Split */}
-        <section className="liq-card liq-card-colorful" style={{ ["--liq-tone" as string]: "#0f8a7c" }}>
-          <div className="liq-card-head">
-            <span className="liq-card-title">۲. مشخصات کالا و تقسیم نقدی / اعتباری</span>
-          </div>
-
+        {/* Purchase Details & Amounts */}
+        <section className="bnpl-form-card">
           <div className="liq-grid-2">
-            <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#0f8a7c" }}>
-              <span className="liq-field-label-row">
-                <span className="liq-field-icon"><Icon name="bag" size={14} /></span>
-                <span className="liq-field-label">عنوان خرید / کالا</span>
-              </span>
+            <label className="bnpl-form-field">
+              <span className="bnpl-form-label">عنوان خرید</span>
               <input
-                className="field"
+                className="field bnpl-form-input"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="مثلاً خرید گوشی، پوشاک، لوازم منزل…"
+                placeholder="مثلاً گوشی یا پوشاک"
                 required
               />
             </label>
-            <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#2d64b3" }}>
-              <span className="liq-field-label-row">
-                <span className="liq-field-icon"><Icon name="receipt" size={14} /></span>
-                <span className="liq-field-label">نام فروشگاه / پذیرنده (اختیاری)</span>
-              </span>
+            <label className="bnpl-form-field">
+              <span className="bnpl-form-label">فروشگاه</span>
               <input
-                className="field"
+                className="field bnpl-form-input"
                 value={merchantName}
                 onChange={(e) => setMerchantName(e.target.value)}
-                placeholder={purchaseMode === "in_person" ? "مثلاً فروشگاه حضوری…" : "مثلاً دیجی‌کالا، اسنپ‌شاپ…"}
+                placeholder="نام فروشگاه"
               />
             </label>
           </div>
 
-          <div className="liq-grid-2">
-            <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#0f889e" }}>
-              <span className="liq-field-label-row">
-                <span className="liq-field-icon"><Icon name="wallet" size={14} /></span>
-                <span className="liq-field-label">مبلغ کل خرید (تومان)</span>
-              </span>
-              <AmountInput
-                value={totalAmountToman}
-                onValueChange={handleTotalChange}
-                className="field num"
-                unit="toman"
-                placeholder="مثلاً ۲۵٬۰۰۰٬۰۰۰"
-              />
-            </label>
+          <div className="bnpl-form-divider" />
 
-            <div className="liq-field-tile" style={{ ["--field-tone" as string]: "#10b981" }}>
-              <label className="grid gap-1.5">
-                <span className="liq-field-label-row">
-                  <span className="liq-field-icon"><Icon name="coins" size={14} /></span>
-                  <span className="liq-field-label">پیش‌پرداخت / مابه‌التفاوت نقدی (تومان)</span>
-                </span>
-                <AmountInput
-                  value={downPaymentToman}
-                  onValueChange={setDownPaymentToman}
-                  className="field num"
-                  unit="toman"
-                  placeholder="۰"
-                />
+          <div className="bnpl-form-field">
+            <div className="bnpl-form-label-row">
+              <label htmlFor="bnpl-total-input" className="bnpl-form-label">
+                مبلغ کل
               </label>
-              {totalNum > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {[0, 20, 30, 50].map((pct) => {
-                    const val = Math.round((totalNum * pct) / 100);
-                    return (
-                      <button
-                        key={pct}
-                        type="button"
-                        className="bgt-preset-pill"
-                        data-on={downNum === val || undefined}
-                        onClick={() => setDownPaymentToman(String(val))}
-                      >
-                        {pct === 0 ? "تمام‌اعتباری" : `${faCount(pct)}٪ نقد`}
-                      </button>
-                    );
-                  })}
-                  {suggestedGapDown > 0 && (
+              <span className="bnpl-form-unit">تومان</span>
+            </div>
+            <AmountInput
+              id="bnpl-total-input"
+              value={totalAmountToman}
+              onValueChange={handleTotalChange}
+              className="field num bnpl-amount-input"
+              unit="toman"
+              showWords={totalNum > 0}
+              hintClassName="bnpl-amount-words"
+              placeholder="۲۵٬۰۰۰٬۰۰۰"
+            />
+          </div>
+
+          <div className="bnpl-form-field">
+            <div className="bnpl-form-label-row">
+              <label htmlFor="bnpl-down-input" className="bnpl-form-label">
+                پیش‌پرداخت نقدی
+              </label>
+              <span className="bnpl-form-unit is-muted">اختیاری</span>
+            </div>
+            <AmountInput
+              id="bnpl-down-input"
+              value={downPaymentToman}
+              onValueChange={setDownPaymentToman}
+              className="field num bnpl-amount-input is-secondary"
+              unit="toman"
+              showWords={downNum > 0}
+              hintClassName="bnpl-amount-words"
+              placeholder="۰"
+            />
+            {totalNum > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-1">
+                {[0, 20, 30, 50].map((pct) => {
+                  const val = Math.round((totalNum * pct) / 100);
+                  return (
                     <button
+                      key={pct}
                       type="button"
                       className="bgt-preset-pill"
-                      data-on={downNum === suggestedGapDown || undefined}
-                      onClick={() => setDownPaymentToman(String(Math.round(suggestedGapDown)))}
+                      data-on={downNum === val || undefined}
+                      onClick={() => setDownPaymentToman(String(val))}
                     >
-                      مابه‌التفاوت سقف ({toman(suggestedGapDown)})
+                      {pct === 0 ? "تمام‌اعتباری" : `${faCount(pct)}٪ نقد`}
                     </button>
-                  )}
-                </div>
-              )}
-            </div>
+                  );
+                })}
+                {suggestedGapDown > 0 && (
+                  <button
+                    type="button"
+                    className="bgt-preset-pill"
+                    data-on={downNum === suggestedGapDown || undefined}
+                    onClick={() => setDownPaymentToman(String(Math.round(suggestedGapDown)))}
+                  >
+                    مابه‌التفاوت ({toman(suggestedGapDown)})
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {exceedsLineAvail && (
@@ -423,7 +416,7 @@ export default function BnplPurchaseSheet({
               <Icon name="alert" size={15} />
               <div className="flex-1 min-w-0">
                 <p className="m-0 text-[length:var(--fs-xs)] font-bold">
-                  بخش اعتباری ({toman(creditNum)}) از اعتبار آزاد این پلتفرم ({toman(lineAvailNum ?? 0)}) بیشتر است.
+                  بخش اعتباری بیشتر از اعتبار آزاد ({toman(lineAvailNum ?? 0)}) است.
                 </p>
                 {suggestedGapDown > 0 && (
                   <button
@@ -431,21 +424,20 @@ export default function BnplPurchaseSheet({
                     className="txr-link mt-1 text-[length:var(--fs-xs)]"
                     onClick={() => setDownPaymentToman(String(Math.round(suggestedGapDown)))}
                   >
-                    تنظیم خودکار پیش‌پرداخت نقدی روی {toman(suggestedGapDown)}
+                    تنظیم پیش‌پرداخت روی {toman(suggestedGapDown)}
                   </button>
                 )}
               </div>
             </div>
           )}
 
-          {/* Installment schedule & dates */}
+          <div className="bnpl-form-divider" />
+
+          {/* Installments & Rate */}
           <div className="liq-grid-2">
-            <div className="liq-field-tile" style={{ ["--field-tone" as string]: brandTone }}>
-              <span className="liq-field-label-row">
-                <span className="liq-field-icon"><Icon name="debts" size={14} /></span>
-                <span className="liq-field-label">تعداد اقساط اعتبار</span>
-              </span>
-              <div className="flex flex-wrap gap-1.5">
+            <div className="bnpl-form-field">
+              <span className="bnpl-form-label">تعداد اقساط</span>
+              <div className="flex flex-wrap items-center gap-1.5">
                 {INSTALLMENT_PRESETS.map((n) => (
                   <button
                     key={n}
@@ -454,7 +446,7 @@ export default function BnplPurchaseSheet({
                     data-on={countNum === n || undefined}
                     onClick={() => setInstallmentCount(String(n))}
                   >
-                    {faCount(n)} قسط
+                    {faCount(n)}
                   </button>
                 ))}
                 <input
@@ -463,21 +455,21 @@ export default function BnplPurchaseSheet({
                   max={48}
                   value={installmentCount}
                   onChange={(e) => setInstallmentCount(e.target.value)}
-                  className="field !w-20 !min-h-8 !py-1 text-center num text-[length:var(--fs-xs)]"
+                  className="field !w-16 !min-h-9 !py-1 text-center num text-[length:var(--fs-xs)] rounded-[10px]"
                   aria-label="تعداد اقساط دلخواه"
                 />
               </div>
             </div>
 
-            <label className="liq-field-tile" style={{ ["--field-tone" as string]: "#64748b" }}>
-              <span className="liq-field-label-row">
-                <span className="liq-field-icon"><Icon name="percent" size={14} /></span>
-                <span className="liq-field-label">سود / کارمزد سالانه (٪)</span>
-              </span>
+            <label className="bnpl-form-field">
+              <div className="bnpl-form-label-row">
+                <span className="bnpl-form-label">کارمزد سالانه</span>
+                <span className="bnpl-form-unit is-muted">٪</span>
+              </div>
               <input
                 type="text"
                 inputMode="decimal"
-                className="field num"
+                className="field num bnpl-form-input"
                 value={toFaDigits(interestRate)}
                 onChange={(e) =>
                   setInterestRate(
@@ -492,37 +484,29 @@ export default function BnplPurchaseSheet({
           </div>
 
           <div className="liq-grid-2">
-            <div className="liq-field-tile" style={{ ["--field-tone" as string]: "#b87a1a" }}>
-              <span className="liq-field-label-row">
-                <span className="liq-field-icon"><Icon name="calendar" size={14} /></span>
-                <span className="liq-field-label">تاریخ خرید</span>
-              </span>
+            <div className="bnpl-form-field">
+              <span className="bnpl-form-label">تاریخ خرید</span>
               <JalaliDatePicker value={purchaseDate} onChange={setPurchaseDate} />
             </div>
-            <div className="liq-field-tile" style={{ ["--field-tone" as string]: "#2d64b3" }}>
-              <span className="liq-field-label-row">
-                <span className="liq-field-icon"><Icon name="calendar" size={14} /></span>
-                <span className="liq-field-label">سررسید قسط اول</span>
-              </span>
+            <div className="bnpl-form-field">
+              <span className="bnpl-form-label">سررسید قسط اول</span>
               <JalaliDatePicker value={firstDueDate} onChange={setFirstDueDate} />
             </div>
           </div>
         </section>
 
-        {/* Step 3: Cash Down Payment Account (only when downNum > 0) */}
+        {/* Cash Down Payment Account (only when downNum > 0) */}
         {downNum > 0 && (
-          <section className="liq-card liq-card-colorful" style={{ ["--liq-tone" as string]: "#10b981" }}>
-            <div className="liq-card-head">
-              <span className="liq-card-title">۳. حساب بانکی پرداخت پیش‌پرداخت نقدی</span>
-              <span className="liq-tag" data-tone="pos">{toman(downNum)}</span>
+          <section className="bnpl-form-card">
+            <div className="bnpl-form-label-row">
+              <span className="bnpl-form-label">حساب پرداخت نقدی</span>
+              <span className="bnpl-form-unit">{toman(downNum)}</span>
             </div>
 
             {bankAccounts.length === 0 ? (
-              <p className="liq-empty-hint">
-                حساب بانکی تومانی ثبت‌شده‌ای ندارید؛ ابتدا در بخش «حساب‌ها» یک حساب بسازید.
-              </p>
+              <p className="liq-empty-hint">حساب بانکی تومانی ثبت‌شده‌ای وجود ندارد.</p>
             ) : (
-              <div className="bnpl-bank-grid" role="radiogroup" aria-label="انتخاب حساب بانکی پیش‌پرداخت">
+              <div className="bnpl-bank-grid" role="radiogroup" aria-label="انتخاب حساب بانکی">
                 {bankAccounts.map((acc) => {
                   const on = acc.id === bankAccountId;
                   return (
@@ -554,14 +538,14 @@ export default function BnplPurchaseSheet({
             )}
 
             {categories.length > 0 && (
-              <label className="block mt-2">
-                <span className="label">دسته‌بندی هزینه پیش‌پرداخت (اختیاری)</span>
+              <label className="bnpl-form-field mt-1">
+                <span className="bnpl-form-label">دسته‌بندی</span>
                 <select
-                  className="field"
+                  className="field bnpl-form-input"
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
                 >
-                  <option value="">هزینه متفرقه (پیش‌فرض)</option>
+                  <option value="">هزینه متفرقه</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.groupName} › {c.name}
@@ -573,38 +557,25 @@ export default function BnplPurchaseSheet({
           </section>
         )}
 
-        <label className="block">
-          <span className="label">یادداشت یا شماره سفارش (اختیاری)</span>
-          <input
-            className="field"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="مثلاً شماره پیگیری سفارش یا شرایط تسویه…"
-          />
-        </label>
-
-        <div className="liq-done-box">
-          <span>
-            {downNum > 0 ? (
-              <>
-                مبلغ <b className="num">{toman(downNum)}</b> بلافاصله از حساب بانکی شما کسر و در تراکنش‌ها ثبت می‌شود، و مبلغ{" "}
-              </>
-            ) : (
-              <>بدون خروج پول نقد از بانک؛ مبلغ </>
-            )}
-            <b className="num">{toman(creditNum)}</b> در <b className="num">{faCount(countNum)}</b> قسط (قسط اول:{" "}
-            <span className="num">{formatDate(firstDueDate)}</span>) در بدهی‌ها ثبت می‌گردد.
-          </span>
-        </div>
+        {/* Note */}
+        <section className="bnpl-form-card">
+          <label className="bnpl-form-field">
+            <span className="bnpl-form-label">یادداشت</span>
+            <input
+              className="field bnpl-form-input"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="شماره سفارش یا یادداشت کوتاه"
+            />
+          </label>
+        </section>
 
         <button
           type="submit"
           disabled={pending || totalNum <= 0 || creditNum <= 0 || (downNum > 0 && !bankAccountId)}
-          className="btn btn-primary w-full"
+          className="btn btn-primary w-full bnpl-form-submit"
         >
-          {pending
-            ? "در حال ثبت خرید اعتباری…"
-            : `ثبت خرید (${downNum > 0 ? `${toman(downNum)} نقد + ` : ""}${faCount(countNum)} قسط اعتباری)`}
+          {pending ? "در حال ثبت…" : "ثبت خرید"}
         </button>
       </form>
     </Sheet>
