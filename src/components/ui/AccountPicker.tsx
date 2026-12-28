@@ -22,6 +22,7 @@ import { displayAccountName } from "@/lib/assetDisplay";
 import { D } from "@/domain/decimal";
 import { LIQUID_SYMBOLS } from "@/features/accounts/classification";
 import { walletLogoFor } from "@/features/setup/holdingWallets";
+import { setupBankLogoFor, setupBankNetworkLogoFor } from "@/features/setup/bankCatalog";
 import AssetLogo from "@/components/ui/AssetLogo";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
@@ -108,6 +109,20 @@ export function AccountMark({ account: a, size = 36 }: { account: PickerAccount;
   const group = groupOf(a);
   const place = a.walletName ?? a.name;
   const subSize = Math.max(12, Math.round(size * 0.44));
+  const bankLogo = setupBankLogoFor(a.walletName) ?? setupBankLogoFor(a.name);
+  const bankNetworkLogo = setupBankNetworkLogoFor(a.walletName) ?? setupBankNetworkLogoFor(a.name);
+  if (bankLogo) {
+    return (
+      <span className="acct-composed-mark" style={{ width: size, height: size }}>
+        <AssetLogo assetType="bank" brandName={place} name={place} userLogoUrl={bankLogo} size={size} fill />
+        {bankNetworkLogo && (
+          <span className="acct-composed-sub">
+            <AssetLogo userLogoUrl={bankNetworkLogo} name="ویزا" size={subSize} fill />
+          </span>
+        )}
+      </span>
+    );
+  }
   if (group === "bank") return <AssetLogo assetType="bank" brandName={place} name={place} size={size} />;
   if (group === "venue") {
     const venueLogo = walletLogoFor(place);

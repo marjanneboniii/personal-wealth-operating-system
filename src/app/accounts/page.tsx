@@ -464,10 +464,7 @@ export default async function AccountsPage() {
 
               let primary: string;
               let secondary: string | null;
-              if (single && showNetworkBadge) {
-                primary = canonicalBalance(first);
-                secondary = null;
-              } else if (single) {
+              if (single) {
                 const valuation = valuationToman(first);
                 primary = valuation ?? canonicalBalance(first);
                 secondary = valuation
