@@ -58,6 +58,14 @@ export default function BnplCreditLinesSection({
   const totalUsed = sumToman(lines.map((l) => l.usedToman));
   const totalAvail = sumToman(lines.map((l) => l.availableToman));
 
+  const selectedBrand = resolveBnplBrand(providerName);
+  const activeTone = selectedBrand?.tone ?? "var(--accent, #0f8a7c)";
+  const limitNum = Number(creditLimitToman) || 0;
+  const usedNum = Number(initialUsedToman) || 0;
+  const freeNum = Math.max(0, limitNum - usedNum);
+  const overUsed = limitNum > 0 && usedNum > limitNum;
+  const usedPct = limitNum > 0 ? Math.min(100, Math.round((usedNum / limitNum) * 100)) : 0;
+
   const openNewLine = () => {
     setEditingLine(null);
     setProviderCode(BNPL_BRAND_CATALOG[0]!.id);
@@ -95,7 +103,7 @@ export default function BnplCreditLinesSection({
         id: editingLine?.id ?? null,
         providerCode,
         providerName,
-        title: title.trim() || `اعتبار خرید ${providerName}`,
+        title: title.trim() || `اعتبار ${providerName}`,
         creditLimitToman,
         initialUsedToman: initialUsedToman.trim() || "0",
         note: note.trim() || null,
@@ -121,7 +129,6 @@ export default function BnplCreditLinesSection({
       id="bnpl"
       className="bnpl-section"
       title="اعتبارهای خرید"
-      hint="اسنپ‌پی، دیجی‌پی، ترب‌پی و…"
       action={
         <div className="bnpl-head-actions">
           <button
@@ -130,7 +137,7 @@ export default function BnplCreditLinesSection({
             onClick={() => openPurchaseForLine(lines[0]?.id ?? null)}
           >
             <Icon name="card" size={14} />
-            خرید اعتباری / ترکیبی
+            خرید اعتباری
           </button>
           <button
             type="button"
@@ -146,23 +153,20 @@ export default function BnplCreditLinesSection({
       {lines.length === 0 ? (
         <div className="bnpl-empty-card">
           <div className="bnpl-empty-logos" aria-hidden="true">
-            <BnplLogo name="اسنپ‌پی" size={34} />
-            <BnplLogo name="دیجی‌پی" size={34} />
-            <BnplLogo name="ترب‌پی" size={34} />
-            <BnplLogo name="تارا" size={34} />
+            <BnplLogo name="اسنپ‌پی" size={32} />
+            <BnplLogo name="دیجی‌پی" size={32} />
+            <BnplLogo name="ترب‌پی" size={32} />
+            <BnplLogo name="تارا" size={32} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <b className="text-[length:var(--fs-sm)]">اعتبار خرید در اسنپ‌پی، دیجی‌پی یا ترب‌پی دارید؟</b>
-              <span className="undated-summary-tag">خارج از دارایی خالص</span>
-            </div>
-            <p className="muted mt-1 text-[length:var(--fs-xs)] leading-relaxed">
-              ثبت این اعتبار فقط جهت نمایش سقف و اعتبار آزاد است و نیازی به ثبت خرید ندارید؛ هیچ مبلغی به حساب بانکی یا دارایی خالص اضافه نمی‌شود.
-            </p>
+            <b className="block text-[length:var(--fs-sm)]">هنوز اعتباری ثبت نشده</b>
+            <span className="muted mt-0.5 block text-[length:var(--fs-xs)]">
+              اسنپ‌پی، دیجی‌پی، ترب‌پی یا تارا
+            </span>
           </div>
           <button type="button" className="btn btn-soft bnpl-empty-cta shrink-0" onClick={openNewLine}>
             <Icon name="plus" size={15} />
-            ثبت سقف اعتبار
+            ثبت اعتبار
           </button>
         </div>
       ) : (
@@ -170,20 +174,19 @@ export default function BnplCreditLinesSection({
           <div className="bnpl-summary-bar">
             <div className="bnpl-summary-id">
               <span className="bnpl-summary-dot" aria-hidden="true" />
-              <span>{faCount(lines.length)} خط اعتبار فعال</span>
-              <span className="undated-summary-tag">خارج از دارایی خالص</span>
+              <span>{faCount(lines.length)} اعتبار فعال</span>
             </div>
             <div className="bnpl-summary-metrics num" dir="rtl">
               <div className="bnpl-summary-metric">
-                <span>سقف کل</span>
+                <span>سقف</span>
                 <b>{toman(totalLimit)}</b>
               </div>
               <div className="bnpl-summary-metric">
-                <span>در اقساط</span>
+                <span>مصرف‌شده</span>
                 <b style={{ color: "var(--warning)" }}>{toman(totalUsed)}</b>
               </div>
               <div className="bnpl-summary-metric">
-                <span>اعتبار آزاد</span>
+                <span>آزاد</span>
                 <b style={{ color: "var(--positive)" }}>{toman(totalAvail)}</b>
               </div>
             </div>
@@ -207,8 +210,8 @@ export default function BnplCreditLinesSection({
                         <span className="block text-[11px] text-[var(--text-3)] truncate">
                           {line.providerName}
                           {line.activePurchasesCount > 0
-                            ? ` · ${faCount(line.activePurchasesCount)} خرید اقساطی فعال`
-                            : " · آماده خرید آنلاین و حضوری"}
+                            ? ` · ${faCount(line.activePurchasesCount)} خرید فعال`
+                            : ""}
                         </span>
                       </div>
                     </div>
@@ -217,7 +220,7 @@ export default function BnplCreditLinesSection({
                         type="button"
                         className="bnpl-icon-btn"
                         aria-label={`ویرایش ${line.title}`}
-                        title="ویرایش سقف اعتبار"
+                        title="ویرایش"
                         onClick={() => openEditLine(line)}
                       >
                         <Icon name="edit" size={14} />
@@ -227,7 +230,7 @@ export default function BnplCreditLinesSection({
                         className="bnpl-icon-btn is-del"
                         disabled={pending}
                         aria-label={`حذف ${line.title}`}
-                        title="حذف خط اعتبار"
+                        title="حذف"
                         onClick={() => handleDeleteLine(line)}
                       >
                         <Icon name="trash" size={14} />
@@ -236,28 +239,40 @@ export default function BnplCreditLinesSection({
                   </div>
 
                   <div className="bnpl-meter-wrap">
-                    <div className="bnpl-meter-track" role="progressbar" aria-valuenow={line.utilizationPct} aria-valuemin={0} aria-valuemax={100}>
+                    <div
+                      className="bnpl-meter-track"
+                      role="progressbar"
+                      aria-valuenow={line.utilizationPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
                       <span className="bnpl-meter-fill" style={{ width: `${line.utilizationPct}%` }} />
                     </div>
-                    <span className="bnpl-meter-pct num">{faCount(line.utilizationPct)}٪ مصرف‌شده</span>
+                    <span className="bnpl-meter-pct num">{faCount(line.utilizationPct)}٪</span>
                   </div>
 
                   <div className="bnpl-kpis">
                     <div className="bnpl-kpi">
-                      <span>اعتبار آزاد</span>
+                      <span>آزاد</span>
                       <b className="num" dir="rtl" style={{ color: "var(--positive)" }}>
                         {toman(line.availableToman)}
                       </b>
                     </div>
                     <div className="bnpl-kpi">
-                      <span>بدهی اقساط</span>
-                      <b className="num" dir="rtl" style={{ color: Number(line.usedToman) > 0 ? "var(--warning)" : "var(--text-2)" }}>
+                      <span>اقساط</span>
+                      <b
+                        className="num"
+                        dir="rtl"
+                        style={{ color: Number(line.usedToman) > 0 ? "var(--warning)" : "var(--text-2)" }}
+                      >
                         {toman(line.usedToman)}
                       </b>
                     </div>
                     <div className="bnpl-kpi">
-                      <span>سقف اعتبار</span>
-                      <b className="num" dir="rtl">{toman(line.creditLimitToman)}</b>
+                      <span>سقف</span>
+                      <b className="num" dir="rtl">
+                        {toman(line.creditLimitToman)}
+                      </b>
                     </div>
                   </div>
 
@@ -265,7 +280,7 @@ export default function BnplCreditLinesSection({
                     <p className="bnpl-next-due">
                       <Icon name="calendar" size={13} />
                       <span>
-                        قسط بعدی: <b className="num">{toman(line.nextInstallmentToman)}</b> در{" "}
+                        قسط بعدی: <b className="num">{toman(line.nextInstallmentToman)}</b> ·{" "}
                         <span className="num">{formatDate(line.nextDueDate)}</span>
                       </span>
                     </p>
@@ -278,7 +293,7 @@ export default function BnplCreditLinesSection({
                       onClick={() => openPurchaseForLine(line.id)}
                     >
                       <Icon name="bag" size={14} />
-                      ثبت خرید با این اعتبار
+                      ثبت خرید
                     </button>
                   </div>
                 </article>
@@ -292,12 +307,17 @@ export default function BnplCreditLinesSection({
       <Sheet
         open={lineSheetOpen}
         onClose={() => setLineSheetOpen(false)}
-        title={editingLine ? "ویرایش خط اعتبار خرید" : "ثبت اعتبار خرید جدید"}
+        title={editingLine ? "ویرایش اعتبار خرید" : "ثبت اعتبار جدید"}
       >
-        <form onSubmit={handleSaveLine} className="liq-sheet">
-          <div className="liq-section">
-            <span className="label">انتخاب پلتفرم اعتباری</span>
-            <div className="pf-bnpl-grid" role="radiogroup" aria-label="انتخاب پلتفرم اعتباری">
+        <form
+          onSubmit={handleSaveLine}
+          className="bnpl-form"
+          style={{ ["--bnpl-tone" as string]: activeTone, ["--tone" as string]: activeTone } as CSSProperties}
+        >
+          {/* Platform Picker */}
+          <div className="bnpl-form-card">
+            <span className="bnpl-form-label">پلتفرم</span>
+            <div className="pf-bnpl-grid" role="radiogroup" aria-label="انتخاب پلتفرم">
               {BNPL_BRAND_CATALOG.map((brand) => {
                 const on = providerName === brand.name;
                 return (
@@ -324,88 +344,115 @@ export default function BnplCreditLinesSection({
               })}
             </div>
             <input
-              className="field mt-1"
+              className="field bnpl-form-input"
               value={providerName}
               onChange={(e) => {
                 setProviderName(e.target.value);
                 setProviderCode("other");
               }}
-              placeholder="یا نام پلتفرم دلخواه را بنویسید…"
+              placeholder="نام پلتفرم"
               required
             />
           </div>
 
-          <label className="block">
-            <span className="label">سقف اعتبار فعال (تومان)</span>
-            <AmountInput
-              value={creditLimitToman}
-              onValueChange={setCreditLimitToman}
-              className="field num"
-              unit="toman"
-              placeholder="مثلاً ۲۰٬۰۰۰٬۰۰۰"
-            />
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {LIMIT_PRESETS.map((p) => (
-                <button
-                  key={p.value}
-                  type="button"
-                  className="bgt-preset-pill"
-                  data-on={creditLimitToman === p.value || undefined}
-                  onClick={() => setCreditLimitToman(p.value)}
-                >
-                  {p.label}
-                </button>
-              ))}
+          {/* Amounts Card */}
+          <div className="bnpl-form-card">
+            <div className="bnpl-form-field">
+              <div className="bnpl-form-label-row">
+                <label htmlFor="bnpl-limit-input" className="bnpl-form-label">
+                  سقف اعتبار
+                </label>
+                <span className="bnpl-form-unit">تومان</span>
+              </div>
+              <div className="bnpl-amount-box">
+                <AmountInput
+                  id="bnpl-limit-input"
+                  value={creditLimitToman}
+                  onValueChange={setCreditLimitToman}
+                  className="field num bnpl-amount-input"
+                  unit="toman"
+                  hintClassName="bnpl-amount-words"
+                  placeholder="۲۰٬۰۰۰٬۰۰۰"
+                />
+              </div>
+              <div className="bnpl-preset-grid" role="group" aria-label="انتخاب سریع سقف اعتبار">
+                {LIMIT_PRESETS.map((p) => {
+                  const active = creditLimitToman === p.value;
+                  return (
+                    <button
+                      key={p.value}
+                      type="button"
+                      className="bgt-preset-pill bnpl-preset-btn"
+                      data-on={active || undefined}
+                      aria-pressed={active}
+                      onClick={() => setCreditLimitToman(p.value)}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </label>
 
-          <label className="block">
-            <span className="label">مصرف‌شده قبلی (اختیاری)</span>
-            <AmountInput
-              value={initialUsedToman}
-              onValueChange={setInitialUsedToman}
-              className="field num"
-              unit="toman"
-              placeholder="۰"
-            />
-            <span className="muted mt-1.5 block text-[11px] leading-5">
-              اگر قبل از این بخشی از اعتبار را خرج کرده‌اید وارد کنید.
-              {Number(initialUsedToman) > 0 && Number(creditLimitToman) > 0 && Number(initialUsedToman) <= Number(creditLimitToman) && (
-                <>
-                  {" "}
-                  اعتبار آزاد:{" "}
-                  <b className="num" style={{ color: "var(--positive)" }}>
-                    {toman(Number(creditLimitToman) - Number(initialUsedToman))}
+            <div className="bnpl-form-divider" />
+
+            <div className="bnpl-form-field">
+              <div className="bnpl-form-label-row">
+                <label htmlFor="bnpl-used-input" className="bnpl-form-label">
+                  مصرف‌شده قبلی
+                </label>
+                <span className="bnpl-form-unit is-muted">اختیاری</span>
+              </div>
+              <div className="bnpl-amount-box">
+                <AmountInput
+                  id="bnpl-used-input"
+                  value={initialUsedToman}
+                  onValueChange={setInitialUsedToman}
+                  className="field num bnpl-amount-input is-secondary"
+                  unit="toman"
+                  showWords={usedNum > 0}
+                  hintClassName="bnpl-amount-words"
+                  placeholder="۰"
+                />
+              </div>
+            </div>
+
+            {limitNum > 0 && (
+              <div className="bnpl-live-bar" data-over={overUsed || undefined}>
+                <div className="bnpl-live-bar-row">
+                  <span>{overUsed ? "بیش از سقف اعتبار" : "اعتبار آزاد"}</span>
+                  <b className="num" dir="rtl">
+                    {overUsed ? toman(usedNum - limitNum) : toman(freeNum)}
                   </b>
-                </>
-              )}
-            </span>
-          </label>
+                </div>
+                <div className="bnpl-live-track" aria-hidden="true">
+                  <span className="bnpl-live-fill" style={{ width: `${usedPct}%` }} />
+                </div>
+              </div>
+            )}
+          </div>
 
-          <label className="block">
-            <span className="label">عنوان نمایشی (اختیاری)</span>
-            <input
-              className="field"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={`مثلاً اعتبار خرید ${providerName}`}
-            />
-          </label>
+          {/* Optional Metadata Card */}
+          <div className="bnpl-form-card bnpl-form-meta">
+            <label className="bnpl-form-field">
+              <span className="bnpl-form-label">عنوان</span>
+              <input
+                className="field bnpl-form-input"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={`اعتبار ${providerName}`}
+              />
+            </label>
 
-          <label className="block">
-            <span className="label">توضیحات (اختیاری)</span>
-            <input
-              className="field"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="مثلاً قابل استفاده در فروشگاه‌های آنلاین و حضوری…"
-            />
-          </label>
-
-          <div className="liq-done-box">
-            <span>
-              ثبت این اعتبار فقط جهت نمایش سقف و اعتبار آزاد است و نیازی به ثبت خرید ندارید؛ وارد حساب بانکی یا دارایی خالص نمی‌شود.
-            </span>
+            <label className="bnpl-form-field">
+              <span className="bnpl-form-label">یادداشت</span>
+              <input
+                className="field bnpl-form-input"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="یادداشت کوتاه"
+              />
+            </label>
           </div>
 
           {lineError && (
@@ -415,8 +462,8 @@ export default function BnplCreditLinesSection({
             </div>
           )}
 
-          <button type="submit" disabled={pending} className="btn btn-primary w-full">
-            {pending ? "در حال ذخیره…" : editingLine ? "ذخیره تغییرات اعتبار" : "ثبت خط اعتبار"}
+          <button type="submit" disabled={pending} className="btn btn-primary w-full bnpl-form-submit">
+            {pending ? "در حال ذخیره…" : editingLine ? "ذخیره تغییرات" : "ثبت اعتبار"}
           </button>
         </form>
       </Sheet>

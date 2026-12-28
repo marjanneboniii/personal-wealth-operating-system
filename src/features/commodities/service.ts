@@ -386,9 +386,10 @@ export class CommodityAnalyticsService {
   }
 
   /**
-   * Calculate personal inflation index
-   * Compare weighted average unit prices of all user-tracked items between baseline period (N months ago) and current period
-   * Uses D() for all percentage calculations
+   * @deprecated Legacy rolling-period calculation. NOT used by `/inflation`.
+   * The single authoritative calculation engine for personal inflation is
+   * `getInflationDashboard()` in `src/features/inflation/service.ts` (real
+   * Jalali calendar months + fixed-quantity Laspeyres basket cost ratio).
    */
   async calculatePersonalInflationIndex(timeRangeMonths: number, userId?: TenantId): Promise<InflationIndexResult> {
     if (!Number.isInteger(timeRangeMonths) || timeRangeMonths <= 0) {
