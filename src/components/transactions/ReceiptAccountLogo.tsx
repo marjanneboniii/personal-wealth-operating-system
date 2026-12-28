@@ -2,6 +2,7 @@ import AssetLogo from "@/components/ui/AssetLogo";
 import { getBankLogo, getCryptoLogo, normalizeBrandKey } from "@/features/branding/persianIcons";
 import { SUPPORTED_CRYPTO_ASSETS } from "@/features/pricing/supportedAssets";
 import { knownWalletOf, walletLogoFor } from "@/features/setup/holdingWallets";
+import { setupBankLogoFor, setupBankNetworkLogoFor } from "@/features/setup/bankCatalog";
 
 const CRYPTO_SYMBOL_BY_NAME = new Map<string, string>();
 for (const asset of SUPPORTED_CRYPTO_ASSETS) {
@@ -244,7 +245,25 @@ export default function ReceiptAccountLogo({
     );
   }
 
-  // 5) Iranian bank account (check before special/income fallback so real banks always keep their logo)
+  // 5) Official bank / payment-institution / international card or service logo (e.g. Sunrate + Visa, PayPal, Wise, Bank Muscat)
+  const setupLogo = setupBankLogoFor(trimmed) ?? setupBankLogoFor(placePart) ?? setupBankLogoFor(assetPart);
+  if (setupLogo) {
+    const setupNetworkLogo =
+      setupBankNetworkLogoFor(trimmed) ?? setupBankNetworkLogoFor(placePart) ?? setupBankNetworkLogoFor(assetPart);
+    if (setupNetworkLogo) {
+      return (
+        <span className="acct-composed-mark" style={{ width: size, height: size }}>
+          <AssetLogo assetType="bank" brandName={trimmed} name={trimmed} userLogoUrl={setupLogo} size={size} title={trimmed} fill />
+          <span className="acct-composed-sub">
+            <AssetLogo userLogoUrl={setupNetworkLogo} name="ویزا" size={subSize} title="ویزا" fill />
+          </span>
+        </span>
+      );
+    }
+    return <AssetLogo assetType="bank" brandName={trimmed} name={trimmed} userLogoUrl={setupLogo} size={size} title={trimmed} />;
+  }
+
+  // 5b) Iranian bank account (check before special/income fallback so real banks always keep their logo)
   if (getBankLogo(trimmed)) {
     return <AssetLogo assetType="bank" brandName={trimmed} name={trimmed} size={size} />;
   }
