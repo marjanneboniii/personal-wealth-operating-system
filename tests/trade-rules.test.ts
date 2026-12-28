@@ -15,6 +15,7 @@ import {
   tradePairError,
   tradeRouteFor,
   MARKET_TOMAN_MESSAGE,
+  DOMESTIC_GOLD_MESSAGE,
   TOMAN_ONLY_MESSAGE,
 } from "../src/features/trade/rules";
 
@@ -56,7 +57,7 @@ test("crypto and tokenised assets trade with Toman at an Iranian exchange or wit
 });
 
 test("Iranian-market assets settle through Toman at a brokerage only", () => {
-  for (const asset of [GOLD_FUND, TSE_STOCK, MELTED_GOLD, { symbol: "X", kind: "ir_fund" }]) {
+  for (const asset of [GOLD_FUND, TSE_STOCK, { symbol: "X", kind: "ir_fund" }]) {
     assert.ok(isTomanOnlyInstrument(asset), asset.symbol);
     assert.equal(tradePairError("buy", asset, BROKER), null, `${asset.symbol} at a brokerage`);
     assert.equal(tradePairError("sell", asset, BROKER), null);
@@ -66,6 +67,17 @@ test("Iranian-market assets settle through Toman at a brokerage only", () => {
   }
   assert.ok(!isTomanOnlyInstrument(US_STOCK));
   assert.ok(!isTomanOnlyInstrument(TOKENISED_GOLD), "PAXG trades against Tether");
+});
+
+test("domestic digital gold settles through a Toman bank account or brokerage", () => {
+  assert.ok(isTomanOnlyInstrument(MELTED_GOLD), MELTED_GOLD.symbol);
+  assert.equal(tradePairError("buy", MELTED_GOLD, BANK), null, "GOLD18 at a Toman bank");
+  assert.equal(tradePairError("sell", MELTED_GOLD, BANK), null, "GOLD18 sold to a Toman bank");
+  assert.equal(tradePairError("buy", MELTED_GOLD, BROKER), null, "GOLD18 at a brokerage");
+  assert.equal(tradePairError("sell", MELTED_GOLD, BROKER), null, "GOLD18 sold at a brokerage");
+  for (const settle of [TOMAN_EXCHANGE, USDT_WALLET, CASH_BOX, TOMAN_FUND_WALLET, { symbol: "USDC" }]) {
+    assert.equal(tradePairError("buy", MELTED_GOLD, settle), DOMESTIC_GOLD_MESSAGE, `GOLD18 with ${settle.symbol}`);
+  }
 });
 
 test("the message states the rule — it does not tell the user to sell something first", () => {
