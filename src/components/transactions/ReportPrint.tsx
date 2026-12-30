@@ -22,10 +22,12 @@ const BREAK_BEFORE = [
   ".mrep-days-card",
   ".mrep-gpp-card",
   ".mrep-cols > *",
+  ".mrep-acct-card",
   ".mrep-shares > li:not(:first-child)",
   ".mrep-top > li:not(:first-child)",
   ".mrep-stable-paths > li:not(:first-child)",
   ".mrep-prog-list > :not(:first-child)",
+  ".mrep-simple-list > li:not(:first-child)",
   ".mrep-table tbody tr:not(:first-child)",
   ".mrep-foot > p",
 ].join(", ");
@@ -33,6 +35,25 @@ const HEADING_PREV_SELECTOR =
   "h1, h2, h3, h4, .mrep-sec-head, .mrep-credit-head, .mrep-eng-head, .mrep-exec-head, .mrep-days-head, .mrep-prog-head, [class$='-head']";
 const ATOMIC_CARD_SELECTOR =
   ".mrep-keep, .mrep-credit-card, .mrep-eng-card, .mrep-exec, .mrep-comp-card, .mrep-ratio-card, .mrep-days-card, .mrep-gpp-card";
+/** Leaf cards & rows that must NEVER be sliced horizontally by a page cut (even across adjacent columns). */
+const UNBREAKABLE_ITEM_SELECTOR = [
+  ".mrep-shares > li",
+  ".mrep-top > li",
+  ".mrep-stable-paths > li",
+  ".mrep-prog-list > *",
+  ".mrep-simple-list > li",
+  ".mrep-acct-card",
+  ".mrep-comp-card",
+  ".mrep-split-card",
+  ".mrep-credit-chip",
+  ".mrep-table tbody tr",
+  ".mrep-st-table tbody tr",
+  ".mrep-kpi",
+  ".mrep-ratio-card",
+  ".mrep-days-card",
+  ".mrep-exec-head",
+  ".mrep-exec-list > li",
+].join(", ");
 
 /** Greedy page cuts at the last allowed break that fits; a block taller than a page is cut where it must be. */
 function pageCuts(height: number, pageHeight: number, breaks: number[]): number[] {
@@ -443,6 +464,15 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const isMultiPage = height > maxPagePx;
       const footerPx = isMultiPage ? FOOTER_PX : 0;
       const pagePx = maxPagePx - footerPx;
+      const unbreakableBoxes = [...copy.querySelectorAll<HTMLElement>(UNBREAKABLE_ITEM_SELECTOR)]
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { top: r.top - top, bottom: r.bottom - top, height: r.height };
+        })
+        .filter((b) => b.height > 0 && b.height <= pagePx);
+      const isSafeBreakY = (y: number) =>
+        !unbreakableBoxes.some((b) => b.top + 1 < y && y < b.bottom - 1);
+
       const breaks = [...copy.querySelectorAll<HTMLElement>(BREAK_BEFORE)]
         .filter((el) => {
           const prev = el.previousElementSibling;
@@ -461,7 +491,8 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
             }
           }
           return Math.max(0, Math.floor(elTop - 6));
-        });
+        })
+        .filter(isSafeBreakY);
       const topSections = [...copy.children].map((el) => {
         const r = el.getBoundingClientRect();
         const cs = getComputedStyle(el);

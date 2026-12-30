@@ -106,7 +106,7 @@ export function resolveIncomeVisual(
   if (/بورسیه|تحصیل/.test(n)) return INCOME_BY_CODE["INC-SUP-SCHOLAR"];
   if (/بیکاری/.test(n)) return INCOME_BY_CODE["INC-SUP-UNEMPLOYMENT"];
   if (/بیمه|خسارت/.test(n)) return INCOME_BY_CODE["INC-SUP-INSURANCE"];
-  if (/هدیه/.test(n)) return INCOME_BY_CODE["INC-OTH-GIFT"];
+  if (/هدیه|کادو|عیدی|تولد/.test(n)) return INCOME_BY_CODE["INC-OTH-GIFT"];
   if (/جایزه|قرعه‌کشی|قرعه کشی/.test(n)) return INCOME_BY_CODE["INC-OTH-PRIZE"];
   if (/وسایل شخصی/.test(n)) return INCOME_BY_CODE["INC-OTH-PERSONAL-SALE"];
   if (/ارث/.test(n)) return INCOME_BY_CODE["INC-OTH-INHERIT"];

@@ -45,12 +45,14 @@ test("oil and gas keep their drawn marks; the stablecoins have logos", () => {
 });
 
 test("core crypto tokens resolve to existing local files for composed wallet badges", () => {
-  for (const symbol of ["BTC", "ETH", "USDT", "USDC", "BNB", "HYPE", "SOL", "XAUT", "PAXG", "CIRBTC"]) {
+  for (const symbol of ["BTC", "ETH", "BNB", "HYPE", "SOL", "XAUT", "PAXG", "CIRBTC"]) {
     const logoPath = marketLogoFor(symbol);
     assert.ok(logoPath && logoPath.startsWith("/"), `${symbol} maps to a same-origin path`);
     const file = new URL(`public${logoPath}`, root);
     assert.ok(existsSync(file), `${symbol}: ${logoPath} exists on disk`);
   }
+  assert.equal(marketLogoFor("USDT"), null, "USDT keeps its original official Tether logo");
+  assert.equal(marketLogoFor("USDC"), null, "USDC keeps its original official USDC logo");
 });
 
 test("AssetLogo prefers the local logo, never over an explicit user choice", () => {

@@ -110,8 +110,14 @@ function ReportTxLogo({
 }) {
   const desc = row.description.trim();
   const svgSize = Math.round(size * 0.56);
-  const isProperty = /تملک\s+تاریخی.*ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(desc);
-  if (isProperty) {
+  const cleanBank = bankName?.trim() ?? "";
+  const isGenericOpening =
+    !cleanBank || /^(موجودی\s*آغازین|افتتاحیه|سرمایه)/.test(cleanBank);
+
+  const isPropertyAccount =
+    /^ملک(\s|$|[۰-۹\d])/.test(cleanBank) ||
+    (isGenericOpening && /تملک\s+تاریخی.*ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(desc));
+  if (isPropertyAccount) {
     return (
       <AssetLogo
         userLogoUrl="/icons/property.svg"
@@ -122,8 +128,10 @@ function ReportTxLogo({
       />
     );
   }
-  const isVehicle = /تملک\s+تاریخی.*خودرو|(^|\s)خودرو\s*[۰-۹\d]+/.test(desc);
-  if (isVehicle) {
+  const isVehicleAccount =
+    /^خودرو(\s|$|[۰-۹\d])/.test(cleanBank) ||
+    (isGenericOpening && /تملک\s+تاریخی.*خودرو|(^|\s)خودرو\s*[۰-۹\d]+/.test(desc));
+  if (isVehicleAccount) {
     return (
       <span
         className="acct-special-mark"
@@ -141,8 +149,6 @@ function ReportTxLogo({
       </span>
     );
   }
-  const isGenericOpening =
-    !bankName || /^(موجودی\s*آغازین|افتتاحیه|سرمایه)/.test(bankName.trim());
   if (isGenericOpening) {
     const descText = formatReportTxDescription(row.description);
     if (setupBankLogoFor(descText)) {
@@ -153,8 +159,8 @@ function ReportTxLogo({
       return <ReceiptAccountLogo accountName={qtyAsset} size={size} />;
     }
   }
-  if (!bankName) return null;
-  return <ReceiptAccountLogo accountName={bankName} size={size} />;
+  if (!cleanBank) return null;
+  return <ReceiptAccountLogo accountName={cleanBank} size={size} />;
 }
 
 function SectionTitle({
@@ -216,6 +222,14 @@ function Shares({
               <div className="mrep-leaves">
                 {g.leaves.slice(0, 4).map((l) => (
                   <span key={l.name} className="mrep-leaf-pill">
+                    {kind === "expense" && (
+                      <TxReviewExpenseLogo
+                        categoryCode={g.code ? `${g.code}-SUB` : undefined}
+                        groupCode={g.code}
+                        categoryName={l.name}
+                        size={16}
+                      />
+                    )}
                     <span>{l.name}</span>
                     <b className="money-nowrap">{toman(l.toman)}</b>
                   </span>
@@ -400,9 +414,21 @@ export default function FinancialReportSheet({
                 </span>
                 <span
                   className="mrep-dq-badge"
-                  data-warn={report.dataQuality.mayBeTruncated || report.dataQuality.missingFxCount > 5 ? "true" : undefined}
+                  data-warn={
+                    report.dataQuality.mayBeTruncated ||
+                    report.dataQuality.missingFxCount > 5 ||
+                    report.dataQuality.uncategorizedExpenseCount > 5
+                      ? "true"
+                      : undefined
+                  }
                 >
                   {report.dataQuality.scoreLabel} · <span className="num">{faCount(report.dataQuality.inWindowCount)}</span> تراکنش
+                  {report.dataQuality.uncategorizedExpenseCount > 0 && (
+                    <> · <span className="num">{faCount(report.dataQuality.uncategorizedExpenseCount)}</span> بدون دسته</>
+                  )}
+                  {report.dataQuality.missingFxCount > 0 && (
+                    <> · <span className="num">{faCount(report.dataQuality.missingFxCount)}</span> بدون نرخ ارز</>
+                  )}
                 </span>
               </span>
             </div>
@@ -800,9 +826,28 @@ export default function FinancialReportSheet({
 
 
 
-            {isMultiMonth && (fxEng.fxPriceEffectToman !== null || fxEng.realVolumeEffectToman !== null) && (
+            {((isMultiMonth && (fxEng.fxPriceEffectToman !== null || fxEng.realVolumeEffectToman !== null || fxEng.fxPassThroughElasticity !== null)) ||
+              D(fxEng.avgMonthlyNeedToman).gt(0) ||
+              (fxEng.hasActiveIncome && fxEng.incomeCoverageWithDebtPct !== null)) && (
               <div className="mrep-eng-summary">
-                {fxEng.fxPriceEffectToman !== null && (
+                {D(fxEng.avgMonthlyNeedToman).gt(0) && (
+                  <span>
+                    نیاز نقدی ماهانه (هزینه + قسط):{" "}
+                    <b className="num money-nowrap">{toman(fxEng.avgMonthlyNeedToman)}</b>
+                    {D(fxEng.avgMonthlyBurnUsd).gt(0) && (
+                      <> (<span className="num money-nowrap">{formatMoney(fxEng.avgMonthlyBurnUsd, "USD")}</span> هزینه جاری)</>
+                    )}
+                  </span>
+                )}
+                {fxEng.hasActiveIncome && fxEng.incomeCoverageWithDebtPct !== null && (
+                  <span>
+                    پوشش درآمد (هزینه + قسط):{" "}
+                    <b className="num" data-tone={fxEng.incomeCoverageWithDebtPct >= 100 ? "pos" : "neg"}>
+                      {formatPct(fxEng.incomeCoverageWithDebtPct, 1)}
+                    </b>
+                  </span>
+                )}
+                {isMultiMonth && fxEng.fxPriceEffectToman !== null && (
                   <span>
                     اثر گران‌شدن تتر روی هزینه ماهانه:{" "}
                     <b className="num" data-tone={D(fxEng.fxPriceEffectToman).gt(0) ? "neg" : "pos"}>
@@ -810,11 +855,31 @@ export default function FinancialReportSheet({
                     </b>
                   </span>
                 )}
-                {fxEng.realVolumeEffectToman !== null && (
+                {isMultiMonth && fxEng.realVolumeEffectToman !== null && (
                   <span>
                     اثر تغییر حجم واقعی خرید:{" "}
                     <b className="num" data-tone={D(fxEng.realVolumeEffectToman).gt(0) ? "neg" : "pos"}>
                       {signedToman(fxEng.realVolumeEffectToman)}
+                    </b>
+                  </span>
+                )}
+                {isMultiMonth && fxEng.fxPassThroughElasticity !== null && (
+                  <span>
+                    حساسیت هزینه جاری به تغییر نرخ تتر:{" "}
+                    <b
+                      className="num"
+                      data-tone={
+                        fxEng.fxPassThroughElasticity > 0
+                          ? "neg"
+                          : fxEng.fxPassThroughElasticity < 0
+                            ? "pos"
+                            : undefined
+                      }
+                    >
+                      <bdi dir="ltr">
+                        {fxEng.fxPassThroughElasticity < 0 ? "−" : fxEng.fxPassThroughElasticity > 0 ? "+" : ""}
+                        {toFaDigits(Math.abs(fxEng.fxPassThroughElasticity).toFixed(2)).replace(".", "٫")}
+                      </bdi>
                     </b>
                   </span>
                 )}
@@ -1133,6 +1198,15 @@ export default function FinancialReportSheet({
                   </b>
                 </span>
               )}
+              {D(stEng.totalTransferFeeToman).gt(0) && (
+                <span>
+                  کارمزد تبدیل و انتقال:{" "}
+                  <b className="num money-nowrap" data-tone="neg">{toman(stEng.totalTransferFeeToman)}</b>
+                  {stEng.feeRatioPct !== null && stEng.feeRatioPct > 0 && (
+                    <> (<span className="num">{formatPct(stEng.feeRatioPct, 2)}</span>)</>
+                  )}
+                </span>
+              )}
             </div>
 
             {D(stEng.totalBankNetToman).gt(0) && (
@@ -1412,6 +1486,84 @@ export default function FinancialReportSheet({
         </section>
       )}
 
+      {/* ── Non-Stablecoin Capital Asset Trades & Realized P&L Summary ── */}
+      {report.assetTrades?.hasActivity && (
+        <section className="mrep-section mrep-keep" aria-label="معاملات دارایی‌های سرمایه‌ای">
+          <SectionTitle
+            icon="coins"
+            tone="#2d64b3"
+            title="معاملات دارایی‌های سرمایه‌ای (خرید، فروش و سود/زیان)"
+            countLabel={`${faCount(report.assetTrades.tradeCount)} معامله`}
+          />
+          <div className="mrep-eng-card">
+            <div className="mrep-eng-summary">
+              {D(report.assetTrades.totalBuyToman).gt(0) && (
+                <span>
+                  جمع خرید: <b className="num money-nowrap" data-tone="pos">{toman(report.assetTrades.totalBuyToman)}</b>
+                </span>
+              )}
+              {D(report.assetTrades.totalSellToman).gt(0) && (
+                <span>
+                  جمع فروش: <b className="num money-nowrap">{toman(report.assetTrades.totalSellToman)}</b>
+                </span>
+              )}
+              {report.assetTrades.totalRealizedPnlToman !== null && D(report.assetTrades.totalRealizedPnlToman).abs().gt(0) && (
+                <span>
+                  سود و زیان تحقق‌یافته کل:{" "}
+                  <b
+                    className="num money-nowrap"
+                    data-tone={D(report.assetTrades.totalRealizedPnlToman).lt(0) ? "neg" : "pos"}
+                  >
+                    {signedToman(report.assetTrades.totalRealizedPnlToman)}
+                  </b>
+                </span>
+              )}
+            </div>
+            <div className="mrep-stable-chips">
+              {report.assetTrades.items.slice(0, 8).map((item) => (
+                <div key={item.symbol} className="mrep-stable-chip">
+                  <AssetLogo
+                    symbol={item.symbol}
+                    name={item.persianName}
+                    assetType="crypto"
+                    size={30}
+                  />
+                  <div className="mrep-stable-chip-info">
+                    <b>{item.persianName}</b>
+                    <small>
+                      {item.buyCount > 0 && (
+                        <>
+                          خرید: <span className="num">{toFaDigits(item.buyQty)}</span>
+                          {D(item.buyToman).gt(0) && <> (<span className="money-nowrap">{toman(item.buyToman)}</span>)</>}
+                        </>
+                      )}
+                      {item.buyCount > 0 && item.sellCount > 0 && " · "}
+                      {item.sellCount > 0 && (
+                        <>
+                          فروش: <span className="num">{toFaDigits(item.sellQty)}</span>
+                          {D(item.sellToman).gt(0) && <> (<span className="money-nowrap">{toman(item.sellToman)}</span>)</>}
+                        </>
+                      )}
+                      {item.realizedPnlToman !== null && D(item.realizedPnlToman).abs().gt(0) && (
+                        <>
+                          {" · "}سود/زیان:{" "}
+                          <b
+                            className="num money-nowrap"
+                            data-tone={D(item.realizedPnlToman).lt(0) ? "neg" : "pos"}
+                          >
+                            {signedToman(item.realizedPnlToman)}
+                          </b>
+                        </>
+                      )}
+                    </small>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Credit & Installment Repayments */}
       {r.creditSummary.hasActivity && (
         <section className="mrep-section mrep-keep">
@@ -1599,7 +1751,7 @@ export default function FinancialReportSheet({
                   <li key={g.name} className="mrep-gpp-mcard" data-tone={statusTone}>
                     <div className="mrep-gpp-mhead">
                       <span className="mrep-gpp-name-cell">
-                        <TxReviewExpenseLogo categoryName={g.name} size={22} />
+                        <TxReviewExpenseLogo groupCode={g.code} categoryName={g.name} size={24} />
                         <b>{g.name}</b>
                       </span>
                       <span className="mrep-gpp-status" data-tone={statusTone}>
@@ -1669,7 +1821,7 @@ export default function FinancialReportSheet({
                       <tr key={g.name}>
                         <td>
                           <span className="mrep-gpp-name-cell">
-                            <TxReviewExpenseLogo categoryName={g.name} size={20} />
+                            <TxReviewExpenseLogo groupCode={g.code} categoryName={g.name} size={24} />
                             <b>{g.name}</b>
                           </span>
                         </td>
@@ -1843,7 +1995,6 @@ export default function FinancialReportSheet({
                     <b>{row.description}</b>
                     <small>
                       <bdi className="num">{formatJalaliIso(row.entryDate)}</bdi>
-                      {row.category && ` · ${row.category}`}
                     </small>
                   </span>
                   <span className="money-nowrap mrep-top-amt">{toman(row.toman!)}</span>
@@ -1925,7 +2076,12 @@ export default function FinancialReportSheet({
             <div className="mrep-comp-card">
               <span>جمع کل بدهی‌ها</span>
               <b className="num money-nowrap" data-tone="neg">{toman(report.netWorthBridge.totalLiabilitiesToman)}</b>
-              <small>بازپرداخت این دوره: <span className="num">{toman(report.netWorthBridge.debtPaidToman)}</span></small>
+              <small>
+                بازپرداخت این دوره: <span className="num">{toman(report.netWorthBridge.debtPaidToman)}</span>
+                {report.netWorthBridge.debtToAssetPct != null && (
+                  <> · نسبت بدهی به دارایی: <b className="num">{formatPct(report.netWorthBridge.debtToAssetPct, 1)}</b></>
+                )}
+              </small>
             </div>
             <div className="mrep-comp-card" data-highlight="true">
               <span>خالص دارایی فعلی</span>
@@ -1942,6 +2098,40 @@ export default function FinancialReportSheet({
               <small>برآورد خالص شروع دوره: <span className="num">{toman(report.netWorthBridge.impliedStartNetWorthApproxToman)}</span></small>
             </div>
           </div>
+          {(report.netWorthBridge.assetClassMix?.length ?? 0) > 0 && (
+            <div style={{ marginTop: 10 }}>
+              <div className="mrep-split-bar" aria-label="ترکیب کلاس دارایی‌ها">
+                {(report.netWorthBridge.assetClassMix ?? []).map((cls) => (
+                  <i
+                    key={cls.className}
+                    style={{ width: `${Math.max(1, cls.sharePct)}%`, background: cls.color }}
+                    title={`${cls.className}: ${formatPct(cls.sharePct, 1)}`}
+                  />
+                ))}
+              </div>
+              <div className="mrep-leaves" style={{ marginTop: 8 }}>
+                {(report.netWorthBridge.assetClassMix ?? []).map((cls) => (
+                  <span key={cls.className} className="mrep-leaf-pill">
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                      <i
+                        aria-hidden="true"
+                        style={{
+                          width: 7,
+                          height: 7,
+                          borderRadius: "999px",
+                          background: cls.color,
+                          display: "inline-block",
+                          flexShrink: 0,
+                        }}
+                      />
+                      {cls.className}
+                    </span>
+                    <b className="num">{formatPct(cls.sharePct, 1)}</b>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -1979,6 +2169,20 @@ export default function FinancialReportSheet({
               </div>
             </div>
           </div>
+          {(report.expenseByTag?.length ?? 0) > 0 && (
+            <div style={{ marginTop: 10 }}>
+              <div className="mrep-leaves">
+                {(report.expenseByTag ?? []).map((t) => (
+                  <span key={t.tag} className="mrep-leaf-pill">
+                    <span>
+                      #{t.tag} <small className="num">({faCount(t.count)})</small>
+                    </span>
+                    <b className="money-nowrap">{toman(t.totalToman)}</b>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -2115,28 +2319,65 @@ export default function FinancialReportSheet({
       )}
 
       {/* ── Active Recurring Payments, Subscriptions & Installments ── */}
-      {report.recurringReport && report.recurringReport.topItems.length > 0 && (
+      {((report.recurringReport && report.recurringReport.topItems.length > 0) || report.subscriptionReport) && (
         <section className="mrep-section mrep-keep" aria-label="پرداخت‌های دوره‌ای و اشتراک‌ها">
           <SectionTitle
             icon="refresh"
             tone="#2d64b3"
             title="پرداخت‌های دوره‌ای، اشتراک‌ها و اقساط فعال"
-            countLabel={`${faCount(report.recurringReport.subscriptionsCount + report.recurringReport.installmentsCount + report.recurringReport.premiumsCount)} مورد`}
+            countLabel={
+              report.recurringReport
+                ? `${faCount(report.recurringReport.subscriptionsCount + report.recurringReport.installmentsCount + report.recurringReport.premiumsCount)} مورد`
+                : report.subscriptionReport
+                  ? `${faCount(report.subscriptionReport.paymentCount)} پرداخت`
+                  : undefined
+            }
           />
-          <div className="mrep-eng-summary">
-            <span>بار ماهانه تقریبی: <b className="num">{toman(report.recurringReport.monthlyTotalToman)}</b></span>
-            <span>برآورد ۱۲ ماه آینده: <b className="num">{toman(report.recurringReport.next12Toman)}</b></span>
-            <span>اشتراک: <b className="num">{faCount(report.recurringReport.subscriptionsCount)}</b> · قسط: <b className="num">{faCount(report.recurringReport.installmentsCount)}</b> · بیمه: <b className="num">{faCount(report.recurringReport.premiumsCount)}</b></span>
-          </div>
-          <ul className="mrep-simple-list">
-            {report.recurringReport.topItems.map((item, idx) => (
-              <li key={`${item.label}-${idx}`}>
-                <span className="mrep-simple-title">{item.label}</span>
-                <span className="mrep-simple-cat">{item.category}</span>
-                <b className="num money-nowrap">{toman(item.monthlyToman)}<small> /ماه</small></b>
-              </li>
-            ))}
-          </ul>
+          {report.recurringReport && (
+            <div className="mrep-eng-summary">
+              <span>بار ماهانه تقریبی: <b className="num">{toman(report.recurringReport.monthlyTotalToman)}</b></span>
+              <span>برآورد ۱۲ ماه آینده: <b className="num">{toman(report.recurringReport.next12Toman)}</b></span>
+              <span>اشتراک: <b className="num">{faCount(report.recurringReport.subscriptionsCount)}</b> · قسط: <b className="num">{faCount(report.recurringReport.installmentsCount)}</b> · بیمه: <b className="num">{faCount(report.recurringReport.premiumsCount)}</b></span>
+            </div>
+          )}
+          {report.subscriptionReport && (
+            <div className="mrep-eng-summary" style={report.recurringReport ? { marginTop: 8 } : undefined}>
+              <span>
+                پرداختی اشتراک‌های دوره:{" "}
+                <b className="num money-nowrap">{toman(report.subscriptionReport.periodTotalToman)}</b>
+                {report.subscriptionReport.paymentCount > 0 && (
+                  <> (<span className="num">{faCount(report.subscriptionReport.paymentCount)}</span> پرداخت)</>
+                )}
+              </span>
+              <span>
+                جمع ۱۲ ماهه اشتراک‌ها:{" "}
+                <b className="num money-nowrap">{toman(report.subscriptionReport.annualTotalToman)}</b>
+              </span>
+            </div>
+          )}
+          {report.subscriptionReport && report.subscriptionReport.topServices.length > 0 && (
+            <div className="mrep-leaves" style={{ marginTop: 8, marginBottom: report.recurringReport?.topItems.length ? 8 : 0 }}>
+              {report.subscriptionReport.topServices.slice(0, 6).map((svc) => (
+                <span key={svc.name} className="mrep-leaf-pill">
+                  <span>
+                    {svc.name} <small className="num">({faCount(svc.count)})</small>
+                  </span>
+                  <b className="money-nowrap">{toman(svc.totalToman)}</b>
+                </span>
+              ))}
+            </div>
+          )}
+          {report.recurringReport && report.recurringReport.topItems.length > 0 && (
+            <ul className="mrep-simple-list">
+              {report.recurringReport.topItems.map((item, idx) => (
+                <li key={`${item.label}-${idx}`}>
+                  <span className="mrep-simple-title">{item.label}</span>
+                  <span className="mrep-simple-cat">{item.category}</span>
+                  <b className="num money-nowrap">{toman(item.monthlyToman)}<small> /ماه</small></b>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 

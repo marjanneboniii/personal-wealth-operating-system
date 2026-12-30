@@ -365,6 +365,26 @@ const KEYWORD_VISUALS: Array<{ re: RegExp; spec: ExpenseVisualSpec }> = [
   { re: /خیریه|کمک|صدقه|زکات|نذر/, spec: { key: "soc_charity", color: "#16a34a" } },
   { re: /بیمه/, spec: { key: "ins_health", color: "#2563eb" } },
   { re: /کارمزد|جریمه|مالیات|عوارض|گذرنامه/, spec: { key: "tax_tax", color: "#92400e" } },
+
+  // ── Parent-group fallbacks (when only Persian group name is provided without groupCode) ──
+  { re: /خوراک|خواربار/, spec: { key: "grp_fod", color: "#16a34a" } },
+  { re: /خودرو|حمل‌ونقل|حمل و نقل|ماشین/, spec: { key: "grp_trn", color: "#0284c7" } },
+  { re: /اشتراک|خدمات دیجیتال|ارتباطات/, spec: { key: "grp_com", color: "#0e7490" } },
+  { re: /مسکن|ملک|خانه|آپارتمان/, spec: { key: "grp_hsg", color: "#2563eb" } },
+  { re: /قبوض|قبض|انرژی/, spec: { key: "grp_bil", color: "#0891b2" } },
+  { re: /پوشاک|اکسسوری/, spec: { key: "grp_clt", color: "#475569" } },
+  { re: /تفریح|گردش/, spec: { key: "grp_ent", color: "#0369a1" } },
+  { re: /آشپزخانه/, spec: { key: "grp_ktc", color: "#0f766e" } },
+  { re: /الکتریکی|روشنایی/, spec: { key: "grp_elc", color: "#ca8a04" } },
+  { re: /دیجیتال|صوتی/, spec: { key: "grp_dig", color: "#4f46e5" } },
+  { re: /بهداشت/, spec: { key: "grp_hyg", color: "#0d9488" } },
+  { re: /زیبایی/, spec: { key: "grp_bty", color: "#9333ea" } },
+  { re: /سلامت|درمان/, spec: { key: "grp_hlt", color: "#e11d48" } },
+  { re: /خانواده/, spec: { key: "grp_fam", color: "#65a30d" } },
+  { re: /امور مالی|بانکی/, spec: { key: "grp_fin", color: "#6d28d9" } },
+  { re: /آموزش/, spec: { key: "grp_edu", color: "#15803d" } },
+  { re: /شغلی|کسب‌وکار|کسب و کار/, spec: { key: "grp_wrk", color: "#1e293b" } },
+  { re: /هدایا|اجتماعی/, spec: { key: "grp_soc", color: "#db2777" } },
 ];
 
 export function resolveExpenseVisual(

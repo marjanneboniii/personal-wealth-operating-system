@@ -125,8 +125,6 @@ const LOCAL_CRYPTO_LOGOS: Readonly<Record<string, string>> = {
   CIRBTC: "/ir-icons/crypto/cirbtc.jpg",
   BTC: "/ir-icons/crypto/btc.svg",
   ETH: "/ir-icons/crypto/eth.svg",
-  USDT: "/ir-icons/crypto/usdt.png",
-  USDC: "/ir-icons/crypto/usdc.svg",
   BNB: "/ir-icons/crypto/bnb.svg",
   HYPE: "/icons/wallets/hyperliquid.png",
   SOL: "/ir-icons/crypto/sol.svg",
