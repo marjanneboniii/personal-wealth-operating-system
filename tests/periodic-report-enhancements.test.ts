@@ -153,3 +153,37 @@ test("periodic report enhancements: assetTrades, expenseByTag, debtToAssetPct, a
   assert.match(csv, /#سفر_دبی/);
   assert.match(csv, /اشتراک‌ها/);
 });
+
+test("isDomesticTomanBankCash includes domestic Toman banks/cash and excludes Sunrate, virtual/international cards, foreign banks, and FX balances", async () => {
+  const { isDomesticTomanBankCash } = await import("../src/features/accounts/classification");
+
+  // Domestic Iranian Toman/Rial banks and Toman cash box -> included
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "بانک سامان", name: "بانک سامان" }), true);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRR", walletKind: "bank", walletName: "بانک ملت", name: "حساب جاری ملت" }), true);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "بلوبانک", name: "بلوبانک" }), true);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: null, walletName: null, name: "حساب بانکی اصلی", code: "1010" }), true);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "cash", walletName: "صندوق نقد", name: "صندوق نقد", code: "1020" }), true);
+
+  // Sunrate virtual card & international cards/payment services -> excluded (both USD and IRT)
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "bank", walletName: "کارت مجازی سان‌رایت", name: "کارت مجازی سان‌رایت" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "سان رایت", name: "کارت مجازی سان رایت" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "bank", walletName: "Sunrate", name: "Sunrate Virtual Card" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "bank", walletName: "ویزا", name: "کارت ویزا ۲" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "مستر کارت", name: "مسترکارت" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "bank", walletName: "پی پال", name: "PayPal" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "bank", walletName: "وایز", name: "Wise" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "زرین پال", name: "زرین پال" }), false);
+
+  // Foreign banks -> excluded
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "bank", walletName: "بانک مسقط", name: "بانک مسقط" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "AED", walletKind: "bank", walletName: "امارات ان‌بی‌دی", name: "Emirates NBD" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "بانک مسقط", name: "حساب مسقط" }), false);
+
+  // Foreign cash box, exchanges, brokerages, stablecoins, inactive/liability accounts -> excluded
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "cash", walletName: "صندوق دلار", name: "دلار نقد" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USDT", walletKind: "hot", walletName: "ربی والت", name: "تتر" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "exchange", walletName: "نوبیتکس", name: "تومان نوبیتکس" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "broker", walletName: "کارگزاری مفید", name: "کارگزاری مفید" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: false, symbol: "IRT", walletKind: "bank", walletName: "بانک سامان", name: "سامان غیرفعال" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "liability", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "بانک سامان", name: "بدهی بانکی" }), false);
+});
