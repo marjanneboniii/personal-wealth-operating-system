@@ -368,3 +368,51 @@ test("100% crypto transfer with native fee and feeDeducted='1' deducts fee from 
   assert.equal(await qtyOf(f.user.id, usdcRabby.id), "0");
   assert.equal(await qtyOf(f.user.id, dest.account!.id), "245");
 });
+
+test("USDT from foreign exchange to Sunrate virtual card USD with feeDeducted='1' deducts fee from received USD", async () => {
+  await modulesReady;
+  const f = await fixture();
+  const { wallets } = await import("../src/db/schema");
+  const [stable] = await db.insert(assetClasses).values({ code: "stable", name: "استیبل‌کوین" } as any).returning();
+  const [usdt] = await db.insert(assets).values({ symbol: "USDT", name: "Tether", classId: stable.id, decimals: 6 } as any).returning();
+  const [cash] = (await db.execute(sql`select id from asset_classes where code = 'cash' limit 1`)).rows;
+  const [usd] = await db.insert(assets).values({ symbol: "USD", name: "Dollar", classId: cash.id, decimals: 2 } as any).returning();
+  const [binance] = await db.insert(wallets).values({ userId: f.user.id, name: "بایننس", kind: "exchange" } as any).returning();
+  const [sunrate] = await db.insert(wallets).values({ userId: f.user.id, name: "کارت مجازی سان‌رایت", kind: "bank" } as any).returning();
+  const [usdtBinance] = await db
+    .insert(accounts)
+    .values({ code: "1220", name: "تتر - بایننس", type: "asset", assetId: usdt.id, walletId: binance.id, userId: f.user.id } as any)
+    .returning();
+  const [sunrateUsd] = await db
+    .insert(accounts)
+    .values({ code: "1221", name: "کارت مجازی سان‌رایت", type: "asset", assetId: usd.id, walletId: sunrate.id, userId: f.user.id } as any)
+    .returning();
+  const [equity] = (await db.execute(sql`select id from accounts where code = '3010' and user_id = ${f.user.id}`)).rows;
+  await postEntry({
+    entryDate: TODAY,
+    type: "opening",
+    description: "افتتاحیه",
+    userId: f.user.id,
+    postings: [
+      { accountId: usdtBinance.id, assetId: usdt.id, quantity: "50", baseValue: "50" },
+      { accountId: equity.id, assetId: usdt.id, quantity: "-50", baseValue: "-50" },
+    ],
+  });
+
+  const moved = await createTransactionAction(
+    null,
+    transferForm({
+      description: "شارژ کارت مجازی سان‌رایت",
+      primaryAccountId: usdtBinance.id,
+      counterAccountId: sunrateUsd.id,
+      quantity: "10",
+      irtAmount: "1000000",
+      fee: "0.2",
+      feeMode: "native",
+      feeDeducted: "1",
+    }),
+  );
+  assert.equal(moved.ok, true, moved.message);
+  assert.equal(await qtyOf(f.user.id, usdtBinance.id), "40");
+  assert.equal(await qtyOf(f.user.id, sunrateUsd.id), "9.8");
+});

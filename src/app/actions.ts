@@ -1522,6 +1522,13 @@ export async function createTransactionAction(_prev: ActionResult | null, fd: Fo
               transferFeeNative = raw.div(unitToman);
             }
           }
+          const feeDeducted = input.feeDeducted === "1" && !!transferFeeNative && transferFeeNative.gt(0);
+          if (feeDeducted && transferFeeNative!.gte(D(legs.fromQuantity))) {
+            throw new Error("کارمزد باید کمتر از مبلغ انتقال باشد.");
+          }
+          const fxFeeQty = feeDeducted
+            ? transferFeeNative!.mul(legs.toQuantity).div(legs.fromQuantity)
+            : transferFeeNative;
           entry = await recordFx(
             {
               entryDate: input.entryDate,
@@ -1535,8 +1542,8 @@ export async function createTransactionAction(_prev: ActionResult | null, fd: Fo
               bookValue: legs.bookValue,
               rateIrtPerUsd: serverRate.toString(),
               feeBase: transferFeeNative ? transferFeeNative.mul(legs.bookValue).div(legs.fromQuantity).toString() : "0",
-              feeQuantity: transferFeeNative?.toString(),
-              feePaidBy: "from",
+              feeQuantity: fxFeeQty?.toString(),
+              feePaidBy: feeDeducted ? "to" : "from",
               feeAccountId: (await ensureFeeExpenseAccount(authUser?.id ?? null, tx))?.id,
               userId: authUser?.id ?? undefined,
               idempotencyKey,
