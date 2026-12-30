@@ -110,8 +110,14 @@ function ReportTxLogo({
 }) {
   const desc = row.description.trim();
   const svgSize = Math.round(size * 0.56);
-  const isProperty = /تملک\s+تاریخی.*ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(desc);
-  if (isProperty) {
+  const cleanBank = bankName?.trim() ?? "";
+  const isGenericOpening =
+    !cleanBank || /^(موجودی\s*آغازین|افتتاحیه|سرمایه)/.test(cleanBank);
+
+  const isPropertyAccount =
+    /^ملک(\s|$|[۰-۹\d])/.test(cleanBank) ||
+    (isGenericOpening && /تملک\s+تاریخی.*ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(desc));
+  if (isPropertyAccount) {
     return (
       <AssetLogo
         userLogoUrl="/icons/property.svg"
@@ -122,8 +128,10 @@ function ReportTxLogo({
       />
     );
   }
-  const isVehicle = /تملک\s+تاریخی.*خودرو|(^|\s)خودرو\s*[۰-۹\d]+/.test(desc);
-  if (isVehicle) {
+  const isVehicleAccount =
+    /^خودرو(\s|$|[۰-۹\d])/.test(cleanBank) ||
+    (isGenericOpening && /تملک\s+تاریخی.*خودرو|(^|\s)خودرو\s*[۰-۹\d]+/.test(desc));
+  if (isVehicleAccount) {
     return (
       <span
         className="acct-special-mark"
@@ -141,8 +149,6 @@ function ReportTxLogo({
       </span>
     );
   }
-  const isGenericOpening =
-    !bankName || /^(موجودی\s*آغازین|افتتاحیه|سرمایه)/.test(bankName.trim());
   if (isGenericOpening) {
     const descText = formatReportTxDescription(row.description);
     if (setupBankLogoFor(descText)) {
@@ -153,8 +159,8 @@ function ReportTxLogo({
       return <ReceiptAccountLogo accountName={qtyAsset} size={size} />;
     }
   }
-  if (!bankName) return null;
-  return <ReceiptAccountLogo accountName={bankName} size={size} />;
+  if (!cleanBank) return null;
+  return <ReceiptAccountLogo accountName={cleanBank} size={size} />;
 }
 
 function SectionTitle({
@@ -216,6 +222,14 @@ function Shares({
               <div className="mrep-leaves">
                 {g.leaves.slice(0, 4).map((l) => (
                   <span key={l.name} className="mrep-leaf-pill">
+                    {kind === "expense" && (
+                      <TxReviewExpenseLogo
+                        categoryCode={g.code ? `${g.code}-SUB` : undefined}
+                        groupCode={g.code}
+                        categoryName={l.name}
+                        size={16}
+                      />
+                    )}
                     <span>{l.name}</span>
                     <b className="money-nowrap">{toman(l.toman)}</b>
                   </span>
@@ -851,8 +865,22 @@ export default function FinancialReportSheet({
                 )}
                 {isMultiMonth && fxEng.fxPassThroughElasticity !== null && (
                   <span>
-                    کشش اثر ارز بر هزینه:{" "}
-                    <b className="num">{toFaDigits(String(fxEng.fxPassThroughElasticity)).replace(".", "٫")}</b>
+                    حساسیت هزینه جاری به تغییر نرخ تتر:{" "}
+                    <b
+                      className="num"
+                      data-tone={
+                        fxEng.fxPassThroughElasticity > 0
+                          ? "neg"
+                          : fxEng.fxPassThroughElasticity < 0
+                            ? "pos"
+                            : undefined
+                      }
+                    >
+                      <bdi dir="ltr">
+                        {fxEng.fxPassThroughElasticity < 0 ? "−" : fxEng.fxPassThroughElasticity > 0 ? "+" : ""}
+                        {toFaDigits(Math.abs(fxEng.fxPassThroughElasticity).toFixed(2)).replace(".", "٫")}
+                      </bdi>
+                    </b>
                   </span>
                 )}
                 {fxEng.dsrPct !== null && (
@@ -1723,7 +1751,7 @@ export default function FinancialReportSheet({
                   <li key={g.name} className="mrep-gpp-mcard" data-tone={statusTone}>
                     <div className="mrep-gpp-mhead">
                       <span className="mrep-gpp-name-cell">
-                        <TxReviewExpenseLogo categoryName={g.name} size={22} />
+                        <TxReviewExpenseLogo groupCode={g.code} categoryName={g.name} size={24} />
                         <b>{g.name}</b>
                       </span>
                       <span className="mrep-gpp-status" data-tone={statusTone}>
@@ -1793,7 +1821,7 @@ export default function FinancialReportSheet({
                       <tr key={g.name}>
                         <td>
                           <span className="mrep-gpp-name-cell">
-                            <TxReviewExpenseLogo categoryName={g.name} size={20} />
+                            <TxReviewExpenseLogo groupCode={g.code} categoryName={g.name} size={24} />
                             <b>{g.name}</b>
                           </span>
                         </td>
@@ -1967,7 +1995,6 @@ export default function FinancialReportSheet({
                     <b>{row.description}</b>
                     <small>
                       <bdi className="num">{formatJalaliIso(row.entryDate)}</bdi>
-                      {row.category && ` · ${row.category}`}
                     </small>
                   </span>
                   <span className="money-nowrap mrep-top-amt">{toman(row.toman!)}</span>
