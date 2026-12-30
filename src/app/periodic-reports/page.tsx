@@ -281,7 +281,7 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
       totalLiabilitiesToman: nw.totalLiabilitiesToman,
       netWorthToman: nw.netWorthToman,
       liquidToman: nw.liquidToman,
-      availableCashToman: nw.availableCashToman,
+      availableCashToman: rawUpcoming?.freeBankBalanceToman ?? nw.availableCashToman,
       byClass: assetClassMix,
     },
     totalFetchedCount: fetchedTxs.length,

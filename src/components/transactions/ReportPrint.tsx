@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Icon from "@/components/ui/Icon";
 import { faCount } from "@/lib/format";
+import { computeSafeBreaks, pageCuts } from "./reportPagination";
 
 /** The sheet is laid out at A4 width (210mm at 96dpi) whatever the screen. */
 const SHEET_PX = 794;
@@ -29,6 +30,7 @@ const BREAK_BEFORE = [
   ".mrep-prog-list > :not(:first-child)",
   ".mrep-simple-list > li:not(:first-child)",
   ".mrep-table tbody tr:not(:first-child)",
+  ".mrep-st-table tbody tr:not(:first-child)",
   ".mrep-foot > p",
 ].join(", ");
 const HEADING_PREV_SELECTOR =
@@ -46,7 +48,9 @@ const UNBREAKABLE_ITEM_SELECTOR = [
   ".mrep-comp-card",
   ".mrep-split-card",
   ".mrep-credit-chip",
+  ".mrep-table thead",
   ".mrep-table tbody tr",
+  ".mrep-st-table thead",
   ".mrep-st-table tbody tr",
   ".mrep-kpi",
   ".mrep-ratio-card",
@@ -54,19 +58,6 @@ const UNBREAKABLE_ITEM_SELECTOR = [
   ".mrep-exec-head",
   ".mrep-exec-list > li",
 ].join(", ");
-
-/** Greedy page cuts at the last allowed break that fits; a block taller than a page is cut where it must be. */
-function pageCuts(height: number, pageHeight: number, breaks: number[]): number[] {
-  const cuts = [0];
-  let start = 0;
-  while (start + pageHeight < height) {
-    const fits = breaks.filter((y) => y > start + 1 && y <= start + pageHeight);
-    start = fits.length ? Math.max(...fits) : start + pageHeight;
-    cuts.push(start);
-  }
-  cuts.push(height);
-  return cuts;
-}
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -470,10 +461,8 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
           return { top: r.top - top, bottom: r.bottom - top, height: r.height };
         })
         .filter((b) => b.height > 0 && b.height <= pagePx);
-      const isSafeBreakY = (y: number) =>
-        !unbreakableBoxes.some((b) => b.top + 1 < y && y < b.bottom - 1);
 
-      const breaks = [...copy.querySelectorAll<HTMLElement>(BREAK_BEFORE)]
+      const breakCandidates = [...copy.querySelectorAll<HTMLElement>(BREAK_BEFORE)]
         .filter((el) => {
           const prev = el.previousElementSibling;
           if (prev && prev.matches(HEADING_PREV_SELECTOR)) return false;
@@ -484,15 +473,10 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
         .map((el) => {
           const elTop = el.getBoundingClientRect().top - top;
           const prev = el.previousElementSibling;
-          if (prev) {
-            const prevBottom = prev.getBoundingClientRect().bottom - top;
-            if (prevBottom >= 0 && prevBottom < elTop) {
-              return Math.floor((prevBottom + elTop) / 2);
-            }
-          }
-          return Math.max(0, Math.floor(elTop - 6));
-        })
-        .filter(isSafeBreakY);
+          const prevBottom = prev ? prev.getBoundingClientRect().bottom - top : null;
+          return { elTop, prevBottom };
+        });
+      const breaks = computeSafeBreaks(breakCandidates, unbreakableBoxes);
       const topSections = [...copy.children].map((el) => {
         const r = el.getBoundingClientRect();
         const cs = getComputedStyle(el);
@@ -518,6 +502,17 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
       const windowedBodies = [...copy.querySelectorAll<HTMLTableSectionElement>(".mrep-table tbody")]
         .filter((tbody) => tbody.children.length > 30)
         .map((tbody) => {
+          const table = tbody.closest("table");
+          if (table) {
+            const headerCells = [...table.querySelectorAll<HTMLTableCellElement>("thead th")];
+            const colWidths = headerCells.map((th) => th.getBoundingClientRect().width);
+            if (colWidths.length > 0 && colWidths.every((w) => w > 0)) {
+              headerCells.forEach((th, idx) => {
+                th.style.width = `${colWidths[idx]}px`;
+              });
+              table.style.tableLayout = "fixed";
+            }
+          }
           const rows = [...tbody.children].filter(
             (el): el is HTMLTableRowElement => el instanceof HTMLTableRowElement,
           );
@@ -551,15 +546,29 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
         copy.style.marginTop = "0";
         copy.style.transform = `translateY(${-sliceTop}px)`;
 
+        const visibleTopSections: typeof topSections = [];
         copy.replaceChildren(
-          ...topSections.map((s) =>
-            s.bottom < sliceTop - 24 || s.top > sliceBottom + 24 ? s.spacer : s.el,
-          ),
+          ...topSections.map((s) => {
+            if (s.bottom < sliceTop - 24 || s.top > sliceBottom + 24) return s.spacer;
+            visibleTopSections.push(s);
+            return s.el;
+          }),
         );
 
+        if (visibleTopSections.length > 0) {
+          const firstVisible = visibleTopSections[0];
+          const actualTop = firstVisible.el.getBoundingClientRect().top - copy.getBoundingClientRect().top;
+          const sectionDrift = actualTop - firstVisible.top;
+          if (Math.abs(sectionDrift) > 0.25) {
+            copy.style.transform = `translateY(${-(sliceTop + sectionDrift)}px)`;
+          }
+        }
+
         for (const wb of windowedBodies) {
-          const firstIdx = wb.rows.findIndex((r) => r.bottom > sliceTop - 8);
+          const firstIdx = wb.rows.findIndex((r) => r.bottom > sliceTop + 0.5);
           const frag = document.createDocumentFragment();
+          let spacerTd: HTMLTableCellElement | null = null;
+          let beforeH = 0;
           if (firstIdx === -1) {
             const totalH = Math.max(0, wb.rows[wb.rows.length - 1].bottom - wb.rows[0].top);
             if (totalH > 0) {
@@ -570,14 +579,26 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
             }
           } else {
             let lastIdx = firstIdx;
-            while (lastIdx + 1 < wb.rows.length && wb.rows[lastIdx + 1].top < sliceBottom + 8) {
+            while (lastIdx + 1 < wb.rows.length && wb.rows[lastIdx + 1].top < sliceBottom - 0.5) {
               lastIdx++;
             }
-            const beforeH = Math.max(0, wb.rows[firstIdx].top - wb.rows[0].top);
+            beforeH = Math.max(0, wb.rows[firstIdx].top - wb.rows[0].top);
             if (beforeH > 0) {
+              if (firstIdx % 2 === 0) {
+                const parityRow = document.createElement("tr");
+                parityRow.setAttribute("aria-hidden", "true");
+                parityRow.style.display = "none";
+                frag.appendChild(parityRow);
+              }
               const spacer = document.createElement("tr");
               spacer.setAttribute("aria-hidden", "true");
-              spacer.innerHTML = `<td colspan="99" style="height:${beforeH}px;padding:0;border:0;background:transparent"></td>`;
+              spacerTd = document.createElement("td");
+              spacerTd.colSpan = 99;
+              spacerTd.style.height = `${beforeH}px`;
+              spacerTd.style.padding = "0";
+              spacerTd.style.border = "0";
+              spacerTd.style.background = "transparent";
+              spacer.appendChild(spacerTd);
               frag.appendChild(spacer);
             }
             for (let k = firstIdx; k <= lastIdx; k++) {
@@ -585,6 +606,13 @@ export default function ReportPrint({ targetId, fileName }: { targetId: string; 
             }
           }
           wb.tbody.replaceChildren(frag);
+          if (firstIdx !== -1 && spacerTd) {
+            const actualFirstTop = wb.rows[firstIdx].el.getBoundingClientRect().top - copy.getBoundingClientRect().top;
+            const rowDrift = wb.rows[firstIdx].top - actualFirstTop;
+            if (Math.abs(rowDrift) > 0.25) {
+              spacerTd.style.height = `${Math.max(0, beforeH + rowDrift)}px`;
+            }
+          }
         }
 
         const maxPx = ios ? 5_800_000 : MAX_CANVAS_PIXELS;

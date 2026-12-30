@@ -33,7 +33,7 @@ import type { AssetValuation, PortfolioSummary, ValuationBasis } from "./types";
 import { REAL_ESTATE_LOGO } from "@/features/branding/persianIcons";
 import { resolveAssetLogo } from "@/features/branding/assetLogo";
 import { isOrphanedRwaAssetWithClass } from "@/features/rwa/orphanFilter";
-import { isTomanBankAccount } from "@/features/trade/rules";
+import { isDomesticTomanBankCash } from "@/features/accounts/classification";
 import { isReceivable } from "@/features/planning/obligations";
 
 /**
@@ -1220,11 +1220,12 @@ export async function getCurrentNetWorth(userId?: string) {
   const restricted = resolvedOwner ? await db.select({accountId:deposits.accountId,amount:deposits.principalToman}).from(deposits).innerJoin(accounts,eq(accounts.id,deposits.accountId)).where(and(eq(deposits.userId,resolvedOwner),eq(accounts.userId,resolvedOwner),eq(deposits.status,"active"),eq(deposits.restrictsAccountBalance,true))) : [];
   const restrictedByAccount = new Map<string, Decimal>();
   for (const row of restricted) restrictedByAccount.set(row.accountId,(restrictedByAccount.get(row.accountId) ?? Decimal.zero()).add(row.amount));
-  const availableCashToman = balances.filter(b => b.type === "asset" && b.isActive !== false && (isTomanBankAccount({...b,symbol:b.symbol}) || (b.symbol === "USD" && (b.walletKind === "bank" || b.code === "1010")) || b.walletKind === "cash" || b.code === "1020")).reduce((sum,b) => {
-    const gross = b.symbol === "IRT" ? D(b.quantity) : b.symbol === "IRR" ? D(b.quantity).div("10") : b.symbol === "USD" ? D(b.quantity).mul(rate) : Decimal.zero();
+  const availableCashToman = balances.filter(isDomesticTomanBankCash).reduce((sum, b) => {
+    const sym = (b.symbol ?? "").trim().toUpperCase();
+    const gross = sym === "IRT" ? D(b.quantity) : sym === "IRR" ? D(b.quantity).div("10") : Decimal.zero();
     const net = gross.sub(restrictedByAccount.get(b.accountId) ?? "0");
     return sum.add(net.gt(0) ? net : "0");
-  },Decimal.zero());
+  }, Decimal.zero());
   return {
     availableCashToman: availableCashToman.toFixed(0),
     availableCashUsd: availableCashToman.div(rate).toString(),

@@ -153,3 +153,93 @@ test("periodic report enhancements: assetTrades, expenseByTag, debtToAssetPct, a
   assert.match(csv, /#سفر_دبی/);
   assert.match(csv, /اشتراک‌ها/);
 });
+
+test("isDomesticTomanBankCash includes domestic Toman banks/cash and excludes Sunrate, virtual/international cards, foreign banks, and FX balances", async () => {
+  const { isDomesticTomanBankCash } = await import("../src/features/accounts/classification");
+
+  // Domestic Iranian Toman/Rial banks and Toman cash box -> included
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "بانک سامان", name: "بانک سامان" }), true);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRR", walletKind: "bank", walletName: "بانک ملت", name: "حساب جاری ملت" }), true);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "بلوبانک", name: "بلوبانک" }), true);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: null, walletName: null, name: "حساب بانکی اصلی", code: "1010" }), true);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "cash", walletName: "صندوق نقد", name: "صندوق نقد", code: "1020" }), true);
+
+  // Sunrate virtual card & international cards/payment services -> excluded (both USD and IRT)
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "bank", walletName: "کارت مجازی سان‌رایت", name: "کارت مجازی سان‌رایت" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "سان رایت", name: "کارت مجازی سان رایت" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "bank", walletName: "Sunrate", name: "Sunrate Virtual Card" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "bank", walletName: "ویزا", name: "کارت ویزا ۲" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "مستر کارت", name: "مسترکارت" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "bank", walletName: "پی پال", name: "PayPal" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "bank", walletName: "وایز", name: "Wise" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "زرین پال", name: "زرین پال" }), false);
+
+  // Foreign banks -> excluded
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "bank", walletName: "بانک مسقط", name: "بانک مسقط" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "AED", walletKind: "bank", walletName: "امارات ان‌بی‌دی", name: "Emirates NBD" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "بانک مسقط", name: "حساب مسقط" }), false);
+
+  // Foreign cash box, exchanges, brokerages, stablecoins, inactive/liability accounts -> excluded
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USD", walletKind: "cash", walletName: "صندوق دلار", name: "دلار نقد" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "USDT", walletKind: "hot", walletName: "ربی والت", name: "تتر" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "exchange", walletName: "نوبیتکس", name: "تومان نوبیتکس" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: true, symbol: "IRT", walletKind: "broker", walletName: "کارگزاری مفید", name: "کارگزاری مفید" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "asset", isActive: false, symbol: "IRT", walletKind: "bank", walletName: "بانک سامان", name: "سامان غیرفعال" }), false);
+  assert.equal(isDomesticTomanBankCash({ type: "liability", isActive: true, symbol: "IRT", walletKind: "bank", walletName: "بانک سامان", name: "بدهی بانکی" }), false);
+});
+
+test("reportPagination never slices touching table rows (border-spacing: 0) or asymmetric multi-column cards across 25+ pages", async () => {
+  const { computeSafeBreaks, isSafeBreakY, pageCuts } = await import(
+    "../src/components/transactions/reportPagination"
+  );
+
+  // Simulate a 220-row transaction table (mixed 52px and 68px rows, border-spacing: 0 so prevBottom === elTop)
+  const tableStart = 5400;
+  const pagePx = 1015;
+  const rowBoxes: Array<{ top: number; bottom: number; height: number }> = [];
+  const candidates: Array<{ elTop: number; prevBottom: number | null }> = [];
+
+  // First simulate an asymmetric 2-column card section above the table (like «کادو تولد»)
+  const leftTallCard = { top: 4800, bottom: 5150, height: 350 };
+  const rightCard1 = { top: 4800, bottom: 4950, height: 150 };
+  const rightCard2 = { top: 4966, bottom: 5150, height: 184 };
+  candidates.push({ elTop: 4800, prevBottom: 4780 }); // section start (.mrep > *)
+  candidates.push({ elTop: rightCard2.top, prevBottom: rightCard1.bottom }); // gap midpoint 4958 -> MUST be rejected (slices leftTallCard)
+
+  // Table section start (.mrep > *) + header (unbreakable) + 220 touching rows
+  candidates.push({ elTop: tableStart, prevBottom: 5150 });
+  const theadBox = { top: tableStart, bottom: tableStart + 42, height: 42 };
+  let cursor = theadBox.bottom;
+  for (let i = 0; i < 220; i++) {
+    const h = i % 3 === 0 ? 68 : 52;
+    const row = { top: cursor, bottom: cursor + h, height: h };
+    rowBoxes.push(row);
+    if (i > 0) {
+      // Touching siblings: prevBottom === elTop (exactly like .mrep-table tbody tr)
+      candidates.push({ elTop: row.top, prevBottom: rowBoxes[i - 1].bottom });
+    }
+    cursor = row.bottom;
+  }
+
+  const unbreakable = [leftTallCard, rightCard1, rightCard2, theadBox, ...rowBoxes];
+  const breaks = computeSafeBreaks(candidates, unbreakable);
+
+  // Midpoint 4958 inside leftTallCard must be rejected
+  assert.ok(!breaks.includes(4958));
+  // Section starts (2) + every touching table row boundary (rows 1..219) must survive as safe breaks
+  assert.equal(breaks.length, 221);
+  for (let i = 1; i < rowBoxes.length; i++) {
+    assert.ok(breaks.includes(rowBoxes[i].top), `missing break at row ${i} (y=${rowBoxes[i].top})`);
+  }
+
+  // Run greedy pageCuts across the entire 20+ page table and verify ZERO rows are sliced
+  const cuts = pageCuts(cursor, pagePx, breaks);
+  assert.ok(cuts.length > 14, `expected multi-page cuts, got ${cuts.length}`);
+  for (const cutY of cuts.slice(1, -1)) {
+    assert.equal(
+      isSafeBreakY(cutY, unbreakable),
+      true,
+      `page cut at y=${cutY} sliced through an unbreakable row or card`,
+    );
+  }
+});

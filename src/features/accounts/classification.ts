@@ -17,6 +17,8 @@
  * touches the accounting core, postings, lots or balances.
  */
 
+import { findSetupBankByName, isCardOrPaymentService } from "@/features/setup/bankCatalog";
+
 export type AccountFamily = "liquid" | "investment";
 
 /** Fiat units (incl. IRR/Rial) and USD-pegged stablecoins used as money. */
@@ -182,4 +184,38 @@ export function isTomanBankAccount(input: { symbol?: string | null; walletKind?:
   const unit = (input.symbol ?? "").trim().toUpperCase();
   const kind = (input.walletKind ?? "").trim().toLowerCase();
   return (unit === "IRT" || unit === "IRR") && (!kind || kind === "bank");
+}
+
+/**
+ * Whether an account balance belongs in Iranian domestic free bank cash
+ * («موجودی آزاد بانکی» / `availableCashToman`).
+ *
+ * Strictly includes only active IRT/IRR domestic bank accounts and domestic
+ * Toman cash boxes (code 1020 / walletKind === 'cash'). Excludes:
+ *   - All non-Toman / foreign-currency balances (USD, EUR, AED, USDT, …)
+ *   - Virtual & international cards / payment services (Sunrate, Visa,
+ *     Mastercard, Amex, PayPal, Wise, Revolut, Payoneer, Zarrinpal)
+ *   - Foreign banks (Bank Muscat, Emirates NBD, HSBC, …)
+ *   - Exchanges, brokerages, funds, and investment wallets
+ */
+export function isDomesticTomanBankCash(input: {
+  type?: string | null;
+  isActive?: boolean | null;
+  symbol?: string | null;
+  walletKind?: string | null;
+  walletName?: string | null;
+  name?: string | null;
+  code?: string | null;
+}): boolean {
+  if (input.type !== "asset" || input.isActive === false) return false;
+  const sym = (input.symbol ?? "").trim().toUpperCase();
+  if (sym !== "IRT" && sym !== "IRR") return false;
+  const labels = [input.name, input.walletName];
+  for (const label of labels) {
+    if (!label?.trim()) continue;
+    const bank = findSetupBankByName(label);
+    if (bank?.foreign || isCardOrPaymentService(label)) return false;
+  }
+  const kind = (input.walletKind ?? "").trim().toLowerCase();
+  return !kind || kind === "bank" || kind === "cash" || input.code === "1020";
 }
