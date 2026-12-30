@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
+import { resolveFxBookLegs } from "@/features/ledger/service";
 import {
   isExchangeOnlyAsset,
   placeSupportsAsset,
@@ -135,4 +136,25 @@ test("transfers: Bitcoin goes to Ledger or an exchange, never to Rabby, MetaMask
   assert.equal(venueTransferError("BTC", LEDGER), null);
   assert.equal(venueTransferError("BTC", BINANCE), null);
   assert.equal(venueTransferError("USDT", RABBY), null);
+});
+
+test("transfers: USDT/USDC from Rabby or foreign exchange auto-convert into Sunrate/Visa USD", () => {
+  const SUNRATE_USD = { symbol: "USD", walletKind: "bank", walletName: "سان‌رایت", name: "کارت مجازی سان‌رایت" };
+  const SUNRATE_EN = { symbol: "USD", walletKind: "bank", walletName: "Sunrate", name: "Sunrate Visa" };
+  const VISA_USD = { symbol: "USD", walletKind: "bank", walletName: "ویزا", name: "کارت ویزا" };
+
+  assert.equal(transferDestinationError(at("USDC", RABBY), SUNRATE_USD), null, "USDC Rabby → Sunrate USD");
+  assert.equal(transferDestinationError(at("USDT", RABBY), SUNRATE_USD), null, "USDT Rabby → Sunrate USD");
+  assert.equal(transferDestinationError(at("USDT", BINANCE), SUNRATE_EN), null, "USDT Binance → Sunrate EN");
+  assert.equal(transferDestinationError(at("USDC", BINANCE), VISA_USD), null, "USDC Binance → Visa USD");
+  assert.ok(transferDestinationError(at("USDT", BITPIN), SUNRATE_USD), "Iranian exchange → Sunrate blocked");
+  assert.ok(transferDestinationError(at("BTC", RABBY), SUNRATE_USD), "BTC → Sunrate blocked");
+
+  const legs = resolveFxBookLegs({
+    fromSymbol: "USDC",
+    toSymbol: "USD",
+    fromQuantity: "100",
+    rateIrtPerUsd: "85000",
+  });
+  assert.deepEqual(legs, { fromQuantity: "100", toQuantity: "100", bookValue: "100" });
 });
