@@ -52,7 +52,7 @@ function lookForObligation(state: ObligationState, receivable: boolean, schedule
   if (state === "due-soon") return { color: "#f76b15", icon: "clock" };
   if (receivable) return { color: "#00a2c7", icon: "download" };
   if (scheduled) return { color: "#3e63dd", icon: "debts" };
-  return { color: "#d6409f", icon: "wallet" };
+  return { color: "#b45309", icon: "wallet" };
 }
 
 /**

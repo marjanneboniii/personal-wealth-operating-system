@@ -274,7 +274,7 @@ export default function TradeFields(p: Props) {
                     }}
                     label="دارایی دیگر از بازار"
                     icon="globe"
-                    color="#8e4ec6"
+                    color="#2c5282"
                   />
                   <Tile
                     role="button"
@@ -358,97 +358,112 @@ export default function TradeFields(p: Props) {
               </p>
             )}
 
-            <div className="txr-seg txr-seg-2" role="group" aria-label="نوع قیمت">
-              {(
-                [
-                  ["market", "قیمت بازار"],
-                  ["limit", "قیمت دلخواه"],
-                ] as const
-              ).map(([key, label]) => {
-                const on = key === "market" ? p.usingMarket : !p.usingMarket;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    data-on={on || undefined}
-                    aria-pressed={on}
-                    disabled={key === "market" && !p.marketUnitPrice}
-                    onClick={() => p.setPriceMode(key)}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-            {p.usingMarket ? (
-              <p className="txr-sub txr-center">
-                هر واحد <span className="num">{inUnit(p.marketUnitPrice, p.priceUnit)}</span>
-              </p>
-            ) : (
-              (() => {
-                const activeLimitUnit = p.limitPriceUnit ?? p.priceUnit;
-                const unitLabel = activeLimitUnit === "IRT" ? "تومان" : "تتر";
-                const hint = p.limitMarketHint ?? (activeLimitUnit === p.priceUnit ? p.marketUnitPrice : null);
-                return (
-                  <div className="txr-inline-field">
-                    {p.canChooseLimitUnit && p.setLimitPriceUnit && (
-                      <div className="txr-seg txr-seg-2" role="group" aria-label="واحد قیمت دلخواه">
-                        {(
-                          [
-                            ["IRT", "تومان"],
-                            ["USDT", "تتر"],
-                          ] as const
-                        ).map(([unitKey, label]) => {
-                          const on = activeLimitUnit === unitKey;
-                          return (
-                            <button
-                              key={unitKey}
-                              type="button"
-                              data-on={on || undefined}
-                              aria-pressed={on}
-                              onClick={() => p.setLimitPriceUnit?.(unitKey)}
-                            >
-                              {label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                    <span className="txr-sub">قیمت هر واحد به {unitLabel}</span>
-                    <AmountInput
-                      inputMode="decimal"
-                      maxDecimals={activeLimitUnit === "IRT" ? 0 : 6}
-                      value={p.limitPrice}
-                      onValueChange={p.setLimitPrice}
-                      placeholder={hint ? inUnit(hint, activeLimitUnit) : "۰"}
-                      className="field num"
-                      unit={activeLimitUnit === "IRT" ? "toman" : "USDT"}
-                      aria-label={`قیمت هر واحد به ${unitLabel}`}
-                    />
-                    {p.limitEquivalent && (
-                      <p className="txr-sub">
-                        معادل هر واحد: <span className="num">{p.limitEquivalent}</span>
-                      </p>
-                    )}
-                    {!p.marketUnitPrice && <p className="txr-sub">قیمت بازار این دارایی در دسترس نیست؛ قیمت هر واحد را وارد کنید.</p>}
+            <div className="txr-trade-panel">
+              <div className="txr-trade-controls">
+                <div className="txr-seg txr-seg-2" role="group" aria-label="نوع قیمت">
+                  {(
+                    [
+                      ["market", "قیمت بازار"],
+                      ["limit", "قیمت دلخواه"],
+                    ] as const
+                  ).map(([key, label]) => {
+                    const on = key === "market" ? p.usingMarket : !p.usingMarket;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        data-on={on || undefined}
+                        aria-pressed={on}
+                        disabled={key === "market" && !p.marketUnitPrice}
+                        onClick={() => p.setPriceMode(key)}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {!p.usingMarket && p.canChooseLimitUnit && p.setLimitPriceUnit && (
+                  <div className="txr-trade-unit-row">
+                    <span className="txr-trade-unit-label">واحد قیمت</span>
+                    <div className="txr-trade-unit-pills" role="group" aria-label="واحد قیمت دلخواه">
+                      {(
+                        [
+                          ["IRT", "تومان"],
+                          ["USDT", "تتر"],
+                        ] as const
+                      ).map(([unitKey, label]) => {
+                        const activeLimitUnit = p.limitPriceUnit ?? p.priceUnit;
+                        const on = activeLimitUnit === unitKey;
+                        return (
+                          <button
+                            key={unitKey}
+                            type="button"
+                            data-on={on || undefined}
+                            aria-pressed={on}
+                            onClick={() => p.setLimitPriceUnit?.(unitKey)}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                );
-              })()
-            )}
+                )}
+              </div>
+
+              {p.usingMarket ? (
+                <p className="txr-sub txr-center">
+                  قیمت هر واحد: <span className="num">{inUnit(p.marketUnitPrice, p.priceUnit)}</span>
+                </p>
+              ) : (
+                (() => {
+                  const activeLimitUnit = p.limitPriceUnit ?? p.priceUnit;
+                  const unitLabel = activeLimitUnit === "IRT" ? "تومان" : "تتر";
+                  const hint = p.limitMarketHint ?? (activeLimitUnit === p.priceUnit ? p.marketUnitPrice : null);
+                  return (
+                    <div className="txr-inline-field">
+                      <div className="txr-trade-field-head">
+                        <span>قیمت هر واحد ({unitLabel})</span>
+                        {p.limitEquivalent && (
+                          <span className="txr-trade-eq">
+                            معادل <span className="num">{p.limitEquivalent}</span>
+                          </span>
+                        )}
+                      </div>
+                      <AmountInput
+                        inputMode="decimal"
+                        maxDecimals={activeLimitUnit === "IRT" ? 0 : 6}
+                        value={p.limitPrice}
+                        onValueChange={p.setLimitPrice}
+                        placeholder={hint ? inUnit(hint, activeLimitUnit) : "۰"}
+                        className="field num txr-trade-input"
+                        unit={activeLimitUnit === "IRT" ? "toman" : "تتر"}
+                        aria-label={`قیمت هر واحد به ${unitLabel}`}
+                      />
+                      {!p.marketUnitPrice && <p className="txr-sub txr-center">قیمت بازار این دارایی در دسترس نیست؛ قیمت هر واحد را وارد کنید.</p>}
+                    </div>
+                  );
+                })()
+              )}
+            </div>
 
             {p.quote && (
-              <dl className="txr-quote" aria-live="polite">
+              <dl className="txr-trade-quote" aria-live="polite">
                 <div>
-                  <dt>{buy ? "از حساب کم می‌شود" : "به حساب واریز می‌شود"}</dt>
-                  <dd className="num txr-quote-total">{p.settleTotalLabel}</dd>
+                  <dt>{buy ? "مبلغ پرداختی از حساب" : "مبلغ واریزی به حساب"}</dt>
+                  <dd className="num txr-trade-quote-main">{p.settleTotalLabel}</dd>
                 </div>
-                <div>
-                  <dt>ارزش کل</dt>
-                  <dd className="num">
-                    {inUnit(p.quote.totalToman, "IRT")}
-                    {p.quote.totalUsdt ? ` · ${inUnit(p.quote.totalUsdt, "USDT")}` : ""}
-                  </dd>
-                </div>
+                {(p.priceUnit === "IRT" ? p.quote.totalUsdt : p.quote.totalToman) && (
+                  <div className="txr-trade-quote-sub">
+                    <dt>{p.priceUnit === "IRT" ? "معادل تتری" : "معادل تومانی"}</dt>
+                    <dd className="num">
+                      {p.priceUnit === "IRT"
+                        ? inUnit(p.quote.totalUsdt!, "USDT")
+                        : inUnit(p.quote.totalToman, "IRT")}
+                    </dd>
+                  </div>
+                )}
               </dl>
             )}
           </section>
