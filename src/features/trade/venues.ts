@@ -191,6 +191,10 @@ const TOMAN_UNITS: ReadonlySet<string> = new Set(["IRT", "IRR"]);
 const FIAT_UNITS: ReadonlySet<string> = new Set(["IRT", "IRR", "USD", "EUR", "AED", "TRY", "GBP", "OMR", "SAR", "KWD"]);
 const FOREIGN_PAYOUT_STABLES: ReadonlySet<string> = new Set(["USDT", "USDC"]);
 const FOREIGN_BANK_OR_CARD_NAMES: ReadonlySet<string> = new Set([
+  "سان‌رایت",
+  "سان رایت",
+  "سانرایت",
+  "sunrate",
   "ویزا",
   "مستر کارت",
   "مسترکارت",
@@ -214,8 +218,9 @@ function isForeignBankOrCard(account: TransferAccount): boolean {
   const wallet = canonicalWalletName(account.walletName);
   const name = (account.name ?? "").trim();
   if (wallet && FOREIGN_BANK_OR_CARD_NAMES.has(wallet)) return true;
+  const lowerName = name.toLowerCase();
   for (const label of FOREIGN_BANK_OR_CARD_NAMES) {
-    if (name.includes(label)) return true;
+    if (lowerName.includes(label.toLowerCase())) return true;
   }
   return false;
 }

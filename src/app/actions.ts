@@ -1498,9 +1498,11 @@ export async function createTransactionAction(_prev: ActionResult | null, fd: Fo
           const [fromAst] = await tx.select({ symbol: assets.symbol }).from(assets).where(eq(assets.id, assetId)).limit(1);
           const [toAst] = await tx.select({ symbol: assets.symbol }).from(assets).where(eq(assets.id, destAssetId)).limit(1);
           const { resolveFxBookLegs } = await import("@/features/ledger/service");
+          const fromQtyInput = input.quantity && D(input.quantity).gt(0) ? input.quantity : undefined;
           const legs = resolveFxBookLegs({
             fromSymbol: fromAst?.symbol ?? "",
             toSymbol: toAst?.symbol ?? "",
+            fromQuantity: fromQtyInput,
             rateIrtPerUsd: serverRate.toString(),
             irtAmount: irtAmountStr,
           });
@@ -1512,7 +1514,13 @@ export async function createTransactionAction(_prev: ActionResult | null, fd: Fo
             const sourceSymbol = (fromAst?.symbol ?? "").toUpperCase();
             if (sourceSymbol === "IRT") transferFeeNative = raw;
             else if (sourceSymbol === "IRR") transferFeeNative = input.feeMode === "native" ? raw : raw.mul(10);
-            else transferFeeNative = input.feeMode === "native" ? raw : raw.div(D(irtAmountStr).div(legs.fromQuantity));
+            else if (input.feeMode === "native") transferFeeNative = raw;
+            else {
+              const unitToman = irtAmountStr && D(irtAmountStr).gt(0)
+                ? D(irtAmountStr).div(legs.fromQuantity)
+                : serverRate;
+              transferFeeNative = raw.div(unitToman);
+            }
           }
           entry = await recordFx(
             {
