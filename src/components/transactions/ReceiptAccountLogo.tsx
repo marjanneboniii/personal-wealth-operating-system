@@ -17,6 +17,20 @@ for (const alias of ["یو اس دی سی", "یواس‌دی‌سی", "یو اس
 for (const alias of ["یو اس دی جی", "یواس‌دی‌جی", "دلار جهانی", "گلوبال دلار", "global dollar", "usdg"]) {
   CRYPTO_SYMBOL_BY_NAME.set(normalizeBrandKey(alias), "USDG");
 }
+for (const [symbol, aliases] of [
+  ["ETH", ["اتریوم", "ethereum", "eth"]],
+  ["BTC", ["بیت کوین", "بیت‌کوین", "bitcoin", "btc"]],
+  ["USDT", ["تتر", "tether", "usdt"]],
+  ["BNB", ["بایننس کوین", "بی ان بی", "bnb", "binancecoin"]],
+  ["SOL", ["سولانا", "solana", "sol"]],
+  ["HYPE", ["هایپ", "هایپرلیکویید", "هایپر لیکویید", "hyperliquid", "hype"]],
+  ["XAUT", ["تتر گلد", "تترگلد", "tether gold", "xaut"]],
+  ["PAXG", ["پکس گلد", "پکس‌گلد", "پاکس گلد", "pax gold", "paxg"]],
+] as const) {
+  for (const alias of aliases) {
+    CRYPTO_SYMBOL_BY_NAME.set(normalizeBrandKey(alias), symbol);
+  }
+}
 
 function inferSymbolFromName(rawName: string): string {
   const key = normalizeBrandKey(rawName);
