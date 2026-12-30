@@ -160,11 +160,11 @@ test("/accounts renders money accounts without the RSC serialisation crash", asy
   // Full titles are never cut to «…» — the wallet name renders in full.
   assert.ok(html.includes("بانک ملت — جاری"), "wallet title renders in full");
 
-  // Logos: PersianLabs bank mark + official Tether artwork from CoinGecko.
+  // Logos: PersianLabs bank mark + local same-origin Tether artwork.
   assert.ok(html.includes("/ir-icons/banks/mellat.svg"), "Bank Mellat logo rendered");
   assert.ok(
-    html.includes("coin-images.coingecko.com/coins/images/325/large/Tether.png"),
-    "USDT row uses the official Tether logo",
+    html.includes("/ir-icons/crypto/usdt.png"),
+    "USDT row uses the local Tether logo",
   );
 
   sessionToken = null;
