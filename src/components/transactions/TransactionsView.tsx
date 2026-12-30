@@ -398,10 +398,12 @@ export default function TransactionsView({
               </span>
               <span className="mny-tx-amt-wrap">
                 {(() => {
-                  const isPropertyRow =
-                    /تملک\s+تاریخی.*ملک|تملک\s+ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(e.description) ||
-                    /تملک\s+ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(rowTitle);
-                  if (isPropertyRow) {
+                  const isRealEstateAcct = /^(املاک|ملک)(\s|$|[۰-۹\d])/.test((rowLogoName ?? "").trim());
+                  const isPropertyOpening =
+                    e.type !== "expense" &&
+                    (/تملک\s+تاریخی.*ملک|تملک\s+ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(e.description) ||
+                      /تملک\s+ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(rowTitle));
+                  if (isRealEstateAcct || isPropertyOpening) {
                     return (
                       <span className="mny-tx-bank" title="ملک">
                         <AssetLogo userLogoUrl="/icons/property.svg" name="ملک" size={32} title="ملک" fill />

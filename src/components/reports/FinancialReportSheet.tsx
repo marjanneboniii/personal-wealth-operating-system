@@ -115,8 +115,8 @@ function ReportTxLogo({
     !cleanBank || /^(موجودی\s*آغازین|افتتاحیه|سرمایه)/.test(cleanBank);
 
   const isPropertyAccount =
-    /^ملک(\s|$|[۰-۹\d])/.test(cleanBank) ||
-    (isGenericOpening && /تملک\s+تاریخی.*ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(desc));
+    /^(املاک|ملک)(\s|$|[۰-۹\d])/.test(cleanBank) ||
+    ((isGenericOpening || isOpeningRow(row)) && /تملک.*ملک|(^|\s)ملک\s*[۰-۹\d]+/.test(desc));
   if (isPropertyAccount) {
     return (
       <AssetLogo
@@ -129,8 +129,8 @@ function ReportTxLogo({
     );
   }
   const isVehicleAccount =
-    /^خودرو(\s|$|[۰-۹\d])/.test(cleanBank) ||
-    (isGenericOpening && /تملک\s+تاریخی.*خودرو|(^|\s)خودرو\s*[۰-۹\d]+/.test(desc));
+    /^(خودرو|وسایل\s*نقلیه)(\s|$|[۰-۹\d])/.test(cleanBank) ||
+    ((isGenericOpening || isOpeningRow(row)) && /تملک.*خودرو|(^|\s)خودرو\s*[۰-۹\d]+/.test(desc));
   if (isVehicleAccount) {
     return (
       <span
@@ -2067,35 +2067,56 @@ export default function FinancialReportSheet({
       {report.netWorthBridge.hasData && (
         <section className="mrep-section mrep-keep" aria-label="تصویر ترازنامه و پل خالص دارایی">
           <SectionTitle icon="networth" tone="#0f8a7c" title="تصویر ترازنامه و پل تغییر خالص دارایی" />
-          <div className="mrep-comp-grid">
+          <div className="mrep-comp-grid mrep-comp-grid--2col">
             <div className="mrep-comp-card">
               <span>جمع کل دارایی‌ها</span>
               <b className="num money-nowrap">{toman(report.netWorthBridge.totalAssetsToman)}</b>
-              <small>نقدینگی قابل دسترس: <span className="num">{toman(report.netWorthBridge.liquidToman)}</span></small>
+              <div className="mrep-comp-meta">
+                <div className="mrep-comp-meta-row">
+                  <span>نقدینگی قابل دسترس</span>
+                  <strong className="num money-nowrap">{toman(report.netWorthBridge.liquidToman)}</strong>
+                </div>
+              </div>
             </div>
             <div className="mrep-comp-card">
               <span>جمع کل بدهی‌ها</span>
               <b className="num money-nowrap" data-tone="neg">{toman(report.netWorthBridge.totalLiabilitiesToman)}</b>
-              <small>
-                بازپرداخت این دوره: <span className="num">{toman(report.netWorthBridge.debtPaidToman)}</span>
+              <div className="mrep-comp-meta">
+                <div className="mrep-comp-meta-row">
+                  <span>بازپرداخت این دوره</span>
+                  <strong className="num money-nowrap">{toman(report.netWorthBridge.debtPaidToman)}</strong>
+                </div>
                 {report.netWorthBridge.debtToAssetPct != null && (
-                  <> · نسبت بدهی به دارایی: <b className="num">{formatPct(report.netWorthBridge.debtToAssetPct, 1)}</b></>
+                  <div className="mrep-comp-meta-row">
+                    <span>نسبت بدهی به دارایی</span>
+                    <strong className="num">{formatPct(report.netWorthBridge.debtToAssetPct, 1)}</strong>
+                  </div>
                 )}
-              </small>
+              </div>
             </div>
             <div className="mrep-comp-card" data-highlight="true">
               <span>خالص دارایی فعلی</span>
               <b className="num money-nowrap" data-tone={D(report.netWorthBridge.netWorthToman).gte(0) ? "pos" : "neg"}>
                 {toman(report.netWorthBridge.netWorthToman)}
               </b>
-              <small>موجودی آزاد بانکی: <span className="num">{toman(report.netWorthBridge.availableCashToman)}</span></small>
+              <div className="mrep-comp-meta">
+                <div className="mrep-comp-meta-row">
+                  <span>موجودی آزاد بانکی</span>
+                  <strong className="num money-nowrap">{toman(report.netWorthBridge.availableCashToman)}</strong>
+                </div>
+              </div>
             </div>
             <div className="mrep-comp-card">
               <span>اثر جریان نقدی دوره</span>
               <b className="num money-nowrap" data-tone={D(report.netWorthBridge.periodNetCashflowToman).gte(0) ? "pos" : "neg"}>
                 {signedToman(report.netWorthBridge.periodNetCashflowToman)}
               </b>
-              <small>برآورد خالص شروع دوره: <span className="num">{toman(report.netWorthBridge.impliedStartNetWorthApproxToman)}</span></small>
+              <div className="mrep-comp-meta">
+                <div className="mrep-comp-meta-row">
+                  <span>برآورد خالص شروع دوره</span>
+                  <strong className="num money-nowrap">{toman(report.netWorthBridge.impliedStartNetWorthApproxToman)}</strong>
+                </div>
+              </div>
             </div>
           </div>
           {(report.netWorthBridge.assetClassMix?.length ?? 0) > 0 && (
