@@ -65,9 +65,16 @@ function localLogoFallbackFor(img: HTMLImageElement, src: string): string {
   const ownLabel = img.closest("[aria-label]")?.getAttribute("aria-label") ?? img.closest("[title]")?.getAttribute("title") ?? "";
   const hint = `${src} ${ownLabel}`.toLowerCase();
   if (/rabby|ربی/.test(hint)) return "/icons/wallets/rabby.png";
+  if (/phantom|فانتوم/.test(hint)) return "/icons/wallets/phantom.png";
+  if (/ledger|لجر/.test(hint)) return "/icons/wallets/ledger.png";
   if (/tejarat|تجارت/.test(hint)) return "/ir-icons/banks/tejarat.svg";
+  if (/xaut|tether.?gold|تتر[‌\s]?گلد/.test(hint)) return "/icons/market/XAUT.png";
+  if (/paxg|pax.?gold|پکس[‌\s]?گلد|پاکس[‌\s]?گلد/.test(hint)) return "/icons/market/PAXG.png";
+  if (/hyperliquid|hype|هایپر[‌\s]?لیکو[یئ]ید|\bهایپ\b/.test(hint)) return "/icons/wallets/hyperliquid.png";
+  if (/solana|\bsol\b|سولانا/.test(hint)) return "/ir-icons/crypto/sol.svg";
   if (/tether|usdt|تتر/.test(hint)) return "/ir-icons/crypto/usdt.png";
   if (/usd-coin|usdc|یو اس دی سی|یو اس دی کوین/.test(hint)) return "/ir-icons/crypto/usdc.svg";
+  if (/cirbtc/.test(hint)) return "/ir-icons/crypto/cirbtc.jpg";
   if (/bitcoin|btc|بیت[‌\s]?کوین/.test(hint)) return "/ir-icons/crypto/btc.svg";
   if (/ethereum|eth|اتریوم/.test(hint)) return "/ir-icons/crypto/eth.svg";
   if (/binance|bnb|بایننس/.test(hint)) return "/ir-icons/crypto/bnb.svg";

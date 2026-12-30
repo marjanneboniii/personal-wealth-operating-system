@@ -23,7 +23,7 @@ for (const [symbol, aliases] of [
   ["USDT", ["تتر", "tether", "usdt"]],
   ["BNB", ["بایننس کوین", "بی ان بی", "bnb", "binancecoin"]],
   ["SOL", ["سولانا", "solana", "sol"]],
-  ["HYPE", ["هایپ", "هایپرلیکویید", "هایپر لیکویید", "hyperliquid", "hype"]],
+  ["HYPE", ["هایپ", "هایپرلیکویید", "هایپر لیکویید", "هایپرلیکوئید", "هایپر لیکوئید", "hyperliquid", "hype"]],
   ["XAUT", ["تتر گلد", "تترگلد", "tether gold", "xaut"]],
   ["PAXG", ["پکس گلد", "پکس‌گلد", "پاکس گلد", "pax gold", "paxg"]],
 ] as const) {
