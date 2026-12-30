@@ -39,9 +39,20 @@ test("every mapped logo is a real local PNG", () => {
 test("oil and gas keep their drawn marks; the stablecoins have logos", () => {
   assert.equal(marketLogoFor("USOON"), null, "CoinGecko's USCF badge cannot tell oil from gas");
   assert.equal(marketLogoFor("UNGON"), null);
-  for (const s of ["USDE", "USDG", "PYUSD", "SPYON", "AAPLX", "SLVON", "XAUT"]) {
+  for (const s of ["USDE", "USDG", "PYUSD", "SPYON", "AAPLX", "SLVON", "XAUT", "PAXG"]) {
     assert.ok(marketLogoFor(s), `${s} has a local logo`);
   }
+});
+
+test("core crypto tokens resolve to existing local files for composed wallet badges", () => {
+  for (const symbol of ["BTC", "ETH", "BNB", "HYPE", "SOL", "XAUT", "PAXG", "CIRBTC"]) {
+    const logoPath = marketLogoFor(symbol);
+    assert.ok(logoPath && logoPath.startsWith("/"), `${symbol} maps to a same-origin path`);
+    const file = new URL(`public${logoPath}`, root);
+    assert.ok(existsSync(file), `${symbol}: ${logoPath} exists on disk`);
+  }
+  assert.equal(marketLogoFor("USDT"), null, "USDT keeps its original official Tether logo");
+  assert.equal(marketLogoFor("USDC"), null, "USDC keeps its original official USDC logo");
 });
 
 test("AssetLogo prefers the local logo, never over an explicit user choice", () => {

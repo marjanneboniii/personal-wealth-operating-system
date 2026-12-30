@@ -8,9 +8,11 @@ import {
   parseReportPeriod,
   REPORT_PERIOD_OPTIONS,
   reportPeriodWindow,
+  type AssetClassMixItem,
   type BudgetSnapshotInput,
   type GoalSnapshotInput,
   type RecurringSummaryInput,
+  type SubscriptionSummaryInput,
   type UpcomingCommitmentsInput,
 } from "@/features/ledger/periodReport";
 import { buildMonthlyReport, reportMonthKey, shiftReportMonth } from "@/features/ledger/monthlyReport";
@@ -226,22 +228,61 @@ export default async function PeriodicReportsPage(rawProps: { searchParams?: Sea
       })()
     : null;
 
+  const subscriptionSummary: SubscriptionSummaryInput | null =
+    subPeriodReport && (subPeriodReport.paymentCount > 0 || D(subAnnualReport?.totalToman ?? "0").gt(0))
+      ? {
+          periodTotalToman: subPeriodReport.totalToman,
+          annualTotalToman: subAnnualReport?.totalToman ?? "0",
+          paymentCount: subPeriodReport.paymentCount,
+          topServices: subPeriodReport.byService.slice(0, 6).map((svc) => ({
+            name: svc.name,
+            count: svc.count,
+            totalToman: svc.totalToman,
+          })),
+        }
+      : null;
+
+  const byClassMap = new Map<string, { color: string; valueToman: Decimal }>();
+  for (const av of nw.valuation?.assetValuations ?? []) {
+    const vToman = D(av.currentValueToman);
+    if (!vToman.gt(0)) continue;
+    const key = av.className || "سایر";
+    const cur = byClassMap.get(key) ?? { color: av.classColor || "#64748b", valueToman: Decimal.zero() };
+    cur.valueToman = cur.valueToman.add(vToman);
+    byClassMap.set(key, cur);
+  }
+  const totalAssetsTomanDec = D(nw.totalAssetsToman);
+  const assetClassMix: AssetClassMixItem[] = [...byClassMap.entries()]
+    .map(([className, entry]) => ({
+      className,
+      color: entry.color,
+      valueToman: entry.valueToman.toFixed(0),
+      sharePct: totalAssetsTomanDec.gt(0)
+        ? Number(entry.valueToman.div(totalAssetsTomanDec).mul(100).toFixed(1))
+        : 0,
+    }))
+    .filter((c) => c.sharePct > 0)
+    .sort((a, b) => D(b.valueToman).cmp(D(a.valueToman)));
+
   const periodReport = buildPeriodFinancialReport(periodTxs, month, periodMonths, rate, {
     fxHistory: fxHistory.map((h) => ({ effectiveDate: h.effectiveDate, rate: h.rate })),
     liquidToman: nw.liquidToman,
     totalLiabilitiesToman: nw.totalLiabilitiesToman,
     realizedStablecoinPnlToman,
+    realizedPnlBySymbol: pnl.bySymbol.map((s) => ({ symbol: s.symbol, pnlToman: s.pnlToman })),
     previousPeriodTxs: prevFetchedTxs,
     budgetSummary,
     goalsSummary,
     upcomingCommitments,
     recurringSummary,
+    subscriptionSummary,
     netWorthSnapshot: {
       totalAssetsToman: nw.totalAssetsToman,
       totalLiabilitiesToman: nw.totalLiabilitiesToman,
       netWorthToman: nw.netWorthToman,
       liquidToman: nw.liquidToman,
       availableCashToman: nw.availableCashToman,
+      byClass: assetClassMix,
     },
     totalFetchedCount: fetchedTxs.length,
     fetchLimit: REPORT_FETCH_LIMIT,

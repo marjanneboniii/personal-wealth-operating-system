@@ -121,10 +121,20 @@ const SYMBOLS_WITH_LOGO = [
 
 const LOGO_SET: ReadonlySet<string> = new Set(SYMBOLS_WITH_LOGO);
 
+const LOCAL_CRYPTO_LOGOS: Readonly<Record<string, string>> = {
+  CIRBTC: "/ir-icons/crypto/cirbtc.jpg",
+  BTC: "/ir-icons/crypto/btc.svg",
+  ETH: "/ir-icons/crypto/eth.svg",
+  BNB: "/ir-icons/crypto/bnb.svg",
+  HYPE: "/icons/wallets/hyperliquid.png",
+  SOL: "/ir-icons/crypto/sol.svg",
+};
+
 /** Same-origin path of a symbol's logo, or null when the app has none. */
 export function marketLogoFor(symbol: string | null | undefined): string | null {
   const key = (symbol ?? "").trim().toUpperCase();
-  if (key === "CIRBTC") return "/ir-icons/crypto/cirbtc.jpg";
+  const local = LOCAL_CRYPTO_LOGOS[key];
+  if (local) return local;
   return LOGO_SET.has(key) ? `/icons/market/${key}.png` : null;
 }
 
