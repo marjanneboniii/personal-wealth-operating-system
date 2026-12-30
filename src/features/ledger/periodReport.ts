@@ -10,7 +10,7 @@ import {
   type StablecoinConversionPath,
   type StablecoinOutflowItem,
 } from "@/features/ledger/monthlyReport";
-import { JALALI_MONTHS, jalaliMonthLength, jalaliToIso, toFaDigits, toJalali } from "@/lib/format";
+import { JALALI_MONTHS, jalaliMonthLength, jalaliToIso, persianAssetName, toFaDigits, toJalali } from "@/lib/format";
 import { plainAccountName } from "@/lib/tx";
 
 export type ReportPeriodMonths = 1 | 3 | 6 | 9 | 12;
@@ -314,12 +314,55 @@ export type RecurringSummaryInput = {
   topItems: RecurringItemSummary[];
 };
 
+export type AssetClassMixItem = {
+  className: string;
+  color: string;
+  valueToman: string;
+  sharePct: number;
+};
+
+export type SubscriptionSummaryInput = {
+  periodTotalToman: string;
+  annualTotalToman: string;
+  paymentCount: number;
+  topServices: { name: string; count: number; totalToman: string }[];
+};
+
+export type AssetTradeItem = {
+  symbol: string;
+  persianName: string;
+  buyCount: number;
+  sellCount: number;
+  buyQty: string;
+  sellQty: string;
+  buyToman: string;
+  sellToman: string;
+  realizedPnlToman: string | null;
+};
+
+export type AssetTradesSummary = {
+  hasActivity: boolean;
+  totalBuyToman: string;
+  totalSellToman: string;
+  tradeCount: number;
+  totalRealizedPnlToman: string | null;
+  items: AssetTradeItem[];
+};
+
+export type TagExpenseItem = {
+  tag: string;
+  count: number;
+  totalToman: string;
+  sharePct: number;
+};
+
 export type NetWorthSnapshotInput = {
   totalAssetsToman: string;
   totalLiabilitiesToman: string;
   netWorthToman: string;
   liquidToman: string;
   availableCashToman: string;
+  byClass?: AssetClassMixItem[];
 };
 
 export type ExecutiveSummary = {
@@ -394,6 +437,8 @@ export type NetWorthBridgeSummary = {
   periodNetCashflowToman: string;
   debtPaidToman: string;
   impliedStartNetWorthApproxToman: string;
+  debtToAssetPct?: number | null;
+  assetClassMix?: AssetClassMixItem[];
 };
 
 export type PeriodReportContext = {
@@ -401,11 +446,13 @@ export type PeriodReportContext = {
   liquidToman?: string | null;
   totalLiabilitiesToman?: string | null;
   realizedStablecoinPnlToman?: string | null;
+  realizedPnlBySymbol?: { symbol: string; pnlToman: string }[];
   previousPeriodTxs?: TxRow[];
   budgetSummary?: BudgetSnapshotInput[] | null;
   goalsSummary?: GoalSnapshotInput[] | null;
   upcomingCommitments?: UpcomingCommitmentsInput | null;
   recurringSummary?: RecurringSummaryInput | null;
+  subscriptionSummary?: SubscriptionSummaryInput | null;
   netWorthSnapshot?: NetWorthSnapshotInput | null;
   totalFetchedCount?: number;
   fetchLimit?: number;
@@ -429,6 +476,8 @@ export type PeriodFinancialReport = {
   bankEngineering: BankEngineeringSummary;
   /** Deep financial engineering of stablecoins (monthly + cumulative + purpose split). */
   stablecoinEngineering: StablecoinEngineeringSummary;
+  /** Non-stablecoin capital asset buy/sell/swap activity & realized P&L summary. */
+  assetTrades?: AssetTradesSummary;
   /** Macro Tether/FX impact on expenses, real USD purchasing power & financial ratios. */
   fxMacroEngineering: FxMacroEngineeringSummary;
   /** Group-by-group purchasing power, consumption shift & price inflation analysis. */
@@ -439,6 +488,8 @@ export type PeriodFinancialReport = {
   periodComparison: PeriodComparisonSummary;
   /** Cost structure split (essential/discretionary and fixed/variable). */
   costStructure: CostStructureSummary;
+  /** Project / hashtag expense totals across the period. */
+  expenseByTag?: TagExpenseItem[];
   /** Data completeness & quality indicators. */
   dataQuality: DataQualitySummary;
   /** Budget vs. actual summary (when provided). */
@@ -449,6 +500,8 @@ export type PeriodFinancialReport = {
   upcomingReport: UpcomingCommitmentsInput | null;
   /** Active recurring payments / subscriptions / installments (when provided). */
   recurringReport: RecurringSummaryInput | null;
+  /** Paid subscriptions summary included inside the PDF sheet (when provided). */
+  subscriptionReport?: SubscriptionSummaryInput | null;
   /** Balance sheet snapshot & approximate net worth bridge. */
   netWorthBridge: NetWorthBridgeSummary;
 };
@@ -1454,11 +1507,14 @@ function buildExtendedReportSections(args: {
   | "executiveSummary"
   | "periodComparison"
   | "costStructure"
+  | "expenseByTag"
+  | "assetTrades"
   | "dataQuality"
   | "budgetReport"
   | "goalsReport"
   | "upcomingReport"
   | "recurringReport"
+  | "subscriptionReport"
   | "netWorthBridge"
 > {
   const {
@@ -1627,9 +1683,165 @@ function buildExtendedReportSections(args: {
 
   const upcomingReport = context?.upcomingCommitments ?? null;
   const recurringReport = context?.recurringSummary ?? null;
+  const subscriptionReport = context?.subscriptionSummary ?? null;
+
+  // ── 9b. Project / Hashtag Expense Summary (#tags) ──
+  const tagStats = new Map<string, { count: number; totalToman: Decimal }>();
+  const fallbackRate = rate && D(rate).gt(0) ? D(rate) : null;
+  for (const tx of inWindowTxs) {
+    if (tx.type !== "expense" || tx.categoryNonCash || tx.isPlannedPurchase) continue;
+    if (!Array.isArray(tx.tags) || tx.tags.length === 0) continue;
+    const rawIrt = tx.fxIrtAmount && D(tx.fxIrtAmount).gt(0) ? D(tx.fxIrtAmount) : null;
+    const irtLeg = !rawIrt
+      ? tx.lines.find((l) => (l.symbol === "IRT" || l.symbol === "IRR") && D(l.quantity).lt(0))
+      : null;
+    const usdLeg = !rawIrt && !irtLeg
+      ? tx.lines
+          .filter((l) => l.accountType === "expense" && D(l.baseValue).gt(0))
+          .reduce((s, l) => s.add(l.baseValue), Decimal.zero())
+      : Decimal.zero();
+    const amount = rawIrt
+      ? rawIrt
+      : irtLeg
+        ? irtLeg.symbol === "IRR"
+          ? D(irtLeg.quantity).abs().div(10)
+          : D(irtLeg.quantity).abs()
+        : fallbackRate && usdLeg.gt(0)
+          ? usdLeg.mul(fallbackRate)
+          : Decimal.zero();
+    if (!amount.gt(0)) continue;
+    const seenTags = new Set<string>();
+    for (const rawTag of tx.tags) {
+      const clean = String(rawTag ?? "").replace(/^#/, "").trim();
+      // Keep only Persian tags: exclude any tag containing English/Latin letters or lacking Persian letters.
+      if (!clean || /[A-Za-z]/.test(clean) || !/[\u0600-\u06FF]/.test(clean) || seenTags.has(clean)) continue;
+      seenTags.add(clean);
+      const cur = tagStats.get(clean) ?? { count: 0, totalToman: Decimal.zero() };
+      cur.count += 1;
+      cur.totalToman = cur.totalToman.add(amount);
+      tagStats.set(clean, cur);
+    }
+  }
+  const expenseByTag: TagExpenseItem[] = [...tagStats.entries()]
+    .map(([tag, st]) => ({
+      tag,
+      count: st.count,
+      totalToman: st.totalToman.toFixed(0),
+      sharePct: curExp.gt(0) ? Number(st.totalToman.div(curExp).mul(100).toFixed(1)) : 0,
+    }))
+    .sort((a, b) => D(b.totalToman).cmp(D(a.totalToman)))
+    .slice(0, 6);
+
+  // ── 9c. Non-Stablecoin Capital Asset Trades & Realized P&L Summary ──
+  const EXCLUDED_TRADE_SYMBOLS = new Set(["IRT", "IRR", "USD", "USDT", "USDC", "USDS", "USDE", "USDG", "PYUSD"]);
+  const pnlMap = new Map<string, string>();
+  for (const row of context?.realizedPnlBySymbol ?? []) {
+    const sym = (row.symbol || "").toUpperCase();
+    if (!sym || EXCLUDED_TRADE_SYMBOLS.has(sym)) continue;
+    pnlMap.set(sym, D(row.pnlToman).toFixed(0));
+  }
+  const tradeStats = new Map<
+    string,
+    {
+      symbol: string;
+      buyCount: number;
+      sellCount: number;
+      buyQty: Decimal;
+      sellQty: Decimal;
+      buyToman: Decimal;
+      sellToman: Decimal;
+    }
+  >();
+  let totalTradeCount = 0;
+  for (const tx of inWindowTxs) {
+    if (tx.type !== "buy" && tx.type !== "sell" && tx.type !== "fx" && tx.type !== "fx_convert") continue;
+    const nonStableAssetLines = tx.lines.filter((l) => {
+      const sym = (l.symbol || "").toUpperCase();
+      return l.accountType === "asset" && sym !== "" && !EXCLUDED_TRADE_SYMBOLS.has(sym) && !D(l.quantity).isZero();
+    });
+    if (nonStableAssetLines.length === 0) continue;
+    totalTradeCount += 1;
+    const txIrt = tx.fxIrtAmount && D(tx.fxIrtAmount).gt(0) ? D(tx.fxIrtAmount) : null;
+    const irtLeg = !txIrt
+      ? tx.lines.find((l) => l.accountType === "asset" && (l.symbol === "IRT" || l.symbol === "IRR") && !D(l.quantity).isZero())
+      : null;
+    const txFallbackToman = txIrt
+      ? txIrt
+      : irtLeg
+        ? irtLeg.symbol === "IRR"
+          ? D(irtLeg.quantity).abs().div(10)
+          : D(irtLeg.quantity).abs()
+        : null;
+    for (const line of nonStableAssetLines) {
+      const sym = line.symbol.toUpperCase();
+      const qty = D(line.quantity);
+      const legToman =
+        nonStableAssetLines.length === 1 && txFallbackToman
+          ? txFallbackToman
+          : fallbackRate && D(line.baseValue).abs().gt(0)
+            ? D(line.baseValue).abs().mul(fallbackRate)
+            : txFallbackToman ?? Decimal.zero();
+      const cur = tradeStats.get(sym) ?? {
+        symbol: sym,
+        buyCount: 0,
+        sellCount: 0,
+        buyQty: Decimal.zero(),
+        sellQty: Decimal.zero(),
+        buyToman: Decimal.zero(),
+        sellToman: Decimal.zero(),
+      };
+      if (qty.gt(0)) {
+        cur.buyCount += 1;
+        cur.buyQty = cur.buyQty.add(qty);
+        cur.buyToman = cur.buyToman.add(legToman);
+      } else {
+        cur.sellCount += 1;
+        cur.sellQty = cur.sellQty.add(qty.abs());
+        cur.sellToman = cur.sellToman.add(legToman);
+      }
+      tradeStats.set(sym, cur);
+    }
+  }
+  const fmtQty = (d: Decimal) => {
+    if (d.isZero()) return "0";
+    const dec = d.gte(10) ? 2 : d.gte(1) ? 4 : 6;
+    return d.toFixed(dec).replace(/\.?0+$/, "") || "0";
+  };
+  const assetTradeItems: AssetTradeItem[] = [...tradeStats.values()]
+    .map((s) => ({
+      symbol: s.symbol,
+      persianName: persianAssetName(s.symbol, s.symbol),
+      buyCount: s.buyCount,
+      sellCount: s.sellCount,
+      buyQty: fmtQty(s.buyQty),
+      sellQty: fmtQty(s.sellQty),
+      buyToman: s.buyToman.toFixed(0),
+      sellToman: s.sellToman.toFixed(0),
+      realizedPnlToman: pnlMap.get(s.symbol) ?? null,
+    }))
+    .sort((a, b) => D(b.buyToman).add(b.sellToman).cmp(D(a.buyToman).add(a.sellToman)));
+  const totalBuyToman = assetTradeItems.reduce((s, it) => s.add(it.buyToman), Decimal.zero());
+  const totalSellToman = assetTradeItems.reduce((s, it) => s.add(it.sellToman), Decimal.zero());
+  const pnlValues = [...pnlMap.values()];
+  const totalRealizedPnlToman =
+    pnlValues.length > 0
+      ? pnlValues.reduce((s, v) => s.add(v), Decimal.zero()).toFixed(0)
+      : null;
+  const assetTrades: AssetTradesSummary = {
+    hasActivity: assetTradeItems.length > 0,
+    totalBuyToman: totalBuyToman.toFixed(0),
+    totalSellToman: totalSellToman.toFixed(0),
+    tradeCount: totalTradeCount,
+    totalRealizedPnlToman,
+    items: assetTradeItems,
+  };
 
   // ── 10. Net Worth Bridge ──
   const nwSnap = context?.netWorthSnapshot ?? null;
+  const debtToAssetPct =
+    nwSnap && D(nwSnap.totalAssetsToman).gt(0)
+      ? Number(D(nwSnap.totalLiabilitiesToman).div(nwSnap.totalAssetsToman).mul(100).toFixed(1))
+      : null;
   const netWorthBridge: NetWorthBridgeSummary = nwSnap
     ? {
         hasData: true,
@@ -1641,6 +1853,8 @@ function buildExtendedReportSections(args: {
         periodNetCashflowToman: curNet.toFixed(0),
         debtPaidToman: curDebt.toFixed(0),
         impliedStartNetWorthApproxToman: D(nwSnap.netWorthToman).sub(curNet).toFixed(0),
+        debtToAssetPct,
+        assetClassMix: (nwSnap.byClass ?? []).filter((c) => c.sharePct > 0),
       }
     : {
         hasData: false,
@@ -1652,6 +1866,8 @@ function buildExtendedReportSections(args: {
         periodNetCashflowToman: curNet.toFixed(0),
         debtPaidToman: curDebt.toFixed(0),
         impliedStartNetWorthApproxToman: "0",
+        debtToAssetPct: null,
+        assetClassMix: [],
       };
 
   // ── 11. Executive Summary ──
@@ -1723,11 +1939,14 @@ function buildExtendedReportSections(args: {
     executiveSummary: { headline, status, highlights, alerts },
     periodComparison,
     costStructure,
+    expenseByTag,
+    assetTrades,
     dataQuality,
     budgetReport,
     goalsReport,
     upcomingReport,
     recurringReport,
+    subscriptionReport,
     netWorthBridge,
   };
 }
@@ -1757,11 +1976,28 @@ export function buildPeriodCsv(
     lines.push(["ترازنامه", "جمع دارایی‌ها", report.netWorthBridge.totalAssetsToman, "تومان"].map(csvCell).join(","));
     lines.push(["ترازنامه", "جمع بدهی‌ها", report.netWorthBridge.totalLiabilitiesToman, "تومان"].map(csvCell).join(","));
     lines.push(["ترازنامه", "خالص دارایی", report.netWorthBridge.netWorthToman, "تومان"].map(csvCell).join(","));
+    if (report.netWorthBridge.debtToAssetPct != null) {
+      lines.push(["ترازنامه", "نسبت بدهی به دارایی", `${report.netWorthBridge.debtToAssetPct}%`, "درصد"].map(csvCell).join(","));
+    }
+  }
+  if (report.assetTrades?.hasActivity) {
+    lines.push(["معاملات دارایی", "جمع خرید دارایی‌ها", report.assetTrades.totalBuyToman, "تومان"].map(csvCell).join(","));
+    lines.push(["معاملات دارایی", "جمع فروش دارایی‌ها", report.assetTrades.totalSellToman, "تومان"].map(csvCell).join(","));
+    if (report.assetTrades.totalRealizedPnlToman !== null) {
+      lines.push(["معاملات دارایی", "سود و زیان تحقق‌یافته", report.assetTrades.totalRealizedPnlToman, "تومان"].map(csvCell).join(","));
+    }
   }
   lines.push(["ساختار هزینه", "هزینه‌های ضروری", report.costStructure.essentialToman, `${report.costStructure.essentialPct}%`].map(csvCell).join(","));
   lines.push(["ساختار هزینه", "هزینه‌های اختیاری", report.costStructure.discretionaryToman, `${report.costStructure.discretionaryPct}%`].map(csvCell).join(","));
   lines.push(["ساختار هزینه", "هزینه‌های ثابت", report.costStructure.fixedToman, `${report.costStructure.fixedPct}%`].map(csvCell).join(","));
   lines.push(["ساختار هزینه", "هزینه‌های متغیر", report.costStructure.variableToman, `${report.costStructure.variablePct}%`].map(csvCell).join(","));
+  for (const t of report.expenseByTag ?? []) {
+    lines.push(["هزینه پروژه‌ای (تگ)", `#${t.tag}`, t.totalToman, `${t.sharePct}% (${t.count} مورد)`].map(csvCell).join(","));
+  }
+  if (report.subscriptionReport) {
+    lines.push(["اشتراک‌ها", "پرداختی دوره", report.subscriptionReport.periodTotalToman, `${report.subscriptionReport.paymentCount} پرداخت`].map(csvCell).join(","));
+    lines.push(["اشتراک‌ها", "جمع ۱۲ ماهه", report.subscriptionReport.annualTotalToman, "تومان"].map(csvCell).join(","));
+  }
   lines.push("");
   lines.push(["تاریخ", "شرح", "نوع", "دسته‌بندی", "حساب", "مبلغ (تومان)", "مقدار/واحد"].map(csvCell).join(","));
   for (const row of rows) {
