@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   accounts,
+  assets,
   auditLog,
   entryFxSnapshots,
   journalEntries,
@@ -800,11 +801,27 @@ export async function recordFx(cmd: FxCmd, txClient?: any) {
     const toAsUsd = toQty.div(rate);
     const fromMatchesTo = fromAsUsd.sub(toQty).abs().lte(FX_QTY_TOLERANCE);
     const toMatchesFrom = toAsUsd.sub(fromQty).abs().lte(FX_QTY_TOLERANCE);
+    let usdParityMatch = false;
     if (!fromMatchesTo && !toMatchesFrom) {
+      const [fromAst] = await client.select({ symbol: assets.symbol }).from(assets).where(eq(assets.id, cmd.fromAssetId)).limit(1);
+      const [toAst] = await client.select({ symbol: assets.symbol }).from(assets).where(eq(assets.id, cmd.toAssetId)).limit(1);
+      const fromSym = (fromAst?.symbol ?? "").toUpperCase();
+      const toSym = (toAst?.symbol ?? "").toUpperCase();
+      if (USD_FACE.has(fromSym) && USD_FACE.has(toSym)) {
+        usdParityMatch =
+          fromQty.sub(toQty).abs().lte(FX_QTY_TOLERANCE) &&
+          book.sub(fromQty).abs().lte(FX_QTY_TOLERANCE);
+      }
+    }
+    if (!fromMatchesTo && !toMatchesFrom && !usdParityMatch) {
       throw new Error("مقادیر بومی با نرخ تبدیل سازگار نیستند.");
     }
     const impliedBook = fromMatchesTo ? toQty : fromQty;
-    if (book.sub(impliedBook).abs().gt(FX_QTY_TOLERANCE) && book.sub(fromAsUsd).abs().gt(FX_QTY_TOLERANCE)) {
+    if (
+      !usdParityMatch &&
+      book.sub(impliedBook).abs().gt(FX_QTY_TOLERANCE) &&
+      book.sub(fromAsUsd).abs().gt(FX_QTY_TOLERANCE)
+    ) {
       throw new Error("ارزش دفتری USD با نرخ و مقادیر بومی سازگار نیست.");
     }
   }
