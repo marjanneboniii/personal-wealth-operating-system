@@ -62,8 +62,8 @@ test("the history «+» button follows the app's own dark class, not the OS sett
 
 test("one colour per domain of money, the same in «ثبت تراکنش» and «سوابق گذشته»", () => {
   const kind = (name: string) => CSS.match(new RegExp(`:root \\{[^}]*--kind-${name}: (#[0-9a-f]{6})`))?.[1];
-  assert.equal(kind("invest"), "#8e4ec6");
-  assert.equal(kind("debt"), "#d6409f");
+  assert.equal(kind("invest"), "#2c5282");
+  assert.equal(kind("debt"), "#b45309");
   // The form: buy and sell are both investment; orange is left to warnings.
   assert.match(CSS, /\.txr\[data-kind="buy"\][^{]*\{ --tx: var\(--kind-invest\)/);
   assert.match(CSS, /\.txr\[data-kind="sell"\][^{]*\{ --tx: var\(--kind-invest\)/);
