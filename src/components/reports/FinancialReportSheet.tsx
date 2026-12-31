@@ -1519,46 +1519,74 @@ export default function FinancialReportSheet({
                 </span>
               )}
             </div>
-            <div className="mrep-stable-chips">
-              {report.assetTrades.items.slice(0, 8).map((item) => (
-                <div key={item.symbol} className="mrep-stable-chip">
-                  <AssetLogo
-                    symbol={item.symbol}
-                    name={item.persianName}
-                    assetType="crypto"
-                    size={30}
-                  />
-                  <div className="mrep-stable-chip-info">
-                    <b>{item.persianName}</b>
-                    <small>
+            <div className="mrep-trade-list">
+              {report.assetTrades.items.slice(0, 8).map((item) => {
+                const totalItemTrades = item.buyCount + item.sellCount;
+                const hasPnl = item.realizedPnlToman !== null && D(item.realizedPnlToman).abs().gt(0);
+                const pnlTone = hasPnl && D(item.realizedPnlToman!).lt(0) ? "neg" : "pos";
+                return (
+                  <div key={item.symbol} className="mrep-trade-card">
+                    <div className="mrep-trade-head">
+                      <span className="mrep-trade-id">
+                        <AssetLogo
+                          symbol={item.symbol}
+                          name={item.persianName}
+                          assetType="crypto"
+                          size={30}
+                        />
+                        <b>{item.persianName}</b>
+                      </span>
+                      {totalItemTrades > 0 && (
+                        <span className="mrep-trade-count num">
+                          {faCount(totalItemTrades)} معامله
+                        </span>
+                      )}
+                    </div>
+                    <div className="mrep-trade-rows">
                       {item.buyCount > 0 && (
-                        <>
-                          خرید: <span className="num">{toFaDigits(item.buyQty)}</span>
-                          {D(item.buyToman).gt(0) && <> (<span className="money-nowrap">{toman(item.buyToman)}</span>)</>}
-                        </>
+                        <div className="mrep-trade-row" data-kind="buy">
+                          <span className="mrep-trade-label">
+                            <i className="mrep-trade-dot" aria-hidden="true" />
+                            خرید
+                          </span>
+                          <span className="mrep-trade-val">
+                            <b className="mrep-trade-qty num">{toFaDigits(item.buyQty)}</b>
+                            {D(item.buyToman).gt(0) && (
+                              <small className="mrep-trade-toman num money-nowrap">
+                                {toman(item.buyToman)}
+                              </small>
+                            )}
+                          </span>
+                        </div>
                       )}
-                      {item.buyCount > 0 && item.sellCount > 0 && " · "}
                       {item.sellCount > 0 && (
-                        <>
-                          فروش: <span className="num">{toFaDigits(item.sellQty)}</span>
-                          {D(item.sellToman).gt(0) && <> (<span className="money-nowrap">{toman(item.sellToman)}</span>)</>}
-                        </>
+                        <div className="mrep-trade-row" data-kind="sell">
+                          <span className="mrep-trade-label">
+                            <i className="mrep-trade-dot" aria-hidden="true" />
+                            فروش
+                          </span>
+                          <span className="mrep-trade-val">
+                            <b className="mrep-trade-qty num">{toFaDigits(item.sellQty)}</b>
+                            {D(item.sellToman).gt(0) && (
+                              <small className="mrep-trade-toman num money-nowrap">
+                                {toman(item.sellToman)}
+                              </small>
+                            )}
+                          </span>
+                        </div>
                       )}
-                      {item.realizedPnlToman !== null && D(item.realizedPnlToman).abs().gt(0) && (
-                        <>
-                          {" · "}سود/زیان:{" "}
-                          <b
-                            className="num money-nowrap"
-                            data-tone={D(item.realizedPnlToman).lt(0) ? "neg" : "pos"}
-                          >
-                            {signedToman(item.realizedPnlToman)}
-                          </b>
-                        </>
+                      {hasPnl && (
+                        <div className="mrep-trade-row mrep-trade-row--pnl" data-tone={pnlTone}>
+                          <span className="mrep-trade-label">سود/زیان تحقق‌یافته</span>
+                          <strong className="mrep-trade-pnl num money-nowrap">
+                            {signedToman(item.realizedPnlToman!)}
+                          </strong>
+                        </div>
                       )}
-                    </small>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>

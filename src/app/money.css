@@ -10912,6 +10912,152 @@ html[data-privacy] .mrep[data-capture] :is(.num, .money-nowrap, .mrep-kpi-val) {
 .mrep-eng-summary b[data-tone="pos"] { color: var(--p-pos); }
 .mrep-eng-summary b[data-tone="neg"] { color: var(--p-neg); }
 
+/* Capital Asset Trade Cards (Dedicated structured layout for Web, PWA & PDF) */
+.mrep-trade-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17.5rem, 1fr));
+  gap: 0.65rem;
+}
+.mrep-trade-card {
+  display: grid;
+  gap: 0.52rem;
+  padding: 0.72rem 0.82rem;
+  border-radius: 12px;
+  border: 1px solid #d9e6f4;
+  border-inline-start: 3px solid var(--p-info);
+  background: #fbfdff;
+  min-width: 0;
+}
+.mrep-trade-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.mrep-trade-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.52rem;
+  min-width: 0;
+}
+.mrep-trade-id b {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--p-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mrep-trade-count {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--p-info);
+  background: #eff5fe;
+  border: 1px solid #d4e3fa;
+  border-radius: 999px;
+  padding: 0.14rem 0.52rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.mrep-trade-rows {
+  display: grid;
+  gap: 0.42rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed #dde8f3;
+}
+.mrep-trade-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.mrep-trade-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--p-ink-3);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.mrep-trade-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--p-info);
+  flex-shrink: 0;
+}
+.mrep-trade-row[data-kind="buy"] .mrep-trade-dot {
+  background: var(--p-pos);
+}
+.mrep-trade-row[data-kind="sell"] .mrep-trade-dot {
+  background: var(--p-amber);
+}
+.mrep-trade-val {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.14rem 0.45rem;
+  min-width: 0;
+  text-align: end;
+}
+.mrep-trade-qty {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--p-ink);
+  white-space: nowrap;
+}
+.mrep-trade-toman {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--p-ink-2);
+}
+.mrep-trade-row--pnl {
+  margin-top: 0.1rem;
+  padding: 0.38rem 0.56rem;
+  border-radius: 8px;
+  background: #f5f9fd;
+  border: 1px solid #e2ecf6;
+}
+.mrep-trade-row--pnl[data-tone="pos"] {
+  background: #f0fbf9;
+  border-color: #c5ebe4;
+}
+.mrep-trade-row--pnl[data-tone="neg"] {
+  background: #fff5f7;
+  border-color: #f9d2db;
+}
+.mrep-trade-row--pnl .mrep-trade-label {
+  font-size: 0.71rem;
+  color: var(--p-ink-2);
+}
+.mrep-trade-pnl {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--p-ink);
+}
+.mrep-trade-row--pnl[data-tone="pos"] .mrep-trade-pnl {
+  color: var(--p-pos);
+}
+.mrep-trade-row--pnl[data-tone="neg"] .mrep-trade-pnl {
+  color: var(--p-neg);
+}
+@media (max-width: 640px) {
+  .mrep-trade-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mrep-trade-card {
+    padding: 0.68rem 0.74rem;
+  }
+}
+.mrep[data-capture] .mrep-trade-list {
+  grid-template-columns: repeat(auto-fit, minmax(17.5rem, 1fr)) !important;
+}
+
 /* Comparison & Net Worth Bridge Cards (Spacious 2-col on Web/PDF, 1-col on narrow PWA) */
 .mrep-comp-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
